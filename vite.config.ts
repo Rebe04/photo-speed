@@ -16,6 +16,12 @@ export default defineConfig({
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
                 }),
+                bunny('JetBrains Mono', {
+                    weights: [400, 500],
+                }),
+                // Archivo (display) no se carga aquí: Bunny no entrega su eje
+                // de ancho (wdth). Se aloja en el proyecto vía Fontsource,
+                // importado en resources/js/app.tsx.
             ],
         }),
         inertia(),

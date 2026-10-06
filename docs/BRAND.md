@@ -1,0 +1,297 @@
+# PhotoSpeed — Marca, sistema visual y movimiento
+
+> Dirección «Visor». Este documento manda sobre cualquier decisión visual. Si algo no está aquí, se pregunta antes de inventarlo.
+> Código: tokens en `resources/css/app.css`, movimiento en `resources/js/lib/motion.ts`, componentes en `resources/js/components/{brand,motion}`.
+
+## 1. Concepto
+
+**El instante exacto.** «Speed» es la velocidad de obturación: el instante en que la cámara congela el movimiento. PhotoSpeed vende ese instante a quien lo vivió.
+
+- **La interfaz es un visor de cámara:** limpia, neutra, técnica. Está al servicio de las fotos; nunca compite con ellas.
+- **Las fotos son las protagonistas.** La calidez la ponen las fotos y la voz de los textos, no la interfaz.
+- **Ninguna disciplina en particular.** Carreras, ciclismo, natación, triatlón, fútbol, patinaje… La marca no usa íconos ni siluetas de deportes.
+
+Recursos gráficos propios: esquinas de encuadre, corchetes de enfoque, el punto REC, el contraste entre desenfoque de movimiento y nitidez, y los datos de exposición (`f/2.8 · 1/2000 s · ISO 400`) como textura tipográfica.
+
+## 2. Voz y tono
+
+Español colombiano neutro, cercano, con energía pero sin exagerar. Tuteamos.
+
+| Sí                                               | No                                      |
+| ------------------------------------------------ | --------------------------------------- |
+| Encontramos 12 fotos con tu dorsal.              | ¡¡Increíble!! 🔥 ¡Mira todas tus fotos! |
+| Tus fotos ya están listas para descargar.        | Tu orden fue procesada exitosamente.    |
+| No pudimos leer el dorsal de 3 fotos. Revísalas. | Error 422: bib_number inválido.         |
+| Te quedan 2 días para subir fotos a este evento. | ATENCIÓN: plazo próximo a vencer.       |
+| Vende tus fotos                                  | Monetiza tu contenido                   |
+
+- **Frases cortas y concretas.** Primero lo que pasó y luego qué hacer.
+- **Sin jerga** (ni técnica ni regional: nada de «parce» ni «bacano»), sin mayúsculas sostenidas en frases y sin más de un signo de exclamación.
+- **Los errores no culpan:** «No pudimos…», nunca «Ingresaste mal…».
+- **Formatos:** precios `$ 45.000` (pesos enteros, punto de miles; usa `formatFigure(valor, 'cop')`); fechas «domingo 12 de octubre»; horas «7:30 a. m.».
+- Los textos del backend van en `lang/es`; los de React, directamente en español (ver CLAUDE.md).
+
+## 3. Principios de interfaz
+
+1. **Mobile-first.** El comprador usa celular casi siempre. Se diseña a 360–390 px y luego se amplía.
+2. **Un solo acento.** El rojo REC es la marca y la acción principal. Nada más es rojo REC.
+3. **Grafito, papel y grises neutros.** Sin gradientes decorativos, glassmorphism ni sombras infladas. La profundidad se da con bordes de 1 px y cambios de superficie.
+4. **Las galerías son oscuras; los paneles son claros** (con modo oscuro opcional).
+5. **Las cifras son datos:** dorsales, precios y contadores van siempre en mono con dígitos de ancho fijo.
+
+## 4. Color
+
+### 4.1 Paleta base
+
+| Token Tailwind          | Hex       | Uso                                       |
+| ----------------------- | --------- | ----------------------------------------- |
+| `graphite-950`          | `#0F1012` | Fondo de galerías (cuarto oscuro)         |
+| `graphite-900`          | `#1A1B1E` | Tarjetas y hojas en oscuro                |
+| `graphite-850`          | `#26272B` | Superficie secundaria en oscuro           |
+| `graphite-800`          | `#2E2F33` | Bordes en oscuro                          |
+| `graphite-700`          | `#5D5C58` | Texto secundario en claro                 |
+| `graphite-600`          | `#6F6E6A` | Bordes de inputs en oscuro, foco en claro |
+| `graphite-500`          | `#8E8C87` | Bordes de inputs en claro                 |
+| `graphite-400`          | `#9D9C97` | Texto secundario en oscuro                |
+| `graphite-300`          | `#BDBBB6` | Reservado (ilustración, gráficos)         |
+| `graphite-200`          | `#DCDAD5` | Bordes en claro                           |
+| `graphite-100`          | `#EAE9E5` | Superficie secundaria en claro            |
+| `graphite-50` / `paper` | `#F5F4F1` | Papel: fondo de paneles, texto en oscuro  |
+| `rec`                   | `#FF3B30` | Rojo REC sobre fondos oscuros             |
+| `rec-deep`              | `#CC2A1E` | Rojo REC sobre fondos claros              |
+
+En la interfaz **no se usan estos tokens directamente**: se usan los semánticos (`bg-background`, `text-muted-foreground`, `bg-primary`…). La paleta base es para piezas de marca (logo, loader, hero, obturador).
+
+### 4.2 Tokens semánticos
+
+Son compatibles con shadcn. Ojo: `accent` es el gris de hover de shadcn, **no** el acento de marca; el acento de marca es `primary`.
+
+| Token                            | Claro     | Oscuro    |
+| -------------------------------- | --------- | --------- |
+| `background`                     | `#F5F4F1` | `#0F1012` |
+| `foreground`                     | `#0F1012` | `#F5F4F1` |
+| `card` / `popover`               | `#FFFFFF` | `#1A1B1E` |
+| `primary`                        | `#CC2A1E` | `#FF3B30` |
+| `primary-foreground`             | `#FFFFFF` | `#0F1012` |
+| `secondary` / `muted` / `accent` | `#EAE9E5` | `#26272B` |
+| `muted-foreground`               | `#5D5C58` | `#9D9C97` |
+| `border`                         | `#DCDAD5` | `#2E2F33` |
+| `input`                          | `#8E8C87` | `#6F6E6A` |
+| `ring`                           | `#6F6E6A` | `#9D9C97` |
+
+**El rojo REC (`primary`) solo se usa para:** la acción principal de cada pantalla (un botón por vista), el punto REC del logo y del indicador de grabación, los corchetes de «te encontramos» y la barra de carga de Inertia. No se usa para errores, para destacar texto ni como decoración.
+
+### 4.3 Estados: éxito, advertencia y error
+
+Están separados del acento. El error es carmín, no bermellón, para no confundirse con el REC.
+
+| Estado      | Relleno (`bg-*`, texto blanco) | Texto o ícono en claro (`text-*-foreground`) | Texto o ícono en oscuro |
+| ----------- | ------------------------------ | -------------------------------------------- | ----------------------- |
+| Éxito       | `success` `#1D7A45`            | `#1D7A45`                                    | `#5FD49A`               |
+| Advertencia | `warning` `#8A5700`            | `#8A5700`                                    | `#F2B544`               |
+| Error       | `destructive` `#B0173C`        | `#B0173C`                                    | `#FF8597`               |
+
+- **Convención del starter kit:** en los estados, `*-foreground` es el color del texto o del ícono **sobre el fondo de la página**, no sobre el relleno. Así lo usa el `Alert` de shadcn del proyecto. Sobre el relleno el texto es siempre blanco.
+- **Un estado nunca se comunica solo con color.** Siempre lleva ícono + texto: `CircleCheck` (éxito), `TriangleAlert` (advertencia), `CircleAlert` (error).
+
+### 4.4 Modo oscuro y galerías
+
+- Las **galerías públicas y el hero son siempre oscuros:** su contenedor lleva la clase `dark` (por ejemplo `<section className="dark bg-background text-foreground">`), sin importar la preferencia del usuario.
+- Los **paneles** (fotógrafo, organizador, admin) siguen la preferencia del usuario (claro por defecto, `use-appearance`).
+- Esto funciona porque el mapeo semántico está en `@theme inline`: las utilidades leen `var(--background)` en cada elemento, así que una sección `dark` dentro de una página clara recibe los colores oscuros. No vuelvas a declarar el mapeo en un `@theme` sin `inline`.
+
+### 4.5 Contraste verificado (WCAG 2.2 AA)
+
+Todos los pares se calcularon con la fórmula de luminancia relativa de WCAG.
+
+| Par                                         | Claro | Oscuro | Mínimo |
+| ------------------------------------------- | ----- | ------ | ------ |
+| `foreground` / `background`                 | 17,31 | 17,31  | 4,5    |
+| `foreground` / `card`                       | 19,04 | 15,66  | 4,5    |
+| `muted-foreground` / `background`           | 6,09  | 6,92   | 4,5    |
+| `muted-foreground` / `card`                 | 6,69  | 6,26   | 4,5    |
+| `muted-foreground` / `muted`                | 5,51  | 5,43   | 4,5    |
+| `primary-foreground` / `primary` (botón)    | 5,36  | 5,37   | 4,5    |
+| `primary` / `background` (elemento gráfico) | 4,87  | 5,37   | 3      |
+| `input` / `background` (borde de campo)     | 3,05  | 3,73   | 3      |
+| `input` / `card`                            | 3,36  | 3,37   | 3      |
+| `ring` / `background` (foco)                | 4,71  | 6,92   | 3      |
+| Blanco / relleno de éxito                   | 5,35  | 5,35   | 4,5    |
+| Blanco / relleno de advertencia             | 6,10  | 6,10   | 4,5    |
+| Blanco / relleno de error                   | 6,92  | 6,92   | 4,5    |
+| Texto de éxito / `background`               | 4,87  | 10,31  | 4,5    |
+| Texto de advertencia / `background`         | 5,54  | 10,40  | 4,5    |
+| Texto de error / `background`               | 6,29  | 8,21   | 4,5    |
+
+El texto sobre fotos siempre va sobre un velo (`from-background via-background/70`). Nunca pongas texto directo sobre una foto sin velo.
+
+## 5. Tipografía
+
+| Rol     | Familia                                           | Utilidad       | Carga                                                                                    |
+| ------- | ------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| Display | **Archivo** (ancho variable 62–125, peso 100–900) | `font-display` | Alojada en el proyecto (`@fontsource-variable/archivo/wdth.css`, importada en `app.tsx`) |
+| Cuerpo  | **Instrument Sans**                               | `font-sans`    | Bunny Fonts (`vite.config.ts`)                                                           |
+| Cifras  | **JetBrains Mono**                                | `font-mono`    | Bunny Fonts (`vite.config.ts`)                                                           |
+
+**Por qué Archivo no viene de Bunny:** Bunny solo entrega instancias estáticas de Archivo (`font-stretch: 100%`) y rechaza la petición con el eje `wdth`. Sin ese eje, la fuente pierde lo que la hace display. Por eso se aloja el archivo variable de Fontsource, que incluye `wdth`.
+
+Stacks de respaldo: `'Archivo Variable', 'Archivo', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif` · `'Instrument Sans', ui-sans-serif, system-ui, sans-serif` · `'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace`.
+
+**Uso del ancho (sensación de velocidad):**
+
+- Titular del hero: `font-display font-extrabold uppercase`, `font-stretch-semi-expanded` en el celular y `sm:font-stretch-expanded` desde tablet.
+- Títulos de sección: `font-display font-bold font-stretch-semi-expanded`.
+- En espacios estrechos (tarjetas, chips con nombre de evento): `font-stretch-condensed` o `font-stretch-semi-condensed`.
+- El cuerpo nunca va en Archivo.
+
+**Escala** (Tailwind por defecto): titular del hero `text-5xl` (móvil) → `text-7xl` → `text-8xl`; títulos de sección `text-2xl`–`text-4xl`; cuerpo `text-base` (16 px mínimo en el celular); metadatos `text-sm`.
+
+**Utilidades propias** (`app.css`):
+
+- `text-figure`: mono con `tabular-nums slashed-zero`. Va en dorsales, precios, contadores y cifras de paneles.
+- `text-exif`: mono, 11 px, mayúsculas y espaciado amplio. Va en datos de exposición, rótulos técnicos («Tu dorsal», «Ventas del mes») y el crédito de la foto. Siempre con `text-muted-foreground`.
+
+## 6. Espaciado, radios e iconografía
+
+**Espaciado:** la escala de Tailwind (unidad de 4 px).
+
+- Margen lateral: `px-4` en paneles móviles y `px-6` en el hero y las galerías; `sm:px-10` desde tablet.
+- Entre bloques: `gap-6` / `gap-8`; dentro de un bloque: `gap-2` / `gap-3`.
+- **Zonas táctiles de 44 px como mínimo.** Las acciones principales en el celular van con `h-12` y a todo el ancho.
+
+**Radios:** `--radius: 0.375rem` (6 px). `rounded-lg` 6 px (tarjetas), `rounded-md` 4 px (botones e inputs), `rounded-sm` 2 px (chips). Las fotos llevan como máximo `rounded-sm` (el visor es rectangular). Prohibido `rounded-2xl` o más.
+
+**Sombras:** ninguna, salvo la `shadow-xs` que trae shadcn. La elevación se marca con borde + superficie.
+
+**Iconografía:** [Lucide](https://lucide.dev) (`lucide-react`), con el trazo por defecto.
+
+- Tamaños: 16 px (`size-4`) en línea con texto y 20 px (`size-5`) en navegación. Los íconos solos van en botones de 44 px.
+- Los íconos acompañan, no reemplazan. Un botón solo con ícono lleva `aria-label`.
+- Nunca se usan íconos de deportes como elemento de marca. Dentro de la interfaz, solo si informan algo (por ejemplo, la disciplina de un evento en un filtro).
+- No uses `Scan`, `Focus` ni `ScanQrCode` de Lucide cerca del logo: se parecen a los corchetes.
+
+## 7. Logo
+
+**Símbolo:** dos corchetes de enfoque en diagonal (arriba a la izquierda y abajo a la derecha) y el **punto REC** en la esquina que falta. Encuadre, enfoque y «grabando» en una sola forma.
+
+**Wordmark:** `PHOTOSPEED` en Archivo con ancho 125, «PHOTO» en peso 500 y «SPEED» en peso 800. El texto está convertido en trazos (no depende de la fuente).
+
+**Prueba a 16 y 32 px** (`docs/brand/prueba-simbolo-16-32.png`): la primera propuesta, con cuatro corchetes y el punto, era casi idéntica a los íconos `scan` y `focus` de Lucide a 16 y 24 px, y se descartó. La versión diagonal tiene una silueta asimétrica que no se confunde con `scan`, `focus`, `scan-qr-code`, `qr-code` ni `crop`, y el punto REC se sigue leyendo a 16 px.
+
+| Archivo                                             | Uso                                                        |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| `public/brand/photospeed-logo-on-dark.svg`          | Logo completo sobre fondos oscuros (papel + `#FF3B30`)     |
+| `public/brand/photospeed-logo-on-light.svg`         | Logo completo sobre fondos claros (grafito + `#CC2A1E`)    |
+| `public/brand/photospeed-symbol-on-*.svg`           | Solo el símbolo                                            |
+| `public/brand/photospeed-loader.svg`                | Versión animada para la carga inicial (CSS dentro del SVG) |
+| `public/favicon.svg`                                | Favicon; cambia de color con `prefers-color-scheme`        |
+| `public/favicon.ico`, `public/apple-touch-icon.png` | Respaldo para navegadores sin SVG; ícono de iOS            |
+
+En React: `<Logo />`, `<LogoSymbol />` y `<Wordmark />` (`components/brand/logo.tsx`) usan `currentColor` para los corchetes y el texto, y `fill-primary` para el punto REC, así que se adaptan al tema solos. `<BrandLoader />` es la versión animada dentro de la app.
+
+**Reglas**
+
+- Área de respeto: ¼ de la altura del símbolo por todos los lados.
+- Tamaño mínimo: símbolo de 16 px; logo completo de 20 px de alto (por debajo, usa solo el símbolo).
+- El punto REC siempre es rojo REC. Los corchetes y el wordmark son grafito o papel; nunca rojos.
+- No girar, inclinar, deformar, cambiar la tipografía, agregar sombras ni poner el logo sobre una foto sin velo.
+
+**Animación del logo** (carga inicial): los corchetes se cierran desde fuera (200 ms, `ease-focus`), el punto REC aparece (120 ms) y después parpadea como una cámara grabando (1,2 s, por pasos). Con `prefers-reduced-motion` no hay desplazamiento: solo el punto se funde lentamente. Úsala solo en cargas largas (más de 1 s); para esperas cortas, `Skeleton`.
+
+**Regenerar el wordmark** (si cambia el texto o la fuente): se extraen los contornos de Archivo variable (TTF descomprimido del woff2 de Fontsource) con `fontkit`, en `wdth 125`, PHOTO en `wght 500` y SPEED en `wght 800`, tracking de 24 unidades, altura de mayúscula 13 y línea base en y = 22,5, empezando en x = 42 del viewBox `0 0 218 32`. Los trazos van en `resources/js/components/brand/logo-paths.ts` y en los SVG de `public/brand/`.
+
+## 8. Fotografía
+
+- **Fotos reales de fotógrafos locales, con crédito visible** («Foto: Nombre», en `text-exif`). Nada de stock, y menos de atletas sonriendo a cámara.
+- **Variedad de disciplinas.** Ninguna pieza de marca debe hacer parecer que PhotoSpeed es solo de running.
+- **Preferimos el instante:** acción, tensión, el cruce de meta, el agua en el aire. El desenfoque de movimiento es bienvenido si el sujeto está nítido.
+- **Sin filtros ni duotonos de marca** sobre las fotos. El único tratamiento permitido es el velo grafito para que el texto se lea.
+- **No se recortan caras ni dorsales.** En grillas se usa `object-cover` con proporción fija (3:2 o 1:1) y fondo `bg-muted` mientras cargan.
+- **Las vistas previas llevan marca de agua** (regla del backend). La interfaz nunca muestra un original sin pagar.
+- **Hero de la página de inicio:** `resources/js/config/hero.ts`. Por ahora usa un placeholder abstracto (`public/brand/hero-placeholder.webp`) con el crédito «Foto: Nombre del fotógrafo». Cuando haya una foto real, cambia `src`, `alt` y `credit` ahí.
+
+## 9. Movimiento
+
+### 9.1 Principios
+
+El movimiento imita a la cámara: **rápido y preciso como un obturador, nunca decorativo ni lento.** Cada animación tiene uno de estos tres propósitos; si no tiene ninguno, no se anima:
+
+1. **Guiar la mirada** (las fotos encontradas, el titular).
+2. **Confirmar una acción** (compra, dorsal leído).
+3. **Conectar dos pantallas** (de la grilla a la foto ampliada).
+
+**Reglas técnicas**
+
+- Solo se anima `transform`, `opacity` y `filter`. Nunca `width`, `height`, `top`, `left`, `margin` ni `clip-path`.
+- Librería: `motion` (`import … from 'motion/react'`). **No instalar `framer-motion`** (`motion` lo trae como dependencia interna).
+- `LazyMotion` con `domAnimation` y `strict` en `MotionProvider` (`app.tsx`): dentro de la app se usa `m.div`, nunca `motion.div` (con `strict`, `motion.*` lanza un error).
+- **Reduced motion:** con `prefers-reduced-motion` solo hay fundidos. Las variantes son las mismas y solo cambia la transición (`adaptTransition`): transform y filter saltan a su valor final y la opacidad se funde. Los elementos decorativos (hojas del obturador) se ocultan con `motion-reduce:hidden`.
+- **SSR:** el HTML del servidor no conoce la preferencia de movimiento. Nunca elijas variantes ni `initial` según `useReducedMotion()`: el HTML no coincidiría al hidratar y el elemento podría quedar inclinado o desenfocado para siempre.
+- **No esperes a JavaScript para mostrar contenido crítico.** El titular del hero se anima con CSS (arranca en el primer pintado). `FocusReveal` deja la foto visible si ya cargó al hidratar.
+- **60 fps en un Android de gama media.** En grillas grandes solo se animan los primeros `MAX_ANIMATED_ITEMS` (12) elementos; el resto aparece sin animación. `filter: blur()` solo en esos 12 y en el hero.
+
+### 9.2 Tokens
+
+**Duraciones** (`duration` en `lib/motion.ts`; `--motion-*` en CSS para transiciones sin JS, como `duration-(--motion-fast)`):
+
+| Token     | Valor  | Uso                                                  |
+| --------- | ------ | ---------------------------------------------------- |
+| `instant` | 120 ms | Hover, press, cierre del obturador                   |
+| `fast`    | 200 ms | Cambios de estado, entradas pequeñas, fundidos       |
+| `normal`  | 320 ms | Entradas de contenido: enfoque de una foto, títulos  |
+| `reveal`  | 600 ms | Solo momentos de marca: foto del hero, foto ampliada |
+
+**Curvas** (`ease` en TS; `ease-shutter`, `ease-focus` y `ease-exit` en Tailwind):
+
+| Nombre    | Curva                           | Uso                                                  |
+| --------- | ------------------------------- | ---------------------------------------------------- |
+| `shutter` | `cubic-bezier(0.7, 0, 0.3, 1)`  | Abrir o cerrar el obturador (in-out marcado)         |
+| `focus`   | `cubic-bezier(0.16, 1, 0.3, 1)` | Entradas: llega rápido y asienta suave (por defecto) |
+| `exit`    | `cubic-bezier(0.4, 0, 1, 1)`    | Salidas: acelera al irse                             |
+
+**Springs** (`spring` en TS, definidos con `visualDuration` y `bounce`):
+
+| Nombre    | Configuración          | Uso                                         |
+| --------- | ---------------------- | ------------------------------------------- |
+| `precise` | 200 ms, `bounce: 0`    | Corchetes, controles, elementos que encajan |
+| `smooth`  | 320 ms, `bounce: 0`    | Hojas, paneles, elementos grandes           |
+| `settle`  | 320 ms, `bounce: 0.12` | Cifras que ruedan, confirmaciones           |
+
+El rebote nunca pasa de `0.15`. Ninguna entrada dura más de 600 ms, y un escalonado completo no pasa de unos 0,6 s.
+
+**Variantes compartidas:** `fade`, `focusIn`, `speedIn` y `shutterBlade`. **Transiciones:** `transition.focus`, `.reveal`, `.fade` y `.exit`. **Ayudas:** `adaptTransition(reduced, transición, delay)`, `shouldAnimateItem(index)` y `staggerDelay(index)`.
+
+### 9.3 Movimientos de marca
+
+| Movimiento                                                                                                                                  | Componente                          | Dónde se usa                                                                                                               | Dónde NO                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Enfoque**: la foto pasa de desenfocada (10 px) y ampliada (1,04) a nítida, 320 ms                                                         | `FocusReveal`                       | Fotos de la grilla de resultados (los 12 primeros), la foto ampliada y el hero (`emphasis="reveal"`, 600 ms)               | Avatares, logos de organizadores, miniaturas del subidor, fotos que ya estaban en pantalla                            |
+| **Obturador**: dos hojas grafito se abren desde el centro (entrada 240 ms) o cierran y abren (disparo, 320 ms)                              | `ShutterTransition`, `ShutterFlash` | Abrir una foto en vista ampliada; confirmar una compra (`ShutterFlash` sobre la tarjeta de pago)                           | Diálogos comunes, menús, cambios de página, cualquier error                                                           |
+| **Corchetes de enfoque**: cuatro esquinas que llegan desde 10 px y se cierran, spring `precise`                                             | `FocusBrackets`                     | «Te encontramos»: las fotos que coinciden con el dorsal o la selfie (`tone="brand"`); el marco del hero (`tone="neutral"`) | Para marcar selección o foco de teclado (para eso, `ring`); en más de 12 elementos a la vez                           |
+| **Tablero de tiempos**: cada dígito rueda hasta su valor, spring `settle`                                                                   | `NumberRoll`                        | Campo de dorsal, precios (al cambiar de foto suelta a paquete), contador de fotos encontradas y cifras de los paneles      | Texto corrido, fechas, tablas largas (cada dígito es un nodo animado), números que cambian más de 2 veces por segundo |
+| **Barrido de velocidad**: las palabras entran desde la izquierda con inclinación de −10° y desenfoque de 6 px, 320 ms, 50 ms entre palabras | `SpeedReveal`                       | Solo el titular del hero (`trigger="mount"`, en CSS) y títulos de sección destacados (`trigger="inView"`, con Motion)      | Títulos normales, títulos de paneles, botones, cualquier texto que se lea varias veces en la misma visita             |
+
+Notas de uso:
+
+- `NumberRoll` sirve tanto para números (`format="cop"`, `"thousands"`) como para texto con dígitos (dorsales: `value="0042"` conserva los ceros). Pasa `label` cuando la cifra sola no se entiende («Dorsal 1234»).
+- El contador del hero (fotos y eventos) está listo pero apagado: `showStats` en `resources/js/config/hero.ts`. Se activa cuando las cifras sumen confianza.
+- Los corchetes y el obturador son decorativos: el mensaje («Encontramos 12 fotos con tu dorsal», «Pago confirmado») siempre va en texto.
+
+### 9.4 Cuándo no animar
+
+- Paneles de fotógrafo y organizador: solo `NumberRoll` en las cifras y transiciones de estado de 120–200 ms. Ni barridos ni enfoques.
+- Formularios, tablas, navegación entre páginas de un panel y mensajes de error: sin movimiento (un error que entra con animación se siente como un adorno).
+- Nada se anima en bucle, salvo el punto REC del loader de carga.
+- Si una animación hace esperar al usuario antes de poder actuar, sobra.
+
+## 10. Mapa de archivos
+
+| Qué                                            | Dónde                                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Tokens de color, tipografía, curvas, keyframes | `resources/css/app.css`                                                                                        |
+| Tokens y variantes de movimiento               | `resources/js/lib/motion.ts`                                                                                   |
+| `MotionProvider`                               | `resources/js/components/motion/motion-provider.tsx` (montado en `app.tsx`)                                    |
+| Movimientos de marca                           | `resources/js/components/motion/{focus-reveal,shutter-transition,focus-brackets,number-roll,speed-reveal}.tsx` |
+| Logo y loader                                  | `resources/js/components/brand/`, `public/brand/`, `public/favicon.*`                                          |
+| Hero de inicio                                 | `resources/js/components/marketing/viewfinder-hero.tsx`, `resources/js/config/hero.ts`                         |
+| Fuentes                                        | `vite.config.ts` (Bunny), `app.tsx` (Archivo de Fontsource)                                                    |
