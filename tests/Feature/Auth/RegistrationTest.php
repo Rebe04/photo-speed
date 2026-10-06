@@ -1,10 +1,25 @@
 <?php
 
+use App\Enums\Role;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::registration());
 });
+
+function registrationData(array $overrides = []): array
+{
+    return [
+        'name' => 'Test User',
+        'email' => 'test@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+        'account_type' => 'athlete',
+        ...$overrides,
+    ];
+}
 
 test('registration screen can be rendered', function () {
     $response = $this->get(route('register'));
@@ -12,14 +27,62 @@ test('registration screen can be rendered', function () {
     $response->assertOk();
 });
 
+test('registration screen preselects the athlete account type by default', function () {
+    $this->get(route('register'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('auth/register')
+            ->where('defaultAccountType', 'athlete'),
+        );
+});
+
+test('registration screen preselects the photographer account type from the url', function () {
+    $this->get(route('register', ['como' => 'fotografo']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('auth/register')
+            ->where('defaultAccountType', 'photographer'),
+        );
+});
+
 test('new users can register', function () {
-    $response = $this->post(route('register.store'), [
-        'name' => 'Test User',
-        'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
-    ]);
+    $response = $this->post(route('register.store'), registrationData());
 
     $this->assertAuthenticated();
     $response->assertRedirect(route('dashboard', absolute: false));
+});
+
+test('athletes only get the athlete role', function () {
+    $this->post(route('register.store'), registrationData());
+
+    $user = User::where('email', 'test@example.com')->firstOrFail();
+
+    expect($user->getRoleNames()->all())->toBe(['athlete']);
+});
+
+test('photographers get both the athlete and the photographer roles', function () {
+    $this->post(route('register.store'), registrationData(['account_type' => 'photographer']));
+
+    $user = User::where('email', 'test@example.com')->firstOrFail();
+
+    expect($user->hasAllRoles([Role::Athlete, Role::Photographer]))->toBeTrue()
+        ->and($user->roles)->toHaveCount(2);
+});
+
+test('users cannot sign up with a role that is not self assignable', function (?string $accountType) {
+    $response = $this->post(route('register.store'), registrationData(['account_type' => $accountType]));
+
+    $response->assertSessionHasErrors('account_type');
+    $this->assertGuest();
+    expect(User::count())->toBe(0);
+})->with([
+    'organizer' => 'organizer',
+    'admin' => 'admin',
+    'unknown' => 'superuser',
+    'missing' => null,
+]);
+
+test('the account type error is shown in spanish', function () {
+    $this->post(route('register.store'), registrationData(['account_type' => 'organizer']))
+        ->assertSessionHasErrors([
+            'account_type' => 'El valor seleccionado en tipo de cuenta no es válido.',
+        ]);
 });

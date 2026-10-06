@@ -200,6 +200,7 @@ return [
         'password' => 'contraseña',
         'password_confirmation' => 'confirmación de contraseña',
         'current_password' => 'contraseña actual',
+        'account_type' => 'tipo de cuenta',
     ],
 
 ];
