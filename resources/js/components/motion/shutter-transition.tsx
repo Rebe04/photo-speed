@@ -71,6 +71,8 @@ const flash = {
 type ShutterFlashProps = {
     /** Contador: cada vez que aumenta (desde 1) se dispara el obturador. */
     trigger: number;
+    /** Retraso en segundos (p. ej. para que dispare cuando la foto ya llegó). */
+    delay?: number;
     className?: string;
 };
 
@@ -80,7 +82,11 @@ type ShutterFlashProps = {
  * Confirma visualmente; el mensaje de confirmación va siempre en texto.
  * Con reduced motion es un oscurecimiento breve, sin movimiento.
  */
-export function ShutterFlash({ trigger, className }: ShutterFlashProps) {
+export function ShutterFlash({
+    trigger,
+    delay = 0,
+    className,
+}: ShutterFlashProps) {
     if (trigger <= 0) {
         return null;
     }
@@ -98,19 +104,19 @@ export function ShutterFlash({ trigger, className }: ShutterFlashProps) {
                 className={cn(bladeClass, 'top-0 origin-top')}
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: [0, 1, 1, 0] }}
-                transition={flash}
+                transition={{ ...flash, delay }}
             />
             <m.span
                 className={cn(bladeClass, 'bottom-0 origin-bottom')}
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: [0, 1, 1, 0] }}
-                transition={flash}
+                transition={{ ...flash, delay }}
             />
             <m.span
                 className="absolute inset-0 hidden bg-graphite-950 motion-reduce:block"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: [0, 0.5, 0] }}
-                transition={{ duration: duration.normal }}
+                transition={{ duration: duration.normal, delay }}
             />
         </span>
     );

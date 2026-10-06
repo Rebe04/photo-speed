@@ -149,7 +149,7 @@ Stacks de respaldo: `'Archivo Variable', 'Archivo', 'Arial Narrow', ui-sans-seri
 **Utilidades propias** (`app.css`):
 
 - `text-figure`: mono con `tabular-nums slashed-zero`. Va en dorsales, precios, contadores y cifras de paneles.
-- `text-exif`: mono, 11 px, mayúsculas y espaciado amplio. Va en datos de exposición, rótulos técnicos («Tu dorsal», «Ventas del mes») y el crédito de la foto. Siempre con `text-muted-foreground`.
+- `text-exif`: mono, 11 px y espaciado amplio, sin mayúsculas forzadas (las unidades se escriben como son: «1/320 s», «85 mm»). Va en datos de exposición, rótulos técnicos («Tu dorsal», «Ventas del mes») y el crédito de la foto. Siempre con `text-muted-foreground`.
 
 ## 6. Espaciado, radios e iconografía
 
@@ -208,7 +208,10 @@ En React: `<Logo />`, `<LogoSymbol />` y `<Wordmark />` (`components/brand/logo.
 - **Sin filtros ni duotonos de marca** sobre las fotos. El único tratamiento permitido es el velo grafito para que el texto se lea.
 - **No se recortan caras ni dorsales.** En grillas se usa `object-cover` con proporción fija (3:2 o 1:1) y fondo `bg-muted` mientras cargan.
 - **Las vistas previas llevan marca de agua** (regla del backend). La interfaz nunca muestra un original sin pagar.
-- **Hero de la página de inicio:** `resources/js/config/hero.ts`. Por ahora usa un placeholder abstracto (`public/brand/hero-placeholder.webp`) con el crédito «Foto: Nombre del fotógrafo». Cuando haya una foto real, cambia `src`, `alt` y `credit` ahí.
+- **Hero de la página de inicio:** las fotos son verticales y el atleta ocupa casi todo el alto, así que el titular **nunca va encima de la foto**. En móvil, la foto va arriba dentro del visor (4:5, con punto focal) y el titular debajo, sobre grafito. En escritorio son dos columnas: el titular a la izquierda y la foto vertical completa (2:3) a la derecha, dentro del mismo visor (esquinas, línea REC con el EXIF real y crédito). Sin foto, usa el placeholder de `resources/js/config/hero.ts`.
+- **Datos de exposición reales:** la línea del visor (`f/3.5 · 1/320 s · ISO 500 · 85 mm`) y la de la vista ampliada salen del EXIF de cada foto, leído al procesarla. Nunca se inventan.
+- **Calidad:** WebP con calidad 86 en tamaños grandes y 80 en miniaturas, `srcset` de 360 a 2000 px y perfil sRGB conservado (se quitan EXIF y XMP de los derivados públicos, pero no el ICC). La nitidez es el producto: no se comprime de más.
+- **Demo (`/styleguide`, solo en local):** las fotos viven en `public/demo/originales/`, que no se versiona. `php artisan demo:build` genera los derivados (con marca de agua grabada, como hará `ProcessPhotoJob`), el manifiesto y `public/demo/README.md` con la fuente, el autor y el enlace de cada foto. Las de stock vienen de Unsplash, se enlazan desde su CDN y muestran «Foto: Autor en Unsplash» con enlaces, como piden sus condiciones.
 
 ## 9. Movimiento
 
@@ -226,8 +229,9 @@ El movimiento imita a la cámara: **rápido y preciso como un obturador, nunca d
 - Librería: `motion` (`import … from 'motion/react'`). **No instalar `framer-motion`** (`motion` lo trae como dependencia interna).
 - `LazyMotion` con `domAnimation` y `strict` en `MotionProvider` (`app.tsx`): dentro de la app se usa `m.div`, nunca `motion.div` (con `strict`, `motion.*` lanza un error).
 - **Reduced motion:** con `prefers-reduced-motion` solo hay fundidos. Las variantes son las mismas y solo cambia la transición (`adaptTransition`): transform y filter saltan a su valor final y la opacidad se funde. Los elementos decorativos (hojas del obturador) se ocultan con `motion-reduce:hidden`.
-- **SSR:** el HTML del servidor no conoce la preferencia de movimiento. Nunca elijas variantes ni `initial` según `useReducedMotion()`: el HTML no coincidiría al hidratar y el elemento podría quedar inclinado o desenfocado para siempre.
+- **SSR:** el HTML del servidor no conoce la preferencia de movimiento. Nunca elijas variantes ni `initial` según `useReducedMotion()`: el HTML no coincidiría al hidratar y el elemento podría quedar inclinado o desenfocado para siempre. Lo mismo vale para `style`: React no corrige atributos al hidratar. Si algo debe cambiar según la preferencia (como el parallax del hero), se decide después de montar y se remonta el elemento con otra `key`.
 - **No esperes a JavaScript para mostrar contenido crítico.** El titular del hero se anima con CSS (arranca en el primer pintado). `FocusReveal` deja la foto visible si ya cargó al hidratar.
+- **Simular reduced motion:** `MotionConfig reducedMotion="always"` para Motion y el atributo `data-reduce-motion` en un ancestro para el CSS (la variante `motion-reduce:` de `app.css` responde a los dos). Así funciona el interruptor de `/styleguide`. Los componentes leen la preferencia con `useReducedMotionConfig()`, que respeta las dos.
 - **60 fps en un Android de gama media.** En grillas grandes solo se animan los primeros `MAX_ANIMATED_ITEMS` (12) elementos; el resto aparece sin animación. `filter: blur()` solo en esos 12 y en el hero.
 
 ### 9.2 Tokens
@@ -284,14 +288,37 @@ Notas de uso:
 - Nada se anima en bucle, salvo el punto REC del loader de carga.
 - Si una animación hace esperar al usuario antes de poder actuar, sobra.
 
+### 9.5 Movimientos de interfaz
+
+No son movimientos de marca: son respuestas de la interfaz, y usan los mismos tokens (sin curvas ni duraciones nuevas).
+
+| Movimiento                   | Dónde                            | Cómo                                                                                                                                                                                           |
+| ---------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Transición entre páginas** | Toda navegación de Inertia       | Fundido de 200 ms con 4 px de subida, en CSS (`animate-page-in`, `PageTransition`). Sin salida animada: nunca bloquea la navegación ni retrasa el contenido. Con reduced motion, solo fundido. |
+| **Entrada escalonada**       | Tarjetas de eventos, «Instantes» | Variante `rise` (12 px y opacidad) con `whileInView`, una sola vez; 50 ms entre elementos y como máximo 6 escalones.                                                                           |
+| **Parallax**                 | Foto del hero                    | `useScroll` + `useTransform`: la foto, ampliada un 4 % (`PARALLAX_SHIFT`), recorre ±2 % mientras el visor sale de la pantalla. Desactivado con reduced motion.                                 |
+| **Elemento compartido**      | Miniatura → vista ampliada       | FLIP explícito sobre `transform` (x, y, scale) con `spring.smooth`; el obturador dispara al llegar (retraso de 200 ms). Al cerrar con la X o con Escape, la foto vuelve a su miniatura.        |
+| **Deslizar**                 | Vista ampliada en móvil          | Drag con bloqueo de dirección: a los lados cambia de foto (umbral del 20 % del ancho o 500 px/s, `SWIPE`) y hacia abajo cierra (120 px o 600 px/s).                                            |
+| **Pulso**                    | Contador del carrito al agregar  | `pulse`: escala 1 → 1,15 → 1 en 320 ms. Va con una confirmación en texto.                                                                                                                      |
+| **Barras de progreso**       | Subidor, cupo                    | `scaleX` con origen a la izquierda (nunca `width`), 200 ms lineal por paso.                                                                                                                    |
+
+Notas de implementación:
+
+- **El contenido crítico se anima en CSS, no en Motion:** el titular del hero (`animate-speed-in`), la foto del hero (`animate-focus-in`, que cambia blur y escala pero no la opacidad, así la foto cuenta para el LCP desde el primer cuadro), la entrada de los resultados y la transición entre páginas. Con SSR, una animación en JS dejaría el contenido oculto hasta que cargue JavaScript.
+- **Por qué FLIP y no `layoutId`:** en esta estructura (visor `fixed`, pista arrastrable, portal de Radix y doble montaje de `StrictMode`), el árbol de proyección de Motion 14 terminaba con la instantánea equivocada y solo hacía un fundido cruzado. El FLIP explícito hace lo mismo que `layoutId` (medir las dos cajas y animar `transform`), pero es determinista. Para que funcione, la foto ampliada necesita una caja desde el primer cuadro: lleva `aspect-ratio` del original.
+- **`domMax` solo donde hace falta:** el arrastre necesita `domMax`, que se carga con `<LazyMotion features={domMax}>` solo en la página de resultados (Inertia separa cada página en su propio chunk). El resto de la app usa `domAnimation`.
+
 ## 10. Mapa de archivos
 
-| Qué                                            | Dónde                                                                                                          |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Tokens de color, tipografía, curvas, keyframes | `resources/css/app.css`                                                                                        |
-| Tokens y variantes de movimiento               | `resources/js/lib/motion.ts`                                                                                   |
-| `MotionProvider`                               | `resources/js/components/motion/motion-provider.tsx` (montado en `app.tsx`)                                    |
-| Movimientos de marca                           | `resources/js/components/motion/{focus-reveal,shutter-transition,focus-brackets,number-roll,speed-reveal}.tsx` |
-| Logo y loader                                  | `resources/js/components/brand/`, `public/brand/`, `public/favicon.*`                                          |
-| Hero de inicio                                 | `resources/js/components/marketing/viewfinder-hero.tsx`, `resources/js/config/hero.ts`                         |
-| Fuentes                                        | `vite.config.ts` (Bunny), `app.tsx` (Archivo de Fontsource)                                                    |
+| Qué                                            | Dónde                                                                                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tokens de color, tipografía, curvas, keyframes | `resources/css/app.css`                                                                                                                                |
+| Tokens y variantes de movimiento               | `resources/js/lib/motion.ts`                                                                                                                           |
+| `MotionProvider`                               | `resources/js/components/motion/motion-provider.tsx` (montado en `app.tsx`)                                                                            |
+| Movimientos de marca                           | `resources/js/components/motion/{focus-reveal,shutter-transition,focus-brackets,number-roll,speed-reveal}.tsx`                                         |
+| Logo y loader                                  | `resources/js/components/brand/`, `public/brand/`, `public/favicon.*`                                                                                  |
+| Hero de inicio                                 | `resources/js/components/marketing/viewfinder-hero.tsx`, `resources/js/config/hero.ts`                                                                 |
+| Fuentes                                        | `vite.config.ts` (Bunny), `app.tsx` (Archivo de Fontsource)                                                                                            |
+| Componentes de foto y públicos                 | `resources/js/components/photo/` (visor, imagen responsiva, crédito), `resources/js/components/public/` (carrito, buscador por dorsal, vista ampliada) |
+| Pantallas de muestra                           | `/styleguide` (solo en local): `StyleguideController`, `app/Support/Demo/`, `resources/js/pages/{public,photographer,styleguide}/`                     |
+| Fotos de la demo                               | `public/demo/` (no se versiona), `php artisan demo:build`                                                                                              |

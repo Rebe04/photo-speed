@@ -1,0 +1,548 @@
+import { Head, Link } from '@inertiajs/react';
+import { MotionConfig, m } from 'motion/react';
+import {
+    CircleAlert,
+    CircleCheck,
+    RotateCcw,
+    ShoppingBag,
+    TriangleAlert,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { BrandLoader } from '@/components/brand/brand-loader';
+import { Logo, LogoSymbol } from '@/components/brand/logo';
+import { FocusBrackets } from '@/components/motion/focus-brackets';
+import { FocusReveal } from '@/components/motion/focus-reveal';
+import { NumberRoll } from '@/components/motion/number-roll';
+import {
+    ShutterFlash,
+    ShutterTransition,
+} from '@/components/motion/shutter-transition';
+import { SpeedReveal } from '@/components/motion/speed-reveal';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { duration, ease, pulse, spring } from '@/lib/motion';
+import { cn } from '@/lib/utils';
+import styleguide from '@/routes/styleguide';
+import type { EventPhoto, Picture } from '@/types/demo';
+
+type StyleguideProps = {
+    demo: boolean;
+    photos?: EventPhoto[];
+    hero?: Picture;
+};
+
+const MAIN_EVENT = 'media-maraton-del-meta-2026';
+
+const swatches = [
+    ['background', 'bg-background'],
+    ['foreground', 'bg-foreground'],
+    ['card', 'bg-card'],
+    ['muted', 'bg-muted'],
+    ['muted-foreground', 'bg-muted-foreground'],
+    ['border', 'bg-border'],
+    ['input', 'bg-input'],
+    ['primary (REC)', 'bg-primary'],
+    ['success', 'bg-success'],
+    ['warning', 'bg-warning'],
+    ['destructive', 'bg-destructive'],
+] as const;
+
+/** Contrastes verificados (docs/BRAND.md §4.5). */
+const contrasts = [
+    ['foreground / background', '17,31', '17,31'],
+    ['muted-foreground / background', '6,09', '6,92'],
+    ['primary-foreground / primary', '5,36', '5,37'],
+    ['input / background (borde)', '3,05', '3,73'],
+    ['error / background', '6,29', '8,21'],
+];
+
+function Section({
+    id,
+    title,
+    children,
+}: {
+    id: string;
+    title: string;
+    children: ReactNode;
+}) {
+    return (
+        <section id={id} className="scroll-mt-20 border-t py-10">
+            <h2 className="font-display text-2xl font-bold font-stretch-semi-expanded">
+                {title}
+            </h2>
+            <div className="mt-6">{children}</div>
+        </section>
+    );
+}
+
+/** Tarjeta de un movimiento: muestra, cuándo usarlo y un botón para repetirlo. */
+function Demo({
+    title,
+    usage,
+    children,
+    onReplay,
+}: {
+    title: string;
+    usage: string;
+    children: ReactNode;
+    onReplay: () => void;
+}) {
+    return (
+        <figure className="flex flex-col overflow-hidden rounded-lg border bg-card">
+            <div className="dark relative flex min-h-56 items-center justify-center overflow-hidden bg-background p-6 text-foreground">
+                {children}
+            </div>
+            <figcaption className="flex items-start justify-between gap-3 border-t p-4">
+                <div>
+                    <p className="font-medium">{title}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        {usage}
+                    </p>
+                </div>
+                <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-11 shrink-0"
+                    aria-label={`Repetir: ${title}`}
+                    onClick={onReplay}
+                >
+                    <RotateCcw />
+                </Button>
+            </figcaption>
+        </figure>
+    );
+}
+
+export default function Styleguide({ photos = [], hero }: StyleguideProps) {
+    const [reduce, setReduce] = useState(false);
+    const [run, setRun] = useState({
+        focus: 0,
+        shutter: 0,
+        brackets: 0,
+        speed: 0,
+        pulse: 0,
+    });
+    const [bib, setBib] = useState('612');
+    const [price, setPrice] = useState(12000);
+    const [shutterOpen, setShutterOpen] = useState(true);
+    const replay = (key: keyof typeof run) =>
+        setRun((current) => ({ ...current, [key]: current[key] + 1 }));
+
+    const sample = photos[0]?.image ?? hero;
+
+    return (
+        // «always» simula prefers-reduced-motion para Motion; data-reduce-motion
+        // hace lo mismo con las animaciones CSS (variante motion-reduce).
+        <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>
+            <Head title="Guía de estilo" />
+            <div
+                data-reduce-motion={reduce ? '' : undefined}
+                className="min-h-svh bg-background text-foreground"
+            >
+                <header className="sticky top-0 z-40 border-b bg-background">
+                    <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+                        <div className="flex items-center gap-3">
+                            <LogoSymbol className="size-6" />
+                            <p className="font-medium">Guía de estilo</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Checkbox
+                                id="reduce-motion"
+                                checked={reduce}
+                                onCheckedChange={(value) =>
+                                    setReduce(value === true)
+                                }
+                            />
+                            <Label htmlFor="reduce-motion" className="text-sm">
+                                Simular movimiento reducido
+                            </Label>
+                        </div>
+                    </div>
+                </header>
+
+                <main className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+                    <div className="py-10">
+                        <p className="text-exif text-muted-foreground">
+                            Dirección «Visor» · docs/BRAND.md
+                        </p>
+                        <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight uppercase font-stretch-semi-expanded sm:text-6xl">
+                            El instante exacto
+                        </h1>
+                        <p className="mt-3 max-w-xl text-muted-foreground">
+                            Tokens, componentes y movimientos de marca. El
+                            interruptor de arriba simula{' '}
+                            <code className="text-figure text-sm">
+                                prefers-reduced-motion
+                            </code>{' '}
+                            en esta página: los movimientos pasan a ser solo
+                            fundidos.
+                        </p>
+                        <nav
+                            aria-label="Pantallas de muestra"
+                            className="mt-6 flex flex-wrap gap-2"
+                        >
+                            <Button asChild variant="outline">
+                                <Link href={styleguide.home()}>Inicio</Link>
+                            </Button>
+                            <Button asChild variant="outline">
+                                <Link href={styleguide.event(MAIN_EVENT)}>
+                                    Página del evento
+                                </Link>
+                            </Button>
+                            <Button asChild variant="outline">
+                                <Link
+                                    href={styleguide.results(MAIN_EVENT, {
+                                        query: { dorsal: '612' },
+                                    })}
+                                >
+                                    Resultados (dorsal 612)
+                                </Link>
+                            </Button>
+                            <Button asChild variant="outline">
+                                <Link
+                                    href={styleguide.photographer.dashboard()}
+                                >
+                                    Panel del fotógrafo
+                                </Link>
+                            </Button>
+                        </nav>
+                    </div>
+
+                    <Section id="color" title="Color">
+                        <div className="grid gap-6 lg:grid-cols-2">
+                            {(['light', 'dark'] as const).map((mode) => (
+                                <div
+                                    key={mode}
+                                    className={cn(
+                                        'rounded-lg border bg-background p-4 text-foreground',
+                                        mode === 'dark' && 'dark',
+                                    )}
+                                >
+                                    <p className="text-exif text-muted-foreground">
+                                        {mode === 'light'
+                                            ? 'Claro (paneles)'
+                                            : 'Oscuro (galerías)'}
+                                    </p>
+                                    <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                                        {swatches.map(([name, className]) => (
+                                            <li key={name}>
+                                                <div
+                                                    className={cn(
+                                                        'h-12 rounded-sm border',
+                                                        className,
+                                                    )}
+                                                />
+                                                <p className="mt-1 truncate text-xs">
+                                                    {name}
+                                                </p>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <div className="mt-4 flex flex-col gap-2 text-sm">
+                                        <p className="flex items-center gap-2 text-success-foreground">
+                                            <CircleCheck className="size-4" />
+                                            Pago recibido
+                                        </p>
+                                        <p className="flex items-center gap-2 text-warning-foreground">
+                                            <TriangleAlert className="size-4" />
+                                            Quedan 2 días para subir fotos
+                                        </p>
+                                        <p className="flex items-center gap-2 text-destructive-foreground">
+                                            <CircleAlert className="size-4" />
+                                            No pudimos leer el dorsal
+                                        </p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        <table className="mt-6 w-full text-sm">
+                            <thead className="text-left text-muted-foreground">
+                                <tr>
+                                    <th className="py-2 font-normal">Par</th>
+                                    <th className="py-2 font-normal">Claro</th>
+                                    <th className="py-2 font-normal">Oscuro</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y border-t">
+                                {contrasts.map(([pair, light, dark]) => (
+                                    <tr key={pair}>
+                                        <td className="py-2">{pair}</td>
+                                        <td className="py-2 text-figure">
+                                            {light}:1
+                                        </td>
+                                        <td className="py-2 text-figure">
+                                            {dark}:1
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </Section>
+
+                    <Section id="tipografia" title="Tipografía">
+                        <div className="flex flex-col gap-6">
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Display · Archivo, ancho variable
+                                </p>
+                                <div className="mt-2 flex flex-col gap-1 font-display text-3xl font-extrabold uppercase sm:text-4xl">
+                                    <span className="font-stretch-condensed">
+                                        Condensada 75 %
+                                    </span>
+                                    <span className="font-stretch-normal">
+                                        Normal 100 %
+                                    </span>
+                                    <span className="font-stretch-expanded">
+                                        Expandida 125 %
+                                    </span>
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Cuerpo · Instrument Sans
+                                </p>
+                                <p className="mt-2 max-w-xl">
+                                    Busca con tu número de dorsal las fotos que
+                                    te tomaron fotógrafos de tu región.
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Cifras · JetBrains Mono (text-figure)
+                                </p>
+                                <p className="mt-2 text-figure text-3xl">
+                                    1534 · $ 45.000 · 0612
+                                </p>
+                                <p className="mt-2 text-exif text-muted-foreground">
+                                    f/2.8 · 1/500 s · ISO 800 · 85 mm
+                                    (text-exif)
+                                </p>
+                            </div>
+                        </div>
+                    </Section>
+
+                    <Section id="logo" title="Logo">
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            <div className="flex h-28 items-center justify-center rounded-lg border bg-background">
+                                <Logo className="h-7 w-auto" />
+                            </div>
+                            <div className="dark flex h-28 items-center justify-center rounded-lg border bg-background text-foreground">
+                                <Logo className="h-7 w-auto" />
+                            </div>
+                            <div className="dark flex h-28 items-center justify-center gap-6 rounded-lg border bg-background text-foreground">
+                                <LogoSymbol className="size-4" />
+                                <LogoSymbol className="size-8" />
+                                <BrandLoader />
+                            </div>
+                        </div>
+                    </Section>
+
+                    <Section id="componentes" title="Componentes">
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Button>Acción principal</Button>
+                            <Button variant="secondary">Secundaria</Button>
+                            <Button variant="outline">Contorno</Button>
+                            <Button variant="ghost">Fantasma</Button>
+                            <Button variant="destructive">Eliminar</Button>
+                        </div>
+                        <div className="mt-4 grid max-w-md gap-3">
+                            <Input placeholder="Nombre del evento" />
+                            <Input
+                                aria-invalid
+                                aria-label="Dorsal"
+                                defaultValue="99999"
+                            />
+                            <p className="flex items-center gap-2 text-sm text-destructive-foreground">
+                                <CircleAlert className="size-4" />
+                                Ese dorsal no está en este evento.
+                            </p>
+                        </div>
+                    </Section>
+
+                    <Section id="movimiento" title="Movimientos de marca">
+                        <dl className="mb-6 grid gap-3 text-sm sm:grid-cols-2">
+                            <div className="rounded-lg border p-4">
+                                <dt className="text-exif text-muted-foreground">
+                                    Duraciones
+                                </dt>
+                                <dd className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-figure">
+                                    {Object.entries(duration).map(
+                                        ([name, value]) => (
+                                            <span key={name}>
+                                                {name}{' '}
+                                                {Math.round(value * 1000)} ms
+                                            </span>
+                                        ),
+                                    )}
+                                </dd>
+                            </div>
+                            <div className="rounded-lg border p-4">
+                                <dt className="text-exif text-muted-foreground">
+                                    Curvas y springs
+                                </dt>
+                                <dd className="mt-2 flex flex-col gap-1 text-figure text-xs">
+                                    {Object.entries(ease).map(
+                                        ([name, value]) => (
+                                            <span key={name}>
+                                                {name} cubic-bezier(
+                                                {value.join(', ')})
+                                            </span>
+                                        ),
+                                    )}
+                                    {Object.entries(spring).map(
+                                        ([name, value]) => (
+                                            <span key={name}>
+                                                {name}{' '}
+                                                {Math.round(
+                                                    value.visualDuration * 1000,
+                                                )}{' '}
+                                                ms · bounce {value.bounce}
+                                            </span>
+                                        ),
+                                    )}
+                                </dd>
+                            </div>
+                        </dl>
+
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <Demo
+                                title="Enfoque"
+                                usage="Fotos que cargan: grilla (12 primeras), vista ampliada y hero."
+                                onReplay={() => replay('focus')}
+                            >
+                                {sample && (
+                                    <div className="aspect-[2/3] w-32 overflow-hidden rounded-sm bg-muted">
+                                        {/* La URL cambia en cada repetición: la foto vuelve a cargar y a enfocarse. */}
+                                        <FocusReveal
+                                            key={run.focus}
+                                            src={`${sample.src}?r=${run.focus}`}
+                                            alt={sample.alt}
+                                            className="size-full object-cover"
+                                        />
+                                    </div>
+                                )}
+                            </Demo>
+
+                            <Demo
+                                title="Obturador"
+                                usage="Abrir una foto ampliada; confirmar una compra."
+                                onReplay={() => {
+                                    replay('shutter');
+                                    setShutterOpen(false);
+                                    window.setTimeout(
+                                        () => setShutterOpen(true),
+                                        250,
+                                    );
+                                }}
+                            >
+                                <div className="flex items-center gap-6">
+                                    <ShutterTransition
+                                        show={shutterOpen}
+                                        className="aspect-[2/3] w-28 rounded-sm"
+                                    >
+                                        {sample && (
+                                            <img
+                                                src={sample.src}
+                                                alt=""
+                                                className="aspect-[2/3] w-28 object-cover"
+                                            />
+                                        )}
+                                    </ShutterTransition>
+                                    <div className="relative overflow-hidden rounded-md border p-4 text-sm">
+                                        Pago confirmado
+                                        <ShutterFlash trigger={run.shutter} />
+                                    </div>
+                                </div>
+                            </Demo>
+
+                            <Demo
+                                title="Corchetes de enfoque"
+                                usage="«Te encontramos»: las fotos que coinciden con tu dorsal."
+                                onReplay={() => replay('brackets')}
+                            >
+                                <div className="flex gap-3" key={run.brackets}>
+                                    {photos.slice(0, 3).map((photo, index) => (
+                                        <FocusBrackets
+                                            key={photo.id}
+                                            size={12}
+                                            delay={index * 0.04}
+                                        >
+                                            <img
+                                                src={photo.image.src}
+                                                alt=""
+                                                className="aspect-[2/3] w-20 object-cover"
+                                            />
+                                        </FocusBrackets>
+                                    ))}
+                                </div>
+                            </Demo>
+
+                            <Demo
+                                title="Tablero de tiempos"
+                                usage="Dorsal, precios, contador de fotos y cifras de los paneles."
+                                onReplay={() => {
+                                    setBib((current) =>
+                                        current === '612' ? '1534' : '612',
+                                    );
+                                    setPrice((current) =>
+                                        current === 12000 ? 45000 : 12000,
+                                    );
+                                }}
+                            >
+                                <div className="flex flex-col items-center gap-3">
+                                    <NumberRoll
+                                        value={bib}
+                                        className="font-display text-6xl font-extrabold"
+                                    />
+                                    <NumberRoll
+                                        value={price}
+                                        format="cop"
+                                        className="text-2xl"
+                                    />
+                                </div>
+                            </Demo>
+
+                            <Demo
+                                title="Barrido de velocidad"
+                                usage="Solo el titular del hero y títulos de sección destacados."
+                                onReplay={() => replay('speed')}
+                            >
+                                <SpeedReveal
+                                    key={run.speed}
+                                    as="h2"
+                                    className="text-center font-display text-3xl font-extrabold uppercase font-stretch-expanded sm:text-4xl"
+                                >
+                                    Tu instante exacto.
+                                </SpeedReveal>
+                            </Demo>
+
+                            <Demo
+                                title="Pulso (interfaz)"
+                                usage="Contador del carrito al agregar una foto."
+                                onReplay={() => replay('pulse')}
+                            >
+                                <span className="relative inline-flex size-11 items-center justify-center">
+                                    <ShoppingBag className="size-6" />
+                                    <m.span
+                                        key={run.pulse}
+                                        animate={
+                                            reduce || run.pulse === 0
+                                                ? undefined
+                                                : pulse
+                                        }
+                                        className="absolute top-0 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground"
+                                    >
+                                        <NumberRoll value={run.pulse + 1} />
+                                    </m.span>
+                                </span>
+                            </Demo>
+                        </div>
+                    </Section>
+                </main>
+            </div>
+        </MotionConfig>
+    );
+}

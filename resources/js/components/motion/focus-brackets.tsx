@@ -1,4 +1,4 @@
-import { m, useReducedMotion } from 'motion/react';
+import { m, useReducedMotionConfig } from 'motion/react';
 import type { ReactNode } from 'react';
 import { adaptTransition, spring } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ export function FocusBrackets({
     size = 16,
     delay = 0,
 }: FocusBracketsProps) {
-    const reduced = useReducedMotion();
+    const reduced = useReducedMotionConfig();
 
     return (
         <div className={cn('relative', className)}>

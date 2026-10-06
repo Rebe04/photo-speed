@@ -1,4 +1,4 @@
-import { m, useReducedMotion } from 'motion/react';
+import { m, useReducedMotionConfig } from 'motion/react';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
@@ -56,15 +56,18 @@ export function NumberRoll({
     rollOnMount = false,
     className,
 }: NumberRollProps) {
-    const reduced = useReducedMotion();
+    const reduced = useReducedMotionConfig();
     const text = formatFigure(value, format);
     const characters = Array.from(text);
 
     return (
         <span
+            // leading-none va al final: un text-xl del llamador también fija el
+            // interlineado y desalinearía las ruedas de la línea base.
             className={cn(
-                'relative inline-block text-figure leading-none whitespace-nowrap',
+                'relative inline-block text-figure whitespace-nowrap',
                 className,
+                'leading-none',
             )}
         >
             <span className="sr-only">{label ?? text}</span>

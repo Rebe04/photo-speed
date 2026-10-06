@@ -1,4 +1,9 @@
-import type { BezierDefinition, Transition, Variants } from 'motion/react';
+import type {
+    BezierDefinition,
+    TargetAndTransition,
+    Transition,
+    Variants,
+} from 'motion/react';
 
 /**
  * Sistema de movimiento de PhotoSpeed: el movimiento imita a la cámara.
@@ -113,6 +118,40 @@ export const speedIn = {
     hidden: { opacity: 0, x: '-0.5em', skewX: -10, filter: 'blur(6px)' },
     visible: { opacity: 1, x: 0, skewX: 0, filter: 'blur(0px)' },
 } satisfies Variants;
+
+/*
+ * Movimientos de interfaz (docs/BRAND.md §9.5). Reutilizan las duraciones y
+ * curvas de arriba; no agregan valores nuevos.
+ */
+
+/** Pulso de confirmación (contador del carrito): sube 15 % y vuelve. */
+export const pulse: TargetAndTransition = {
+    scale: [1, 1.15, 1],
+    transition: { duration: duration.normal, ease: ease.focus },
+};
+
+/**
+ * Parallax del hero: la foto se amplía 1 + PARALLAX_SHIFT y recorre esa misma
+ * fracción de su alto (de −2 % a +2 %), así nunca deja ver bordes vacíos.
+ */
+export const PARALLAX_SHIFT = 0.04;
+
+/** Entrada escalonada al hacer scroll (tarjetas, grillas): sube 12 px y aparece. */
+export const rise = {
+    hidden: { opacity: 0, y: 12 },
+    visible: { opacity: 1, y: 0 },
+} satisfies Variants;
+
+/** Umbrales del visor en móvil: deslizar entre fotos y hacia abajo para cerrar. */
+export const SWIPE = {
+    /** Fracción del ancho que hay que arrastrar para pasar de foto. */
+    distance: 0.2,
+    /** Velocidad (px/s) que pasa de foto aunque la distancia sea corta (inercia). */
+    velocity: 500,
+    /** Distancia (px) hacia abajo que cierra el visor. */
+    dismissDistance: 120,
+    dismissVelocity: 600,
+} as const;
 
 /**
  * Hojas del obturador: `closed` cubre, `open` descubre. Son decorativas: con
