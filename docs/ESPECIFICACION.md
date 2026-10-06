@@ -13,12 +13,21 @@ Plataforma para vender fotos de eventos deportivos locales (carreras, ciclismo, 
 
 Un mismo usuario puede tener varios roles.
 
-| Rol            | Qué hace                                                                                                   |
-| -------------- | ---------------------------------------------------------------------------------------------------------- |
-| `admin`        | Administra la plataforma, aprueba organizadores, ve finanzas globales, ejecuta liquidaciones.              |
-| `organizer`    | Crea eventos, define reglas y precios, aprueba fotógrafos (si el evento es cerrado), ve ventas del evento. |
-| `photographer` | Se inscribe a eventos, sube fotos, corrige dorsales, ve sus ventas y saldo.                                |
-| `athlete`      | Busca sus fotos por dorsal o selfie, compra, descarga. Puede comprar como invitado, solo con correo.       |
+| Rol            | Qué hace                                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `admin`        | Administra la plataforma, aprueba organizadores, ve finanzas globales, ejecuta liquidaciones.                                        |
+| `organizer`    | Crea eventos, define reglas y precios, aprueba fotógrafos (si el evento es cerrado), ve ventas del evento.                           |
+| `photographer` | Se inscribe a eventos, sube fotos, corrige dorsales, ve sus ventas y saldo.                                                          |
+| `athlete`      | Busca sus fotos por dorsal o selfie, compra, descarga. Puede comprar con solo su correo: la cuenta se crea o vincula en el checkout. |
+
+### 2.1 Registro
+
+- El registro pregunta "¿Cómo vas a usar PhotoSpeed?" con dos opciones: "Busco mis fotos" (competidor) o "Soy fotógrafo".
+- Todo usuario recibe el rol `athlete`. Si elige fotógrafo, recibe además `photographer` (un fotógrafo también puede competir y comprar).
+- La opción se puede preseleccionar con un parámetro en la URL (`/register?como=fotografo`), para los enlaces de "Vende tus fotos".
+- El rol `organizer` nunca se asigna al registrarse. Llega en la tarea 1.3, mediante una solicitud que el admin aprueba.
+- La verificación del fotógrafo (`verified_at`) y sus datos de pago se resuelven en la tarea 1.3; al registrarse solo se asigna el rol.
+- Los compradores no necesitan registrarse antes de comprar: el checkout crea o vincula su cuenta por correo (ver §12, decisión 7). Por eso `users.password` es nullable.
 
 ## 3. Reglas de negocio
 
@@ -95,7 +104,7 @@ precio_venta
 2. Ve la galería de sus fotos con marca de agua y la oferta de paquete arriba.
 3. Agrega fotos sueltas o el paquete al carrito y paga.
 4. El webhook de la pasarela confirma el pago. Se crean los derechos de acceso y los movimientos en el libro contable.
-5. Recibe un correo con el enlace a "Mis fotos". Las descargas usan URLs temporales firmadas. En Fase 2 también llegan por WhatsApp.
+5. Recibe un correo con el enlace a "Mis compras". Las descargas usan URLs temporales firmadas. En Fase 2 también llegan por WhatsApp.
 
 ## 5. Pipeline de procesamiento de fotos
 
@@ -142,7 +151,8 @@ Base legal: Ley 1581 de 2012. Los datos biométricos son datos sensibles.
 Dinero en `integer` (COP). Porcentajes en `*_bps`. Todas las tablas llevan `timestamps`.
 
 ```
-users                 id, name, email, phone, document_type, document_number, ...
+users                 id, name, email, password nullable, phone, document_type, document_number, ...
+                      -- password nullable: cuentas creadas en el checkout con solo el correo
 photographer_profiles user_id, display_name, bio, instagram, city,
                       payout_method (enum), payout_details (encrypted json), verified_at
 organizer_profiles    user_id, organization_name, nit, verified_at
@@ -171,13 +181,13 @@ face_detections       id, photo_id, embedding vector(512), bbox (json),   -- Fas
 face_consents         id, user_id nullable, email, event_id, consent_version,
                       ip, user_agent, consented_at, revoked_at            -- Fase 2
 
-orders                id, buyer_id nullable, buyer_email, event_id,
+orders                id, buyer_id, buyer_email (respaldo), event_id,
                       status (enum: pending|paid|failed|refunded),
                       subtotal, gateway, gateway_reference, gateway_fee, paid_at
 order_items           id, order_id, type (enum: photo|package),
                       photo_id nullable, bib_number nullable, price
 package_snapshots     order_item_id, photo_id, photographer_id   -- fotos al momento de compra
-entitlements          id, buyer_email, buyer_id nullable, event_id,
+entitlements          id, buyer_id, buyer_email (respaldo), event_id,
                       type (enum: photo|package), photo_id nullable,
                       bib_number nullable, order_item_id
 
@@ -198,7 +208,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 - Página del evento: buscador por dorsal y galería
 - Galería de resultados: grilla, vista ampliada, botón de paquete destacado
 - Carrito y checkout
-- "Mis fotos": descargas, con acceso por enlace mágico al correo
+- "Mis compras": eventos comprados y descargas, con acceso por enlace mágico al correo
 
 **Fotógrafo**
 
@@ -243,7 +253,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 ### Fase 1 — MVP
 
 - [x] 1.1 Proyecto base: Laravel + Inertia React TS + Tailwind 4 + Pest + Horizon, con disco `spaces` (driver s3) para DigitalOcean Spaces
-- [ ] 1.2 Autenticación (registro, login, verificación de correo) y roles con spatie/permission
+- [x] 1.2 Autenticación (registro, login, verificación de correo) y roles con spatie/permission
 - [ ] 1.3 Perfiles de fotógrafo y organizador, con datos de pago cifrados
 - [ ] 1.4 Eventos: CRUD del organizador, estados y slug público
 - [ ] 1.5 Reglas del evento: formulario, validaciones y topes globales
@@ -257,7 +267,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
-- [ ] 1.16 "Mis fotos": enlace mágico y descargas con URL temporal firmada
+- [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
 - [ ] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos y compradores)
@@ -291,5 +301,5 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
 5. Días de retención antes de que el saldo quede disponible.
 6. Cuánto tiempo se guardan los originales después del evento.
-7. ¿Compra como invitado o cuenta obligatoria? (La propuesta actual es invitado con correo.)
+7. ~~¿Compra como invitado o cuenta obligatoria?~~ **Resuelta:** no hay compra anónima. Cada compra crea o vincula una cuenta por correo; el comprador entra con enlace mágico y puede definir contraseña después.
 8. Nombre y dominio de la plataforma.
