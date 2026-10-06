@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Support\Demo\DemoCatalog;
+use App\Support\Demo\DemoData;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -73,6 +74,12 @@ class BuildDemoAssets extends Command
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
         File::put(public_path('demo/README.md'), $this->readme($photos, $stock));
+
+        // Contenido provisional del inicio real (PHOTOSPEED_HOME_CONTENT=demo/home.json).
+        File::put(public_path(DemoCatalog::HOME_CONTENT_PATH), json_encode(
+            (new DemoData)->homeContent(),
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        ));
 
         $this->components->info(count($photos).' fotos y '.count($stock).' fotos de stock listas en public/demo.');
 

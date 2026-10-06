@@ -59,7 +59,7 @@ docker compose up -d --wait    # PostgreSQL (pgvector) + Redis
 composer run dev               # servidor + vite + Horizon + logs
 php artisan test               # tests (contra photo_speed_testing en PostgreSQL)
 php artisan db:seed            # en local: cuentas de prueba por rol (DemoSeeder, contraseña «password»)
-php artisan demo:build         # en local: fotos y manifiesto de las pantallas de /styleguide
+php artisan demo:build         # en local: fotos de /styleguide y public/demo/home.json (contenido provisional del inicio)
 php artisan horizon            # colas en local, si no usas composer run dev
 ./vendor/bin/pint              # formato PHP
 ./vendor/bin/phpstan analyse   # análisis estático PHP

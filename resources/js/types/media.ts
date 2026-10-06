@@ -36,6 +36,9 @@ export type Exif = {
 /** Punto focal [x, y] en fracción del ancho y el alto. */
 export type Focal = [number, number];
 
+/** Recuadro dentro de una foto, en fracciones: [izquierda, arriba, ancho, alto]. */
+export type BibBox = [number, number, number, number];
+
 export type EventPhoto = {
     id: string;
     alt: string;

@@ -4,32 +4,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Hero de la página de inicio
+    | Contenido de la página de inicio (provisional)
     |--------------------------------------------------------------------------
     |
-    | Foto del visor del inicio. Sin `src` (o sin `alt` o sin `credit`), el
-    | hero muestra el respaldo que vive en el repositorio: el visor sobre
-    | grafito, sin foto. El crédito es obligatorio porque siempre se muestra
-    | (docs/BRAND.md §8).
+    | Archivo JSON con las fotos del hero, «Así de rápido» e «Instantes». Es
+    | provisional: lo reemplaza el gestor de contenidos. La ruta es relativa a
+    | public/ o absoluta. En local, `php artisan demo:build` genera
+    | public/demo/home.json con las fotos de la demo.
     |
-    | `src` y `srcset` pueden ser rutas de /public o URLs absolutas (Spaces).
-    | `width` y `height` son los del original: dan la proporción.
-    | `exposure` es la línea del visor: «f/3.5 · 1/320 s · ISO 500 · 85 mm».
-    | `focal` es el punto focal [x, y] en fracción del ancho y el alto.
+    | Sin archivo, o con una sección incompleta, esa sección usa su respaldo
+    | del repositorio: el hero queda como visor sobre grafito sin foto, «Así de
+    | rápido» muestra solo los pasos e «Instantes» se oculta.
+    |
+    | Forma (la misma de las props de welcome.tsx; cada foto con src, srcSet,
+    | width, height, alt y credit.author obligatorios):
+    |
+    |   {
+    |     "hero": {"image": {...}, "exposure": "f/3.5 · 1/320 s", "focal": [0.5, 0.5], "caption": "..."},
+    |     "how": {"image": {...}, "bib": "2381", "bibBox": [left, top, width, height]},
+    |     "moments": [{...}, {...}]
+    |   }
+    |
+    | `bibBox` ubica los corchetes sobre el dorsal, en fracciones de la foto.
     |
     */
 
-    'hero' => [
-        'src' => env('PHOTOSPEED_HERO_SRC'),
-        'srcset' => env('PHOTOSPEED_HERO_SRCSET'),
-        'width' => (int) env('PHOTOSPEED_HERO_WIDTH', 1600),
-        'height' => (int) env('PHOTOSPEED_HERO_HEIGHT', 2400),
-        'alt' => env('PHOTOSPEED_HERO_ALT'),
-        'credit' => env('PHOTOSPEED_HERO_CREDIT'),
-        'exposure' => env('PHOTOSPEED_HERO_EXPOSURE'),
-        'caption' => env('PHOTOSPEED_HERO_CAPTION'),
-        'focal' => [0.5, 0.5],
-    ],
+    'home_content' => env('PHOTOSPEED_HOME_CONTENT'),
 
     /*
     |--------------------------------------------------------------------------

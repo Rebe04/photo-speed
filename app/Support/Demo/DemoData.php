@@ -32,8 +32,25 @@ class DemoData
      */
     public function home(): array
     {
+        return [
+            ...$this->homeContent(),
+            'events' => $this->available() ? $this->eventSummaries() : [],
+            'stats' => null,
+            'photoPrice' => $this->available() ? DemoCatalog::mainEvent()['photoPrice'] : null,
+        ];
+    }
+
+    /**
+     * Fotos del hero, «Así de rápido» e «Instantes». Es también el contenido
+     * provisional del inicio real: demo:build lo escribe en public/demo/home.json
+     * y PHOTOSPEED_HOME_CONTENT lo apunta (config/photospeed.php).
+     *
+     * @return array{hero: array<string, mixed>|null, how: array<string, mixed>|null, moments: list<array<string, mixed>>}
+     */
+    public function homeContent(): array
+    {
         if (! $this->available()) {
-            return ['hero' => null, 'events' => [], 'how' => null, 'moments' => [], 'stats' => null, 'photoPrice' => null];
+            return ['hero' => null, 'how' => null, 'moments' => []];
         }
 
         $hero = $this->photo(DemoCatalog::SECTIONS['hero']);
@@ -47,14 +64,13 @@ class DemoData
                 'focal' => $hero['focal'],
                 'caption' => $main['name'].' · '.Carbon::parse($main['date'])->translatedFormat('j \\d\\e F'),
             ],
-            'events' => $this->eventSummaries(),
             'how' => [
                 'image' => $this->cropPicture($how, 'bib'),
                 'bib' => $how['bibs'][0],
+                // Dónde está el dorsal en el recorte: [izquierda, arriba, ancho, alto].
+                'bibBox' => DemoCatalog::HOW_BIB_BOX,
             ],
             'moments' => $this->moments(),
-            'stats' => null,
-            'photoPrice' => $main['photoPrice'],
         ];
     }
 

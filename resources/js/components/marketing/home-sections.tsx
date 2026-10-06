@@ -15,7 +15,7 @@ import { formatShortDate } from '@/lib/format';
 import { adaptTransition, rise, staggerDelay, transition } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { register } from '@/routes';
-import type { EventSummary, Picture } from '@/types/media';
+import type { BibBox, EventSummary, Picture } from '@/types/media';
 
 const SPORTS = [
     'Todos',
@@ -246,10 +246,13 @@ export function EventsSection({ events }: { events: EventSummary[] }) {
 export function HowItWorks({
     image,
     bib,
+    bibBox,
     photoPrice,
 }: {
     image?: Picture;
     bib?: string;
+    /** Dónde está el dorsal en la foto, en fracciones: [izquierda, arriba, ancho, alto]. */
+    bibBox?: BibBox | null;
     /** Precio más bajo de una foto suelta; sin él, el texto no da cifras. */
     photoPrice: number | null;
 }) {
@@ -334,12 +337,20 @@ export function HowItWorks({
                                 className="size-full object-cover"
                             />
                             {/* Los corchetes se cierran sobre el dorsal: «lo leímos». */}
-                            <FocusBrackets
-                                active={inView}
-                                size={16}
-                                delay={0.15}
-                                className="pointer-events-none absolute top-[71%] left-[37%] h-[21%] w-[25%]"
-                            />
+                            {bibBox && (
+                                <FocusBrackets
+                                    active={inView}
+                                    size={16}
+                                    delay={0.15}
+                                    className="pointer-events-none absolute"
+                                    style={{
+                                        left: `${bibBox[0] * 100}%`,
+                                        top: `${bibBox[1] * 100}%`,
+                                        width: `${bibBox[2] * 100}%`,
+                                        height: `${bibBox[3] * 100}%`,
+                                    }}
+                                />
+                            )}
                         </div>
                         <figcaption className="mx-auto mt-3 flex max-w-md items-center justify-between gap-3 text-exif text-muted-foreground">
                             <span>

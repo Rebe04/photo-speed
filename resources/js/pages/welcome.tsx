@@ -8,7 +8,7 @@ import {
 import { ViewfinderHero } from '@/components/marketing/viewfinder-hero';
 import { Button } from '@/components/ui/button';
 import { dashboard, register } from '@/routes';
-import type { EventSummary, Focal, Picture } from '@/types/media';
+import type { BibBox, EventSummary, Focal, Picture } from '@/types/media';
 
 type WelcomeProps = {
     /** null: el visor queda sobre grafito, sin foto (config/photospeed.php). */
@@ -19,7 +19,7 @@ type WelcomeProps = {
         caption: string | null;
     } | null;
     events: EventSummary[];
-    how: { image: Picture; bib: string } | null;
+    how: { image: Picture; bib: string; bibBox: BibBox | null } | null;
     moments: Picture[];
     stats: { photos: number; events: number } | null;
     /** Precio más bajo de una foto suelta; null mientras no haya eventos. */
@@ -92,6 +92,7 @@ export default function Welcome({
             <HowItWorks
                 image={how?.image}
                 bib={how?.bib}
+                bibBox={how?.bibBox}
                 photoPrice={photoPrice}
             />
 
