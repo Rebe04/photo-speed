@@ -6,7 +6,7 @@ import { BibSearch } from '@/components/public/bib-search';
 import { SelfieConsent } from '@/components/public/selfie-consent';
 import { formatEventDate } from '@/lib/format';
 import styleguide from '@/routes/styleguide';
-import type { DemoEvent, Picture } from '@/types/demo';
+import type { DemoEvent, Picture } from '@/types/media';
 
 type EventShowProps = {
     demo: boolean;

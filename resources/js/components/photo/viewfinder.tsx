@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { FocusBrackets } from '@/components/motion/focus-brackets';
 import { PhotoCredit } from '@/components/photo/photo-credit';
 import { cn } from '@/lib/utils';
-import type { Credit } from '@/types/demo';
+import type { Credit } from '@/types/media';
 
 type ViewfinderProps = {
     children: ReactNode;

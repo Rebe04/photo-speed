@@ -1,8 +1,9 @@
 import { Link } from '@inertiajs/react';
 import { m, useInView, useReducedMotionConfig } from 'motion/react';
-import { Camera, Search, ShoppingBag } from 'lucide-react';
+import { Calendar, Camera, Search, ShoppingBag } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { EmptyState } from '@/components/empty-state';
 import { FocusBrackets } from '@/components/motion/focus-brackets';
 import { formatFigure } from '@/components/motion/number-roll';
 import { SpeedReveal } from '@/components/motion/speed-reveal';
@@ -14,8 +15,7 @@ import { formatShortDate } from '@/lib/format';
 import { adaptTransition, rise, staggerDelay, transition } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { register } from '@/routes';
-import styleguide from '@/routes/styleguide';
-import type { EventSummary, Picture } from '@/types/demo';
+import type { EventSummary, Picture } from '@/types/media';
 
 const SPORTS = [
     'Todos',
@@ -112,9 +112,9 @@ function EventCard({ event }: { event: EventSummary }) {
         </>
     );
 
-    return event.available ? (
+    return event.url ? (
         <Link
-            href={styleguide.event(event.slug)}
+            href={event.url}
             className="group block rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
             {body}
@@ -154,61 +154,89 @@ export function EventsSection({ events }: { events: EventSummary[] }) {
             className="mx-auto max-w-7xl scroll-mt-16 px-4 py-14 sm:px-6 lg:px-10 lg:py-20"
         >
             <SpeedReveal as="h2" trigger="inView" className={sectionTitle}>
-                Eventos recientes
+                {events.length === 0 ? 'Eventos' : 'Eventos recientes'}
             </SpeedReveal>
 
-            <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <label className="relative block lg:w-96">
-                    <span className="sr-only">Busca tu evento</span>
-                    <Search
-                        aria-hidden
-                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                        type="search"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder="Busca tu evento o tu ciudad"
-                        className="h-12 pl-9 text-base"
-                    />
-                </label>
-                <div
-                    className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
-                    role="group"
-                    aria-label="Filtrar por deporte"
-                >
-                    {SPORTS.map((item) => (
-                        <button
-                            key={item}
-                            type="button"
-                            aria-pressed={sport === item}
-                            onClick={() => setSport(item)}
-                            className={cn(
-                                'h-10 shrink-0 rounded-full border px-4 text-sm transition-colors duration-(--motion-instant)',
-                                sport === item
-                                    ? 'border-foreground bg-foreground text-background'
-                                    : 'border-border text-foreground/85 hover:border-foreground/60',
-                            )}
+            {events.length === 0 ? (
+                <EmptyState
+                    icon={Calendar}
+                    title="Todavía no hay eventos publicados"
+                    description="Cuando una carrera, una ruta o un partido publique sus fotos, lo vas a encontrar aquí y vas a poder buscarte con tu número de dorsal."
+                    actions={
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 bg-transparent"
                         >
-                            {item}
-                        </button>
-                    ))}
-                </div>
-            </div>
-
-            {visible.length === 0 ? (
-                <p className="mt-10 text-muted-foreground">
-                    No encontramos eventos con esa búsqueda. Prueba con otra
-                    ciudad o con otro deporte.
-                </p>
+                            <Link
+                                href={register({
+                                    query: { como: 'fotografo' },
+                                })}
+                            >
+                                Soy fotógrafo
+                            </Link>
+                        </Button>
+                    }
+                    className="mt-8"
+                />
             ) : (
-                <ul className="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-3 xl:grid-cols-4">
-                    {visible.map((event, index) => (
-                        <Rise key={event.slug} index={index}>
-                            <EventCard event={event} />
-                        </Rise>
-                    ))}
-                </ul>
+                <>
+                    <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <label className="relative block lg:w-96">
+                            <span className="sr-only">Busca tu evento</span>
+                            <Search
+                                aria-hidden
+                                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <Input
+                                type="search"
+                                value={query}
+                                onChange={(event) =>
+                                    setQuery(event.target.value)
+                                }
+                                placeholder="Busca tu evento o tu ciudad"
+                                className="h-12 pl-9 text-base"
+                            />
+                        </label>
+                        <div
+                            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+                            role="group"
+                            aria-label="Filtrar por deporte"
+                        >
+                            {SPORTS.map((item) => (
+                                <button
+                                    key={item}
+                                    type="button"
+                                    aria-pressed={sport === item}
+                                    onClick={() => setSport(item)}
+                                    className={cn(
+                                        'h-10 shrink-0 rounded-full border px-4 text-sm transition-colors duration-(--motion-instant)',
+                                        sport === item
+                                            ? 'border-foreground bg-foreground text-background'
+                                            : 'border-border text-foreground/85 hover:border-foreground/60',
+                                    )}
+                                >
+                                    {item}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {visible.length === 0 ? (
+                        <p className="mt-10 text-muted-foreground">
+                            No encontramos eventos con esa búsqueda. Prueba con
+                            otra ciudad o con otro deporte.
+                        </p>
+                    ) : (
+                        <ul className="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-3 xl:grid-cols-4">
+                            {visible.map((event, index) => (
+                                <Rise key={event.slug} index={index}>
+                                    <EventCard event={event} />
+                                </Rise>
+                            ))}
+                        </ul>
+                    )}
+                </>
             )}
         </section>
     );
@@ -222,7 +250,8 @@ export function HowItWorks({
 }: {
     image?: Picture;
     bib?: string;
-    photoPrice: number;
+    /** Precio más bajo de una foto suelta; sin él, el texto no da cifras. */
+    photoPrice: number | null;
 }) {
     const ref = useRef<HTMLDivElement>(null);
     const inView = useInView(ref, { once: true, amount: 0.6 });
@@ -241,13 +270,21 @@ export function HowItWorks({
         {
             icon: ShoppingBag,
             title: 'Llévate tus fotos',
-            text: `Una foto desde ${formatFigure(photoPrice, 'cop')} o todas las de tu dorsal en un paquete.`,
+            text:
+                photoPrice === null
+                    ? 'Una foto suelta o todas las de tu dorsal en un paquete.'
+                    : `Una foto desde ${formatFigure(photoPrice, 'cop')} o todas las de tu dorsal en un paquete.`,
         },
     ];
 
     return (
         <section className="border-y border-border bg-graphite-900/40">
-            <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-10 lg:py-20">
+            <div
+                className={cn(
+                    'mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:items-center lg:gap-16 lg:px-10 lg:py-20',
+                    image && 'lg:grid-cols-2',
+                )}
+            >
                 <div>
                     <SpeedReveal
                         as="h2"
@@ -256,7 +293,13 @@ export function HowItWorks({
                     >
                         Así de rápido
                     </SpeedReveal>
-                    <ol className="mt-8 flex flex-col gap-6">
+                    {/* Sin la foto del dorsal, los pasos ocupan todo el ancho. */}
+                    <ol
+                        className={cn(
+                            'mt-8 grid gap-6',
+                            !image && 'lg:grid-cols-3 lg:gap-10',
+                        )}
+                    >
                         {steps.map((step, index) => (
                             <li key={step.title} className="flex gap-4">
                                 <span className="pt-0.5 text-figure text-sm text-muted-foreground">

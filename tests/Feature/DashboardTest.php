@@ -1,16 +1,51 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('dashboard'));
     $response->assertRedirect(route('login'));
 });
 
-test('authenticated users can visit the dashboard', function () {
-    $user = User::factory()->create();
-    $this->actingAs($user);
+test('photographers see their sales dashboard with real figures', function () {
+    $this->travelTo(now()->setDate(2026, 10, 6));
 
-    $response = $this->get(route('dashboard'));
-    $response->assertOk();
+    $photographer = User::factory()->create()->assignRole([Role::Athlete, Role::Photographer]);
+
+    $this->actingAs($photographer)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee('/demo/', escape: false)
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('photographer/dashboard')
+            ->where('period', '2026-10')
+            ->where('event', null)
+            ->where('balances', ['pending' => 0, 'available' => 0, 'paid' => 0])
+            ->where('month', ['sales' => 0, 'net' => 0, 'photos' => 0])
+            ->where('sales', [])
+            ->where('uploadUrl', null));
+});
+
+test('other roles see the empty state of their panel', function (array $roles, string $panel) {
+    $user = User::factory()->create()->assignRole($roles);
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('dashboard')
+            ->where('panel', $panel));
+})->with([
+    'athlete' => [[Role::Athlete], 'athlete'],
+    'organizer' => [[Role::Athlete, Role::Organizer], 'organizer'],
+    'admin' => [[Role::Admin], 'admin'],
+]);
+
+test('users without a role see the athlete panel', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('panel', 'athlete'));
 });

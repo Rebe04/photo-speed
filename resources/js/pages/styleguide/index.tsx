@@ -1,6 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import { MotionConfig, m } from 'motion/react';
 import {
+    Calendar,
+    Camera,
     CircleAlert,
     CircleCheck,
     RotateCcw,
@@ -9,7 +11,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import AccountTypePicker from '@/components/account-type-picker';
 import { BrandLoader } from '@/components/brand/brand-loader';
+import { FrameCorners } from '@/components/brand/frame-corners';
 import { Logo, LogoSymbol } from '@/components/brand/logo';
 import { FocusBrackets } from '@/components/motion/focus-brackets';
 import { FocusReveal } from '@/components/motion/focus-reveal';
@@ -19,6 +23,8 @@ import {
     ShutterTransition,
 } from '@/components/motion/shutter-transition';
 import { SpeedReveal } from '@/components/motion/speed-reveal';
+import { EmptyState } from '@/components/empty-state';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -26,7 +32,7 @@ import { Label } from '@/components/ui/label';
 import { duration, ease, pulse, spring } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import styleguide from '@/routes/styleguide';
-import type { EventPhoto, Picture } from '@/types/demo';
+import type { EventPhoto, Picture } from '@/types/media';
 
 type StyleguideProps = {
     demo: boolean;
@@ -359,6 +365,75 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
                                 <CircleAlert className="size-4" />
                                 Ese dorsal no está en este evento.
                             </p>
+                        </div>
+
+                        <div className="mt-10 grid gap-8 lg:grid-cols-2">
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Esquinas de encuadre · FrameCorners (sin
+                                    movimiento)
+                                </p>
+                                <div className="mt-3 flex items-center gap-6">
+                                    <FrameCorners
+                                        size={8}
+                                        className="flex size-12 items-center justify-center [&_span]:border-muted-foreground/60"
+                                    >
+                                        <Camera className="size-5 text-muted-foreground" />
+                                    </FrameCorners>
+                                    <FrameCorners
+                                        size={14}
+                                        className="h-16 w-28"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Modo claro u oscuro de los paneles ·
+                                    ThemeToggle
+                                </p>
+                                <ThemeToggle className="mt-3" />
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Tipo de cuenta (registro) ·
+                                    AccountTypePicker
+                                </p>
+                                <div className="mt-3">
+                                    <AccountTypePicker defaultValue="athlete" />
+                                </div>
+                            </div>
+                            {(['light', 'dark'] as const).map((mode) => (
+                                <div
+                                    key={mode}
+                                    className={cn(
+                                        'rounded-lg bg-background text-foreground',
+                                        mode === 'dark' && 'dark p-4',
+                                    )}
+                                >
+                                    <p className="text-exif text-muted-foreground">
+                                        Estado vacío · EmptyState (
+                                        {mode === 'light' ? 'panel' : 'galería'}
+                                        )
+                                    </p>
+                                    <EmptyState
+                                        icon={
+                                            mode === 'light' ? Camera : Calendar
+                                        }
+                                        title={
+                                            mode === 'light'
+                                                ? 'Aún no tienes ventas'
+                                                : 'Todavía no hay eventos publicados'
+                                        }
+                                        description="Qué falta, por qué y qué hacer ahora. El primer botón es la acción principal."
+                                        actions={
+                                            <Button className="h-11">
+                                                Ver eventos
+                                            </Button>
+                                        }
+                                        className="mt-3"
+                                    />
+                                </div>
+                            ))}
                         </div>
                     </Section>
 

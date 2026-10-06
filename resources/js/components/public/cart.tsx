@@ -14,7 +14,7 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { pulse } from '@/lib/motion';
-import type { Picture } from '@/types/demo';
+import type { Picture } from '@/types/media';
 
 export type CartItem = {
     id: string;

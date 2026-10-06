@@ -3,6 +3,7 @@
 namespace App\Support\Demo;
 
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -32,18 +33,19 @@ class DemoData
     public function home(): array
     {
         if (! $this->available()) {
-            return ['demo' => false];
+            return ['hero' => null, 'events' => [], 'how' => null, 'moments' => [], 'stats' => null, 'photoPrice' => null];
         }
 
         $hero = $this->photo(DemoCatalog::SECTIONS['hero']);
         $how = $this->photo(DemoCatalog::SECTIONS['how']);
+        $main = DemoCatalog::mainEvent();
 
         return [
-            'demo' => true,
             'hero' => [
                 'image' => $this->ownPicture($hero, 'clean'),
-                'exif' => $hero['exif'],
+                'exposure' => self::exposureLine($hero['exif']),
                 'focal' => $hero['focal'],
+                'caption' => $main['name'].' · '.Carbon::parse($main['date'])->translatedFormat('j \\d\\e F'),
             ],
             'events' => $this->eventSummaries(),
             'how' => [
@@ -51,9 +53,24 @@ class DemoData
                 'bib' => $how['bibs'][0],
             ],
             'moments' => $this->moments(),
-            'demoBibs' => DemoCatalog::DEMO_BIBS,
-            'mainEventSlug' => DemoCatalog::mainEvent()['slug'],
+            'stats' => null,
+            'photoPrice' => $main['photoPrice'],
         ];
+    }
+
+    /**
+     * Línea del visor: «f/3.5 · 1/320 s · ISO 500 · 85 mm».
+     *
+     * @param  array<string, mixed>  $exif
+     */
+    private static function exposureLine(array $exif): string
+    {
+        return implode(' · ', array_filter([
+            $exif['aperture'] ?? null,
+            $exif['shutter'] ?? null,
+            isset($exif['iso']) ? 'ISO '.$exif['iso'] : null,
+            $exif['focalLength'] ?? null,
+        ]));
     }
 
     /**
@@ -137,11 +154,12 @@ class DemoData
         }
 
         return [
-            'demo' => $this->available(),
+            'period' => substr(DemoCatalog::mainEvent()['date'], 0, 7),
             'event' => Arr::only(DemoCatalog::mainEvent(), ['slug', 'name', 'date']),
             'balances' => ['pending' => 486_210, 'available' => 1_284_500, 'paid' => 3_920_000],
             'month' => ['sales' => 58, 'net' => 1_284_500, 'photos' => 32],
             'sales' => $sales,
+            'uploadUrl' => route('styleguide.photographer.uploads'),
         ];
     }
 
@@ -234,6 +252,7 @@ class DemoData
 
         $events = [[
             ...Arr::only($main, ['slug', 'name', 'sport', 'date', 'city', 'photoCount']),
+            'url' => route('styleguide.event', $main['slug']),
             'cover' => $main['cover'],
             'focal' => $main['coverFocal'],
             'available' => true,
@@ -244,6 +263,7 @@ class DemoData
 
             $events[] = [
                 ...Arr::except($event, 'stock'),
+                'url' => null,
                 'cover' => $stock ? $this->stockPicture($stock) : null,
                 'focal' => [0.5, 0.45],
                 'available' => false,

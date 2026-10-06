@@ -6,12 +6,14 @@ import {
 } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { FrameCorners } from '@/components/brand/frame-corners';
 import { NumberRoll } from '@/components/motion/number-roll';
 import { SpeedReveal } from '@/components/motion/speed-reveal';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { Viewfinder } from '@/components/photo/viewfinder';
 import { PARALLAX_SHIFT } from '@/lib/motion';
-import type { Focal, Picture } from '@/types/demo';
+import { cn } from '@/lib/utils';
+import type { Focal, Picture } from '@/types/media';
 
 type HeroStats = {
     photos: number;
@@ -19,21 +21,24 @@ type HeroStats = {
 };
 
 type ViewfinderHeroProps = {
-    photo: Picture;
+    /** Sin foto, el visor queda sobre grafito: el respaldo del repositorio. */
+    photo?: Picture | null;
     /** Línea de datos de exposición (EXIF real de la foto). */
-    exposure: string;
+    exposure?: string | null;
     focal?: Focal;
     /** Contexto de la foto, sobre el titular: «Media Maratón del Meta · 4 oct 2026». */
     caption?: string;
     actions?: ReactNode;
-    /** Contador de fotos y eventos. Solo se muestra si `showStats` es true. */
-    stats?: HeroStats;
-    showStats?: boolean;
+    /**
+     * Contador de fotos y eventos. El servidor lo manda solo si está activado
+     * en config/photospeed.php y ya hay fotos publicadas.
+     */
+    stats?: HeroStats | null;
 };
 
 /**
  * Ancho que ocupa la foto: todo el ancho en móvil, la columna del visor en
- * escritorio. Si cambia, cámbialo también en el preload del controlador.
+ * escritorio. Si cambia, cámbialo también en HomeController::HERO_SIZES.
  */
 const SIZES = '(min-width: 1024px) 600px, 100vw';
 
@@ -44,8 +49,12 @@ const SIZES = '(min-width: 1024px) 600px, 100vw';
  * derecha, dentro del mismo visor (2:3, sin recortes).
  *
  * La foto es el LCP: fetchpriority="high", sin lazy loading, y un preload en
- * el HTML del servidor (StyleguideController → app.blade.php) con los mismos
+ * el HTML del servidor (HomeController → app.blade.php) con los mismos
  * srcset y SIZES.
+ *
+ * Sin foto (config/photospeed.php vacío), el visor queda sobre grafito con
+ * el punto de enfoque al centro y sin crédito: nada que dependa de archivos
+ * fuera del repositorio.
  */
 export function ViewfinderHero({
     photo,
@@ -54,7 +63,6 @@ export function ViewfinderHero({
     caption,
     actions,
     stats,
-    showStats = false,
 }: ViewfinderHeroProps) {
     const frameRef = useRef<HTMLDivElement>(null);
     const prefersReduced = useReducedMotionConfig();
@@ -77,33 +85,41 @@ export function ViewfinderHero({
             <div className="mx-auto grid max-w-7xl lg:grid-cols-[minmax(0,1fr)_auto] lg:items-stretch lg:gap-14 lg:px-10 lg:py-10">
                 <div ref={frameRef} className="lg:order-2">
                     <Viewfinder
-                        exposure={exposure}
+                        exposure={exposure ?? undefined}
                         rec
-                        credit={photo.credit}
-                        className="aspect-[4/5] w-full lg:aspect-[2/3] lg:h-[min(calc(100svh-9rem),880px)] lg:w-auto"
+                        credit={photo?.credit}
+                        className={cn(
+                            'w-full lg:aspect-[2/3] lg:h-[min(calc(100svh-9rem),880px)] lg:w-auto',
+                            // Sin foto, el visor vacío no necesita tanto alto en el celular.
+                            photo ? 'aspect-[4/5]' : 'aspect-[4/3]',
+                        )}
                     >
                         {/* La key remonta el contenedor si se pide movimiento reducido:
                             Motion no limpia los estilos que deja de recibir, y el HTML
                             del servidor llega con el parallax aplicado. */}
-                        <m.div
-                            key={still ? 'still' : 'parallax'}
-                            className="absolute inset-0"
-                            style={
-                                still
-                                    ? undefined
-                                    : { scale: 1 + PARALLAX_SHIFT, y }
-                            }
-                        >
-                            {/* «Enfoque» en CSS (no FocusReveal): la foto es el LCP y no
-                                puede quedar oculta esperando a JavaScript. */}
-                            <ResponsiveImage
-                                picture={photo}
-                                sizes={SIZES}
-                                priority
-                                focal={focal}
-                                className="size-full animate-focus-in object-cover motion-reduce:animate-none"
-                            />
-                        </m.div>
+                        {photo ? (
+                            <m.div
+                                key={still ? 'still' : 'parallax'}
+                                className="absolute inset-0"
+                                style={
+                                    still
+                                        ? undefined
+                                        : { scale: 1 + PARALLAX_SHIFT, y }
+                                }
+                            >
+                                {/* «Enfoque» en CSS (no FocusReveal): la foto es el LCP y no
+                                    puede quedar oculta esperando a JavaScript. */}
+                                <ResponsiveImage
+                                    picture={photo}
+                                    sizes={SIZES}
+                                    priority
+                                    focal={focal}
+                                    className="size-full animate-focus-in object-cover motion-reduce:animate-none"
+                                />
+                            </m.div>
+                        ) : (
+                            <FocusPoint />
+                        )}
                     </Viewfinder>
                 </div>
 
@@ -129,7 +145,7 @@ export function ViewfinderHero({
                             {actions}
                         </div>
                     )}
-                    {showStats && stats && (
+                    {stats && (
                         <dl className="flex gap-8 pt-2">
                             <div>
                                 <dt className="text-exif text-muted-foreground">
@@ -160,5 +176,20 @@ export function ViewfinderHero({
                 </div>
             </div>
         </section>
+    );
+}
+
+/** Punto de enfoque al centro del visor vacío: un recuadro de autoenfoque. */
+function FocusPoint() {
+    return (
+        <div
+            aria-hidden
+            className="absolute inset-0 flex items-center justify-center"
+        >
+            <FrameCorners
+                size={10}
+                className="size-16 sm:size-20 [&_span]:border-paper/35"
+            />
+        </div>
     );
 }

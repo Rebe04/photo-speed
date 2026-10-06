@@ -24,7 +24,7 @@ import {
     transition,
 } from '@/lib/motion';
 import styleguide from '@/routes/styleguide';
-import type { DemoEvent, EventPhoto } from '@/types/demo';
+import type { DemoEvent, EventPhoto } from '@/types/media';
 
 type ResultsProps = {
     demo: boolean;

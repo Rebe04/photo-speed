@@ -3,7 +3,7 @@ import type { MotionStyle } from 'motion/react';
 import type { Ref } from 'react';
 import { FocusReveal } from '@/components/motion/focus-reveal';
 import { focalPosition } from '@/lib/format';
-import type { Focal, Picture } from '@/types/demo';
+import type { Focal, Picture } from '@/types/media';
 
 type ResponsiveImageProps = {
     picture: Picture;

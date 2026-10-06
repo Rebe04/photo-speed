@@ -1,36 +1,95 @@
-import { Head } from '@inertiajs/react';
-import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
-import { dashboard } from '@/routes';
+import { Head, Link } from '@inertiajs/react';
+import { CalendarPlus, Images, ShieldCheck } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { Button } from '@/components/ui/button';
+import { dashboard, home } from '@/routes';
+import { edit as editProfile } from '@/routes/profile';
 
-export default function Dashboard() {
+type Panel = 'athlete' | 'organizer' | 'admin';
+
+type DashboardProps = {
+    /** Panel que corresponde al rol principal del usuario (DashboardController). */
+    panel: Panel;
+};
+
+const panels: Record<
+    Panel,
+    {
+        title: string;
+        icon: LucideIcon;
+        empty: { title: string; description: string };
+        actions: ReactNode;
+    }
+> = {
+    athlete: {
+        title: 'Mis fotos',
+        icon: Images,
+        empty: {
+            title: 'Todavía no tienes fotos',
+            description:
+                'Cuando compres fotos de un evento, aquí vas a poder verlas y descargarlas sin marca de agua.',
+        },
+        actions: (
+            <Button asChild className="h-11">
+                <Link href={`${home.url()}#eventos`}>Buscar mis fotos</Link>
+            </Button>
+        ),
+    },
+    organizer: {
+        title: 'Mis eventos',
+        icon: CalendarPlus,
+        empty: {
+            title: 'Aún no tienes eventos',
+            description:
+                'Aquí vas a crear tus eventos, fijar sus reglas y ver las ventas de las fotos. Mientras tanto, deja listo tu perfil.',
+        },
+        actions: (
+            <Button asChild variant="outline" className="h-11">
+                <Link href={editProfile()}>Completar mi perfil</Link>
+            </Button>
+        ),
+    },
+    admin: {
+        title: 'Administración',
+        icon: ShieldCheck,
+        empty: {
+            title: 'Sin movimientos todavía',
+            description:
+                'Aquí vas a ver el libro contable, los saldos de fotógrafos y organizadores y el registro de liquidaciones.',
+        },
+        actions: null,
+    },
+};
+
+/**
+ * Panel de quien no es fotógrafo. Cada rol ve qué va a encontrar aquí y su
+ * siguiente paso; las secciones llegan con sus tareas (1.4, 1.16, 1.18).
+ */
+export default function Dashboard({ panel }: DashboardProps) {
+    const { title, icon, empty, actions } = panels[panel];
+
     return (
         <>
-            <Head title="Panel" />
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                </div>
-                <div className="relative min-h-[100vh] flex-1 overflow-hidden rounded-xl border border-sidebar-border/70 md:min-h-min dark:border-sidebar-border">
-                    <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                </div>
+            <Head title={title} />
+
+            <div className="flex flex-1 flex-col gap-6 p-4 lg:p-6">
+                <h1 className="font-display text-3xl font-bold font-stretch-semi-expanded">
+                    {title}
+                </h1>
+                <EmptyState
+                    icon={icon}
+                    title={empty.title}
+                    description={empty.description}
+                    actions={actions}
+                />
             </div>
         </>
     );
 }
 
-Dashboard.layout = {
-    breadcrumbs: [
-        {
-            title: 'Panel',
-            href: dashboard(),
-        },
-    ],
-};
+// La miga lleva el nombre del panel del rol («Mis fotos», «Mis eventos»…).
+Dashboard.layout = (props: DashboardProps) => ({
+    breadcrumbs: [{ title: panels[props.panel].title, href: dashboard() }],
+});

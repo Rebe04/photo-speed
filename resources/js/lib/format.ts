@@ -1,4 +1,4 @@
-import type { Exif, Focal } from '@/types/demo';
+import type { Exif, Focal } from '@/types/media';
 
 const longDate = new Intl.DateTimeFormat('es-CO', {
     weekday: 'long',
@@ -13,6 +13,17 @@ const shortDate = new Intl.DateTimeFormat('es-CO', {
     month: 'short',
     timeZone: 'UTC',
 });
+
+const monthPeriod = new Intl.DateTimeFormat('es-CO', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+});
+
+/** «octubre de 2026» a partir de AAAA-MM. */
+export function formatMonthPeriod(period: string): string {
+    return monthPeriod.format(new Date(`${period}-01T00:00:00Z`));
+}
 
 /** «domingo 4 de octubre de 2026». Las fechas de evento llegan como AAAA-MM-DD. */
 export function formatEventDate(date: string): string {

@@ -1,5 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid, Upload, Wallet } from 'lucide-react';
+import {
+    CalendarPlus,
+    ExternalLink,
+    Images,
+    ShieldCheck,
+    Upload,
+    Wallet,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -13,17 +20,22 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { dashboard, home as homeRoute } from '@/routes';
 import styleguide from '@/routes/styleguide';
-import type { NavItem } from '@/types';
+import type { NavItem, RoleName } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Panel',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-];
+/** El panel se llama como lo que el usuario hace ahí (DashboardController). */
+function mainNavItems(roles: RoleName[]): NavItem[] {
+    const [title, icon] = roles.includes('photographer')
+        ? ['Mis ventas', Wallet]
+        : roles.includes('admin')
+          ? ['Administración', ShieldCheck]
+          : roles.includes('organizer')
+            ? ['Mis eventos', CalendarPlus]
+            : ['Mis fotos', Images];
+
+    return [{ title, href: dashboard(), icon }];
+}
 
 // Pantallas de muestra del fotógrafo (/styleguide, solo en local).
 const demoNavItems: NavItem[] = [
@@ -41,20 +53,16 @@ const demoNavItems: NavItem[] = [
 
 const footerNavItems: NavItem[] = [
     {
-        title: 'Repositorio',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentación',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
+        title: 'Ir al sitio',
+        href: homeRoute(),
+        icon: ExternalLink,
     },
 ];
 
 export function AppSidebar() {
-    const isDemo = usePage().url.startsWith('/styleguide');
-    const items = isDemo ? demoNavItems : mainNavItems;
+    const page = usePage();
+    const isDemo = page.url.startsWith('/styleguide');
+    const items = isDemo ? demoNavItems : mainNavItems(page.props.auth.roles);
     const home = isDemo ? styleguide.photographer.dashboard() : dashboard();
 
     return (

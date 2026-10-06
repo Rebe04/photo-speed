@@ -97,7 +97,8 @@ Están separados del acento. El error es carmín, no bermellón, para no confund
 ### 4.4 Modo oscuro y galerías
 
 - Las **galerías públicas y el hero son siempre oscuros:** su contenedor lleva la clase `dark` (por ejemplo `<section className="dark bg-background text-foreground">`), sin importar la preferencia del usuario.
-- Los **paneles** (fotógrafo, organizador, admin) siguen la preferencia del usuario (claro por defecto, `use-appearance`).
+- Los **paneles** (fotógrafo, organizador, admin) y las **páginas de autenticación** siguen la preferencia del usuario: claro por defecto (también para quien nunca eligió, aunque su sistema esté en oscuro), con el botón de luna/sol del encabezado del panel (`ThemeToggle`) o «Sistema» en Ajustes → Apariencia (`use-appearance`).
+- En escritorio, la autenticación tiene a la izquierda el visor sobre grafito (siempre `dark`) con el titular de marca, y a la derecha el formulario. En el celular solo va el formulario, con el logo arriba.
 - Esto funciona porque el mapeo semántico está en `@theme inline`: las utilidades leen `var(--background)` en cada elemento, así que una sección `dark` dentro de una página clara recibe los colores oscuros. No vuelvas a declarar el mapeo en un `@theme` sin `inline`.
 
 ### 4.5 Contraste verificado (WCAG 2.2 AA)
@@ -163,6 +164,8 @@ Stacks de respaldo: `'Archivo Variable', 'Archivo', 'Arial Narrow', ui-sans-seri
 
 **Sombras:** ninguna, salvo la `shadow-xs` que trae shadcn. La elevación se marca con borde + superficie.
 
+**Estados vacíos** (`EmptyState`): el ícono dentro de un encuadre (`FrameCorners`), un título que dice qué falta, una frase que dice cuándo se va a llenar y un llamado a la acción con el siguiente paso real. En el celular, si una pantalla está vacía, el estado vacío va antes que las cifras en cero. Nunca se rellena un vacío con datos de ejemplo: esos viven solo en `/styleguide` y en `DemoSeeder`.
+
 **Iconografía:** [Lucide](https://lucide.dev) (`lucide-react`), con el trazo por defecto.
 
 - Tamaños: 16 px (`size-4`) en línea con texto y 20 px (`size-5`) en navegación. Los íconos solos van en botones de 44 px.
@@ -208,7 +211,7 @@ En React: `<Logo />`, `<LogoSymbol />` y `<Wordmark />` (`components/brand/logo.
 - **Sin filtros ni duotonos de marca** sobre las fotos. El único tratamiento permitido es el velo grafito para que el texto se lea.
 - **No se recortan caras ni dorsales.** En grillas se usa `object-cover` con proporción fija (3:2 o 1:1) y fondo `bg-muted` mientras cargan.
 - **Las vistas previas llevan marca de agua** (regla del backend). La interfaz nunca muestra un original sin pagar.
-- **Hero de la página de inicio:** las fotos son verticales y el atleta ocupa casi todo el alto, así que el titular **nunca va encima de la foto**. En móvil, la foto va arriba dentro del visor (4:5, con punto focal) y el titular debajo, sobre grafito. En escritorio son dos columnas: el titular a la izquierda y la foto vertical completa (2:3) a la derecha, dentro del mismo visor (esquinas, línea REC con el EXIF real y crédito). Sin foto, usa el placeholder de `resources/js/config/hero.ts`.
+- **Hero de la página de inicio:** las fotos son verticales y el atleta ocupa casi todo el alto, así que el titular **nunca va encima de la foto**. En móvil, la foto va arriba dentro del visor (4:5, con punto focal) y el titular debajo, sobre grafito. En escritorio son dos columnas: el titular a la izquierda y la foto vertical completa (2:3) a la derecha, dentro del mismo visor (esquinas, línea REC con el EXIF real y crédito). La foto real se configura en `config/photospeed.php` (variables `PHOTOSPEED_HERO_*`: ruta o URL, `srcset`, proporción, texto alternativo, crédito y EXIF). Sin foto, alt o crédito, el hero usa el respaldo del repositorio: el visor sobre grafito, sin foto ni crédito, con un recuadro de autoenfoque al centro y una proporción más baja en el celular (4:3). Las páginas reales nunca dependen de `public/demo/`.
 - **Datos de exposición reales:** la línea del visor (`f/3.5 · 1/320 s · ISO 500 · 85 mm`) y la de la vista ampliada salen del EXIF de cada foto, leído al procesarla. Nunca se inventan.
 - **Calidad:** WebP con calidad 86 en tamaños grandes y 80 en miniaturas, `srcset` de 360 a 2000 px y perfil sRGB conservado (se quitan EXIF y XMP de los derivados públicos, pero no el ICC). La nitidez es el producto: no se comprime de más.
 - **Demo (`/styleguide`, solo en local):** las fotos viven en `public/demo/originales/`, que no se versiona. `php artisan demo:build` genera los derivados (con marca de agua grabada, como hará `ProcessPhotoJob`), el manifiesto y `public/demo/README.md` con la fuente, el autor y el enlace de cada foto. Las de stock vienen de Unsplash, se enlazan desde su CDN y muestran «Foto: Autor en Unsplash» con enlaces, como piden sus condiciones.
@@ -285,6 +288,7 @@ Notas de uso:
 
 - Paneles de fotógrafo y organizador: solo `NumberRoll` en las cifras y transiciones de estado de 120–200 ms. Ni barridos ni enfoques.
 - Formularios, tablas, navegación entre páginas de un panel y mensajes de error: sin movimiento (un error que entra con animación se siente como un adorno).
+- Donde la marca necesita esquinas de visor sin moverse (la opción elegida en el registro, el ícono de un estado vacío), se usa `FrameCorners`, la versión quieta y en CSS de `FocusBrackets`. Las esquinas van en grafito o papel, nunca en rojo REC: marcan una selección, no la acción principal.
 - Nada se anima en bucle, salvo el punto REC del loader de carga.
 - Si una animación hace esperar al usuario antes de poder actuar, sobra.
 
@@ -317,7 +321,9 @@ Notas de implementación:
 | `MotionProvider`                               | `resources/js/components/motion/motion-provider.tsx` (montado en `app.tsx`)                                                                            |
 | Movimientos de marca                           | `resources/js/components/motion/{focus-reveal,shutter-transition,focus-brackets,number-roll,speed-reveal}.tsx`                                         |
 | Logo y loader                                  | `resources/js/components/brand/`, `public/brand/`, `public/favicon.*`                                                                                  |
-| Hero de inicio                                 | `resources/js/components/marketing/viewfinder-hero.tsx`, `resources/js/config/hero.ts`                                                                 |
+| Hero de inicio                                 | `resources/js/components/marketing/viewfinder-hero.tsx`, `config/photospeed.php`, `HomeController`                                                     |
+| Estados vacíos y esquinas quietas              | `resources/js/components/empty-state.tsx`, `resources/js/components/brand/frame-corners.tsx`                                                           |
+| Autenticación y paneles                        | `resources/js/layouts/auth/auth-brand-layout.tsx`, `resources/js/components/{app-sidebar,app-sidebar-header,theme-toggle}.tsx`                         |
 | Fuentes                                        | `vite.config.ts` (Bunny), `app.tsx` (Archivo de Fontsource)                                                                                            |
 | Componentes de foto y públicos                 | `resources/js/components/photo/` (visor, imagen responsiva, crédito), `resources/js/components/public/` (carrito, buscador por dorsal, vista ampliada) |
 | Pantallas de muestra                           | `/styleguide` (solo en local): `StyleguideController`, `app/Support/Demo/`, `resources/js/pages/{public,photographer,styleguide}/`                     |

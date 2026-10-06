@@ -7,47 +7,49 @@ import {
 } from '@/components/marketing/home-sections';
 import { ViewfinderHero } from '@/components/marketing/viewfinder-hero';
 import { Button } from '@/components/ui/button';
-import { heroConfig } from '@/config/hero';
-import { exposureLine, formatShortDate } from '@/lib/format';
 import { dashboard, register } from '@/routes';
-import type { EventSummary, Exif, Focal, Picture } from '@/types/demo';
+import type { EventSummary, Focal, Picture } from '@/types/media';
 
 type WelcomeProps = {
-    /** false fuera de la demo: la página usa el placeholder del hero. */
-    demo?: boolean;
-    hero?: { image: Picture; exif: Exif; focal: Focal };
-    events?: EventSummary[];
-    how?: { image: Picture; bib: string };
-    moments?: Picture[];
+    /** null: el visor queda sobre grafito, sin foto (config/photospeed.php). */
+    hero: {
+        image: Picture;
+        exposure: string | null;
+        focal: Focal;
+        caption: string | null;
+    } | null;
+    events: EventSummary[];
+    how: { image: Picture; bib: string } | null;
+    moments: Picture[];
+    stats: { photos: number; events: number } | null;
+    /** Precio más bajo de una foto suelta; null mientras no haya eventos. */
+    photoPrice: number | null;
 };
 
-/** Precio de ejemplo de una foto suelta, para el texto de «Así de rápido». */
-const SAMPLE_PHOTO_PRICE = 12000;
-
+/**
+ * Inicio. La ruta real (HomeController) y la de muestra (/styleguide/inicio)
+ * usan esta misma página; solo cambian las props.
+ */
 export default function Welcome({
-    demo = false,
     hero,
-    events = [],
+    events,
     how,
-    moments = [],
+    moments,
+    stats,
+    photoPrice,
 }: WelcomeProps) {
     const { auth } = usePage().props;
-    const mainEvent = events.find((event) => event.available);
 
     return (
         <>
             <Head title="Tus fotos del evento" />
 
             <ViewfinderHero
-                photo={hero?.image ?? heroConfig.photo}
-                exposure={hero ? exposureLine(hero.exif) : heroConfig.exposure}
+                photo={hero?.image}
+                exposure={hero?.exposure}
                 focal={hero?.focal}
-                caption={
-                    demo && mainEvent
-                        ? `${mainEvent.name} · ${formatShortDate(mainEvent.date)}`
-                        : undefined
-                }
-                showStats={heroConfig.showStats}
+                caption={hero?.caption ?? undefined}
+                stats={stats}
                 actions={
                     auth.user ? (
                         <Button
@@ -64,13 +66,7 @@ export default function Welcome({
                                 size="lg"
                                 className="h-12 px-6 text-base"
                             >
-                                {demo ? (
-                                    <a href="#eventos">Busco mis fotos</a>
-                                ) : (
-                                    <Link href={register()}>
-                                        Busco mis fotos
-                                    </Link>
-                                )}
+                                <a href="#eventos">Busco mis fotos</a>
                             </Button>
                             <Button
                                 asChild
@@ -91,12 +87,12 @@ export default function Welcome({
                 }
             />
 
-            {events.length > 0 && <EventsSection events={events} />}
+            <EventsSection events={events} />
 
             <HowItWorks
                 image={how?.image}
                 bib={how?.bib}
-                photoPrice={SAMPLE_PHOTO_PRICE}
+                photoPrice={photoPrice}
             />
 
             {moments.length > 0 && <MomentsSection moments={moments} />}
