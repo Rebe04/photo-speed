@@ -1,0 +1,295 @@
+# Especificación — Plataforma de fotos deportivas
+
+> Documento vivo. Las decisiones pendientes están en la sección 12. Si algo no está aquí, se pregunta antes de implementar.
+
+## 1. Visión
+
+Plataforma para vender fotos de eventos deportivos locales (carreras, ciclismo, triatlón, etc.) en Colombia, inspirada en el modelo de Fotop pero con dos diferencias:
+
+1. **Mejor ganancia para el fotógrafo:** comisión de plataforma baja y transparente.
+2. **Eventos abiertos a fotógrafos locales:** el organizador decide el cupo y las reglas, no un acuerdo de exclusividad con la plataforma.
+
+## 2. Roles
+
+Un mismo usuario puede tener varios roles.
+
+| Rol            | Qué hace                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `admin`        | Administra la plataforma, aprueba organizadores, ve finanzas globales, ejecuta liquidaciones.              |
+| `organizer`    | Crea eventos, define reglas y precios, aprueba fotógrafos (si el evento es cerrado), ve ventas del evento. |
+| `photographer` | Se inscribe a eventos, sube fotos, corrige dorsales, ve sus ventas y saldo.                                |
+| `athlete`      | Busca sus fotos por dorsal o selfie, compra, descarga. Puede comprar como invitado, solo con correo.       |
+
+## 3. Reglas de negocio
+
+### 3.1 Reglas configurables por evento
+
+| Regla                    | Campo                                      | Notas                                                                |
+| ------------------------ | ------------------------------------------ | -------------------------------------------------------------------- |
+| Precio foto individual   | `photo_price`                              | COP entero                                                           |
+| Precio paquete           | `package_price`                            | Todas las fotos del competidor en el evento                          |
+| Precio paquete preventa  | `presale_package_price`, `presale_ends_at` | Opcional                                                             |
+| Comisión plataforma      | `platform_fee_bps`                         | Lo fija el admin. El organizador no lo puede bajar                   |
+| Comisión organizador     | `organizer_fee_bps`                        | La fija el organizador, con un tope que define el admin              |
+| Cupo de fotógrafos       | `max_photographers`                        | `null` = sin límite                                                  |
+| Máx. fotos por fotógrafo | `max_photos_per_photographer`              | `null` = sin límite                                                  |
+| Tipo de inscripción      | `enrollment_mode`                          | `open` (aprobación automática) / `approval` (el organizador aprueba) |
+| Fecha límite de subida   | `upload_deadline`                          |                                                                      |
+| Fin de ventas            | `sales_end_at`                             | `null` = indefinido                                                  |
+| Rango de dorsales        | `bib_min`, `bib_max`                       | Filtra lecturas OCR erróneas                                         |
+| Búsqueda facial          | `face_search_enabled`                      | Fase 2                                                               |
+| Texto de marca de agua   | `watermark_text`                           | Default: nombre de la plataforma                                     |
+
+### 3.2 Reparto del dinero (por venta)
+
+```
+precio_venta
+ − comisión_pasarela   (real, la reporta la pasarela)
+ = neto
+ − plataforma  = neto × platform_fee_bps / 10000
+ − organizador = neto × organizer_fee_bps / 10000
+ = fotógrafo(s): el resto
+```
+
+- **Foto individual:** el resto va al fotógrafo dueño de la foto.
+- **Paquete:** el resto se reparte entre los fotógrafos en proporción al número de fotos que cada uno aportó al paquete en el momento de la compra.
+- **Redondeo:** se trabaja en enteros. El residuo del redondeo va a la plataforma, para que la suma cuadre exacta.
+- Cada parte genera una fila en `ledger_entries`.
+
+**Ejemplo** (valores ilustrativos): paquete de $45.000. La pasarela cobra $1.300, así que el neto es $43.700. Plataforma 12% = $5.244, organizador 8% = $3.496, quedan $34.960 para fotógrafos. El fotógrafo A aportó 6 fotos y el B aportó 2: A recibe $26.220 y B recibe $8.740.
+
+### 3.3 El paquete
+
+- Un paquete es un derecho de acceso: (evento + dorsal + comprador). Da acceso a todas las fotos asociadas a ese dorsal.
+- Las fotos asociadas después de la compra (por corrección manual o, en Fase 2, por facial) también quedan incluidas, sin costo extra.
+- El reparto entre fotógrafos se calcula con las fotos existentes al momento de la compra. Las fotos agregadas después no reabren el reparto.
+- **Upgrade (Fase 2):** si el competidor ya compró fotos sueltas del evento, el paquete le cuesta `package_price − lo ya pagado`, con un mínimo de $0.
+
+### 3.4 Liquidaciones
+
+- El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N es configurable; el default es 8 días.
+- El admin ejecuta las liquidaciones semanalmente. Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
+- **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
+
+## 4. Flujos principales
+
+### 4.1 Organizador crea evento
+
+1. Crea el evento en borrador: nombre, deporte, fecha, ciudad, lugar y portada.
+2. Configura las reglas (3.1).
+3. Publica el evento. Desde ese momento los fotógrafos pueden inscribirse.
+4. Después de la fecha del evento, cuando hay fotos procesadas, el evento pasa a `selling`.
+
+### 4.2 Fotógrafo sube fotos
+
+1. Se inscribe al evento. Si el evento es `approval`, espera aprobación.
+2. Abre el subidor, que muestra el cupo restante.
+3. El navegador pide al backend un lote de URLs prefirmadas.
+4. El navegador sube los archivos directo a Spaces (en paralelo, con reintentos).
+5. El backend confirma cada archivo y crea `photos` en estado `uploaded`, lo que dispara el pipeline (sección 5).
+6. El fotógrafo revisa sus fotos y corrige o agrega dorsales en las que el OCR falló.
+
+### 4.3 Competidor compra
+
+1. Entra al evento y escribe su dorsal. Opcionalmente, en Fase 2, sube un selfie.
+2. Ve la galería de sus fotos con marca de agua y la oferta de paquete arriba.
+3. Agrega fotos sueltas o el paquete al carrito y paga.
+4. El webhook de la pasarela confirma el pago. Se crean los derechos de acceso y los movimientos en el libro contable.
+5. Recibe un correo con el enlace a "Mis fotos". Las descargas usan URLs temporales firmadas. En Fase 2 también llegan por WhatsApp.
+
+## 5. Pipeline de procesamiento de fotos
+
+Todos los pasos son Jobs encolados, idempotentes y con reintentos.
+
+```
+uploaded
+  └─ ProcessPhotoJob
+       ├─ leer EXIF (taken_at, cámara)
+       ├─ hash perceptual → descartar duplicados del mismo fotógrafo
+       ├─ thumb 400px (sin marca)        → público
+       ├─ preview 1200px + marca de agua → público
+       └─ status = processed
+  └─ DetectBibsJob
+       ├─ Rekognition DetectText sobre el preview (sin marca de agua*)
+       ├─ quedarse con tokens numéricos dentro de [bib_min, bib_max]
+       ├─ guardar en bib_detections (número, confianza, bbox, source=ocr)
+       └─ status = ready
+  └─ IndexFacesJob (Fase 2)
+       └─ vectores faciales → face_detections (pgvector)
+```
+
+\* Para el OCR se usa una versión intermedia sin marca de agua. Las imágenes enviadas a la IA nunca son el original de alta resolución, para controlar el costo.
+
+**Umbrales:** se aceptan detecciones con confianza ≥ 80%. Las que estén entre 60% y 80% quedan como `suggested` para revisión del fotógrafo.
+
+**Propagación (Fase 2):** si una foto tiene dorsal confiable y un solo rostro, ese rostro queda asociado a ese dorsal. Así se encuentran fotos donde el dorsal no se ve.
+
+## 6. Privacidad y datos biométricos (obligatorio)
+
+Base legal: Ley 1581 de 2012. Los datos biométricos son datos sensibles.
+
+- La búsqueda por dorsal siempre está disponible. La búsqueda facial nunca es obligatoria.
+- Antes del selfie se muestra una autorización específica y separada: qué se recolecta, para qué, que no es obligatoria, dónde se procesa (AWS, fuera de Colombia, lo que implica transferencia internacional) y por cuánto tiempo.
+- Se guarda `face_consents`: versión del texto, fecha, IP y user agent.
+- El selfie no se almacena. Se procesa en memoria y se descarta. Solo se guarda el resultado de la búsqueda.
+- Los vectores faciales de las fotos del evento se borran a los 90 días del fin de ventas (configurable), con un comando programado.
+- Habrá un botón "borrar mis datos" para el titular.
+- **Eventos con menores:** el organizador marca `has_minors`. En ese caso la búsqueda facial se desactiva, salvo que se implemente la autorización del acudiente.
+- Habrá una página pública con la política de tratamiento de datos y los términos para fotógrafos (licencia de venta de sus fotos).
+
+## 7. Modelo de datos
+
+Dinero en `integer` (COP). Porcentajes en `*_bps`. Todas las tablas llevan `timestamps`.
+
+```
+users                 id, name, email, phone, document_type, document_number, ...
+photographer_profiles user_id, display_name, bio, instagram, city,
+                      payout_method (enum), payout_details (encrypted json), verified_at
+organizer_profiles    user_id, organization_name, nit, verified_at
+
+events                id, organizer_id, name, slug, sport (enum), event_date, city, venue,
+                      cover_path, status (enum: draft|published|selling|closed),
+                      has_minors (bool)
+event_rules           event_id (unique), photo_price, package_price,
+                      presale_package_price, presale_ends_at,
+                      platform_fee_bps, organizer_fee_bps,
+                      max_photographers, max_photos_per_photographer,
+                      enrollment_mode (enum), upload_deadline, sales_end_at,
+                      bib_min, bib_max, face_search_enabled, watermark_text
+event_photographers   event_id, user_id, status (enum: pending|approved|rejected),
+                      photos_count, unique(event_id, user_id)
+
+photos                id, event_id, photographer_id, original_path, ocr_path,
+                      preview_path, thumb_path, width, height, taken_at,
+                      phash, status (enum: uploaded|processed|ready|failed|hidden)
+bib_detections        id, photo_id, bib_number (string), confidence,
+                      bbox (json), source (enum: ocr|manual|face),
+                      status (enum: confirmed|suggested|rejected)
+                      index(bib_number, photo_id)
+face_detections       id, photo_id, embedding vector(512), bbox (json),   -- Fase 2
+                      bib_number nullable, expires_at
+face_consents         id, user_id nullable, email, event_id, consent_version,
+                      ip, user_agent, consented_at, revoked_at            -- Fase 2
+
+orders                id, buyer_id nullable, buyer_email, event_id,
+                      status (enum: pending|paid|failed|refunded),
+                      subtotal, gateway, gateway_reference, gateway_fee, paid_at
+order_items           id, order_id, type (enum: photo|package),
+                      photo_id nullable, bib_number nullable, price
+package_snapshots     order_item_id, photo_id, photographer_id   -- fotos al momento de compra
+entitlements          id, buyer_email, buyer_id nullable, event_id,
+                      type (enum: photo|package), photo_id nullable,
+                      bib_number nullable, order_item_id
+
+ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organizer|photographer),
+                      beneficiary_id nullable, amount, status (enum: pending|available|paid),
+                      available_at, payout_id nullable
+payouts               id, beneficiary_id, amount, method, reference,
+                      status (enum: draft|paid), paid_at, created_by
+```
+
+**Fórmula de acceso:** un comprador puede descargar la foto X si existe un entitlement `photo` con `photo_id = X`, o un entitlement `package` en el mismo evento cuyo `bib_number` tenga una `bib_detection` confirmada en X.
+
+## 8. Pantallas
+
+**Público / competidor**
+
+- Inicio: eventos recientes y buscador
+- Página del evento: buscador por dorsal y galería
+- Galería de resultados: grilla, vista ampliada, botón de paquete destacado
+- Carrito y checkout
+- "Mis fotos": descargas, con acceso por enlace mágico al correo
+
+**Fotógrafo**
+
+- Eventos disponibles para inscribirse
+- Subidor masivo con progreso por archivo y cupo restante
+- Mis fotos por evento, con revisión y corrección de dorsales
+- Ventas y saldo: pendiente, disponible y pagado
+
+**Organizador**
+
+- Mis eventos (CRUD) y formulario de reglas
+- Fotógrafos inscritos (aprobar o rechazar)
+- Ventas del evento y su comisión
+
+**Admin**
+
+- Organizadores y fotógrafos (verificación)
+- Eventos
+- Finanzas: libro contable y liquidaciones
+- Configuración global: comisión de plataforma, tope de comisión del organizador, días de retención
+
+## 9. Pagos
+
+- **MVP:** una sola pasarela (Wompi o Mercado Pago Checkout Pro, por decidir) cobrando a la cuenta de la plataforma.
+- La integración va detrás de una interfaz `PaymentGateway` (`createCheckout`, `handleWebhook`, `refund`), para poder cambiar o agregar pasarelas.
+- El webhook es la única fuente de verdad del pago. Se verifica la firma y se procesa de forma idempotente por `gateway_reference`.
+- Los métodos de pago a priorizar son PSE, Nequi y tarjeta.
+
+## 10. Infraestructura
+
+- **Forge:** 1 droplet para la app más workers de Horizon (cola `default` y cola `images` con más procesos).
+- **Base de datos:** Postgres gestionado en DigitalOcean, o en el mismo droplet para el piloto.
+- **Archivos:** Spaces con CDN para thumbs y previews. Los originales van en un bucket o prefijo privado.
+- **Colas:** Redis gestionado o en el droplet.
+- **Monitoreo:** Sentry o Flare para errores, y Horizon para las colas.
+- **Backups:** diarios de la base de datos. Los originales de fotos se retienen N meses después del evento (por decidir).
+
+## 11. Plan de trabajo
+
+Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se marca.
+
+### Fase 1 — MVP
+
+- [x] 1.1 Proyecto base: Laravel + Inertia React TS + Tailwind 4 + Pest + Horizon, con disco `spaces` (driver s3) para DigitalOcean Spaces
+- [ ] 1.2 Autenticación (registro, login, verificación de correo) y roles con spatie/permission
+- [ ] 1.3 Perfiles de fotógrafo y organizador, con datos de pago cifrados
+- [ ] 1.4 Eventos: CRUD del organizador, estados y slug público
+- [ ] 1.5 Reglas del evento: formulario, validaciones y topes globales
+- [ ] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)
+- [ ] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
+- [ ] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
+- [ ] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
+- [ ] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
+- [ ] 1.11 Revisión de dorsales del fotógrafo (confirmar, corregir, agregar)
+- [ ] 1.12 Página pública del evento y búsqueda por dorsal
+- [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
+- [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
+- [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
+- [ ] 1.16 "Mis fotos": enlace mágico y descargas con URL temporal firmada
+- [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
+- [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
+- [ ] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos y compradores)
+- [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
+
+### Fase 2
+
+- [ ] 2.1 pgvector y `IndexFacesJob`
+- [ ] 2.2 Consentimiento biométrico y búsqueda por selfie
+- [ ] 2.3 Propagación rostro ↔ dorsal
+- [ ] 2.4 Expiración y borrado de datos faciales (comando programado)
+- [ ] 2.5 Upgrade de fotos sueltas a paquete
+- [ ] 2.6 Precio de preventa del paquete
+- [ ] 2.7 Cupones de descuento
+- [ ] 2.8 Entrega por WhatsApp
+- [ ] 2.9 Fotos patrocinadas (gratis para el atleta, las paga una marca)
+
+### Fase 3
+
+- [ ] PWA instalable
+- [ ] Video
+- [ ] Importar lista de inscritos (dorsal ↔ nombre) desde CSV del organizador
+- [ ] Liquidaciones automáticas
+- [ ] Analítica para organizadores
+
+## 12. Decisiones pendientes
+
+1. Porcentaje de la plataforma y tope de comisión del organizador.
+2. Si la comisión de la pasarela se descuenta antes del reparto (como está escrito en 3.2) o la absorbe la plataforma.
+3. Pasarela del MVP: Wompi o Mercado Pago.
+4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
+5. Días de retención antes de que el saldo quede disponible.
+6. Cuánto tiempo se guardan los originales después del evento.
+7. ¿Compra como invitado o cuenta obligatoria? (La propuesta actual es invitado con correo.)
+8. Nombre y dominio de la plataforma.

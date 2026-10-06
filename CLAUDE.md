@@ -21,8 +21,8 @@ Marketplace de fotos de eventos deportivos locales (Colombia). Organizadores cre
 ## Convenciones
 
 - **Idioma:** el código (clases, variables, tablas, columnas) va en inglés. Todo el texto visible para el usuario va en español:
-  - Los textos del backend (validación, correos, notificaciones, mensajes flash) van en `lang/es` (`lang/es/*.php` y `lang/es.json`).
-  - Los textos de los componentes React se escriben directamente en español, sin librería de i18n. Si algún día se necesita otro idioma, se agrega i18n en ese momento.
+    - Los textos del backend (validación, correos, notificaciones, mensajes flash) van en `lang/es` (`lang/es/*.php` y `lang/es.json`).
+    - Los textos de los componentes React se escriben directamente en español, sin librería de i18n. Si algún día se necesita otro idioma, se agrega i18n en ese momento.
 - **Zona horaria:** la aplicación trabaja en `America/Bogota`.
 - **Dinero:** siempre `integer` en pesos colombianos (COP), sin decimales. Nunca usar `float` para dinero.
 - **Porcentajes:** se guardan en puntos básicos (`int`, 1250 = 12,50%).
