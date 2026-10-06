@@ -15,7 +15,7 @@ services:
             - pgsql-data:/var/lib/postgresql/data
             - ./docker/pgsql/create-testing-database.sql:/docker-entrypoint-initdb.d/10-create-testing-database.sql
         healthcheck:
-            test: ['CMD', 'pg_isready', '-q', '-d', 'photo_speed', '-U', 'photo_speed']
+            test: pg_isready -q -d photo_speed -U photo_speed
             interval: 5s
             timeout: 5s
             retries: 10
