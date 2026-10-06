@@ -1,5 +1,7 @@
 <?php
 
+use Intervention\Image\Drivers\Imagick\Driver;
+
 return [
 
     /*
@@ -16,7 +18,7 @@ return [
     |   - \Intervention\Image\Drivers\Vips\Driver::class
     */
 
-    'driver' => env('IMAGE_DRIVER', \Intervention\Image\Drivers\Imagick\Driver::class),
+    'driver' => env('IMAGE_DRIVER', Driver::class),
 
     /*
     |--------------------------------------------------------------------------
