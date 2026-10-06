@@ -47,6 +47,17 @@ class UserFactory extends Factory
     }
 
     /**
+     * Indicate that the user has no password yet (e.g. created at checkout
+     * with only an email address).
+     */
+    public function withoutPassword(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'password' => null,
+        ]);
+    }
+
+    /**
      * Indicate that the model has two-factor authentication configured.
      */
     public function withTwoFactor(): static
