@@ -1,15 +1,11 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\User;
-use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Gate;
 
-beforeEach(function () {
-    $this->seed(RolesAndPermissionsSeeder::class);
-});
-
 test('admins can view horizon', function () {
-    $admin = User::factory()->create()->assignRole('admin');
+    $admin = User::factory()->create()->assignRole(Role::Admin);
 
     expect(Gate::forUser($admin)->allows('viewHorizon'))->toBeTrue();
 });

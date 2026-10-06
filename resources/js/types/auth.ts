@@ -10,8 +10,11 @@ export type User = {
     [key: string]: unknown;
 };
 
+export type RoleName = 'admin' | 'organizer' | 'photographer' | 'athlete';
+
 export type Auth = {
     user: User;
+    roles: RoleName[];
 };
 
 export type Passkey = {
