@@ -1,0 +1,37 @@
+name: photo-speed
+
+services:
+    pgsql:
+        # pgvector image ready for Phase 2. Do not run `CREATE EXTENSION vector` yet:
+        # it will be enabled through a migration in Phase 2.
+        image: pgvector/pgvector:pg17
+        ports:
+            - '${FORWARD_DB_PORT:-5432}:5432'
+        environment:
+            POSTGRES_DB: photo_speed
+            POSTGRES_USER: photo_speed
+            POSTGRES_PASSWORD: secret
+        volumes:
+            - pgsql-data:/var/lib/postgresql/data
+            - ./docker/pgsql/create-testing-database.sql:/docker-entrypoint-initdb.d/10-create-testing-database.sql
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-q', '-d', 'photo_speed', '-U', 'photo_speed']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    redis:
+        image: redis:7-alpine
+        ports:
+            - '${FORWARD_REDIS_PORT:-6379}:6379'
+        volumes:
+            - redis-data:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+volumes:
+    pgsql-data:
+    redis-data:
