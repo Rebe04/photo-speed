@@ -47,7 +47,7 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
 
     return (
         <div className="grid gap-6">
-            <div className="grid gap-2">
+            <div className="grid content-start gap-2">
                 <Label htmlFor="name">Nombre del evento</Label>
                 <Input
                     id="name"
@@ -64,7 +64,7 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
             </div>
 
             <div className="grid gap-6 sm:grid-cols-2">
-                <div className="grid gap-2">
+                <div className="grid content-start gap-2">
                     <Label htmlFor="sport_id">Deporte</Label>
                     <Select
                         name="sport_id"
@@ -93,7 +93,7 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
                 </div>
 
                 <div className="grid grid-cols-[3fr_2fr] gap-4">
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="event_date">Fecha</Label>
                         <Input
                             id="event_date"
@@ -106,7 +106,7 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
                             className="h-11 font-mono tabular-nums sm:h-9"
                         />
                     </div>
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="start_time">Hora de inicio</Label>
                         <Input
                             id="start_time"
@@ -130,7 +130,7 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
             </div>
 
             <div className="grid gap-6 sm:grid-cols-2">
-                <div className="grid gap-2">
+                <div className="grid content-start gap-2">
                     <Label htmlFor="city">Ciudad</Label>
                     <Input
                         id="city"
@@ -146,7 +146,7 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
                     <InputError message={errors.city} />
                 </div>
 
-                <div className="grid gap-2">
+                <div className="grid content-start gap-2">
                     <Label htmlFor="venue">Lugar</Label>
                     <Input
                         id="venue"
@@ -190,7 +190,7 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
                         Portada
                     </legend>
                     {cover}
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="cover_credit">
                             ¿Quién tomó la foto?
                         </Label>

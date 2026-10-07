@@ -227,7 +227,7 @@ export default function EventRulesPage({
                                             label="Cierra"
                                             hint={
                                                 event.startsAt
-                                                    ? `Vacío: al iniciar el evento, el ${formatDateTime(event.startsAt)}. Puede ser más tarde, hasta el día límite de subida.`
+                                                    ? `Vacío: al iniciar el evento, el ${formatDateTime(event.startsAt)} Puede ser más tarde, hasta el día límite de subida.`
                                                     : 'Obligatorio: el evento aún no tiene hora de inicio.'
                                             }
                                             error={errors.presale_ends_at}
@@ -260,7 +260,7 @@ export default function EventRulesPage({
                                 hint="Se calculan sobre lo que queda de cada venta después de la pasarela de pagos. El resto es para los fotógrafos."
                             >
                                 <div className="grid gap-6 sm:grid-cols-2">
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <p className="text-sm leading-none font-medium">
                                             Plataforma
                                         </p>
@@ -643,7 +643,10 @@ function Fieldset({
     );
 }
 
-/** Etiqueta, campo, ayuda (con id `{id}-hint`) y error. */
+/**
+ * Etiqueta, campo, ayuda (con id `{id}-hint`) y error. Alineado arriba: en
+ * dos columnas, el vecino con ayuda no debe estirar este campo.
+ */
 function Field({
     id,
     label,
@@ -658,7 +661,7 @@ function Field({
     children: ReactNode;
 }) {
     return (
-        <div className="grid gap-2">
+        <div className="grid content-start gap-2">
             <Label htmlFor={id}>{label}</Label>
             {children}
             {hint && (
