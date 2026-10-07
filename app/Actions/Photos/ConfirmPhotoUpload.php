@@ -3,6 +3,7 @@
 namespace App\Actions\Photos;
 
 use App\Enums\PhotoStatus;
+use App\Jobs\ProcessPhotoJob;
 use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\Photo;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * El navegador avisa que terminó de subir una foto (docs/ESPECIFICACION.md
  * §4.2). Se comprueba el archivo, se cobra el cupo y se crea la foto en
- * `uploaded`; el pipeline la toma desde la tarea 1.9.
+ * `uploaded`, que encola el pipeline (ProcessPhotoJob).
  *
  * Es idempotente: confirmar dos veces la misma ruta devuelve la misma foto,
  * sin cobrar el cupo de nuevo. Un archivo que no se acepta se borra.
@@ -97,6 +98,8 @@ class ConfirmPhotoUpload
             $photo->save();
 
             $enrollment->increment('photos_count');
+
+            ProcessPhotoJob::dispatch($photo)->afterCommit();
 
             return ['photo' => $photo, 'photosLeft' => $enrollment->photosLeft()];
         });

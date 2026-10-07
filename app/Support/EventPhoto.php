@@ -7,6 +7,12 @@ namespace App\Support;
  *
  * - Original (lo escribe el navegador con URL prefirmada; privado):
  *   events/{event}/photos/{photographer}/originals/{uuid}.jpg
+ * - Versiones públicas (las escribe ProcessPhotoJob), con
+ *   base = events/{event}/photos/{photographer}/{uuid}:
+ *   thumb sin marca de agua en {base}-thumb.webp (thumb_path) y vista previa
+ *   con marca de agua en {base}-{lado largo}.webp (preview_path = base).
+ * - Versión para leer dorsales, sin marca de agua (privada):
+ *   events/{event}/photos/{photographer}/ocr/{uuid}.jpg (ocr_path)
  */
 class EventPhoto
 {
@@ -15,6 +21,20 @@ class EventPhoto
 
     /** Archivos por pedido de URLs prefirmadas. */
     public const int BATCH_SIZE = 50;
+
+    /** Lado corto del thumb, sin marca de agua (el que ve el fotógrafo). */
+    public const int THUMB_SIZE = 400;
+
+    /**
+     * Lado largo de cada vista previa con marca de agua. La mayor no pasa de
+     * 1200 px: es pública y no debe servir como sustituto del original.
+     *
+     * @var list<int>
+     */
+    public const array PREVIEW_SIZES = [480, 800, 1200];
+
+    /** Lado largo de la versión para leer dorsales (1.10): no se manda el original a la IA. */
+    public const int OCR_SIZE = 1920;
 
     /** @var array<string, string> tipo MIME => extensión */
     public const array MIME_TYPES = [
@@ -41,5 +61,41 @@ class EventPhoto
             .'/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$#';
 
         return preg_match($pattern, $path) === 1;
+    }
+
+    /**
+     * Base de las versiones públicas, con el mismo uuid del original.
+     */
+    public static function derivativeBase(string $originalPath): string
+    {
+        return preg_replace('#/originals/([^/]+)\.jpg$#', '/$1', $originalPath) ?? $originalPath;
+    }
+
+    public static function thumbPath(string $base): string
+    {
+        return "{$base}-thumb.webp";
+    }
+
+    public static function previewPath(string $base, int $size): string
+    {
+        return "{$base}-{$size}.webp";
+    }
+
+    public static function ocrPath(string $originalPath): string
+    {
+        return str_replace('/originals/', '/ocr/', $originalPath);
+    }
+
+    /**
+     * Lados largos de las vistas previas de una foto: las que no superan el
+     * original o, si es más pequeño que todas, una de su tamaño.
+     *
+     * @return non-empty-list<int>
+     */
+    public static function previewSizesFor(int $longSide): array
+    {
+        $sizes = array_values(array_filter(self::PREVIEW_SIZES, fn (int $size): bool => $size <= $longSide));
+
+        return $sizes === [] ? [$longSide] : $sizes;
     }
 }
