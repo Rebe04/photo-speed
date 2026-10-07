@@ -60,6 +60,17 @@ class EventPhotographer extends Model
     }
 
     /**
+     * Fotos que todavía puede subir: el máximo por fotógrafo del evento menos
+     * las que ya confirmó. Null: sin límite.
+     */
+    public function photosLeft(): ?int
+    {
+        $max = $this->event->rules?->max_photos_per_photographer;
+
+        return $max === null ? null : max(0, $max - $this->photos_count);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

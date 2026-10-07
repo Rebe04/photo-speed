@@ -43,6 +43,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Sport $sport
  * @property-read EventRule|null $rules
  * @property-read Collection<int, EventPhotographer> $enrollments
+ * @property-read Collection<int, Photo> $photos
  */
 #[Fillable(['name', 'sport_id', 'event_date', 'start_time', 'city', 'venue', 'cover_credit', 'has_minors'])]
 class Event extends Model
@@ -184,6 +185,50 @@ class Event extends Model
         return in_array($this->status, [EventStatus::Published, EventStatus::Selling], true)
             && $closesAt !== null
             && now()->lessThanOrEqualTo($closesAt);
+    }
+
+    /**
+     * @return HasMany<Photo, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(Photo::class);
+    }
+
+    /**
+     * Apertura de la subida de fotos: la hora de inicio del evento. Antes no
+     * hay fotos de la carrera, y las inscripciones ya cerraron (§4.2). Null
+     * si falta la hora.
+     */
+    public function uploadOpensAt(): ?CarbonImmutable
+    {
+        return $this->startsAt();
+    }
+
+    /**
+     * Cierre de la subida: el último segundo del día límite de subida. Null
+     * mientras el evento no tenga reglas.
+     */
+    public function uploadClosesAt(): ?CarbonImmutable
+    {
+        return $this->rules?->upload_deadline;
+    }
+
+    /**
+     * Si el evento recibe fotos subidas en ese momento: publicado (o ya en
+     * venta) y entre la hora de inicio y el cierre de la subida.
+     */
+    public function acceptsUploadsAt(?CarbonImmutable $at = null): bool
+    {
+        $at ??= now();
+        $opensAt = $this->uploadOpensAt();
+        $closesAt = $this->uploadClosesAt();
+
+        return in_array($this->status, [EventStatus::Published, EventStatus::Selling], true)
+            && $opensAt !== null
+            && $closesAt !== null
+            && $at->greaterThanOrEqualTo($opensAt)
+            && $at->lessThanOrEqualTo($closesAt);
     }
 
     public function approvedPhotographersCount(): int

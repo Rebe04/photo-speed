@@ -40,6 +40,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read PayoutAccount|null $payoutAccount
  * @property-read Collection<int, Event> $events
  * @property-read Collection<int, EventPhotographer> $enrollments
+ * @property-read Collection<int, Photo> $photos
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'document_type', 'document_number'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'phone', 'document_type', 'document_number'])]
@@ -90,6 +91,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function enrollments(): HasMany
     {
         return $this->hasMany(EventPhotographer::class);
+    }
+
+    /**
+     * Fotos que subió como fotógrafo.
+     *
+     * @return HasMany<Photo, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(Photo::class, 'photographer_id');
     }
 
     /**
