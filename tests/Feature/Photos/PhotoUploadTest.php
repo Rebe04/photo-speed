@@ -3,6 +3,7 @@
 use App\Enums\EventStatus;
 use App\Enums\PhotoStatus;
 use App\Enums\Role;
+use App\Jobs\ProcessPhotoJob;
 use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\Photo;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Support\EventPhoto;
 use App\Support\Media;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -52,6 +54,7 @@ function photoFiles(int $count): array
 
 beforeEach(function () {
     Storage::fake(Media::diskName());
+    Queue::fake();
     $this->travelTo(CarbonImmutable::parse('2026-11-15 10:00'));
 });
 
@@ -216,6 +219,8 @@ test('confirming creates the photo and charges the quota', function () {
         ->and($photo->size_bytes)->toBe(2048)
         ->and($photo->status)->toBe(PhotoStatus::Uploaded)
         ->and($enrollment->refresh()->photos_count)->toBe(1);
+
+    Queue::assertPushedOn('images', ProcessPhotoJob::class, fn (ProcessPhotoJob $job): bool => $job->photo->is($photo));
 });
 
 test('confirming the same photo twice does not duplicate it or charge the quota again', function () {
@@ -229,6 +234,8 @@ test('confirming the same photo twice does not duplicate it or charge the quota 
 
     expect(Photo::query()->count())->toBe(1)
         ->and($enrollment->refresh()->photos_count)->toBe(1);
+
+    Queue::assertPushed(ProcessPhotoJob::class, 1);
 });
 
 test('a photo confirmed with the quota already full is deleted', function () {
@@ -250,6 +257,8 @@ test('a photo confirmed with the quota already full is deleted', function () {
 
     expect(Photo::query()->count())->toBe(1)
         ->and($enrollment->refresh()->photos_count)->toBe(1);
+
+    Queue::assertPushed(ProcessPhotoJob::class, 1);
 });
 
 test('nobody confirms a file of another photographer or another event', function () {

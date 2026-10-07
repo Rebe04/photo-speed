@@ -202,10 +202,11 @@ Todos los pasos son Jobs encolados, idempotentes y con reintentos.
 ```
 uploaded
   └─ ProcessPhotoJob
-       ├─ leer EXIF (taken_at, cámara)
-       ├─ hash perceptual → descartar duplicados del mismo fotógrafo
-       ├─ thumb 400px (sin marca)        → público
-       ├─ preview 1200px + marca de agua → público
+       ├─ leer EXIF (taken_at, cámara, exposición)
+       ├─ hash perceptual → descartar duplicados del mismo fotógrafo (status = duplicate)
+       ├─ thumb 400px (sin marca)                  → público
+       ├─ previews hasta 1200px + marca de agua    → públicos
+       ├─ versión para OCR 1920px (sin marca)      → privada
        └─ status = processed
   └─ DetectBibsJob
        ├─ Rekognition DetectText sobre el preview (sin marca de agua*)
@@ -217,6 +218,16 @@ uploaded
 ```
 
 \* Para el OCR se usa una versión intermedia sin marca de agua. Las imágenes enviadas a la IA nunca son el original de alta resolución, para controlar el costo.
+
+Detalles de `ProcessPhotoJob` (tarea 1.9):
+
+- **Cuándo:** `ConfirmPhotoUpload` lo encola en la cola `images` al crear la foto; confirmar dos veces no lo repite. Solo trabaja fotos en `uploaded` y escribe siempre en las mismas rutas, así que un reintento no duplica nada.
+- **Solo JPEG:** el archivo se decodifica únicamente como JPEG, nunca dejando que ImageMagick adivine el formato. Se decodifica a escala reducida (lo justo para la versión de OCR), así un original de 45 MP no ocupa cientos de MB.
+- **EXIF:** `taken_at` sale de `DateTimeOriginal`, en hora de Colombia. En `photos.exif` se guardan diafragma, obturación, ISO, focal, cámara, lente, hora de toma y fracciones de segundo, para la línea del visor (`docs/BRAND.md` §8). Las versiones públicas no llevan EXIF ni GPS.
+- **Duplicados:** se descarta una foto cuando el mismo fotógrafo ya subió en el mismo evento una que se ve igual (phash a 2 bits o menos) **y** se tomó en el mismo instante, con fracciones de segundo. Una ráfaga se parece mucho, pero cada cuadro tiene su instante, así que no se descarta. Sin EXIF, dos fotos sin hora de toma cuentan como del mismo instante. La foto descartada queda en `duplicate`: se borra su original, no se generan versiones y libera su cupo. La fila se conserva para que el subidor (1.8) no la vuelva a subir. Las fotos de otros fotógrafos o de otros eventos nunca son duplicados.
+- **Versiones** (rutas en `App\Support\EventPhoto`): thumb con lado corto de 400 px, sin marca de agua (lo ve el fotógrafo al revisar sus fotos); vistas previas con lado largo de 480, 800 y 1200 px con marca de agua (una foto más pequeña tiene una sola, de su tamaño), y versión para OCR de 1920 px, sin marca y privada. Los WebP públicos usan calidad 86 desde 1080 px y 80 por debajo.
+- **Marca de agua:** ver `docs/BRAND.md` §8. Usa el texto del evento (`watermark_text` o, si está vacío, el nombre de la plataforma).
+- **Errores:** un archivo que no es un JPEG legible queda en `failed`, conserva el original para revisarlo y libera su cupo. Si falla la infraestructura (Spaces no responde), se reintenta 3 veces; al agotarse queda en `failed` y conserva su cupo, porque la foto es válida y se puede reprocesar.
 
 **Umbrales:** se aceptan detecciones con confianza ≥ 80%. Las que estén entre 60% y 80% quedan como `suggested` para revisión del fotógrafo.
 
@@ -279,8 +290,9 @@ event_photographers   event_id, user_id, status (enum: pending|approved|rejected
 photos                id, event_id, photographer_id, original_path (unique),
                       original_name, size_bytes, ocr_path,
                       preview_path, thumb_path, width, height, taken_at,
-                      phash, status (enum: uploaded|processed|ready|failed|hidden)
+                      phash, exif (jsonb), status (enum: uploaded|processed|ready|failed|duplicate|hidden)
                       -- original_name: nombre del archivo en la cámara
+                      -- preview_path: base de las vistas previas ({preview_path}-{lado largo}.webp)
 bib_detections        id, photo_id, bib_number (string), confidence,
                       bbox (json), source (enum: ocr|manual|face),
                       status (enum: confirmed|suggested|rejected)
@@ -375,7 +387,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - En esta tarea solo se configura. El cobro con el precio de preventa se conecta en la 1.13 y la 1.15 (ver §12, decisión 12).
 - [x] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
 - [x] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
-- [ ] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
+- [x] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
     - Encolarlo desde `ConfirmPhotoUpload`. Un duplicado descartado libera su cupo (`photos_count`).
 - [ ] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
 - [ ] 1.11 Revisión de dorsales del fotógrafo (confirmar, corregir, agregar)

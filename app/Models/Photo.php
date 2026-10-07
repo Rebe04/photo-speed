@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $height
  * @property CarbonImmutable|null $taken_at
  * @property string|null $phash
+ * @property array{aperture: string|null, shutter: string|null, iso: int|null, focalLength: string|null, camera: string|null, lens: string|null, takenAt: string|null, subsec: string|null}|null $exif
  * @property PhotoStatus $status
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -72,6 +73,7 @@ class Photo extends Model
             'width' => 'integer',
             'height' => 'integer',
             'taken_at' => 'datetime',
+            'exif' => 'array',
         ];
     }
 }

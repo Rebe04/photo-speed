@@ -197,7 +197,7 @@ En React: `<Logo />`, `<LogoSymbol />` y `<Wordmark />` (`components/brand/logo.
 - Área de respeto: ¼ de la altura del símbolo por todos los lados.
 - Tamaño mínimo: símbolo de 16 px; logo completo de 20 px de alto (por debajo, usa solo el símbolo).
 - El punto REC siempre es rojo REC. Los corchetes y el wordmark son grafito o papel; nunca rojos.
-- No girar, inclinar, deformar, cambiar la tipografía, agregar sombras ni poner el logo sobre una foto sin velo.
+- No girar, inclinar, deformar, cambiar la tipografía, agregar sombras ni poner el logo sobre una foto sin velo. La única excepción es la marca de agua de las vistas previas (§8), que lleva el logo sobre la foto con borde oscuro; aun así, nunca girado.
 
 **Animación del logo** (carga inicial): los corchetes se cierran desde fuera (200 ms, `ease-focus`), el punto REC aparece (120 ms) y después parpadea como una cámara grabando (1,2 s, por pasos). Con `prefers-reduced-motion` no hay desplazamiento: solo el punto se funde lentamente. Úsala solo en cargas largas (más de 1 s); para esperas cortas, `Skeleton`.
 
@@ -211,10 +211,16 @@ En React: `<Logo />`, `<LogoSymbol />` y `<Wordmark />` (`components/brand/logo.
 - **Sin filtros ni duotonos de marca** sobre las fotos. El único tratamiento permitido es el velo grafito para que el texto se lea.
 - **No se recortan caras ni dorsales.** En grillas se usa `object-cover` con proporción fija (3:2 o 1:1) y fondo `bg-muted` mientras cargan.
 - **Las vistas previas llevan marca de agua** (regla del backend). La interfaz nunca muestra un original sin pagar.
+- **Marca de agua** (`App\Support\Watermark`, la graban `ProcessPhotoJob` y `demo:build`). Está pensada para que no sea fácil de quitar con IA, como pasaba con las vistas previas de Fotop, sin impedir que el competidor se reconozca:
+    - **Mosaico** del texto del evento (`watermark_text`, o «PhotoSpeed» si está vacío), en mayúsculas, en Archivo Expanded ExtraBold (`resources/brand/fonts/`, TTF estático generado del variable de Fontsource en `wdth 125`, `wght 800`; licencia OFL), cubriendo toda la foto en filas diagonales desfasadas. Alto del texto: 3,6% del lado corto.
+    - **Logo grande** (hasta el 82% del ancho) cerca del centro, donde suele estar el competidor, horizontal y con el punto REC rojo. Se dibuja con los trazos de `public/brand/photospeed-logo-on-dark.svg`.
+    - **Dos tonos:** relleno papel con borde grafito (mosaico 34% y 20% de opacidad; logo 62% y 40%). Se ve sobre el cielo y sobre la sombra, y no se separa de la foto por brillo.
+    - **Varía en cada foto:** el ángulo (20° a 34°), el desfase de las filas y la posición del logo salen de una semilla por foto. Una marca idéntica en miles de fotos se puede estimar promediándolas y luego restar; una que varía, no. Con la misma semilla sale siempre igual, así que reprocesar una foto no cambia su vista previa.
+    - La marca se graba una sola vez, en la vista previa mayor (1200 px de lado largo, nunca más), y las otras salen de esa.
 - **Hero de la página de inicio:** las fotos son verticales y el atleta ocupa casi todo el alto, así que el titular **nunca va encima de la foto**. En móvil, la foto va arriba dentro del visor (4:5, con punto focal) y el titular debajo, sobre grafito. En escritorio son dos columnas: el titular a la izquierda y la foto vertical completa (2:3) a la derecha, dentro del mismo visor (esquinas, línea REC con el EXIF real y crédito). Mientras llega el gestor de contenidos, las fotos del hero, «Así de rápido» (con el recuadro del dorsal, `bibBox`) e «Instantes» del inicio real salen de un JSON que apunta `PHOTOSPEED_HOME_CONTENT` (`config/photospeed.php`). En local, `demo:build` lo genera en `public/demo/home.json` con las fotos de la demo. Sin archivo, o con una sección incompleta, cada sección usa su respaldo del repositorio: el hero queda como visor sobre grafito, sin foto ni crédito, con un recuadro de autoenfoque al centro y una proporción más baja en el celular (4:3); «Así de rápido» muestra solo los pasos, e «Instantes» se oculta. Ninguna foto se muestra sin autor.
 - **Datos de exposición reales:** la línea del visor (`f/3.5 · 1/320 s · ISO 500 · 85 mm`) y la de la vista ampliada salen del EXIF de cada foto, leído al procesarla. Nunca se inventan.
 - **Calidad:** WebP con calidad 86 en tamaños grandes y 80 en miniaturas, `srcset` de 360 a 2000 px y perfil sRGB conservado (se quitan EXIF y XMP de los derivados públicos, pero no el ICC). La nitidez es el producto: no se comprime de más.
-- **Demo (`/styleguide`, solo en local):** las fotos viven en `public/demo/originales/`, que no se versiona. `php artisan demo:build` genera los derivados (con marca de agua grabada, como hará `ProcessPhotoJob`), el manifiesto y `public/demo/README.md` con la fuente, el autor y el enlace de cada foto. Las de stock vienen de Unsplash, se enlazan desde su CDN y muestran «Foto: Autor en Unsplash» con enlaces, como piden sus condiciones.
+- **Demo (`/styleguide`, solo en local):** las fotos viven en `public/demo/originales/`, que no se versiona. `php artisan demo:build` genera los derivados (con la misma marca de agua que graba `ProcessPhotoJob`), el manifiesto y `public/demo/README.md` con la fuente, el autor y el enlace de cada foto. Las de stock vienen de Unsplash, se enlazan desde su CDN y muestran «Foto: Autor en Unsplash» con enlaces, como piden sus condiciones.
 
 ## 9. Movimiento
 
@@ -327,6 +333,7 @@ Notas de implementación:
 | Estado y portada del evento                    | `resources/js/components/{event-status-badge,cover-uploader}.tsx` (estado con ícono + texto; portada con crédito, subida y procesamiento)              |
 | Autenticación y paneles                        | `resources/js/layouts/auth/auth-brand-layout.tsx`, `resources/js/components/{app-sidebar,app-sidebar-header,theme-toggle}.tsx`                         |
 | Fuentes                                        | `vite.config.ts` (Bunny), `app.tsx` (Archivo de Fontsource)                                                                                            |
+| Marca de agua                                  | `app/Support/Watermark.php`, `resources/brand/fonts/` (Archivo Expanded ExtraBold, OFL)                                                                |
 | Componentes de foto y públicos                 | `resources/js/components/photo/` (visor, imagen responsiva, crédito), `resources/js/components/public/` (carrito, buscador por dorsal, vista ampliada) |
 | Pantallas de muestra                           | `/styleguide` (solo en local): `StyleguideController`, `app/Support/Demo/`, `resources/js/pages/{public,photographer,styleguide}/`                     |
 | Fotos de la demo                               | `public/demo/` (no se versiona), `php artisan demo:build`                                                                                              |

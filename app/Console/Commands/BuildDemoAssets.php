@@ -5,12 +5,14 @@ namespace App\Console\Commands;
 use App\Support\Demo\DemoCatalog;
 use App\Support\Demo\DemoData;
 use App\Support\Images;
+use App\Support\PhotoExif;
+use App\Support\Watermark;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
-use Intervention\Image\Alignment;
 use Intervention\Image\Encoders\WebpEncoder;
 use Intervention\Image\Interfaces\ImageInterface;
 use Intervention\Image\Interfaces\ImageManagerInterface;
@@ -27,8 +29,6 @@ class BuildDemoAssets extends Command
 
     private ImageManagerInterface $images;
 
-    private ImageInterface $watermark;
-
     public function handle(): int
     {
         if (! app()->isLocal()) {
@@ -38,7 +38,6 @@ class BuildDemoAssets extends Command
         }
 
         $this->images = Images::manager();
-        $this->watermark = $this->images->decodePath(resource_path('brand/watermark-2x3.png'));
 
         File::ensureDirectoryExists(public_path(self::BUILD));
 
@@ -94,8 +93,8 @@ class BuildDemoAssets extends Command
             'alt' => $definition['alt'],
             'bibs' => $definition['bibs'],
             'focal' => $definition['focal'],
-            'exif' => $this->exif($source),
-            'preview' => $this->derivatives($original, "{$id}-wm", DemoCatalog::PREVIEW_WIDTHS, watermark: true),
+            'exif' => Arr::except(PhotoExif::read($source), 'subsec'),
+            'preview' => $this->derivatives($original, "{$id}-wm", DemoCatalog::PREVIEW_WIDTHS, watermarkSeed: crc32($id)),
             // Miniatura sin marca de agua: es lo que ve el fotógrafo en su panel.
             'thumb' => $this->derivatives($original, "{$id}-thumb", [360]),
             'clean' => null,
@@ -130,7 +129,7 @@ class BuildDemoAssets extends Command
      * @param  list<int>  $widths
      * @return array<int, string>
      */
-    private function derivatives(ImageInterface $source, string $name, array $widths, bool $watermark = false): array
+    private function derivatives(ImageInterface $source, string $name, array $widths, ?int $watermarkSeed = null): array
     {
         $urls = [];
 
@@ -153,12 +152,9 @@ class BuildDemoAssets extends Command
                 $image->sharpen(3);
             }
 
-            if ($watermark) {
-                $image->insert(
-                    (clone $this->watermark)->cover($image->width(), $image->height()),
-                    alignment: Alignment::CENTER,
-                    transparency: 0.38,
-                );
+            // La misma marca de agua que graba ProcessPhotoJob.
+            if ($watermarkSeed !== null) {
+                Watermark::apply($image, (string) config('app.name'), $watermarkSeed);
             }
 
             Images::stripMetadataKeepingProfile($image);
@@ -170,49 +166,6 @@ class BuildDemoAssets extends Command
         }
 
         return $urls;
-    }
-
-    /**
-     * Datos de exposición para la línea del visor.
-     *
-     * @return array<string, string|int|null>
-     */
-    private function exif(string $path): array
-    {
-        $exif = @exif_read_data($path) ?: [];
-
-        $fraction = static function (mixed $value): ?float {
-            if (! is_string($value) || ! str_contains($value, '/')) {
-                return is_numeric($value) ? (float) $value : null;
-            }
-
-            [$numerator, $denominator] = array_map('floatval', explode('/', $value, 2));
-
-            return $denominator > 0 ? $numerator / $denominator : null;
-        };
-
-        $aperture = $fraction($exif['FNumber'] ?? null);
-        $exposure = $fraction($exif['ExposureTime'] ?? null);
-        $focalLength = $fraction($exif['FocalLength'] ?? null);
-        $make = isset($exif['Make']) ? ucfirst(strtolower(trim((string) $exif['Make']))) : null;
-        $takenAt = isset($exif['DateTimeOriginal'])
-            ? preg_replace('/^(\d{4}):(\d{2}):(\d{2}) /', '$1-$2-$3T', (string) $exif['DateTimeOriginal'])
-            : null;
-
-        return [
-            'aperture' => $aperture !== null ? 'f/'.rtrim(rtrim(number_format($aperture, 1, '.', ''), '0'), '.') : null,
-            'shutter' => match (true) {
-                $exposure === null => null,
-                $exposure < 1 => '1/'.round(1 / $exposure).' s',
-                default => rtrim(rtrim(number_format($exposure, 1, ',', ''), '0'), ',').' s',
-            },
-            'iso' => isset($exif['ISOSpeedRatings']) ? (int) (is_array($exif['ISOSpeedRatings']) ? $exif['ISOSpeedRatings'][0] : $exif['ISOSpeedRatings']) : null,
-            'focalLength' => $focalLength !== null ? round($focalLength).' mm' : null,
-            'camera' => trim(($make ?? '').' '.($exif['Model'] ?? '')) ?: null,
-            'lens' => isset($exif['UndefinedTag:0xA434']) ? trim((string) $exif['UndefinedTag:0xA434']) : null,
-            // La cámara guarda la hora local (America/Bogota) sin zona.
-            'takenAt' => $takenAt,
-        ];
     }
 
     /**
