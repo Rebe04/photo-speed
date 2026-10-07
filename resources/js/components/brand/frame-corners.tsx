@@ -1,12 +1,13 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+/** Posición de cada esquina y los dos lados que dibuja. */
 const corners = [
-    'top-0 left-0 border-t-2 border-l-2',
-    'top-0 right-0 border-t-2 border-r-2',
-    'right-0 bottom-0 border-r-2 border-b-2',
-    'bottom-0 left-0 border-b-2 border-l-2',
-];
+    ['top-0 left-0', ['Top', 'Left']],
+    ['top-0 right-0', ['Top', 'Right']],
+    ['right-0 bottom-0', ['Right', 'Bottom']],
+    ['bottom-0 left-0', ['Bottom', 'Left']],
+] as const;
 
 type FrameCornersProps = {
     children?: ReactNode;
@@ -14,6 +15,8 @@ type FrameCornersProps = {
     style?: CSSProperties;
     /** Largo de cada brazo de la esquina, en px. */
     size?: number;
+    /** Grosor del trazo, en px. */
+    stroke?: number;
 };
 
 /**
@@ -26,16 +29,25 @@ export function FrameCorners({
     className,
     style,
     size = 12,
+    stroke = 2,
 }: FrameCornersProps) {
     return (
         <div className={cn('relative', className)} style={style}>
             {children}
             <span aria-hidden className="pointer-events-none absolute inset-0">
-                {corners.map((corner) => (
+                {corners.map(([position, sides]) => (
                     <span
-                        key={corner}
-                        className={cn('absolute border-foreground', corner)}
-                        style={{ width: size, height: size }}
+                        key={position}
+                        className={cn(
+                            'absolute border-solid border-foreground',
+                            position,
+                        )}
+                        style={{
+                            width: size,
+                            height: size,
+                            [`border${sides[0]}Width`]: stroke,
+                            [`border${sides[1]}Width`]: stroke,
+                        }}
                     />
                 ))}
             </span>

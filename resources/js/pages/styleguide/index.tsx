@@ -761,8 +761,10 @@ export default function Styleguide({
                         <p className="max-w-prose text-sm text-muted-foreground">
                             PhotoBibCard (organizador y admin, tarea 1.11): la
                             foto entera con los recuadros de sus dorsales en
-                            esquinas quietas, y las acciones de cada lectura.
-                            Aquí los formularios no envían nada.
+                            esquinas quietas, y las acciones de cada lectura. Al
+                            tocar la foto se amplía con lupa (BibPhotoZoom),
+                            solo en esta revisión. Aquí los formularios no
+                            envían nada.
                         </p>
                         <ul
                             className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3"

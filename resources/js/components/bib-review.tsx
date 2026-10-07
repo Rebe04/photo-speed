@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { BibPhotoZoom } from '@/components/bib-photo-zoom';
 import { FrameCorners } from '@/components/brand/frame-corners';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
@@ -540,14 +541,16 @@ function IconAction({
 /**
  * Recuadros de los dorsales sobre la foto: esquinas quietas (docs/BRAND.md
  * §9.4), en papel para que se vean sobre cualquier foto. Los descartados
- * no se marcan.
+ * no se marcan. Con la lupa, `scale` compensa el zoom para que el trazo y
+ * el número conserven su tamaño.
  */
-function BibBoxes({ bibs }: { bibs: PhotoBib[] }) {
+function BibBoxes({ bibs, scale = 1 }: { bibs: PhotoBib[]; scale?: number }) {
     return bibs.map(({ id, number, status, bbox }) =>
         bbox === null || status === 'rejected' ? null : (
             <FrameCorners
                 key={id}
-                size={8}
+                size={8 / scale}
+                stroke={2 / scale}
                 className="pointer-events-none absolute [&_span]:border-paper"
                 style={{
                     left: `${bbox.left * 100}%`,
@@ -556,7 +559,13 @@ function BibBoxes({ bibs }: { bibs: PhotoBib[] }) {
                     height: `${bbox.height * 100}%`,
                 }}
             >
-                <span className="absolute top-full left-0 mt-1 flex items-center gap-1 rounded-sm bg-graphite-950/80 px-1 text-exif whitespace-nowrap text-paper">
+                <span
+                    className="absolute top-full left-0 flex origin-top-left items-center gap-1 rounded-sm bg-graphite-950/80 px-1 text-exif whitespace-nowrap text-paper"
+                    style={{
+                        marginTop: 4 / scale,
+                        transform: `scale(${1 / scale})`,
+                    }}
+                >
                     {status === 'suggested' && (
                         <CircleHelp aria-hidden className="size-3" />
                     )}
@@ -569,7 +578,8 @@ function BibBoxes({ bibs }: { bibs: PhotoBib[] }) {
 
 /**
  * La foto entera, sin recortar (el dorsal puede estar en una orilla), en
- * una caja 4:3 con su proporción. Al tocarla se amplía la versión para OCR.
+ * una caja 4:3 con su proporción. Al tocarla se amplía la versión para OCR,
+ * con lupa (BibPhotoZoom).
  */
 function BibPhotoThumb({ photo }: { photo: BibReviewPhoto }) {
     const ratio =
@@ -615,21 +625,24 @@ function BibPhotoThumb({ photo }: { photo: BibReviewPhoto }) {
                     <span className="sr-only">Ampliar {photo.name}</span>
                 </button>
             </DialogTrigger>
-            <DialogContent className="max-h-[96vh] w-auto max-w-[96vw] gap-3 p-3 sm:max-w-[96vw]">
+            <DialogContent
+                className="max-w-none gap-3 p-3 sm:max-w-none"
+                // La foto entra entera: hasta el 70 % del alto de la pantalla.
+                style={{ width: `min(96vw, calc(70vh * ${ratio} + 1.5rem))` }}
+            >
                 <DialogTitle className="text-figure text-sm">
                     {photo.name}
                 </DialogTitle>
                 <DialogDescription className="sr-only">
                     Foto ampliada sin marca de agua, para leer el dorsal.
                 </DialogDescription>
-                <div className="relative mx-auto w-fit">
-                    <img
-                        src={photo.zoomUrl}
-                        alt={`Foto ${photo.name} ampliada`}
-                        className="block h-auto max-h-[85vh] w-auto max-w-full"
-                    />
-                    <BibBoxes bibs={photo.bibs} />
-                </div>
+                <BibPhotoZoom
+                    src={photo.zoomUrl}
+                    alt={`Foto ${photo.name} ampliada`}
+                    ratio={ratio}
+                >
+                    {(scale) => <BibBoxes bibs={photo.bibs} scale={scale} />}
+                </BibPhotoZoom>
             </DialogContent>
         </Dialog>
     );
