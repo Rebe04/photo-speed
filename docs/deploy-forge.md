@@ -68,10 +68,12 @@ Acceso a `/horizon` en producción: solo usuarios con el rol `admin`.
 Si se suben archivos directamente desde el navegador (URLs prefirmadas), configura CORS en el bucket desde el panel de
 DigitalOcean: origen = dominio de la app, métodos `GET`, `PUT`, `HEAD`, cabeceras `*`.
 
-## Fase 2: pgvector
+## Rekognition
 
-1. Instalar la extensión en el servidor: `sudo apt install postgresql-<versión>-pgvector`
-   (la versión debe coincidir con la de PostgreSQL del servidor).
-2. Crear una migración que ejecute `CREATE EXTENSION IF NOT EXISTS vector`.
+Un usuario IAM propio para producción, distinto del de local, con una política solo de Rekognition: lectura de texto
+(`DetectText`), caras (`DetectFaces`, `IndexFaces`, `SearchFaces`, `SearchFacesByImage`, `ListFaces`, `DeleteFaces`) y
+colecciones (`CreateCollection`, `DeleteCollection`, `ListCollections`). Sus claves van en `AWS_ACCESS_KEY_ID` y
+`AWS_SECRET_ACCESS_KEY`, con `AWS_DEFAULT_REGION=us-east-1`. Conviene una alerta de presupuesto en AWS Budgets.
 
-En local y en CI ya se usa la imagen `pgvector/pgvector:pg17`, así que solo falta la migración.
+Los vectores faciales los guarda Rekognition en una colección por evento (docs/ESPECIFICACION.md §5.1), así que no
+hace falta `pgvector` en el servidor.
