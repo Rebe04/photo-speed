@@ -1,4 +1,4 @@
-import { m, useReducedMotion } from 'motion/react';
+import { m, useReducedMotionConfig } from 'motion/react';
 import type { HTMLMotionProps } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -46,7 +46,7 @@ export function FocusReveal({
     onError,
     ...props
 }: FocusRevealProps) {
-    const reduced = useReducedMotion();
+    const reduced = useReducedMotionConfig();
     const ref = useRef<HTMLImageElement>(null);
     const [phase, setPhase] = useState<Phase>('static');
     const animated = shouldAnimateItem(index);

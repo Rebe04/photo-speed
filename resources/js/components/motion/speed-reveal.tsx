@@ -1,4 +1,4 @@
-import { m, useInView, useReducedMotion } from 'motion/react';
+import { m, useInView, useReducedMotionConfig } from 'motion/react';
 import { Fragment, useRef } from 'react';
 import { adaptTransition, speedIn, transition } from '@/lib/motion';
 
@@ -77,7 +77,7 @@ type InViewRevealProps = {
 };
 
 function InViewReveal({ as: Tag, words, delay, className }: InViewRevealProps) {
-    const reduced = useReducedMotion();
+    const reduced = useReducedMotionConfig();
     const ref = useRef<HTMLSpanElement>(null);
     const inView = useInView(ref, { once: true, amount: 0.6 });
 

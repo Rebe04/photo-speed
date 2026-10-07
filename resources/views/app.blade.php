@@ -36,6 +36,11 @@
 
         @fonts
 
+        {{-- Imagen principal (LCP) de la página: se pide mientras se lee el HTML, sin esperar a React. --}}
+        @isset($preloadImage)
+            <link rel="preload" as="image" href="{{ $preloadImage['src'] }}" imagesrcset="{{ $preloadImage['srcSet'] }}" imagesizes="{{ $preloadImage['sizes'] }}" fetchpriority="high">
+        @endisset
+
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>

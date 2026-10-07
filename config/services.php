@@ -42,4 +42,10 @@ return [
         ],
     ],
 
+    // Solo para generar la demo en local (php artisan demo:build).
+    'unsplash' => [
+        'access_key' => env('UNSPLASH_ACCESS_KEY'),
+        'app_name' => 'photospeed',
+    ],
+
 ];

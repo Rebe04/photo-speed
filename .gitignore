@@ -44,3 +44,6 @@ yarn-error.log
 
 # Windows download metadata (WSL)
 *:Zone.Identifier
+
+# Fotos de la demo (no se versionan; ver docs/BRAND.md §8)
+/public/demo

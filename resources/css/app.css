@@ -8,6 +8,20 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * motion-reduce: la preferencia del sistema o, para simularla (en /styleguide),
+ * un ancestro con [data-reduce-motion].
+ */
+@custom-variant motion-reduce {
+    @media (prefers-reduced-motion: reduce) {
+        @slot;
+    }
+
+    &:where([data-reduce-motion], [data-reduce-motion] *) {
+        @slot;
+    }
+}
+
+/*
  * Sistema visual de PhotoSpeed — dirección «Visor».
  * La guía completa está en docs/BRAND.md. Todos los pares de color de este
  * archivo se verificaron con contraste WCAG AA (ver docs/BRAND.md §4).
@@ -70,6 +84,33 @@
     @keyframes fade-in {
         from {
             opacity: 0;
+        }
+    }
+
+    /*
+     * Transición entre páginas de Inertia: fundido corto con 4 px de
+     * desplazamiento. En CSS para no esperar a JS ni bloquear la navegación;
+     * `backwards` no deja transform aplicado al terminar.
+     */
+    --animate-page-in: page-in 200ms var(--ease-focus) backwards;
+
+    /*
+     * «Enfoque» del hero en CSS: arranca en el primer pintado. La opacidad no
+     * cambia, así la foto cuenta para el LCP desde el primer cuadro.
+     */
+    --animate-focus-in: focus-in 600ms var(--ease-focus) both;
+
+    @keyframes focus-in {
+        from {
+            filter: blur(10px);
+            transform: scale(1.04);
+        }
+    }
+
+    @keyframes page-in {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
         }
     }
 
@@ -277,8 +318,8 @@
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     line-height: 1rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    /* Sin mayúsculas: las unidades (s, mm) y los valores EXIF se escriben como son. */
     font-variant-numeric: tabular-nums;
 }
 

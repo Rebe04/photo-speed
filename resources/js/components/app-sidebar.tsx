@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { BookOpen, FolderGit2, LayoutGrid, Upload, Wallet } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -14,6 +14,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import styleguide from '@/routes/styleguide';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -21,6 +22,20 @@ const mainNavItems: NavItem[] = [
         title: 'Panel',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+];
+
+// Pantallas de muestra del fotógrafo (/styleguide, solo en local).
+const demoNavItems: NavItem[] = [
+    {
+        title: 'Mis ventas',
+        href: styleguide.photographer.dashboard(),
+        icon: Wallet,
+    },
+    {
+        title: 'Subir fotos',
+        href: styleguide.photographer.uploads(),
+        icon: Upload,
     },
 ];
 
@@ -38,13 +53,17 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
+    const isDemo = usePage().url.startsWith('/styleguide');
+    const items = isDemo ? demoNavItems : mainNavItems;
+    const home = isDemo ? styleguide.photographer.dashboard() : dashboard();
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link href={home} prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -53,7 +72,7 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain items={items} />
             </SidebarContent>
 
             <SidebarFooter>
