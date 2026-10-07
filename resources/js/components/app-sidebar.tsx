@@ -3,6 +3,7 @@ import {
     CalendarPlus,
     ExternalLink,
     Images,
+    Medal,
     ShieldCheck,
     UserCheck,
     Upload,
@@ -22,29 +23,46 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, home as homeRoute } from '@/routes';
+import { index as sports } from '@/routes/admin/sports';
 import { index as verifications } from '@/routes/admin/verifications';
+import { index as organizerEvents } from '@/routes/organizer/events';
 import styleguide from '@/routes/styleguide';
 import type { NavItem, RoleName } from '@/types';
 
-/** El panel se llama como lo que el usuario hace ahí (DashboardController). */
+/**
+ * El panel se llama como lo que el usuario hace ahí (DashboardController).
+ * Para quien solo organiza, el panel son sus eventos.
+ */
 function mainNavItems(roles: RoleName[]): NavItem[] {
-    const [title, icon] = roles.includes('photographer')
-        ? ['Mis ventas', Wallet]
-        : roles.includes('admin')
-          ? ['Administración', ShieldCheck]
-          : roles.includes('organizer')
-            ? ['Mis eventos', CalendarPlus]
-            : ['Mis fotos', Images];
+    const isAdmin = roles.includes('admin');
+    const isOrganizer = roles.includes('organizer');
+    const panel: NavItem | null = roles.includes('photographer')
+        ? { title: 'Mis ventas', href: dashboard(), icon: Wallet }
+        : isAdmin
+          ? { title: 'Administración', href: dashboard(), icon: ShieldCheck }
+          : isOrganizer
+            ? null
+            : { title: 'Mis fotos', href: dashboard(), icon: Images };
 
     return [
-        { title, href: dashboard(), icon },
-        ...(roles.includes('admin')
+        ...(panel ? [panel] : []),
+        ...(isOrganizer
+            ? [
+                  {
+                      title: 'Mis eventos',
+                      href: organizerEvents(),
+                      icon: CalendarPlus,
+                  },
+              ]
+            : []),
+        ...(isAdmin
             ? [
                   {
                       title: 'Verificaciones',
                       href: verifications(),
                       icon: UserCheck,
                   },
+                  { title: 'Deportes', href: sports(), icon: Medal },
               ]
             : []),
     ];

@@ -23,7 +23,9 @@ import {
     ShutterTransition,
 } from '@/components/motion/shutter-transition';
 import { SpeedReveal } from '@/components/motion/speed-reveal';
+import { CoverPreview } from '@/components/cover-uploader';
 import { EmptyState } from '@/components/empty-state';
+import { EventStatusBadge } from '@/components/event-status-badge';
 import { IdentityFields } from '@/components/identity-fields';
 import { PayoutAccountSummary } from '@/components/payout-account-summary';
 import { PayoutMethodPicker } from '@/components/payout-method-picker';
@@ -471,6 +473,52 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
                                     >
                                         No encontramos el NIT en el RUES.
                                     </StatusNotice>
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Estado del evento · EventStatusBadge
+                                </p>
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                    {(
+                                        [
+                                            'draft',
+                                            'published',
+                                            'selling',
+                                            'closed',
+                                        ] as const
+                                    ).map((status) => (
+                                        <EventStatusBadge
+                                            key={status}
+                                            status={status}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Portada del evento · CoverPreview (sin
+                                    portada, subiendo, procesando, lista, error)
+                                </p>
+                                <div className="mt-3 grid gap-6 sm:grid-cols-2">
+                                    <CoverPreview cover={null} status={null} />
+                                    <CoverPreview
+                                        cover={null}
+                                        status={null}
+                                        progress={42}
+                                    />
+                                    <CoverPreview
+                                        cover={hero ?? null}
+                                        status="processing"
+                                    />
+                                    <CoverPreview
+                                        cover={hero ?? null}
+                                        status="ready"
+                                    />
+                                    <CoverPreview
+                                        cover={null}
+                                        status="failed"
+                                    />
                                 </div>
                             </div>
                             <div>

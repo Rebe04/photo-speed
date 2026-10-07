@@ -39,9 +39,17 @@ test('other roles see the empty state of their panel', function (array $roles, s
             ->where('panel', $panel));
 })->with([
     'athlete' => [[Role::Athlete], 'athlete'],
-    'organizer' => [[Role::Athlete, Role::Organizer], 'organizer'],
     'admin' => [[Role::Admin], 'admin'],
+    'admin who also organizes' => [[Role::Admin, Role::Organizer], 'admin'],
 ]);
+
+test('organizers land on their events', function () {
+    $organizer = User::factory()->create()->assignRole([Role::Athlete, Role::Organizer]);
+
+    $this->actingAs($organizer)
+        ->get(route('dashboard'))
+        ->assertRedirect(route('organizer.events.index'));
+});
 
 test('users without a role see the athlete panel', function () {
     $this->actingAs(User::factory()->create())

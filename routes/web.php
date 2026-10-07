@@ -11,5 +11,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/settings.php';
+require __DIR__.'/organizer.php';
 require __DIR__.'/admin.php';
 require __DIR__.'/styleguide.php';

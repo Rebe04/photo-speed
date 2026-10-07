@@ -4,6 +4,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Disco de medios
+    |--------------------------------------------------------------------------
+    |
+    | Donde viven las portadas de los eventos y, desde la 1.7, las fotos. El
+    | navegador sube directo a este disco con URL prefirmada. En producción
+    | es `spaces`. En local, sin credenciales de Spaces, `media_local`
+    | (config/filesystems.php) acepta las mismas subidas firmadas.
+    |
+    */
+
+    'media_disk' => env('PHOTOSPEED_MEDIA_DISK', 'spaces'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Contenido de la página de inicio (provisional)
     |--------------------------------------------------------------------------
     |

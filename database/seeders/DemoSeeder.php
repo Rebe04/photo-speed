@@ -2,13 +2,24 @@
 
 namespace Database\Seeders;
 
+use App\Enums\CoverStatus;
 use App\Enums\DocumentType;
+use App\Enums\EventStatus;
 use App\Enums\OrganizerProfileStatus;
 use App\Enums\PayoutMethod;
 use App\Enums\Role;
+use App\Jobs\ProcessEventCover;
+use App\Models\Event;
+use App\Models\Sport;
 use App\Models\User;
+use App\Support\Demo\DemoCatalog;
+use App\Support\EventCover;
+use App\Support\Media;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use LogicException;
+use Throwable;
 
 /**
  * Datos de demostración, solo en local. Es el único lugar donde se crean:
@@ -16,8 +27,8 @@ use LogicException;
  *
  * Hoy crea una cuenta por rol (contraseña «password»), con sus perfiles y
  * cuentas de pago, más dos pendientes para la cola de verificaciones del
- * admin. Se amplía a medida que existan las tablas: eventos (1.4), fotos
- * (1.9), órdenes (1.13) y ventas (1.15). Las pantallas de /styleguide no lo
+ * admin, y dos eventos del organizador. Se amplía a medida que existan las
+ * tablas: fotos (1.9), órdenes (1.13) y ventas (1.15). Las pantallas de /styleguide no lo
  * necesitan: leen el manifiesto de public/demo (php artisan demo:build).
  */
 class DemoSeeder extends Seeder
@@ -64,6 +75,78 @@ class DemoSeeder extends Seeder
 
         $this->organizer($users['organizador@example.com'], 'Club Corredores del Valle', '900123456-8', OrganizerProfileStatus::Approved);
         $this->organizer($users['solicitud@example.com'], 'Liga de Ciclismo de Antioquia', '800197268-4', OrganizerProfileStatus::Pending);
+
+        $this->events($users['organizador@example.com']);
+    }
+
+    /**
+     * Un evento publicado con la portada de la demo y un borrador. Si no está
+     * la foto original (php artisan demo:build) o el disco de medios no
+     * responde, el primero queda en borrador: sin portada no se publica.
+     */
+    private function events(User $organizer): void
+    {
+        $main = DemoCatalog::mainEvent();
+
+        $published = $this->event($organizer, $main['slug'], [
+            'name' => $main['name'],
+            'sport_id' => Sport::query()->where('slug', 'running')->value('id'),
+            'event_date' => $main['date'],
+            'city' => $main['city'],
+            'venue' => 'Parque Los Fundadores',
+            'cover_credit' => DemoCatalog::PHOTOGRAPHER,
+        ]);
+
+        if (! $published->hasCover()) {
+            $this->demoCover($published, DemoCatalog::photos()[DemoCatalog::SECTIONS['cover']]['file']);
+            $published->refresh();
+        }
+
+        if ($published->hasCover() && $published->isDraft()) {
+            $published->forceFill(['status' => EventStatus::Published, 'published_at' => now()])->save();
+        }
+
+        $this->event($organizer, 'clasica-ciclistica-del-llano-2026', [
+            'name' => 'Clásica Ciclística del Llano',
+            'sport_id' => Sport::query()->where('slug', 'ciclismo-de-ruta')->value('id'),
+            'event_date' => '2026-11-22',
+            'city' => 'Villavicencio, Meta',
+            'venue' => 'Vía a Puerto López',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function event(User $organizer, string $slug, array $attributes): Event
+    {
+        $event = Event::query()->firstOrNew(['slug' => $slug]);
+        $event->fill($attributes);
+        $event->organizer_id = $organizer->id;
+        $event->save();
+
+        return $event;
+    }
+
+    private function demoCover(Event $event, string $file): void
+    {
+        $source = public_path("demo/originales/{$file}");
+
+        if (! File::exists($source)) {
+            $this->command->warn("Sin portada de demo: falta {$source} (php artisan demo:build).");
+
+            return;
+        }
+
+        try {
+            $path = EventCover::uploadPath($event, (string) Str::uuid(), 'jpg');
+            Media::disk()->put($path, File::get($source));
+            $event->forceFill(['cover_status' => CoverStatus::Processing, 'cover_upload_path' => $path])->save();
+
+            ProcessEventCover::dispatchSync($event, $path);
+        } catch (Throwable $exception) {
+            $this->command->warn("No pudimos subir la portada de demo ({$exception->getMessage()}). ¿Falta PHOTOSPEED_MEDIA_DISK=media_local?");
+        }
     }
 
     private function photographer(User $user, bool $verified): void

@@ -1,14 +1,14 @@
 import { Head, Link } from '@inertiajs/react';
-import { CalendarPlus, Images, ShieldCheck } from 'lucide-react';
+import { Images, ShieldCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
 import { dashboard, home } from '@/routes';
 import { index as verifications } from '@/routes/admin/verifications';
-import { edit as editOrganizerProfile } from '@/routes/organizer-profile';
 
-type Panel = 'athlete' | 'organizer' | 'admin';
+/** El organizador no tiene panel aquí: /dashboard lo lleva a sus eventos. */
+type Panel = 'athlete' | 'admin';
 
 type DashboardProps = {
     /** Panel que corresponde al rol principal del usuario (DashboardController). */
@@ -38,20 +38,6 @@ const panels: Record<
             </Button>
         ),
     },
-    organizer: {
-        title: 'Mis eventos',
-        icon: CalendarPlus,
-        empty: {
-            title: 'Aún no tienes eventos',
-            description:
-                'Aquí vas a crear tus eventos, fijar sus reglas y ver las ventas de las fotos. Mientras tanto, deja listo tu perfil y tu cuenta de pago.',
-        },
-        actions: (
-            <Button asChild variant="outline" className="h-11">
-                <Link href={editOrganizerProfile()}>Ver mi perfil</Link>
-            </Button>
-        ),
-    },
     admin: {
         title: 'Administración',
         icon: ShieldCheck,
@@ -70,7 +56,7 @@ const panels: Record<
 
 /**
  * Panel de quien no es fotógrafo. Cada rol ve qué va a encontrar aquí y su
- * siguiente paso; las secciones llegan con sus tareas (1.4, 1.16, 1.18).
+ * siguiente paso; las secciones llegan con sus tareas (1.16, 1.18).
  */
 export default function Dashboard({ panel }: DashboardProps) {
     const { title, icon, empty, actions } = panels[panel];

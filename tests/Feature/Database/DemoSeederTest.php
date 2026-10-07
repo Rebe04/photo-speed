@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EventStatus;
 use App\Enums\OrganizerProfileStatus;
 use App\Enums\PayoutMethod;
 use App\Enums\Role;
@@ -7,8 +8,13 @@ use App\Models\OrganizerProfile;
 use App\Models\PayoutAccount;
 use App\Models\PhotographerProfile;
 use App\Models\User;
+use App\Support\Media;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
+use Illuminate\Support\Facades\Storage;
+
+// La portada de demo nunca sale a Spaces desde los tests.
+beforeEach(fn () => Storage::fake(Media::diskName()));
 
 test('the demo seeder refuses to run outside the local environment', function () {
     $this->seed(DemoSeeder::class);
@@ -49,4 +55,20 @@ test('the demo seeder leaves profiles ready and two of them waiting for the admi
         ->and(PhotographerProfile::whereNull('verified_at')->count())->toBe(1)
         ->and(OrganizerProfile::where('status', OrganizerProfileStatus::Pending)->count())->toBe(1)
         ->and(PayoutAccount::count())->toBe(3);
+});
+
+test('the demo seeder gives the organizer a draft and an event published only with its cover', function () {
+    app()['env'] = 'local';
+
+    $this->seed(DemoSeeder::class);
+    $this->seed(DemoSeeder::class);
+
+    $events = User::firstWhere('email', 'organizador@example.com')->events()->get()->keyBy('slug');
+    $main = $events->get('media-maraton-del-meta-2026');
+
+    expect($events)->toHaveCount(2)
+        ->and($events->get('clasica-ciclistica-del-llano-2026')->status)->toBe(EventStatus::Draft)
+        ->and($main->cover_credit)->toBe('Esteban Benítez')
+        // Sin la foto original de la demo no hay portada, y sin portada no se publica.
+        ->and($main->status === EventStatus::Published)->toBe($main->hasCover());
 });

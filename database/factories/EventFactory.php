@@ -1,0 +1,61 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Enums\CoverStatus;
+use App\Enums\EventStatus;
+use App\Enums\Role;
+use App\Models\Event;
+use App\Models\Sport;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+
+/**
+ * @extends Factory<Event>
+ */
+class EventFactory extends Factory
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        $name = 'Carrera '.fake()->unique()->city();
+        $date = fake()->dateTimeBetween('+1 week', '+3 months');
+
+        return [
+            'organizer_id' => User::factory()->afterCreating(fn (User $user) => $user->assignRole(Role::Organizer)),
+            'name' => $name,
+            'slug' => Str::slug($name).'-'.$date->format('Y').'-'.Str::lower(Str::random(4)),
+            'sport_id' => Sport::factory(),
+            'event_date' => $date->format('Y-m-d'),
+            'city' => fake()->city(),
+            'venue' => 'Parque '.fake()->lastName(),
+            'status' => EventStatus::Draft,
+            'has_minors' => false,
+        ];
+    }
+
+    /**
+     * Con la portada ya procesada (sus versiones no existen en el disco).
+     */
+    public function withCover(): static
+    {
+        return $this->state(fn (): array => [
+            'cover_path' => 'events/0/cover/'.Str::lower(Str::random(12)),
+            'cover_width' => 1600,
+            'cover_height' => 1067,
+            'cover_credit' => fake()->name(),
+            'cover_status' => CoverStatus::Ready,
+        ]);
+    }
+
+    public function published(): static
+    {
+        return $this->withCover()->state(fn (): array => [
+            'status' => EventStatus::Published,
+            'published_at' => now(),
+        ]);
+    }
+}

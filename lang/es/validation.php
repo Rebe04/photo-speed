@@ -231,6 +231,14 @@ return [
         'account_number' => 'número de cuenta',
         'nequi_phone' => 'celular de Nequi',
         'reason' => 'motivo',
+        'sport_id' => 'deporte',
+        'event_date' => 'fecha del evento',
+        'venue' => 'lugar',
+        'cover_credit' => 'crédito de la portada',
+        'has_minors' => 'participan menores',
+        'content_type' => 'tipo de archivo',
+        'size' => 'peso del archivo',
+        'is_active' => 'activo',
     ],
 
 ];
