@@ -25,9 +25,22 @@ Un mismo usuario puede tener varios roles.
 - El registro pregunta "¿Cómo vas a usar PhotoSpeed?" con dos opciones: "Busco mis fotos" (competidor) o "Soy fotógrafo".
 - Todo usuario recibe el rol `athlete`. Si elige fotógrafo, recibe además `photographer` (un fotógrafo también puede competir y comprar).
 - La opción se puede preseleccionar con un parámetro en la URL (`/register?como=fotografo`), para los enlaces de "Vende tus fotos".
-- El rol `organizer` nunca se asigna al registrarse. Llega en la tarea 1.3, mediante una solicitud que el admin aprueba.
-- La verificación del fotógrafo (`verified_at`) y sus datos de pago se resuelven en la tarea 1.3; al registrarse solo se asigna el rol.
+- El rol `organizer` nunca se asigna al registrarse. Se pide desde Ajustes → «Organizar eventos» y el admin lo aprueba (ver 2.2).
+- Al registrarse solo se asigna el rol. El perfil, la verificación y los datos de pago del fotógrafo se completan después (ver 2.2).
 - Los compradores no necesitan registrarse antes de comprar: el checkout crea o vincula su cuenta por correo (ver §12, decisión 7). Por eso `users.password` es nullable.
+
+### 2.2 Perfiles, verificación y datos de pago
+
+- **Identidad:** el fotógrafo y el organizador registran celular y documento (CC, CE, PPT o pasaporte) en su perfil. Se guardan en `users`.
+- **Solicitud de organizador:** cualquier usuario la envía con el nombre de la organización, el NIT (opcional, con dígito de verificación) y su identidad. Queda `pending` y se avisa por correo a los admins. El admin la aprueba (se asigna el rol `organizer`) o la rechaza con un motivo que le llega al usuario, quien puede corregirla y enviarla de nuevo.
+- **Verificación del fotógrafo:** el admin lo verifica cuando tiene documento y cuenta de pago registrados. Por ahora la verificación no bloquea nada; qué impide no estar verificado se decide en la 1.6 (inscripción) y la 1.18 (liquidaciones).
+- **Nadie revisa su propia solicitud ni se verifica a sí mismo,** tampoco un admin.
+- **Identidad fija:** una vez verificado el fotógrafo o aprobado el organizador, el documento y el NIT ya no se pueden cambiar desde la app. Para cambiarlos hay que escribir a soporte.
+- **Cuenta de pago:** una por usuario, compartida entre sus roles. Puede ser por transferencia (banco, tipo y número de cuenta) o por Nequi (celular). Las registran el fotógrafo y el organizador aprobado.
+    - El titular es siempre el propio usuario: su nombre y documento se copian a la cuenta. No se aceptan cuentas de terceros, tampoco a nombre de la organización (aunque tenga NIT): el organizador cobra en una cuenta a su nombre.
+    - La copia del titular se toma al guardar la cuenta. Si el usuario cambia su nombre después, la cuenta conserva el anterior hasta que la vuelva a guardar.
+    - Los datos van cifrados en la base de datos y la interfaz solo los muestra enmascarados (últimos 4 dígitos).
+    - Ver o cambiar la cuenta pide confirmar la contraseña, y cada cambio envía un correo de aviso al usuario.
 
 ## 3. Reglas de negocio
 
@@ -151,11 +164,16 @@ Base legal: Ley 1581 de 2012. Los datos biométricos son datos sensibles.
 Dinero en `integer` (COP). Porcentajes en `*_bps`. Todas las tablas llevan `timestamps`.
 
 ```
-users                 id, name, email, password nullable, phone, document_type, document_number, ...
+users                 id, name, email, password nullable, phone nullable,
+                      document_type (enum: cc|ce|ppt|passport) nullable, document_number nullable, ...
                       -- password nullable: cuentas creadas en el checkout con solo el correo
-photographer_profiles user_id, display_name, bio, instagram, city,
-                      payout_method (enum), payout_details (encrypted json), verified_at
-organizer_profiles    user_id, organization_name, nit, verified_at
+photographer_profiles user_id (unique), display_name, bio, instagram, city, verified_at
+organizer_profiles    user_id (unique), organization_name, nit nullable,
+                      status (enum: pending|approved|rejected), rejection_reason, verified_at
+                      -- es también la solicitud del rol organizer (ver 2.2)
+payout_accounts       user_id (unique), method (enum: bank_transfer|nequi),
+                      details (encrypted json: destino + titular copiado del usuario)
+                      -- una por usuario, para todos sus roles
 
 events                id, organizer_id, name, slug, sport (enum), event_date, city, venue,
                       cover_path, status (enum: draft|published|selling|closed),
@@ -254,7 +272,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 
 - [x] 1.1 Proyecto base: Laravel + Inertia React TS + Tailwind 4 + Pest + Horizon, con disco `spaces` (driver s3) para DigitalOcean Spaces
 - [x] 1.2 Autenticación (registro, login, verificación de correo) y roles con spatie/permission
-- [ ] 1.3 Perfiles de fotógrafo y organizador, con datos de pago cifrados
+- [x] 1.3 Perfiles de fotógrafo y organizador, con datos de pago cifrados
 - [ ] 1.4 Eventos: CRUD del organizador, estados y slug público
 - [ ] 1.5 Reglas del evento: formulario, validaciones y topes globales
 - [ ] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)
