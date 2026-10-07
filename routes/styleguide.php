@@ -15,5 +15,4 @@ Route::middleware(EnsureLocalEnvironment::class)
         Route::get('eventos/{slug}', 'event')->name('event');
         Route::get('eventos/{slug}/resultados', 'results')->name('results');
         Route::get('fotografo', 'photographerDashboard')->name('photographer.dashboard');
-        Route::get('fotografo/subir', 'photographerUploads')->name('photographer.uploads');
     });

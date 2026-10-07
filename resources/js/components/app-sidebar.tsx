@@ -8,7 +8,6 @@ import {
     Percent,
     ShieldCheck,
     UserCheck,
-    Upload,
     Wallet,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -93,11 +92,6 @@ const demoNavItems: NavItem[] = [
         title: 'Mis ventas',
         href: styleguide.photographer.dashboard(),
         icon: Wallet,
-    },
-    {
-        title: 'Subir fotos',
-        href: styleguide.photographer.uploads(),
-        icon: Upload,
     },
 ];
 

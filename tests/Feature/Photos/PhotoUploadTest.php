@@ -150,7 +150,7 @@ test('before the start the photographer is told when uploads open', function () 
 
     $this->actingAs($enrollment->photographer)
         ->postJson(route('photographer.events.photos.upload-urls', $enrollment->event), ['files' => photoFiles(1)])
-        ->assertJsonValidationErrors(['files' => 'Puedes subir fotos desde el inicio del evento, el 15 de noviembre, 6:00 a. m.']);
+        ->assertJsonPath('errors.files.0', 'La subida abre el 15 de noviembre, 6:00 a. m., a la hora de inicio del evento.');
 });
 
 test('closed events do not take photos', function () {

@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Check, Circle } from 'lucide-react';
+import { Check, Circle, Upload } from 'lucide-react';
 import EnrollmentController from '@/actions/App/Http/Controllers/Photographer/EnrollmentController';
+import PhotoUploadController from '@/actions/App/Http/Controllers/Photographer/PhotoUploadController';
 import { FeeSplit } from '@/components/fee-split';
 import InputError from '@/components/input-error';
 import { PhotoCredit } from '@/components/photo/photo-credit';
@@ -241,6 +242,16 @@ function EnrollmentPanel({
                     Puedes tomar fotos en el evento y subirlas hasta el{' '}
                     {rules ? formatEventDate(rules.uploadDeadline) : ''}.
                 </StatusNotice>
+                <Button
+                    asChild
+                    size="lg"
+                    className="h-11 sm:justify-self-start"
+                >
+                    <Link href={PhotoUploadController.create(event.slug)}>
+                        <Upload aria-hidden />
+                        Subir fotos
+                    </Link>
+                </Button>
                 {rules?.guidelines && <Guidelines text={rules.guidelines} />}
                 {enrollment.canWithdraw && (
                     <WithdrawDialog slug={event.slug} approved />

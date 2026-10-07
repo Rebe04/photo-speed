@@ -62,14 +62,6 @@ class StyleguideController extends Controller
         ]);
     }
 
-    public function photographerUploads(): Response
-    {
-        return Inertia::render('photographer/uploads', [
-            ...$this->demo->photographerUploads(),
-            'auth' => DemoData::demoAuth(),
-        ]);
-    }
-
     private function ensureMainEvent(string $slug): void
     {
         abort_unless($slug === DemoCatalog::mainEvent()['slug'], 404);

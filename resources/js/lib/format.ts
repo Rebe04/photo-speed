@@ -139,3 +139,12 @@ export function percentInputToBps(text: string): number | null {
 
     return Math.round(Number(normalized) * 100);
 }
+
+const megabytesFormat = new Intl.NumberFormat('es-CO', {
+    maximumFractionDigits: 1,
+});
+
+/** «12,4 MB» a partir de bytes. */
+export function formatMegabytes(bytes: number): string {
+    return `${megabytesFormat.format(bytes / 1024 / 1024)} MB`;
+}

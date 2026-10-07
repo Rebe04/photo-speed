@@ -21,6 +21,7 @@ Route::middleware(['auth', 'verified', 'role:photographer'])
 
         // Subida directa (tarea 1.7): URLs prefirmadas por lotes y una
         // confirmación por foto. Quién sube lo revisa EventPolicy::uploadPhotos.
+        Route::get('events/{event:slug}/photos/upload', [PhotoUploadController::class, 'create'])->name('events.photos.create');
         Route::post('events/{event:slug}/photos/upload-urls', [PhotoUploadController::class, 'uploadUrls'])
             ->middleware('throttle:60,1')
             ->name('events.photos.upload-urls');

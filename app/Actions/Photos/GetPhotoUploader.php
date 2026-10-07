@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Actions\Photos;
+
+use App\Models\Event;
+use App\Models\EventPhotographer;
+use App\Models\Photo;
+use App\Models\User;
+use App\Support\EventPhoto;
+use App\Support\UploadWindow;
+
+/**
+ * Props de resources/js/pages/photographer/events/upload.tsx: la ventana de
+ * subida, el cupo del fotógrafo y las fotos que ya subió, para que el
+ * subidor no las vuelva a subir (docs/ESPECIFICACION.md §4.2).
+ */
+class GetPhotoUploader
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function handle(Event $event, User $photographer): array
+    {
+        $event->loadMissing('rules');
+        $enrollment = EventPhotographer::query()
+            ->where('event_id', $event->id)
+            ->where('user_id', $photographer->id)
+            ->firstOrFail();
+        $closedReason = UploadWindow::closedReason($event);
+
+        return [
+            'event' => [
+                'slug' => $event->slug,
+                'name' => $event->name,
+                'eventDate' => $event->event_date->toDateString(),
+            ],
+            'window' => [
+                'isOpen' => $closedReason === null,
+                'closedReason' => $closedReason,
+                'closesAt' => $event->uploadClosesAt()?->toIso8601String(),
+            ],
+            'quota' => [
+                'used' => $enrollment->photos_count,
+                'max' => $event->rules?->max_photos_per_photographer,
+            ],
+            'limits' => [
+                'maxBytes' => EventPhoto::MAX_BYTES,
+                'batchSize' => EventPhoto::BATCH_SIZE,
+                'mimeTypes' => array_keys(EventPhoto::MIME_TYPES),
+            ],
+            // Nombre en la cámara y peso: el subidor salta los archivos que
+            // ya están, por si el fotógrafo vuelve a arrastrar la carpeta.
+            'uploaded' => $event->photos()
+                ->where('photographer_id', $photographer->id)
+                ->orderBy('id')
+                ->get(['original_name', 'size_bytes'])
+                ->map(fn (Photo $photo): array => ['name' => $photo->original_name, 'size' => $photo->size_bytes])
+                ->all(),
+        ];
+    }
+}
