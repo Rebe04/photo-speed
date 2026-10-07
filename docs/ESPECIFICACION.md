@@ -47,23 +47,24 @@ Un mismo usuario puede tener varios roles.
 
 ### 3.1 Reglas configurables por evento
 
-| Regla                    | Campo                                      | Notas                                                                |
-| ------------------------ | ------------------------------------------ | -------------------------------------------------------------------- |
-| Precio foto individual   | `photo_price`                              | COP entero                                                           |
-| Precio paquete           | `package_price`                            | Todas las fotos del competidor en el evento                          |
-| Precio paquete preventa  | `presale_package_price`, `presale_ends_at` | Opcional                                                             |
-| Comisión plataforma      | `platform_fee_bps`                         | La fija el admin (global). El organizador no la puede cambiar        |
-| Comisión organizador     | `organizer_fee_bps`                        | La fija el organizador, de 0% hasta el tope que define el admin      |
-| Cupo de fotógrafos       | `max_photographers`                        | `null` = sin límite                                                  |
-| Máx. fotos por fotógrafo | `max_photos_per_photographer`              | `null` = sin límite                                                  |
-| Tipo de inscripción      | `enrollment_mode`                          | `open` (aprobación automática) / `approval` (el organizador aprueba) |
-| Cierre de inscripciones  | `enrollment_deadline`                      | `null` = el día antes del evento, hasta la medianoche                |
-| Fecha límite de subida   | `upload_deadline`                          |                                                                      |
-| Fin de ventas            | `sales_end_at`                             | `null` = indefinido                                                  |
-| Rango de dorsales        | `bib_min`, `bib_max`                       | Filtra lecturas OCR erróneas                                         |
-| Búsqueda facial          | `face_search_enabled`                      | Fase 2                                                               |
-| Texto de marca de agua   | `watermark_text`                           | Default: nombre de la plataforma                                     |
-| Instrucciones            | `guidelines`                               | Texto libre del organizador para los fotógrafos (ver abajo)          |
+| Regla                    | Campo                                  | Notas                                                                |
+| ------------------------ | -------------------------------------- | -------------------------------------------------------------------- |
+| Precio foto individual   | `photo_price`                          | COP entero                                                           |
+| Precio paquete           | `package_price`                        | Todas las fotos del competidor en el evento                          |
+| Precio paquete preventa  | `presale_package_price`                | Opcional. Menor que el paquete y no menos que una foto suelta        |
+| Periodo de preventa      | `presale_starts_at`, `presale_ends_at` | Fecha y hora. Vacíos: al publicar / a la hora de inicio del evento   |
+| Comisión plataforma      | `platform_fee_bps`                     | La fija el admin (global). El organizador no la puede cambiar        |
+| Comisión organizador     | `organizer_fee_bps`                    | La fija el organizador, de 0% hasta el tope que define el admin      |
+| Cupo de fotógrafos       | `max_photographers`                    | `null` = sin límite                                                  |
+| Máx. fotos por fotógrafo | `max_photos_per_photographer`          | `null` = sin límite                                                  |
+| Tipo de inscripción      | `enrollment_mode`                      | `open` (aprobación automática) / `approval` (el organizador aprueba) |
+| Cierre de inscripciones  | `enrollment_deadline`                  | `null` = el día antes del evento, hasta la medianoche                |
+| Fecha límite de subida   | `upload_deadline`                      |                                                                      |
+| Fin de ventas            | `sales_end_at`                         | `null` = indefinido                                                  |
+| Rango de dorsales        | `bib_min`, `bib_max`                   | Filtra lecturas OCR erróneas                                         |
+| Búsqueda facial          | `face_search_enabled`                  | Fase 2                                                               |
+| Texto de marca de agua   | `watermark_text`                       | Default: nombre de la plataforma                                     |
+| Instrucciones            | `guidelines`                           | Texto libre del organizador para los fotógrafos (ver abajo)          |
 
 Detalles (tarea 1.5):
 
@@ -75,7 +76,9 @@ Detalles (tarea 1.5):
 - **Fechas:** `enrollment_deadline`, `upload_deadline` y `sales_end_at` se eligen como día y cubren el día entero (hasta las 23:59:59, hora de Colombia).
 - **Instrucciones (`guidelines`):** texto libre de hasta 5.000 caracteres, sin formato, con lo que el fotógrafo debe saber y cumplir en el evento (chaleco, zonas permitidas, subir solo fotos propias…). Se muestran al inscribirse (1.6). Los pagos los define la plataforma (§3.4), así que el formulario pide no incluirlos ahí.
 - **Después de publicar** las reglas se siguen editando, menos la comisión de la plataforma. El cupo de fotógrafos no puede bajar de los ya aprobados.
-- Las columnas de Fase 2 (`presale_*`, `face_search_enabled`) ya existen, pero el formulario no las muestra todavía.
+- **Preventa del paquete (tarea 1.6b):** opcional. Mientras está abierta, el paquete se vende al precio de preventa aunque todavía no haya fotos; al cerrar rige el precio normal. Abre en `presale_starts_at` o, si queda vacío, al publicar el evento. Cierra en `presale_ends_at` o, si queda vacío, a la hora de inicio del evento. Puede cerrar después del inicio (por ejemplo a las 8 p. m. del día del evento), pero a más tardar el último minuto del día límite de subida. Sin precio de preventa no se guarda periodo. Se puede cambiar aunque ya esté abierta: las compras hechas conservan el precio que pagaron.
+- Las preventas se configuran en la 1.6b; el cobro con su precio se conecta en la 1.13 (`Event::packagePriceAt()`) y su reparto en la 1.15 (ver §12, decisión 12).
+- La columna de Fase 2 `face_search_enabled` ya existe, pero el formulario no la muestra todavía.
 
 ### 3.2 Reparto del dinero (por venta)
 
@@ -112,7 +115,7 @@ precio_venta
 
 ### 4.1 Organizador crea evento
 
-1. Crea el evento en borrador: nombre, deporte, fecha, ciudad, lugar y portada.
+1. Crea el evento en borrador: nombre, deporte, fecha, hora de inicio, ciudad, lugar y portada.
 2. Configura las reglas (3.1).
 3. Publica el evento. Desde ese momento los fotógrafos pueden inscribirse.
 4. Después de la fecha del evento, cuando hay fotos procesadas, el evento pasa a `selling`.
@@ -124,7 +127,8 @@ Detalles:
 - **Fecha:** de mañana en adelante, al crear el evento o al cambiarle la fecha. Las inscripciones de fotógrafos cierran a más tardar el día antes, así que un evento de hoy o pasado no tendría quién lo fotografíe. Un evento que ya pasó conserva su fecha mientras no la cambien. Si el organizador fijó un cierre de inscripciones, el evento no puede moverse a ese día o antes.
 - **Portada:** se sube del navegador directo a Spaces con URL prefirmada, como las fotos. Un job encolado (cola `images`) genera las versiones WebP públicas en varios anchos. Lleva crédito obligatorio («Foto: Nombre», ver `docs/BRAND.md` §8).
 - **Slug:** sale del nombre más el año de la fecha (`media-maraton-del-meta-2026`), con sufijo si ya existe. Se recalcula mientras el evento está en borrador y queda fijo al publicar, para no romper los enlaces. La página pública vive en `/eventos/{slug}` (tarea 1.12).
-- **Publicar** exige nombre, deporte, fecha, ciudad, lugar, portada procesada y su crédito, y las reglas configuradas (§3.1).
+- **Hora de inicio** (`start_time`, hora de Colombia): obligatoria. De ella depende el cierre por defecto de la preventa. Los eventos creados antes de pedirla la completan al editarlos o para publicar.
+- **Publicar** exige nombre, deporte, fecha, hora de inicio, ciudad, lugar, portada procesada y su crédito, y las reglas configuradas (§3.1).
 - **Después de publicar** se puede editar todo menos el slug. Un evento publicado no se despublica ni se borra; solo se borran los borradores.
 - El paso a `closed` está pendiente (ver §12).
 
@@ -215,14 +219,15 @@ payout_accounts       user_id (unique), method (enum: bank_transfer|nequi),
 
 sports                id, name (unique), slug (unique), is_active
                       -- lista administrada por el admin (ver 4.1)
-events                id, organizer_id, name, slug (unique), sport_id, event_date, city, venue,
+events                id, organizer_id, name, slug (unique), sport_id, event_date,
+                      start_time nullable, city, venue,
                       cover_path nullable, cover_width, cover_height, cover_credit,
                       cover_status (enum: processing|ready|failed) nullable, cover_upload_path,
                       status (enum: draft|published|selling|closed), published_at,
                       has_minors (bool)
                       -- cover_path es la base de las versiones WebP ({cover_path}-{ancho}.webp)
 event_rules           event_id (unique), photo_price, package_price,
-                      presale_package_price, presale_ends_at,
+                      presale_package_price, presale_starts_at, presale_ends_at,
                       platform_fee_bps, organizer_fee_bps,
                       max_photographers, max_photos_per_photographer,
                       enrollment_mode (enum), enrollment_deadline nullable,
@@ -328,10 +333,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.5 Reglas del evento: formulario, validaciones y topes globales
 - [x] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)
     - Mostrar las instrucciones del evento (`guidelines`) antes de inscribirse.
-- [ ] 1.6b Hora de inicio del evento y preventa del paquete (antes tarea 2.6)
-    - Hora de inicio del evento (`events`, junto a `event_date`).
-    - Precio de preventa del paquete, opcional y menor que el del paquete, con un periodo de preventa con fecha y hora (`presale_starts_at`, `presale_ends_at`).
-    - Si hay precio de preventa pero no se define cuándo empieza, la preventa abre al publicar el evento. Si no se define cuándo termina, cierra a la hora de inicio del evento.
+- [x] 1.6b Hora de inicio del evento y preventa del paquete (antes tarea 2.6)
+    - Hora de inicio del evento (`events.start_time`).
+    - Precio de preventa del paquete, opcional, con un periodo de preventa con fecha y hora (`presale_starts_at`, `presale_ends_at`). Detalles en §3.1.
     - En esta tarea solo se configura. El cobro con el precio de preventa se conecta en la 1.13 y la 1.15 (ver §12, decisión 12).
 - [ ] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
 - [ ] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
@@ -396,3 +400,4 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 11. Gestor de contenidos del inicio: hoy el hero, «Así de rápido» e «Instantes» salen de un JSON provisional (`PHOTOSPEED_HOME_CONTENT`). Falta definir su alcance y en qué fase va; la tarea 2.10 va después.
 12. Reparto de un paquete comprado en preventa: el reparto (§3.3) se calcula con las fotos que existen al comprar, y en la preventa todavía no hay ninguna. Propuesta: repartir al cerrar la subida, según las fotos de ese dorsal en ese momento. Falta decidir qué pasa si un dorsal pagado en preventa no tiene ninguna foto. Se resuelve antes de la 1.15.
 13. Retirar a un fotógrafo que ya subió fotos: hoy no pasa, porque las inscripciones cierran antes del evento. Si la subida (1.7) permite subir antes del cierre, hay que decidir qué pasa con esas fotos.
+14. Cuándo se ven las fotos y empieza la venta normal. En el caso de referencia, la preventa cerró a las 8 p. m. del día del evento y a esa hora se publicaron las fotos («Ya disponibles tus fotos»). Ahí ocurre la mayoría de las ventas, y los fotógrafos procuran tener todo subido antes, aunque la subida cierre a medianoche. ¿Las fotos se muestran y se venden sueltas solo desde el cierre de la preventa? ¿Y sin preventa? Se resuelve antes de la 1.12.
