@@ -29,7 +29,7 @@ use Throwable;
  * Primer paso del pipeline de una foto confirmada (docs/ESPECIFICACION.md §5):
  * lee el EXIF, calcula el phash, descarta la foto si ya estaba subida y
  * genera el thumb, las vistas previas con marca de agua y la versión para
- * leer dorsales. La deja en `processed`.
+ * leer dorsales. La deja en `processed` y encola DetectBibsJob.
  *
  * Es idempotente: solo toma fotos en `uploaded` y escribe siempre en las
  * mismas rutas, así que un reintento sobrescribe lo que haya quedado a medias.
@@ -157,6 +157,8 @@ class ProcessPhotoJob implements ShouldQueue
             'ocr_path' => EventPhoto::ocrPath($photo->original_path),
             'status' => PhotoStatus::Processed,
         ])->save();
+
+        DetectBibsJob::dispatch($photo);
     }
 
     /**

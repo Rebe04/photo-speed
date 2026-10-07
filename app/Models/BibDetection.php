@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\BibDetectionSource;
+use App\Enums\BibDetectionStatus;
+use Carbon\CarbonImmutable;
+use Database\Factories\BibDetectionFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Dorsal leído o asignado en una foto (docs/ESPECIFICACION.md §5 y §7).
+ *
+ * @property int $id
+ * @property int $photo_id
+ * @property string $bib_number
+ * @property int|null $confidence puntos básicos (9734 = 97,34 %)
+ * @property array{left: float, top: float, width: float, height: float}|null $bbox proporciones de la imagen
+ * @property BibDetectionSource $source
+ * @property BibDetectionStatus $status
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property-read Photo $photo
+ */
+class BibDetection extends Model
+{
+    /** @use HasFactory<BibDetectionFactory> */
+    use HasFactory;
+
+    /**
+     * @return BelongsTo<Photo, $this>
+     */
+    public function photo(): BelongsTo
+    {
+        return $this->belongsTo(Photo::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'confidence' => 'integer',
+            'bbox' => 'array',
+            'source' => BibDetectionSource::class,
+            'status' => BibDetectionStatus::class,
+        ];
+    }
+}

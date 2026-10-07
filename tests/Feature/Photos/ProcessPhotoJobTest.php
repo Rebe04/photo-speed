@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PhotoStatus;
+use App\Jobs\DetectBibsJob;
 use App\Jobs\ProcessPhotoJob;
 use App\Models\Event;
 use App\Models\EventPhotographer;
@@ -81,6 +82,8 @@ function colorDeviation(string $path): float
 
 beforeEach(function () {
     Storage::fake(Media::diskName());
+    // La lectura de dorsales tiene sus propios tests (DetectBibsJobTest).
+    Queue::fake([DetectBibsJob::class]);
 });
 
 test('a photo gets its EXIF, phash, thumb, watermarked previews and OCR version', function () {
@@ -329,4 +332,21 @@ test('the job runs on the images queue', function () {
     ProcessPhotoJob::dispatch(uploadedPhoto(FakeJpeg::make(800, 600)));
 
     Queue::assertPushedOn('images', ProcessPhotoJob::class);
+});
+
+test('a processed photo goes on to the bib reading', function () {
+    $photo = processPhoto(uploadedPhoto(FakeJpeg::make(800, 600)));
+
+    Queue::assertPushedOn('images', DetectBibsJob::class, fn (DetectBibsJob $job): bool => $job->photo->is($photo));
+});
+
+test('a discarded photo is not sent to the bib reading', function () {
+    $jpeg = FakeJpeg::make(800, 600, exif: CAMERA_EXIF);
+    $first = processPhoto(uploadedPhoto($jpeg));
+    $duplicate = processPhoto(uploadedPhoto($jpeg, enrollmentOf($first)));
+    $unreadable = processPhoto(uploadedPhoto('not a jpeg'));
+
+    expect($duplicate->status)->toBe(PhotoStatus::Duplicate)
+        ->and($unreadable->status)->toBe(PhotoStatus::Failed);
+    Queue::assertPushed(DetectBibsJob::class, 1);
 });

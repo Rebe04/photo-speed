@@ -7,7 +7,8 @@ namespace App\Enums;
  *
  * - Draft: lo prepara el organizador; nadie más lo ve.
  * - Published: los fotógrafos pueden inscribirse. Ya no se despublica ni se borra.
- * - Selling: pasada la fecha, con fotos procesadas (tarea 1.9 en adelante).
+ * - Selling: ya tiene fotos a la venta. Pasa a este estado cuando la primera
+ *   foto queda lista (DetectBibsJob, tarea 1.10).
  * - Closed: pendiente de definir (§12, decisión 9).
  */
 enum EventStatus: string
