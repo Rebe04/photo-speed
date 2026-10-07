@@ -28,6 +28,7 @@ Un mismo usuario puede tener varios roles.
 - La opción se puede preseleccionar con un parámetro en la URL (`/register?como=fotografo`), para los enlaces de "Vende tus fotos".
 - El rol `organizer` nunca se asigna al registrarse. Se pide desde Ajustes → «Organizar eventos» y el admin lo aprueba (ver 2.2).
 - Al registrarse solo se asigna el rol. El perfil, la verificación y los datos de pago del fotógrafo se completan después (ver 2.2).
+- Crear una cuenta, al registrarse o en el checkout, exige aceptar los términos y condiciones, que incluyen el uso del selfie (§6, tarea 1.19).
 - Los compradores no necesitan registrarse antes de comprar: el checkout crea o vincula su cuenta por correo (ver §12, decisión 7). Por eso `users.password` es nullable.
 
 ### 2.2 Perfiles, verificación y datos de pago
@@ -62,7 +63,6 @@ Un mismo usuario puede tener varios roles.
 | Fecha límite de subida   | `upload_deadline`                      |                                                                      |
 | Fin de ventas            | `sales_end_at`                         | `null` = indefinido                                                  |
 | Rango de dorsales        | `bib_min`, `bib_max`                   | Filtra lecturas OCR erróneas                                         |
-| Reconocimiento facial    | `face_search_enabled`                  | Caras del evento y búsqueda por selfie (1.11b, 1.12b)                |
 | Texto de marca de agua   | `watermark_text`                       | Default: nombre de la plataforma                                     |
 | Instrucciones            | `guidelines`                           | Texto libre del organizador para los fotógrafos (ver abajo)          |
 
@@ -78,7 +78,7 @@ Detalles (tarea 1.5):
 - **Después de publicar** las reglas se siguen editando, menos la comisión de la plataforma. El cupo de fotógrafos no puede bajar de los ya aprobados.
 - **Preventa del paquete (tarea 1.6b):** opcional. Mientras está abierta, el paquete se vende al precio de preventa aunque todavía no haya fotos; al cerrar rige el precio normal. Abre en `presale_starts_at` o, si queda vacío, al publicar el evento. Cierra en `presale_ends_at` o, si queda vacío, a la hora de inicio del evento. Puede cerrar después del inicio (por ejemplo a las 8 p. m. del día del evento), pero a más tardar el último minuto del día límite de subida. Sin precio de preventa no se guarda periodo. Se puede cambiar aunque ya esté abierta: las compras hechas conservan el precio que pagaron.
 - Las preventas se configuran en la 1.6b; el cobro con su precio se conecta en la 1.13 (`Event::packagePriceAt()`) y su reparto en la 1.15 (ver §12, decisión 12).
-- La columna `face_search_enabled` ya existe, pero el formulario no la muestra todavía. Se conecta en la 1.11b: con ella el evento usa las caras para identificar (§5) y para la búsqueda por selfie. Su valor por defecto y si el organizador la puede apagar están por decidir (§12, decisión 18).
+- **Reconocimiento facial:** no es una regla. Todos los eventos usan las caras para identificar (§5.1) y para la búsqueda por selfie, y el organizador no lo puede apagar: es quien recoge la autorización de los participantes (§6, §12, decisión 18). La columna `face_search_enabled` que existía para esto se elimina en la 1.11b con una migración nueva.
 
 ### 3.2 Reparto del dinero (por venta)
 
@@ -101,10 +101,11 @@ precio_venta
 ### 3.3 El paquete
 
 - Un paquete es un derecho de acceso: (evento + dorsal + comprador). Da acceso a todas las fotos asociadas a ese dorsal.
+- **Paquete por cara (§12, decisión 19):** si el selfie encuentra a una persona cuyo dorsal nunca se leyó, puede llevarse el paquete completo de su persona: (evento + persona + comprador), con todas las fotos donde sale su cara. Si su persona tiene dorsal, el paquete es el de ese dorsal, como siempre. Si después aparece su dorsal, el paquete incluye también las fotos de ese dorsal. Su reparto entre fotógrafos sigue la misma regla (§3.2).
 - Las fotos asociadas después de la compra (por corrección manual o por la cara, 1.11c) también quedan incluidas, sin costo extra.
 - **El reparto entre fotógrafos se calcula al cerrar la subida** (`upload_deadline`), con todas las fotos de ese dorsal que existan en ese momento, sin importar la hora de compra ni la hora de subida. Si el paquete se compra después del cierre de la subida, se calcula al confirmar el pago. Así, todo fotógrafo que aporte fotos gana del paquete. Hasta entonces, la parte de los fotógrafos queda pendiente de asignar.
 - **Paquete sin fotos** (típico de la preventa, que es más barata porque tiene ese riesgo). Si al cerrar la subida el dorsal no tiene ninguna foto:
-    1. Se le pide al comprador un selfie para buscarlo por reconocimiento facial (con su consentimiento, §6; tarea 1.12b). Si el evento no usa reconocimiento facial, este paso se salta.
+    1. Se le pide al comprador un selfie para buscarlo por reconocimiento facial (con su consentimiento, §6; tarea 1.12b).
     2. Si aún no aparece, puede revisar las fotos no identificadas del evento (§4.3) y elegir hasta 20 en las que sale. Esas fotos quedan en su paquete y su reparto va a los fotógrafos que las tomaron.
     3. Si aún así no hay fotos suyas, se le devuelve lo que pagó menos la comisión de la plataforma, calculada sobre lo pagado (`precio × platform_fee_bps / 10000`), porque la plataforma prestó el servicio. La comisión de la pasarela no se le descuenta.
     - Hay un plazo para hacer estos pasos y pedir la devolución; si pasa sin hacerlo, pierde el derecho (el plazo está por definir, §12, decisión 15).
@@ -216,7 +217,7 @@ uploaded
        ├─ quedarse con tokens numéricos dentro de [bib_min, bib_max]
        ├─ guardar en bib_detections (número, confianza, bbox, source=ocr)
        └─ status = ready
-  └─ IndexFacesJob (1.11b, si el evento usa reconocimiento facial)
+  └─ IndexFacesJob (1.11b)
        ├─ Rekognition IndexFaces en la colección del evento
        ├─ guardar en face_detections (FaceId, bbox, nitidez)
        ├─ unir cada cara a su persona del evento (face_people)
@@ -275,7 +276,7 @@ Cruzar la cara con el dorsal valida dos cosas a la vez y resuelve los tres casos
 
 **Cómo funciona:**
 
-- **Caras del evento (1.11b):** cada foto en `ready` de un evento con reconocimiento facial pasa por `IndexFacesJob`, que registra sus caras en la colección de Rekognition del evento (una por evento) con la versión para OCR, nunca el original. Rekognition guarda los vectores; nosotros guardamos el `FaceId`, el recuadro y la nitidez en `face_detections`. No se usa `pgvector`.
+- **Caras del evento (1.11b):** cada foto en `ready` pasa por `IndexFacesJob`, que registra sus caras en la colección de Rekognition del evento (una por evento) con la versión para OCR, nunca el original. Rekognition guarda los vectores; nosotros guardamos el `FaceId`, el recuadro y la nitidez en `face_detections`. No se usa `pgvector`.
 - **Personas:** cada cara nueva se busca en la colección del evento y se une a la persona de las caras iguales (`face_people`), o crea una nueva. Dos caras se unen solo si al menos una es nítida: en la prueba, las caras borrosas del público y de los fotógrafos se encadenaban entre sí en una persona falsa.
 - **Dorsal ↔ cara:** cada número leído se asocia a la cara que tiene encima, en la misma vertical y a distancia de torso (el dorsal va en el pecho o la cintura). Así una foto con varias personas da a cada una su número.
 - **El dorsal de cada persona (1.11c):** el número que más se repite en sus fotos y que no aparece en otras personas.
@@ -297,9 +298,12 @@ Base legal: Ley 1581 de 2012. Los datos biométricos son datos sensibles.
 Hay dos tratamientos de rostros distintos:
 
 1. **Las caras de las fotos del evento (1.11b):** se procesan las caras de todos los que salen en las fotos, también de quien nunca entra a la plataforma, para identificar sus fotos (§5.1).
-    - **Base legal:** por confirmar con asesoría jurídica antes de usarlo en producción (§12, decisión 17). La propuesta es que el organizador lo informe y obtenga la autorización de los participantes en la inscripción de la carrera, y que los términos para organizadores (1.19) lo hagan responsable de ello.
+    - **Autorización (§12, decisión 17):** el organizador informa y obtiene la autorización de los participantes en la inscripción de la carrera, y responde por ello según los términos para organizadores (1.19). La plataforma se compromete a cuidar la información (lo que dice esta sección). El texto de los términos se revisa con asesoría jurídica.
     - **Menores:** también se procesan. El organizador se encarga de que la inscripción de un menor lleve la autorización de sus padres o acudientes, que incluye el uso de su rostro solo para el reconocimiento facial de sus fotos. Queda en los términos que el organizador acepta al registrarse, y se revisa con asesoría jurídica. `events.has_minors` ya no desactiva el reconocimiento facial.
-2. **El selfie del competidor (1.12b):** antes del selfie se muestra una autorización específica y separada: qué se recolecta, para qué, que no es obligatoria, dónde se procesa (AWS, fuera de Colombia, lo que implica transferencia internacional) y por cuánto tiempo. Se guarda `face_consents`: versión del texto, fecha, IP y user agent.
+2. **El selfie del competidor (1.12b):** los términos de uso de la plataforma informan que quien sube un selfie autoriza que lo usemos para buscar sus fotos, y cómo lo usamos: qué se recolecta, para qué, que no es obligatorio, dónde se procesa (AWS, fuera de Colombia, lo que implica transferencia internacional) y por cuánto tiempo.
+    - **Con cuenta:** al crear la cuenta se aceptan los términos y condiciones (1.19).
+    - **Sin cuenta:** los términos dicen que subir el selfie es aceptar ese uso. Junto al botón de subirlo se muestra un aviso corto con el enlace a los términos.
+    - En los dos casos, cada selfie guarda `face_consents`: versión del texto, fecha, IP y user agent.
 
 Para los dos:
 
@@ -342,7 +346,7 @@ event_rules           event_id (unique), photo_price, package_price,
                       max_photographers, max_photos_per_photographer,
                       enrollment_mode (enum), enrollment_deadline nullable,
                       upload_deadline, sales_end_at,
-                      bib_min, bib_max, face_search_enabled, watermark_text,
+                      bib_min, bib_max, watermark_text,
                       guidelines (text nullable)
                       -- platform_fee_bps: copia de la global, fija al publicar
 platform_settings     platform_fee_bps, max_organizer_fee_bps
@@ -383,11 +387,14 @@ orders                id, buyer_id, buyer_email (respaldo), event_id,
                       status (enum: pending|paid|failed|refunded),
                       subtotal, gateway, gateway_reference, gateway_fee, paid_at
 order_items           id, order_id, type (enum: photo|package),
-                      photo_id nullable, bib_number nullable, price
+                      photo_id nullable, bib_number nullable, face_person_id nullable, price
+                      -- paquete por dorsal (bib_number) o por cara (face_person_id), §3.3
 package_snapshots     order_item_id, photo_id, photographer_id   -- fotos del reparto, al cerrar la subida
 entitlements          id, buyer_id, buyer_email (respaldo), event_id,
                       type (enum: photo|package), photo_id nullable,
-                      bib_number nullable, order_item_id
+                      bib_number nullable, face_person_id nullable, order_item_id
+entitlement_photos    entitlement_id, photo_id, unique(entitlement_id, photo_id)
+                      -- fotos de un paquete por cara, copiadas antes de borrar los datos faciales (1.11d)
 
 ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organizer|photographer),
                       beneficiary_id nullable, amount, status (enum: pending|available|paid),
@@ -396,7 +403,11 @@ payouts               id, beneficiary_id, amount, method, reference,
                       status (enum: draft|paid), paid_at, created_by
 ```
 
-**Fórmula de acceso:** un comprador puede descargar la foto X si existe un entitlement `photo` con `photo_id = X`, o un entitlement `package` en el mismo evento cuyo `bib_number` tenga una `bib_detection` confirmada en X.
+**Fórmula de acceso:** un comprador puede descargar la foto X si existe un entitlement `photo` con `photo_id = X`, o un entitlement `package` en el mismo evento que cumple una de estas:
+
+- su `bib_number` tiene una `bib_detection` confirmada en X;
+- su `face_person_id` tiene una cara en X (`face_detections`), o su persona tiene dorsal y ese dorsal está confirmado en X;
+- X está en sus `entitlement_photos`. Antes de borrar los datos faciales del evento (1.11d), las fotos de cada paquete por cara se copian ahí, para que el comprador no las pierda.
 
 ## 8. Pantallas
 
@@ -479,21 +490,22 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.11b Caras del evento: `IndexFacesJob` (antes tarea 2.1)
     - Colección de Rekognition por evento, `face_detections` y personas (`face_people`), con la regla de nitidez (§5.1).
     - Asociar cada dorsal leído a su cara.
-    - Conectar `face_search_enabled` en el formulario de reglas (§12, decisión 18).
+    - Para todos los eventos, sin opción de apagarlo: eliminar `event_rules.face_search_enabled` con una migración nueva (§12, decisión 18).
 - [ ] 1.11c Identificación por cara y dorsal (antes tarea 2.3)
     - Dorsal de cada persona, números que no son dorsales, correcciones, propagación y desempate (§5.1). Lo dudoso va a «Con sugerencia» de la 1.11.
     - Calibrar los umbrales con las fotos de la prueba.
 - [ ] 1.11d Borrado de datos faciales (antes tarea 2.4)
-    - Comando programado que borra la colección del evento y sus `face_detections` a los 90 días del fin de ventas.
+    - Comando programado que borra la colección del evento y sus `face_detections` a los 90 días del fin de ventas. Antes copia las fotos de cada paquete por cara a `entitlement_photos` (§7).
     - «Borrar mis datos» con un selfie (§6).
 - [ ] 1.12 Página pública del evento y búsqueda por dorsal
     - Conectar los eventos publicados al inicio (`GetHomePageData::recentEvents()` y el contador) con enlace a `/eventos/{slug}`, y eliminar `/styleguide/inicio` y su método en `DemoData`.
     - La galería aparece apenas hay resultados, también durante la preventa. Mientras la preventa esté abierta, la oferta del paquete muestra su precio de preventa (§4.3).
     - Apartado de fotos no identificadas (en `ready` sin dorsal confirmado), para revisarlas y comprarlas sueltas (§4.3).
 - [ ] 1.12b Búsqueda por selfie con autorización biométrica (antes tarea 2.2)
-    - Autorización separada y `face_consents` antes del selfie (§6). El selfie se procesa en memoria y no se guarda.
+    - Aviso junto al botón del selfie, con enlace a los términos, y `face_consents` al subirlo, con cuenta o sin ella (§6). El selfie se procesa en memoria y no se guarda.
     - Muestra las fotos de su persona, también las que no tienen su dorsal legible (§5.1).
     - El paso del selfie del paquete sin fotos (§3.3).
+    - El paquete por cara de quien no tiene dorsal leído (§3.3). Su compra y su reparto se conectan en la 1.13 y la 1.15.
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
     - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
@@ -505,6 +517,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
+    - Términos de uso: quien sube un selfie autoriza su uso, con cuenta o sin ella (§6). Al crear una cuenta (registro o checkout) se aceptan los términos y condiciones, y se guarda qué versión y cuándo.
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
     - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).
@@ -559,6 +572,6 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 14. ~~Cuándo se ven las fotos y empieza la venta normal.~~ **Resuelta:** las fotos se ven y se venden sueltas apenas algún fotógrafo las sube y la búsqueda tiene resultados, también durante la preventa. El precio de preventa es solo para el paquete (§4.3).
 15. Plazo del comprador de un paquete sin fotos para subir el selfie, revisar las fotos no identificadas y pedir la devolución (§3.3). Si pasa sin hacerlo, pierde el derecho. Se resuelve antes de la 1.15.
 16. ~~Quién identifica los dorsales que el OCR no leyó o solo sugirió.~~ **Resuelta:** el organizador en sus eventos y el admin en cualquiera, no el fotógrafo, que solo se ocupa de subir y cobrar. Mientras nadie las identifica, las fotos siguen como no identificadas (§4.3) y se venden sueltas en su apartado.
-17. Base legal para procesar las caras de todos los participantes de un evento, no solo de quien sube un selfie (§6). Propuesta: el organizador lo informa y obtiene la autorización en la inscripción de la carrera (también la de los padres o acudientes de los menores), y los términos para organizadores (1.19) lo hacen responsable. Se confirma con asesoría jurídica antes de usar el reconocimiento facial en producción; no bloquea el desarrollo.
-18. `face_search_enabled`: ¿viene activado por defecto? ¿El organizador lo puede apagar en su evento? Se resuelve antes de la 1.11b.
-19. Paquete de alguien que la cara encontró pero cuyo dorsal nunca se leyó en ninguna foto: hoy el paquete es por dorsal (§3.3). ¿Se le ofrece el paquete de su persona, o solo fotos sueltas? Se resuelve antes de la 1.12b.
+17. ~~Base legal para procesar las caras de todos los participantes de un evento.~~ **Resuelta (§6):** el organizador informa y obtiene la autorización en la inscripción de la carrera, también la de los padres o acudientes de los menores, y responde por ello según los términos para organizadores (1.19). La plataforma se compromete a cuidar la información. El texto se revisa con asesoría jurídica.
+18. ~~¿El reconocimiento facial se puede apagar por evento?~~ **Resuelta (§3.1):** no. Todos los eventos lo usan; el organizador recoge la autorización. Se elimina `face_search_enabled`. El selfie lo autoriza quien lo sube, según los términos de uso, con cuenta o sin ella (§6).
+19. ~~Paquete de alguien que la cara encontró pero cuyo dorsal nunca se leyó.~~ **Resuelta (§3.3):** se lleva el paquete completo de su persona: si sale su cara, son sus fotos.
