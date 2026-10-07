@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="48" height="48" role="img" aria-label="Cargando PhotoSpeed">
+  <!-- Carga inicial: los corchetes se cierran (200 ms), aparece el punto REC y parpadea como una cámara grabando.
+       Con prefers-reduced-motion: sin desplazamiento, solo un fundido lento del punto. -->
+  <style>
+    .ink { fill: #0F1012; } .rec { fill: #CC2A1E; }
+    @media (prefers-color-scheme: dark) { .ink { fill: #F5F4F1; } .rec { fill: #FF3B30; } }
+    .tl { animation: tl 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .br { animation: br 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .rec { transform-box: fill-box; transform-origin: center;
+            animation: rec-in 120ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both, rec-blink 1200ms steps(1, end) 800ms infinite; }
+    @keyframes tl { from { opacity: 0; transform: translate(-4px, -4px); } to { opacity: 1; transform: none; } }
+    @keyframes br { from { opacity: 0; transform: translate(4px, 4px); } to { opacity: 1; transform: none; } }
+    @keyframes rec-in { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+    @keyframes rec-blink { 0% { opacity: 1; } 50% { opacity: 0.25; } }
+    @media (prefers-reduced-motion: reduce) {
+      .tl, .br { animation: none; }
+      .rec { animation: rec-fade 1600ms ease-in-out infinite alternate; }
+      @keyframes rec-fade { from { opacity: 1; } to { opacity: 0.4; } }
+    }
+  </style>
+  <path class="ink tl" d="M3 3H19V7.5H7.5V19H3Z"/>
+  <path class="ink br" d="M29 29H13V24.5H24.5V13H29Z"/>
+  <circle class="rec" cx="25" cy="7" r="4"/>
+</svg>

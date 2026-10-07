@@ -1,4 +1,6 @@
+import '@fontsource-variable/archivo/wdth.css';
 import { createInertiaApp } from '@inertiajs/react';
+import { MotionProvider } from '@/components/motion/motion-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -25,14 +27,17 @@ void createInertiaApp({
     strictMode: true,
     withApp(app) {
         return (
-            <TooltipProvider delayDuration={0}>
-                {app}
-                <Toaster />
-            </TooltipProvider>
+            <MotionProvider>
+                <TooltipProvider delayDuration={0}>
+                    {app}
+                    <Toaster />
+                </TooltipProvider>
+            </MotionProvider>
         );
     },
     progress: {
-        color: '#4B5563',
+        // Rojo REC: la barra de carga es un indicador de «grabando».
+        color: '#FF3B30',
     },
 });
 
