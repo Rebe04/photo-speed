@@ -13,13 +13,13 @@ Plataforma para vender fotos de eventos deportivos locales (carreras, ciclismo, 
 
 Un mismo usuario puede tener varios roles.
 
-| Rol            | Qué hace                                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `admin`        | Administra la plataforma, aprueba organizadores, ve finanzas globales, ejecuta liquidaciones.                                        |
-| `organizer`    | Crea eventos, define reglas y precios, aprueba fotógrafos (si el evento es cerrado), ve ventas del evento.                           |
-| `photographer` | Se inscribe a eventos, sube fotos, corrige dorsales, ve sus ventas y saldo.                                                          |
-| `athlete`      | Busca sus fotos por dorsal o selfie, compra, descarga. Puede comprar con solo su correo: la cuenta se crea o vincula en el checkout. |
-| `superadmin`   | (Planeado, tarea 2.10.) Control total sobre todo lo que el sistema contiene, con cada cambio guardado en un registro de auditoría.   |
+| Rol            | Qué hace                                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin`        | Administra la plataforma, aprueba organizadores, identifica los dorsales que el OCR no leyó, ve finanzas globales, ejecuta liquidaciones. |
+| `organizer`    | Crea eventos, define reglas y precios, aprueba fotógrafos (si el evento es cerrado), ve ventas del evento.                                |
+| `photographer` | Se inscribe a eventos, sube fotos, ve sus ventas y saldo. No identifica dorsales: de eso se encarga el admin.                             |
+| `athlete`      | Busca sus fotos por dorsal o selfie, compra, descarga. Puede comprar con solo su correo: la cuenta se crea o vincula en el checkout.      |
+| `superadmin`   | (Planeado, tarea 2.10.) Control total sobre todo lo que el sistema contiene, con cada cambio guardado en un registro de auditoría.        |
 
 ### 2.1 Registro
 
@@ -145,7 +145,7 @@ Detalles:
 3. El navegador pide al backend un lote de URLs prefirmadas.
 4. El navegador sube los archivos directo a Spaces (en paralelo, con reintentos).
 5. El backend confirma cada archivo y crea `photos` en estado `uploaded`, lo que dispara el pipeline (sección 5).
-6. El fotógrafo revisa sus fotos y corrige o agrega dorsales en las que el OCR falló.
+6. El fotógrafo no tiene que hacer nada más: solo sube y cobra. Los dorsales que el OCR no leyó o solo sugirió los identifica el admin (tarea 1.11).
 
 Detalles de la inscripción (tarea 1.6):
 
@@ -193,7 +193,7 @@ Cuándo se ve y se vende qué (§12, decisión 14):
 - **Las fotos se ven y se venden sueltas apenas existen:** desde que algún fotógrafo sube fotos y la búsqueda del competidor (por dorsal o, en Fase 2, por rostro) tiene resultados. No importa si la preventa está abierta.
 - **Durante la preventa** el competidor elige entre las fotos sueltas que ya aparecen, a su precio normal, o el paquete al precio de preventa. El paquete incluye también las fotos que los demás fotógrafos suban después.
 - **El precio de preventa aplica solo al paquete,** nunca a las fotos sueltas. Al cerrar la preventa el paquete vuelve a su precio normal.
-- **Fotos no identificadas:** son las fotos en `ready` sin ningún dorsal confirmado (el OCR no lo leyó, o solo lo sugirió y el fotógrafo todavía no lo confirma). La página del evento tiene un apartado para verlas, donde el competidor revisa si sale en alguna, y se venden sueltas a su precio normal (1.12). Es el mismo apartado donde el comprador de un paquete sin fotos elige hasta 20 (§3.3).
+- **Fotos no identificadas:** son las fotos en `ready` sin ningún dorsal confirmado (el OCR no lo leyó, o solo lo sugirió y el admin todavía no lo confirma). La página del evento tiene un apartado para verlas, donde el competidor revisa si sale en alguna, y se venden sueltas a su precio normal (1.12). Es el mismo apartado donde el comprador de un paquete sin fotos elige hasta 20 (§3.3).
 - **Ejemplo:** la preventa va hasta las 8 p. m. Los del 5K terminan a las 9 a. m. y a las 11 a. m. el fotógrafo A ya subió sus fotos. Juanita busca su dorsal y ve las fotos de A: puede comprar una suelta o el paquete en preventa. Las fotos que suba B por la tarde se suman a su paquete, y lo que pagó se reparte entre A y B (ver §12, decisión 12).
 
 ## 5. Pipeline de procesamiento de fotos
@@ -230,17 +230,17 @@ Detalles de `ProcessPhotoJob` (tarea 1.9):
 - **Marca de agua:** ver `docs/BRAND.md` §8. Usa el texto del evento (`watermark_text` o, si está vacío, el nombre de la plataforma).
 - **Errores:** un archivo que no es un JPEG legible queda en `failed`, conserva el original para revisarlo y libera su cupo. Si falla la infraestructura (Spaces no responde), se reintenta 3 veces; al agotarse queda en `failed` y conserva su cupo, porque la foto es válida y se puede reprocesar.
 
-**Umbrales:** se aceptan detecciones con confianza ≥ 80%. Las que estén entre 60% y 80% quedan como `suggested` para revisión del fotógrafo. Por debajo de 60% se descartan.
+**Umbrales:** se aceptan detecciones con confianza ≥ 80%. Las que estén entre 60% y 80% quedan como `suggested` para que el admin las revise. Por debajo de 60% se descartan.
 
 Detalles de `DetectBibsJob` (tarea 1.10):
 
 - **Cuándo:** `ProcessPhotoJob` lo encola en la cola `images` al dejar la foto en `processed`; las fotos `duplicate` o `failed` no pasan por aquí. Solo trabaja fotos en `processed`.
 - **Qué se manda:** la versión para OCR (1920 px, sin marca de agua, alrededor de 1 MB), como bytes, porque Rekognition no lee de Spaces. Nunca el original. Se pide a Rekognition solo palabras desde 60% de confianza.
-- **Qué cuenta como dorsal:** solo las palabras (no las líneas, que las repiten) que son números, con puntuación a las orillas permitida (`#123`, `123.`). Se guardan sin ceros a la izquierda (`0042` es `42`, `App\Support\BibNumber`); la corrección del fotógrafo (1.11) y la búsqueda (1.12) normalizan igual.
+- **Qué cuenta como dorsal:** solo las palabras (no las líneas, que las repiten) que son números, con puntuación a las orillas permitida (`#123`, `123.`). Se guardan sin ceros a la izquierda (`0042` es `42`, `App\Support\BibNumber`); la identificación del admin (1.11) y la búsqueda (1.12) normalizan igual.
 - **Rango:** con `bib_min` y `bib_max` se descarta lo que cae fuera. Sin rango se aceptan números de hasta 6 cifras, para no tomar años, horas o teléfonos de los pendones.
 - **Un dorsal por foto:** si el mismo número aparece dos veces, se guarda una sola con su lectura más confiable.
-- **Resultado:** la foto queda en `ready`, también si no se leyó ningún dorsal (es una foto no identificada, §4.3, y el fotógrafo la corrige en la 1.11). La confianza se guarda en puntos básicos y el recuadro (`bbox`) en proporciones de la imagen (0 a 1). La primera foto lista pasa el evento a `selling` (§4.1).
-- **Reintentos:** reemplaza las lecturas `ocr` de la foto y nunca toca los dorsales que puso el fotógrafo; si el fotógrafo ya puso ese número, manda el suyo. Si Rekognition no responde, se reintenta 3 veces; al agotarse la foto se queda en `processed` (es válida) y `php artisan photos:detect-bibs {slug?}` la vuelve a encolar.
+- **Resultado:** la foto queda en `ready`, también si no se leyó ningún dorsal (es una foto no identificada, §4.3, hasta que el admin la identifica en la 1.11). La confianza se guarda en puntos básicos y el recuadro (`bbox`) en proporciones de la imagen (0 a 1). La primera foto lista pasa el evento a `selling` (§4.1).
+- **Reintentos:** reemplaza las lecturas `ocr` de la foto y nunca toca los dorsales que puso el admin (`manual`); si el admin ya puso ese número, manda el suyo. Si Rekognition no responde, se reintenta 3 veces; al agotarse la foto se queda en `processed` (es válida) y `php artisan photos:detect-bibs {slug?}` la vuelve a encolar.
 
 **Propagación (Fase 2):** si una foto tiene dorsal confiable y un solo rostro, ese rostro queda asociado a ese dorsal. Así se encuentran fotos donde el dorsal no se ve.
 
@@ -348,7 +348,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 
 - Eventos disponibles para inscribirse
 - Subidor masivo con progreso por archivo y cupo restante
-- Mis fotos por evento, con revisión y corrección de dorsales
+- Mis fotos por evento (solo para verlas; los dorsales los identifica el admin)
 - Ventas y saldo: pendiente, disponible y pagado
 
 **Organizador**
@@ -360,6 +360,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 **Admin**
 
 - Organizadores y fotógrafos (verificación)
+- Identificación de dorsales: las fotos no identificadas de cada evento
 - Deportes (crear, renombrar, desactivar)
 - Eventos
 - Finanzas: libro contable y liquidaciones
@@ -403,7 +404,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
     - Encolarlo desde `ConfirmPhotoUpload`. Un duplicado descartado libera su cupo (`photos_count`).
 - [x] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
-- [ ] 1.11 Revisión de dorsales del fotógrafo (confirmar, corregir, agregar)
+- [ ] 1.11 Identificación de dorsales del admin (confirmar los sugeridos, corregir, agregar, rechazar)
+    - Trabaja sobre las fotos no identificadas (§4.3). Mientras el admin no las identifica, siguen como no identificadas: se ven y se venden sueltas en su apartado.
+    - El fotógrafo no participa (§12, decisión 16).
 - [ ] 1.12 Página pública del evento y búsqueda por dorsal
     - Conectar los eventos publicados al inicio (`GetHomePageData::recentEvents()` y el contador) con enlace a `/eventos/{slug}`, y eliminar `/styleguide/inicio` y su método en `DemoData`.
     - La galería aparece apenas hay resultados, también durante la preventa. Mientras la preventa esté abierta, la oferta del paquete muestra su precio de preventa (§4.3).
@@ -470,3 +473,4 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 13. ~~Retirar a un fotógrafo que ya subió fotos.~~ **Resuelta:** no pasa. La subida abre a la hora de inicio del evento y las inscripciones cierran a más tardar el día antes (§4.2).
 14. ~~Cuándo se ven las fotos y empieza la venta normal.~~ **Resuelta:** las fotos se ven y se venden sueltas apenas algún fotógrafo las sube y la búsqueda tiene resultados, también durante la preventa. El precio de preventa es solo para el paquete (§4.3).
 15. Plazo del comprador de un paquete sin fotos para subir el selfie, revisar las fotos no identificadas y pedir la devolución (§3.3). Si pasa sin hacerlo, pierde el derecho. Se resuelve antes de la 1.15.
+16. ~~Quién identifica los dorsales que el OCR no leyó o solo sugirió.~~ **Resuelta:** el admin, no el fotógrafo, que solo se ocupa de subir y cobrar. Mientras no las identifica, las fotos siguen como no identificadas (§4.3) y se venden sueltas en su apartado.

@@ -23,7 +23,7 @@ use RuntimeException;
  * evento lo pasa a `selling`.
  *
  * Es idempotente: solo toma fotos en `processed` y reemplaza las lecturas
- * del OCR sin tocar los dorsales que haya puesto el fotógrafo. Si Rekognition
+ * del OCR sin tocar los dorsales que haya puesto el admin. Si Rekognition
  * no responde después de los reintentos, la foto se queda en `processed` (es
  * válida) y `photos:detect-bibs` la vuelve a encolar.
  */
@@ -79,7 +79,7 @@ class DetectBibsJob implements ShouldQueue
             }
 
             $locked->bibDetections()->where('source', BibDetectionSource::Ocr)->delete();
-            // Un dorsal que ya puso el fotógrafo manda sobre la lectura.
+            // Un dorsal que ya puso el admin manda sobre la lectura.
             $existing = $locked->bibDetections()->pluck('bib_number')->all();
 
             foreach ($bibs as $bib) {

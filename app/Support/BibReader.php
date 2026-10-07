@@ -16,7 +16,7 @@ class BibReader
     /** Desde esta confianza (en puntos básicos) el dorsal queda confirmado. */
     public const int CONFIRMED_BPS = 8000;
 
-    /** Desde esta confianza queda sugerido para que lo revise el fotógrafo; por debajo se descarta. */
+    /** Desde esta confianza queda sugerido para que lo revise el admin; por debajo se descarta. */
     public const int SUGGESTED_BPS = 6000;
 
     /**

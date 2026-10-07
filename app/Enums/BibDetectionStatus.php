@@ -8,8 +8,8 @@ namespace App\Enums;
  * - Confirmed: la foto aparece al buscar ese dorsal. El OCR lo deja así con
  *   confianza de 80 % o más.
  * - Suggested: lectura dudosa (60 % a 80 %); espera la revisión del
- *   fotógrafo (1.11) y no aparece en la búsqueda.
- * - Rejected: el fotógrafo la descartó (1.11).
+ *   admin (1.11) y no aparece en la búsqueda.
+ * - Rejected: el admin la descartó (1.11).
  */
 enum BibDetectionStatus: string
 {
