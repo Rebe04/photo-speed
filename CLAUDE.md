@@ -9,14 +9,14 @@ Marketplace de fotos de eventos deportivos locales (Colombia). Organizadores cre
 - Laravel (última versión estable) + PHP 8.3+
 - Inertia.js + React + TypeScript
 - Tailwind CSS 4
-- PostgreSQL (extensión `pgvector` a partir de la Fase 2)
+- PostgreSQL
 - Redis + Laravel Horizon para colas
 - DigitalOcean Spaces (disco `spaces`, driver `s3`) para archivos. Las credenciales `AWS_*` son solo para Rekognition
 - Despliegue: Laravel Forge en DigitalOcean
 - Tests: Pest
 - Imágenes: Intervention Image
 - Roles y permisos: spatie/laravel-permission
-- Reconocimiento (MVP): AWS Rekognition vía `aws/aws-sdk-php`
+- Reconocimiento (MVP): AWS Rekognition vía `aws/aws-sdk-php`, para dorsales (DetectText) y caras (una colección por evento, sin `pgvector`)
 
 ## Convenciones
 
