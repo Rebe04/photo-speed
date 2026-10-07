@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Actions\Events;
+
+use App\Models\Event;
+
+/**
+ * Props del formulario de reglas (resources/js/pages/organizer/events/rules.tsx).
+ */
+class GetEventRulesFormData
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function handle(Event $event): array
+    {
+        $rules = $event->rules;
+
+        return [
+            'event' => [
+                'id' => $event->id,
+                'name' => $event->name,
+                'status' => $event->status->value,
+                'eventDate' => $event->event_date->toDateString(),
+            ],
+            'rules' => $rules === null ? null : [
+                'photoPrice' => $rules->photo_price,
+                'packagePrice' => $rules->package_price,
+                'organizerFeeBps' => $rules->organizer_fee_bps,
+                'enrollmentMode' => $rules->enrollment_mode->value,
+                'maxPhotographers' => $rules->max_photographers,
+                'maxPhotosPerPhotographer' => $rules->max_photos_per_photographer,
+                'uploadDeadline' => $rules->upload_deadline->toDateString(),
+                'salesEndAt' => $rules->sales_end_at?->toDateString(),
+                'bibMin' => $rules->bib_min,
+                'bibMax' => $rules->bib_max,
+                'watermarkText' => $rules->watermark_text,
+                'guidelines' => $rules->guidelines,
+            ],
+            'fees' => [
+                'platformFeeBps' => $event->platformFeeBps(),
+                'maxOrganizerFeeBps' => $event->organizerFeeCapBps(),
+                // Publicado, la comisión de la plataforma ya no sigue a la global.
+                'platformFeeLocked' => ! $event->isDraft(),
+            ],
+            'watermarkDefault' => (string) config('app.name'),
+        ];
+    }
+}

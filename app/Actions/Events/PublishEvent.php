@@ -4,12 +4,14 @@ namespace App\Actions\Events;
 
 use App\Enums\EventStatus;
 use App\Models\Event;
+use App\Models\PlatformSetting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Publica un borrador: desde ahora los fotógrafos pueden inscribirse
- * (tarea 1.6) y el slug queda fijo.
+ * (tarea 1.6), el slug queda fijo y la comisión de la plataforma también:
+ * la global vigente al publicar.
  */
 class PublishEvent
 {
@@ -28,6 +30,7 @@ class PublishEvent
             $messages = [
                 'cover' => __('Upload a cover before publishing.'),
                 'cover_credit' => __('Add who took the cover photo.'),
+                'rules' => __('Set the event rules before publishing.'),
             ];
 
             $missing = $event->missingForPublication();
@@ -35,6 +38,8 @@ class PublishEvent
             if ($missing !== []) {
                 throw ValidationException::withMessages(array_intersect_key($messages, array_flip($missing)));
             }
+
+            $event->rules?->forceFill(['platform_fee_bps' => PlatformSetting::current()->platform_fee_bps])->save();
 
             $event->status = EventStatus::Published;
             $event->published_at = now();

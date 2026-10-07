@@ -160,7 +160,7 @@ test('the edit page shows what is missing to publish', function () {
             ->component('organizer/events/edit')
             ->where('event.id', $event->id)
             ->where('event.publicUrl', url('/eventos/carrera-2026'))
-            ->where('event.missingForPublication', ['cover', 'cover_credit'])
+            ->where('event.missingForPublication', ['cover', 'cover_credit', 'rules'])
             ->where('event.can', ['publish' => true, 'delete' => true]));
 });
 
@@ -216,30 +216,30 @@ test('organizers cannot see or touch events of others', function (string $method
     'delete' => ['delete', 'organizer.events.destroy'],
 ]);
 
-test('publishing needs a processed cover and its credit', function () {
+test('publishing needs a processed cover, its credit and the rules', function () {
     $organizer = organizer();
     $event = Event::factory()->for($organizer, 'organizer')->create();
 
     $this->actingAs($organizer)
         ->post(route('organizer.events.publish', $event))
-        ->assertSessionHasErrors(['cover', 'cover_credit']);
+        ->assertSessionHasErrors(['cover', 'cover_credit', 'rules']);
 
     expect($event->fresh()->status)->toBe(EventStatus::Draft);
 });
 
 test('publishing with a cover but no credit asks for the credit only', function () {
     $organizer = organizer();
-    $event = Event::factory()->for($organizer, 'organizer')->withCover()->create(['cover_credit' => null]);
+    $event = Event::factory()->for($organizer, 'organizer')->withCover()->withRules()->create(['cover_credit' => null]);
 
     $this->actingAs($organizer)
         ->post(route('organizer.events.publish', $event))
         ->assertSessionHasErrors('cover_credit')
-        ->assertSessionDoesntHaveErrors('cover');
+        ->assertSessionDoesntHaveErrors(['cover', 'rules']);
 });
 
 test('a ready draft gets published', function () {
     $organizer = organizer();
-    $event = Event::factory()->for($organizer, 'organizer')->withCover()->create();
+    $event = Event::factory()->for($organizer, 'organizer')->withCover()->withRules()->create();
 
     $this->actingAs($organizer)
         ->post(route('organizer.events.publish', $event))

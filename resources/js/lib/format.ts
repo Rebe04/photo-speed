@@ -75,3 +75,51 @@ export function exposureLine(exif: Exif, withCamera = false): string {
 export function focalPosition([x, y]: Focal): string {
     return `${Math.round(x * 100)}% ${Math.round(y * 100)}%`;
 }
+
+const copFormat = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+});
+
+const thousandsFormat = new Intl.NumberFormat('es-CO', {
+    maximumFractionDigits: 0,
+});
+
+const percentFormat = new Intl.NumberFormat('es-CO', {
+    maximumFractionDigits: 2,
+});
+
+/** «$ 45.000». El dinero siempre llega en pesos enteros. */
+export function formatCop(value: number): string {
+    return copFormat.format(value);
+}
+
+/** «45.000», sin símbolo (campos de dinero). */
+export function formatThousands(value: number): string {
+    return thousandsFormat.format(value);
+}
+
+/** «12,5%» a partir de puntos básicos (1250). */
+export function formatBps(bps: number): string {
+    return `${percentFormat.format(bps / 100)}%`;
+}
+
+/** «12,5» a partir de puntos básicos, para un campo de porcentaje. */
+export function bpsToPercentInput(bps: number): string {
+    return percentFormat.format(bps / 100).replace(/\./g, '');
+}
+
+/**
+ * Puntos básicos a partir de lo que se escribe en un campo de porcentaje
+ * («12,5» o «12.5»). Null si no es un número con hasta dos decimales.
+ */
+export function percentInputToBps(text: string): number | null {
+    const normalized = text.trim().replace(',', '.');
+
+    if (!/^\d{1,3}(\.\d{0,2})?$/.test(normalized)) {
+        return null;
+    }
+
+    return Math.round(Number(normalized) * 100);
+}

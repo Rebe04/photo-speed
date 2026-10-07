@@ -1,0 +1,267 @@
+<?php
+
+use App\Enums\EnrollmentMode;
+use App\Enums\EventStatus;
+use App\Enums\Role;
+use App\Models\Event;
+use App\Models\EventRule;
+use App\Models\PlatformSetting;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+
+/**
+ * @return array<string, mixed>
+ */
+function rulesForm(array $overrides = []): array
+{
+    return [
+        'photo_price' => '12000',
+        'package_price' => '45000',
+        'organizer_fee_bps' => '500',
+        'enrollment_mode' => 'approval',
+        'max_photographers' => '8',
+        'max_photos_per_photographer' => '1500',
+        'upload_deadline' => '2026-11-18',
+        'sales_end_at' => '2026-12-31',
+        'bib_min' => '1',
+        'bib_max' => '3000',
+        'watermark_text' => '',
+        'guidelines' => "Usa el chaleco de prensa.\r\nNo entres a la vía.",
+        ...$overrides,
+    ];
+}
+
+beforeEach(function () {
+    $this->travelTo(now()->setDate(2026, 10, 7));
+
+    $this->organizer = User::factory()->create()->assignRole([Role::Athlete, Role::Organizer]);
+    $this->event = Event::factory()->for($this->organizer, 'organizer')->create(['event_date' => '2026-11-15']);
+});
+
+test('the organizer opens the empty rules form with the fees that apply', function () {
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.rules.edit', $this->event))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('organizer/events/rules')
+            ->where('event.id', $this->event->id)
+            ->where('event.eventDate', '2026-11-15')
+            ->where('rules', null)
+            ->where('fees', ['platformFeeBps' => 1500, 'maxOrganizerFeeBps' => 800, 'platformFeeLocked' => false])
+            ->where('watermarkDefault', config('app.name')));
+});
+
+test('saving the rules stores them with the platform fee copied from the global one', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm())
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('organizer.events.rules.edit', $this->event));
+
+    $rules = $this->event->fresh()->rules;
+
+    expect($rules->photo_price)->toBe(12000)
+        ->and($rules->package_price)->toBe(45000)
+        ->and($rules->platform_fee_bps)->toBe(1500)
+        ->and($rules->organizer_fee_bps)->toBe(500)
+        ->and($rules->enrollment_mode)->toBe(EnrollmentMode::Approval)
+        ->and($rules->max_photographers)->toBe(8)
+        ->and($rules->max_photos_per_photographer)->toBe(1500)
+        ->and($rules->bib_min)->toBe(1)
+        ->and($rules->bib_max)->toBe(3000)
+        ->and($rules->watermark_text)->toBeNull()
+        ->and($rules->watermark())->toBe(config('app.name'))
+        ->and($rules->guidelines)->toBe("Usa el chaleco de prensa.\nNo entres a la vía.")
+        ->and($rules->face_search_enabled)->toBeFalse();
+});
+
+test('the deadlines cover the whole day in Colombia', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm())
+        ->assertSessionHasNoErrors();
+
+    $rules = $this->event->fresh()->rules;
+
+    expect($rules->upload_deadline->format('Y-m-d H:i:s'))->toBe('2026-11-18 23:59:59')
+        ->and($rules->upload_deadline->timezone->getName())->toBe('America/Bogota')
+        ->and($rules->sales_end_at->format('Y-m-d H:i:s'))->toBe('2026-12-31 23:59:59');
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.rules.edit', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('rules.uploadDeadline', '2026-11-18')
+            ->where('rules.salesEndAt', '2026-12-31'));
+});
+
+test('the optional rules can stay empty', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm([
+            'organizer_fee_bps' => '0',
+            'max_photographers' => '',
+            'max_photos_per_photographer' => '',
+            'sales_end_at' => '',
+            'bib_min' => '',
+            'bib_max' => '',
+            'guidelines' => '   ',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $rules = $this->event->fresh()->rules;
+
+    expect($rules->organizer_fee_bps)->toBe(0)
+        ->and($rules->max_photographers)->toBeNull()
+        ->and($rules->max_photos_per_photographer)->toBeNull()
+        ->and($rules->sales_end_at)->toBeNull()
+        ->and($rules->bib_min)->toBeNull()
+        ->and($rules->bib_max)->toBeNull()
+        ->and($rules->guidelines)->toBeNull();
+});
+
+test('the organizer cannot set the platform fee', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['platform_fee_bps' => '0']))
+        ->assertSessionHasNoErrors();
+
+    expect($this->event->fresh()->rules->platform_fee_bps)->toBe(1500);
+});
+
+test('invalid rules are refused', function (array $overrides, string $field) {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm($overrides))
+        ->assertSessionHasErrors($field);
+
+    expect($this->event->fresh()->rules)->toBeNull();
+})->with([
+    'no photo price' => [['photo_price' => ''], 'photo_price'],
+    'photo price too low' => [['photo_price' => '500'], 'photo_price'],
+    'price with decimals' => [['photo_price' => '12000.5'], 'photo_price'],
+    'package not above a photo' => [['package_price' => '12000'], 'package_price'],
+    'organizer fee above the cap' => [['organizer_fee_bps' => '801'], 'organizer_fee_bps'],
+    'negative organizer fee' => [['organizer_fee_bps' => '-1'], 'organizer_fee_bps'],
+    'unknown enrollment mode' => [['enrollment_mode' => 'invite'], 'enrollment_mode'],
+    'zero photographers' => [['max_photographers' => '0'], 'max_photographers'],
+    'zero photos' => [['max_photos_per_photographer' => '0'], 'max_photos_per_photographer'],
+    'no upload deadline' => [['upload_deadline' => ''], 'upload_deadline'],
+    'upload deadline before the event' => [['upload_deadline' => '2026-11-14'], 'upload_deadline'],
+    'sales ending before the deadline' => [['sales_end_at' => '2026-11-17'], 'sales_end_at'],
+    'only the first bib' => [['bib_max' => ''], 'bib_max'],
+    'only the last bib' => [['bib_min' => ''], 'bib_min'],
+    'bib range reversed' => [['bib_min' => '500', 'bib_max' => '100'], 'bib_max'],
+    'watermark too long' => [['watermark_text' => str_repeat('a', 41)], 'watermark_text'],
+    'guidelines too long' => [['guidelines' => str_repeat('a', 5001)], 'guidelines'],
+]);
+
+test('the fee cap message speaks in percent', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['organizer_fee_bps' => '900']))
+        ->assertSessionHasErrors(['organizer_fee_bps' => 'Tu comisión puede ser de máximo 8%.']);
+});
+
+test('the upload deadline can be the day of the event', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['upload_deadline' => '2026-11-15', 'sales_end_at' => '2026-11-15']))
+        ->assertSessionHasNoErrors();
+});
+
+test('other organizers and other roles cannot see or change the rules', function (Closure $user) {
+    $user = $user();
+
+    $this->actingAs($user)->get(route('organizer.events.rules.edit', $this->event))->assertForbidden();
+    $this->actingAs($user)->put(route('organizer.events.rules.update', $this->event), rulesForm())->assertForbidden();
+
+    expect($this->event->fresh()->rules)->toBeNull();
+})->with([
+    'another organizer' => [fn () => User::factory()->create()->assignRole([Role::Athlete, Role::Organizer])],
+    'an admin' => [fn () => User::factory()->create()->assignRole([Role::Athlete, Role::Admin])],
+    'a photographer' => [fn () => User::factory()->create()->assignRole([Role::Athlete, Role::Photographer])],
+]);
+
+test('a draft follows the global platform fee until it is published', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm())
+        ->assertSessionHasNoErrors();
+
+    PlatformSetting::current()->update(['platform_fee_bps' => 1200]);
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.rules.edit', $this->event))
+        ->assertInertia(fn (Assert $page) => $page->where('fees.platformFeeBps', 1200));
+
+    $this->event->update(['cover_credit' => 'Ana Foto']);
+    $this->event->forceFill(['cover_path' => 'events/1/cover/abc'])->save();
+
+    $this->actingAs($this->organizer)
+        ->post(route('organizer.events.publish', $this->event))
+        ->assertSessionHasNoErrors();
+
+    expect($this->event->fresh()->status)->toBe(EventStatus::Published)
+        ->and($this->event->fresh()->rules->platform_fee_bps)->toBe(1200);
+});
+
+test('once published, the platform fee no longer follows the global one', function () {
+    $event = Event::factory()->for($this->organizer, 'organizer')->published()->create(['event_date' => '2026-11-15']);
+    expect($event->rules->platform_fee_bps)->toBe(1500);
+
+    PlatformSetting::current()->update(['platform_fee_bps' => 2000]);
+
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $event), rulesForm(['photo_price' => '15000']))
+        ->assertSessionHasNoErrors();
+
+    $rules = $event->fresh()->rules;
+
+    expect($rules->photo_price)->toBe(15000)
+        ->and($rules->platform_fee_bps)->toBe(1500);
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.rules.edit', $event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('fees.platformFeeBps', 1500)
+            ->where('fees.platformFeeLocked', true));
+});
+
+test('a published event keeps its organizer fee when the admin lowers the cap', function () {
+    $event = Event::factory()->for($this->organizer, 'organizer')->published()->create(['event_date' => '2026-11-15']);
+    $event->rules->update(['organizer_fee_bps' => 800]);
+
+    PlatformSetting::current()->update(['max_organizer_fee_bps' => 500]);
+
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $event), rulesForm(['organizer_fee_bps' => '800']))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $event), rulesForm(['organizer_fee_bps' => '801']))
+        ->assertSessionHasErrors('organizer_fee_bps');
+
+    expect($event->fresh()->rules->organizer_fee_bps)->toBe(800);
+});
+
+test('a draft must respect the current cap', function () {
+    EventRule::factory()->for($this->event)->create(['organizer_fee_bps' => 800]);
+
+    PlatformSetting::current()->update(['max_organizer_fee_bps' => 500]);
+
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['organizer_fee_bps' => '800']))
+        ->assertSessionHasErrors('organizer_fee_bps');
+});
+
+test('the edit page marks the rules as done once saved', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm())
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.edit', $this->event))
+        ->assertInertia(fn (Assert $page) => $page->where('event.missingForPublication', ['cover', 'cover_credit']));
+});
+
+test('deleting a draft deletes its rules', function () {
+    EventRule::factory()->for($this->event)->create();
+
+    $this->actingAs($this->organizer)
+        ->delete(route('organizer.events.destroy', $this->event))
+        ->assertRedirect(route('organizer.events.index'));
+
+    expect(EventRule::query()->count())->toBe(0);
+});
