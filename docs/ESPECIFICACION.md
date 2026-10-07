@@ -159,6 +159,16 @@ Detalles de la inscripción (tarea 1.6):
 - **El organizador en su propio evento:** si también es fotógrafo verificado, su inscripción se aprueba sola (nadie revisa su propia solicitud) y ocupa cupo como las demás.
 - Si el modo cambia de `approval` a `open`, las solicitudes pendientes siguen pendientes hasta que el organizador las resuelva.
 
+Detalles de la subida (tarea 1.7):
+
+- **Quién:** solo los fotógrafos aprobados en el evento, también el organizador inscrito en su propio evento.
+- **Ventana:** el evento tiene que estar `published` o `selling`. La subida abre a la hora de inicio del evento (antes no hay fotos de la carrera) y cierra al terminar el día límite de subida (`upload_deadline`, 23:59:59). Como las inscripciones cierran a más tardar el día antes, nadie se retira ni es retirado después de subir fotos (§12, decisión 13).
+- **Archivos:** solo JPEG, hasta 40 MB por foto. El navegador pide URLs prefirmadas en lotes de hasta 50 fotos, válidas 15 minutos, y sube cada original a `events/{evento}/photos/{fotógrafo}/originals/{uuid}.jpg`, privado.
+- **Confirmación:** una por foto. Se comprueba que el archivo exista y no pese de más, y cuenta la hora en que terminó de subir, no la de la confirmación: una foto que llegó antes del cierre no se pierde porque la confirmación tardó. Confirmar dos veces la misma foto no la duplica. Un archivo que no se acepta se borra.
+- **Cupo** (`max_photos_per_photographer`): cuenta las fotos confirmadas (`event_photographers.photos_count`). Pedir URLs no reserva cupo: se rechaza el lote que no cabe en lo que queda, y la confirmación vuelve a validar el cupo con la inscripción bloqueada. Si el pipeline descarta una foto duplicada (1.9), libera su cupo.
+- Se guardan el nombre del archivo en la cámara (para que el subidor no lo vuelva a subir y para la revisión de dorsales) y su peso.
+- Los archivos que se suben y nunca se confirman se limpian en la tarea 1.20, con un comando programado que borra los originales sin foto después de un día. Una regla de ciclo de vida de Spaces no sirve: filtra por prefijo, y los confirmados comparten el suyo.
+
 ### 4.3 Competidor compra
 
 1. Entra al evento y escribe su dorsal. Opcionalmente, en Fase 2, sube un selfie.
@@ -255,9 +265,11 @@ event_photographers   event_id, user_id, status (enum: pending|approved|rejected
                       decided_at, unique(event_id, user_id)
                       -- rejected: rechazado o retirado por el organizador
 
-photos                id, event_id, photographer_id, original_path, ocr_path,
+photos                id, event_id, photographer_id, original_path (unique),
+                      original_name, size_bytes, ocr_path,
                       preview_path, thumb_path, width, height, taken_at,
                       phash, status (enum: uploaded|processed|ready|failed|hidden)
+                      -- original_name: nombre del archivo en la cámara
 bib_detections        id, photo_id, bib_number (string), confidence,
                       bbox (json), source (enum: ocr|manual|face),
                       status (enum: confirmed|suggested|rejected)
@@ -350,9 +362,10 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Hora de inicio del evento (`events.start_time`).
     - Precio de preventa del paquete, opcional, con un periodo de preventa con fecha y hora (`presale_starts_at`, `presale_ends_at`). Detalles en §3.1.
     - En esta tarea solo se configura. El cobro con el precio de preventa se conecta en la 1.13 y la 1.15 (ver §12, decisión 12).
-- [ ] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
+- [x] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
 - [ ] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
 - [ ] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
+    - Encolarlo desde `ConfirmPhotoUpload`. Un duplicado descartado libera su cupo (`photos_count`).
 - [ ] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
 - [ ] 1.11 Revisión de dorsales del fotógrafo (confirmar, corregir, agregar)
 - [ ] 1.12 Página pública del evento y búsqueda por dorsal
@@ -369,6 +382,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos y compradores)
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
+    - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).
 
 ### Fase 2
 
@@ -416,6 +430,6 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - «Aprobar eventos»: ¿los eventos pasan a necesitar aprobación antes de publicarse, o es solo una acción disponible para el superadmin?
 11. Gestor de contenidos del inicio: hoy el hero, «Así de rápido» e «Instantes» salen de un JSON provisional (`PHOTOSPEED_HOME_CONTENT`). Falta definir su alcance y en qué fase va; la tarea 2.10 va después.
 12. ~~Reparto de un paquete comprado en preventa.~~ **Resuelta (§3.2 y §3.3):** el reparto es proporcional a las fotos que aportó cada fotógrafo y se calcula al cerrar la subida, para todo paquete, sin importar la hora de compra ni de subida. Un paquete sin fotos pasa por el selfie (Fase 2), luego hasta 20 fotos no identificadas y, si no hay, devolución de lo pagado menos la comisión de la plataforma sobre lo pagado.
-13. Retirar a un fotógrafo que ya subió fotos: hoy no pasa, porque las inscripciones cierran antes del evento. Si la subida (1.7) permite subir antes del cierre, hay que decidir qué pasa con esas fotos.
+13. ~~Retirar a un fotógrafo que ya subió fotos.~~ **Resuelta:** no pasa. La subida abre a la hora de inicio del evento y las inscripciones cierran a más tardar el día antes (§4.2).
 14. ~~Cuándo se ven las fotos y empieza la venta normal.~~ **Resuelta:** las fotos se ven y se venden sueltas apenas algún fotógrafo las sube y la búsqueda tiene resultados, también durante la preventa. El precio de preventa es solo para el paquete (§4.3).
 15. Plazo del comprador de un paquete sin fotos para subir el selfie, revisar las fotos no identificadas y pedir la devolución (§3.3). Si pasa sin hacerlo, pierde el derecho. Se resuelve antes de la 1.15.
