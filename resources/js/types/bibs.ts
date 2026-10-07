@@ -1,0 +1,78 @@
+import type { EventStatus } from '@/types/events';
+
+/** Estado de un dorsal en una foto (App\Enums\BibDetectionStatus). */
+export type BibStatus = 'confirmed' | 'suggested' | 'rejected';
+
+/** De dónde salió el dorsal (App\Enums\BibDetectionSource). */
+export type BibSource = 'ocr' | 'manual' | 'face';
+
+/** Apartados de la identificación de dorsales (App\Enums\BibReviewFilter). */
+export type BibReviewFilter =
+    | 'suggested'
+    | 'unsuggested'
+    | 'without-bib'
+    | 'all';
+
+/** Recuadro del dorsal en proporciones de la imagen (0 a 1). */
+export type BibBox = {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+};
+
+export type PhotoBib = {
+    id: number;
+    number: string;
+    status: BibStatus;
+    source: BibSource;
+    /** Puntos básicos (7100 = 71 %); null si se puso a mano. */
+    confidence: number | null;
+    bbox: BibBox | null;
+    /** Quién lo confirmó, descartó o puso; null si lo dejó así el OCR. */
+    reviewedBy: string | null;
+};
+
+/** Foto por identificar (GetBibReview::photo). */
+export type BibReviewPhoto = {
+    id: number;
+    /** Nombre del archivo en la cámara. */
+    name: string;
+    photographer: string;
+    /** ISO 8601 en hora de Colombia; null sin EXIF. */
+    takenAt: string | null;
+    width: number | null;
+    height: number | null;
+    /** Thumb sin marca de agua (400 px de lado corto). */
+    thumbUrl: string | null;
+    /** Versión para OCR (1920 px, sin marca), con enlace temporal. */
+    zoomUrl: string | null;
+    /** Revisada sin dorsal visible. */
+    withoutBib: boolean;
+    bibs: PhotoBib[];
+};
+
+export type BibReviewPagination = {
+    currentPage: number;
+    lastPage: number;
+    from: number | null;
+    to: number | null;
+    total: number;
+    prevUrl: string | null;
+    nextUrl: string | null;
+};
+
+/** Props de GetBibReview, las mismas para el organizador y el admin. */
+export type BibReviewProps = {
+    event: {
+        id: number;
+        name: string;
+        status: EventStatus;
+        bibMin: number | null;
+        bibMax: number | null;
+    };
+    filter: BibReviewFilter;
+    counts: Record<BibReviewFilter, number>;
+    photos: BibReviewPhoto[];
+    pagination: BibReviewPagination;
+};

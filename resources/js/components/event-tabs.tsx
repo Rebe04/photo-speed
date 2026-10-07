@@ -1,21 +1,30 @@
 import { Link } from '@inertiajs/react';
 import { edit } from '@/routes/organizer/events';
+import { index as bibs } from '@/routes/organizer/events/bibs';
 import { index as photographers } from '@/routes/organizer/events/photographers';
 import { edit as editRules } from '@/routes/organizer/events/rules';
 import { cn } from '@/lib/utils';
+import type { EventStatus } from '@/types/events';
 
 type EventTabsProps = {
     eventId: number;
-    current: 'details' | 'rules' | 'photographers';
+    current: 'details' | 'rules' | 'photographers' | 'bibs';
+    status: EventStatus;
     /** Marca la pestaña de reglas mientras falten para publicar. */
     rulesMissing?: boolean;
 };
 
 /**
  * Secciones de un evento en edición: sus datos (con la portada y el botón
- * de publicar), sus reglas y los fotógrafos inscritos.
+ * de publicar), sus reglas, los fotógrafos inscritos y, desde que se
+ * publica, la identificación de dorsales de sus fotos.
  */
-export function EventTabs({ eventId, current, rulesMissing }: EventTabsProps) {
+export function EventTabs({
+    eventId,
+    current,
+    status,
+    rulesMissing,
+}: EventTabsProps) {
     const tabs = [
         { key: 'details', label: 'Datos', href: edit(eventId) },
         { key: 'rules', label: 'Reglas', href: editRules(eventId) },
@@ -24,11 +33,14 @@ export function EventTabs({ eventId, current, rulesMissing }: EventTabsProps) {
             label: 'Fotógrafos',
             href: photographers(eventId),
         },
+        ...(status === 'draft'
+            ? []
+            : [{ key: 'bibs', label: 'Dorsales', href: bibs(eventId) }]),
     ] as const;
 
     return (
         <nav aria-label="Secciones del evento" className="border-b">
-            <ul className="-mb-px flex gap-6">
+            <ul className="-mb-px flex gap-6 overflow-x-auto">
                 {tabs.map((tab) => {
                     const active = tab.key === current;
 

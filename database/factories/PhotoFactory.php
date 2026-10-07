@@ -56,6 +56,17 @@ class PhotoFactory extends Factory
     }
 
     /**
+     * Ya pasó por la lectura de dorsales (DetectBibsJob), sin ninguno: es
+     * una foto no identificada hasta que se le agreguen.
+     */
+    public function ready(): static
+    {
+        return $this->processed()->state(fn (): array => [
+            'status' => PhotoStatus::Ready,
+        ]);
+    }
+
+    /**
      * Subida por el fotógrafo de esta inscripción, en su evento.
      */
     public function uploadedBy(EventPhotographer $enrollment): static

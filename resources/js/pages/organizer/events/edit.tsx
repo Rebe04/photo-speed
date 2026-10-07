@@ -89,6 +89,7 @@ export default function EditEvent({ event, sports }: EditEventProps) {
                 <EventTabs
                     eventId={event.id}
                     current="details"
+                    status={event.status}
                     rulesMissing={event.missingForPublication.includes('rules')}
                 />
 

@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Enums\BibDetectionSource;
+use App\Enums\BibDetectionStatus;
 use App\Enums\CoverStatus;
 use App\Enums\DocumentType;
 use App\Enums\EnrollmentMode;
@@ -9,15 +11,19 @@ use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
 use App\Enums\OrganizerProfileStatus;
 use App\Enums\PayoutMethod;
+use App\Enums\PhotoStatus;
 use App\Enums\Role;
 use App\Jobs\ProcessEventCover;
+use App\Jobs\ProcessPhotoJob;
 use App\Models\Event;
 use App\Models\EventPhotographer;
+use App\Models\Photo;
 use App\Models\PlatformSetting;
 use App\Models\Sport;
 use App\Models\User;
 use App\Support\Demo\DemoCatalog;
 use App\Support\EventCover;
+use App\Support\EventPhoto;
 use App\Support\Media;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
@@ -32,12 +38,32 @@ use Throwable;
  * Hoy crea una cuenta por rol (contraseña «password»), con sus perfiles y
  * cuentas de pago, más dos pendientes para la cola de verificaciones del
  * admin, y dos eventos del organizador: uno publicado con sus reglas y el
- * fotógrafo verificado inscrito, y un borrador sin ellas. Se amplía a medida que existan las
- * tablas: fotos (1.9), órdenes (1.13) y ventas (1.15). Las pantallas de /styleguide no lo
+ * fotógrafo verificado inscrito, y un borrador sin ellas. El publicado
+ * tiene fotos de la demo con dorsales confirmados, sugeridos y sin leer,
+ * para la identificación de dorsales (1.11). Se amplía a medida que existan las
+ * tablas: órdenes (1.13) y ventas (1.15). Las pantallas de /styleguide no lo
  * necesitan: leen el manifiesto de public/demo (php artisan demo:build).
  */
 class DemoSeeder extends Seeder
 {
+    /**
+     * Fotos del evento publicado (DemoCatalog) y sus dorsales, como los
+     * dejaría DetectBibsJob: número => [estado, confianza]. Un 1584 que en
+     * realidad es el 1534, para corregir; sin dorsales, fotos sin lectura.
+     *
+     * @var array<string, array<int, array{BibDetectionStatus, int}>> las claves numéricas quedan como int
+     */
+    private const array PHOTOS = [
+        'mmm-14' => ['2381' => [BibDetectionStatus::Suggested, 7420]],
+        'mmm-04' => ['617' => [BibDetectionStatus::Confirmed, 9610], '575' => [BibDetectionStatus::Suggested, 6830]],
+        'mmm-612-a' => ['612' => [BibDetectionStatus::Confirmed, 9870]],
+        'mmm-612-f' => ['612' => [BibDetectionStatus::Suggested, 7150]],
+        'mmm-1534-a' => ['1534' => [BibDetectionStatus::Confirmed, 9540]],
+        'mmm-1534-c' => ['1584' => [BibDetectionStatus::Suggested, 6420]],
+        'mmm-21k-a' => [],
+        'mmm-01' => [],
+    ];
+
     /**
      * @var list<array{name: string, email: string, roles: list<Role>, document?: string}>
      */
@@ -125,6 +151,10 @@ class DemoSeeder extends Seeder
             ])->save();
         }
 
+        if (! $published->isDraft()) {
+            $this->photos($published, $photographer);
+        }
+
         $this->event($organizer, 'clasica-ciclistica-del-llano-2026', [
             'name' => 'Clásica Ciclística del Llano',
             'sport_id' => Sport::query()->where('slug', 'ciclismo-de-ruta')->value('id'),
@@ -189,6 +219,88 @@ class DemoSeeder extends Seeder
         } catch (Throwable $exception) {
             $this->command->warn("No pudimos subir la portada de demo ({$exception->getMessage()}). ¿Falta PHOTOSPEED_MEDIA_DISK=media_local?");
         }
+    }
+
+    /**
+     * Sube las fotos de la demo como el fotógrafo y las procesa de verdad
+     * (thumb, vistas previas con marca de agua, versión para OCR), pero sin
+     * llamar a Rekognition: los dorsales salen de PHOTOS.
+     */
+    private function photos(Event $event, User $photographer): void
+    {
+        $catalog = DemoCatalog::photos();
+        // ProcessPhotoJob encola DetectBibsJob, que llamaría a Rekognition:
+        // mientras tanto, lo encolado se descarta.
+        $queue = config('queue.default');
+        config(['queue.connections.demo-discard' => ['driver' => 'null'], 'queue.default' => 'demo-discard']);
+
+        try {
+            foreach (self::PHOTOS as $id => $bibs) {
+                $name = $catalog[$id]['file'];
+                $photo = $event->photos()->where('original_name', $name)->first() ?? $this->uploadPhoto($event, $photographer, $name);
+
+                // Ya identificada en una pasada anterior, o la foto de demo no está.
+                if ($photo?->status !== PhotoStatus::Processed) {
+                    continue;
+                }
+
+                foreach ($bibs as $number => [$status, $confidence]) {
+                    $photo->bibDetections()->forceCreate([
+                        'bib_number' => (string) $number,
+                        'confidence' => $confidence,
+                        'bbox' => $id === DemoCatalog::SECTIONS['how'] ? DemoCatalog::howBibBoxInPhoto() : null,
+                        'source' => BibDetectionSource::Ocr,
+                        'status' => $status,
+                    ]);
+                }
+
+                $photo->forceFill(['status' => PhotoStatus::Ready])->save();
+            }
+        } catch (Throwable $exception) {
+            $this->command->warn("No pudimos subir las fotos de demo ({$exception->getMessage()}). ¿Falta PHOTOSPEED_MEDIA_DISK=media_local?");
+        } finally {
+            config(['queue.default' => $queue]);
+        }
+
+        // Como ConfirmPhotoUpload: los duplicados y los archivos ilegibles no ocupan cupo.
+        $event->enrollments()->where('user_id', $photographer->id)->update(['photos_count' => $event->photos()
+            ->where('photographer_id', $photographer->id)
+            ->whereNotIn('status', [PhotoStatus::Duplicate, PhotoStatus::Failed])
+            ->count()]);
+
+        // Como DetectBibsJob: con la primera foto lista, el evento vende (§4.1).
+        if ($event->status === EventStatus::Published && $event->photos()->where('status', PhotoStatus::Ready)->exists()) {
+            $event->forceFill(['status' => EventStatus::Selling])->save();
+        }
+    }
+
+    /**
+     * Sube una foto de la demo como el fotógrafo y la procesa. Null si falta
+     * el original (php artisan demo:build).
+     */
+    private function uploadPhoto(Event $event, User $photographer, string $file): ?Photo
+    {
+        $source = public_path("demo/originales/{$file}");
+
+        if (! File::exists($source)) {
+            return null;
+        }
+
+        $path = EventPhoto::originalPath($event->id, $photographer->id, (string) Str::uuid());
+        Media::disk()->put($path, File::get($source), ['visibility' => 'private']);
+
+        $photo = (new Photo)->forceFill([
+            'event_id' => $event->id,
+            'photographer_id' => $photographer->id,
+            'original_path' => $path,
+            'original_name' => $file,
+            'size_bytes' => File::size($source),
+        ]);
+        $photo->save();
+
+        ProcessPhotoJob::dispatchSync($photo);
+
+        return $photo->refresh();
     }
 
     private function photographer(User $user, bool $verified): void

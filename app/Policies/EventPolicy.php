@@ -43,6 +43,23 @@ class EventPolicy
     }
 
     /**
+     * Identificar dorsales (1.11): el organizador en sus eventos y el admin
+     * en cualquiera. El fotógrafo no, aunque las fotos sean suyas (§12,
+     * decisión 16). Un borrador no tiene fotos.
+     */
+    public function identifyBibs(User $user, Event $event): Response
+    {
+        if ($event->isDraft()) {
+            return Response::denyAsNotFound();
+        }
+
+        $allowed = $user->hasRole(Role::Admin)
+            || ($user->hasRole(Role::Organizer) && $event->organizer_id === $user->id);
+
+        return $allowed ? Response::allow() : Response::deny();
+    }
+
+    /**
      * Ver el evento como fotógrafo e inscribirse. Que pueda inscribirse de
      * verdad (verificado, a tiempo, con cupo) lo revisa EnrollPhotographer.
      */

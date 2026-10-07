@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Bibs\PhotoBibController;
+use App\Http\Controllers\Organizer\EventBibController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\EventCoverController;
 use App\Http\Controllers\Organizer\EventPhotographerController;
@@ -29,4 +31,17 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
         Route::post('events/{event}/photographers/{enrollment}/reject', [EventPhotographerController::class, 'reject'])
             ->scopeBindings()
             ->name('events.photographers.reject');
+
+        // Identificación de dorsales (1.11). Las mismas acciones están en routes/admin.php.
+        Route::get('events/{event}/bibs', [EventBibController::class, 'index'])->name('events.bibs.index');
+        Route::prefix('events/{event}/bibs/photos/{photo}')
+            ->name('events.bibs.')
+            ->scopeBindings()
+            ->group(function () {
+                Route::post('detections', [PhotoBibController::class, 'store'])->name('store');
+                Route::post('detections/{bibDetection}/confirm', [PhotoBibController::class, 'confirm'])->name('confirm');
+                Route::post('detections/{bibDetection}/reject', [PhotoBibController::class, 'reject'])->name('reject');
+                Route::post('without-bib', [PhotoBibController::class, 'markWithoutBib'])->name('without-bib.store');
+                Route::delete('without-bib', [PhotoBibController::class, 'reopen'])->name('without-bib.destroy');
+            });
     });

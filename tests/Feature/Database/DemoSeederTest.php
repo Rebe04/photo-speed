@@ -3,7 +3,10 @@
 use App\Enums\EventStatus;
 use App\Enums\OrganizerProfileStatus;
 use App\Enums\PayoutMethod;
+use App\Enums\PhotoStatus;
 use App\Enums\Role;
+use App\Jobs\ProcessPhotoJob;
+use App\Models\Event;
 use App\Models\OrganizerProfile;
 use App\Models\PayoutAccount;
 use App\Models\PhotographerProfile;
@@ -11,6 +14,8 @@ use App\Models\User;
 use App\Support\Media;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
 // La portada de demo nunca sale a Spaces desde los tests.
@@ -28,6 +33,8 @@ test('the database seeder creates no demo data outside the local environment', f
 
 test('the demo seeder creates one account per role in local', function () {
     app()['env'] = 'local';
+    // Las fotos de la demo no hacen falta aquí, y procesarlas tarda.
+    Bus::fake([ProcessPhotoJob::class]);
 
     $this->seed(DemoSeeder::class);
     $this->seed(DemoSeeder::class);
@@ -41,6 +48,8 @@ test('the demo seeder creates one account per role in local', function () {
 
 test('the demo seeder leaves profiles ready and two of them waiting for the admin', function () {
     app()['env'] = 'local';
+    // Las fotos de la demo no hacen falta aquí, y procesarlas tarda.
+    Bus::fake([ProcessPhotoJob::class]);
 
     $this->seed(DemoSeeder::class);
     $this->seed(DemoSeeder::class);
@@ -59,6 +68,8 @@ test('the demo seeder leaves profiles ready and two of them waiting for the admi
 
 test('the demo seeder gives the organizer a draft without rules and an event published only with its cover', function () {
     app()['env'] = 'local';
+    // Las fotos de la demo no hacen falta aquí, y procesarlas tarda.
+    Bus::fake([ProcessPhotoJob::class]);
 
     $this->seed(DemoSeeder::class);
     $this->seed(DemoSeeder::class);
@@ -76,7 +87,29 @@ test('the demo seeder gives the organizer a draft without rules and an event pub
         ->and($main->presaleEndsAt()->format('Y-m-d H:i'))->toBe($main->event_date->format('Y-m-d').' 20:00')
         ->and($main->cover_credit)->toBe('Esteban Benítez')
         // Sin la foto original de la demo no hay portada, y sin portada no se publica.
-        ->and($main->status === EventStatus::Published)->toBe($main->hasCover())
+        ->and($main->isDraft())->toBe(! $main->hasCover())
         // Publicado, el fotógrafo verificado queda inscrito (una sola vez).
         ->and($main->enrollments()->count())->toBe($main->hasCover() ? 1 : 0);
+});
+
+test('the published demo event has photos to identify bibs when the demo photos exist', function () {
+    app()['env'] = 'local';
+
+    $this->seed(DemoSeeder::class);
+    $this->seed(DemoSeeder::class);
+
+    $main = Event::firstWhere('slug', 'media-maraton-del-meta-2026');
+
+    if (! File::exists(public_path('demo/originales/mmm-14.jpg'))) {
+        expect($main->photos()->count())->toBe(0);
+
+        return;
+    }
+
+    expect($main->photos()->count())->toBeGreaterThan(0)
+        ->and($main->status)->toBe(EventStatus::Selling)
+        ->and($main->photos()->where('status', '!=', PhotoStatus::Ready)->count())->toBe(0)
+        ->and($main->photos()->pendingBibReview()->count())->toBeGreaterThan(0)
+        ->and($main->photos()->unidentified()->count())->toBeLessThan($main->photos()->count())
+        ->and($main->enrollments()->sole()->photos_count)->toBe($main->photos()->count());
 });

@@ -113,6 +113,7 @@ export default function EventRulesPage({
                 <EventTabs
                     eventId={event.id}
                     current="rules"
+                    status={event.status}
                     rulesMissing={rules === null}
                 />
 

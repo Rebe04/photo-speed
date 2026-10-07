@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Actions\Bibs;
+
+use App\Enums\EventStatus;
+use App\Enums\PhotoStatus;
+use App\Models\Event;
+
+/**
+ * Props de la identificación de dorsales del admin (tarea 1.11): los eventos
+ * con fotos listas, primero los que tienen más fotos pendientes.
+ */
+class GetBibReviewEvents
+{
+    public const int PER_PAGE = 25;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function handle(): array
+    {
+        $events = Event::query()
+            ->where('status', '!=', EventStatus::Draft)
+            ->whereHas('photos', fn ($photos) => $photos->where('status', PhotoStatus::Ready))
+            ->with('organizer.organizerProfile')
+            ->withCount([
+                'photos as pending_count' => fn ($photos) => $photos->pendingBibReview(),
+                'photos as ready_count' => fn ($photos) => $photos->where('status', PhotoStatus::Ready),
+            ])
+            ->orderByDesc('pending_count')
+            ->orderByDesc('event_date')
+            ->orderBy('id')
+            ->paginate(self::PER_PAGE);
+
+        return [
+            'events' => array_values(array_map(fn (Event $event): array => [
+                'id' => $event->id,
+                'name' => $event->name,
+                'status' => $event->status->value,
+                'eventDate' => $event->event_date->toDateString(),
+                'city' => $event->city,
+                'organizer' => $event->organizer->organizerProfile->organization_name ?? $event->organizer->name,
+                'pendingCount' => (int) $event->getAttribute('pending_count'),
+                'readyCount' => (int) $event->getAttribute('ready_count'),
+            ], $events->items())),
+            'pagination' => [
+                'currentPage' => $events->currentPage(),
+                'lastPage' => $events->lastPage(),
+                'prevUrl' => $events->previousPageUrl(),
+                'nextUrl' => $events->nextPageUrl(),
+            ],
+        ];
+    }
+}
