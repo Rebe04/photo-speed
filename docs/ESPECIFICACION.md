@@ -169,6 +169,17 @@ Detalles de la subida (tarea 1.7):
 - Se guardan el nombre del archivo en la cámara (para que el subidor no lo vuelva a subir y para la revisión de dorsales) y su peso.
 - Los archivos que se suben y nunca se confirman se limpian en la tarea 1.20, con un comando programado que borra los originales sin foto después de un día. Una regla de ciclo de vida de Spaces no sirve: filtra por prefijo, y los confirmados comparten el suyo.
 
+Detalles del subidor (tarea 1.8):
+
+- **Dónde:** en la página del evento del fotógrafo aprobado, botón «Subir fotos» (`/photographer/events/{slug}/photos/upload`). Con la subida cerrada la página dice cuándo abre o que ya cerró.
+- **Elegir:** en el computador se arrastra la carpeta del evento (con sus subcarpetas) o se elige con «Elegir carpeta»; en el celular se eligen las fotos de la galería.
+- **Lo que se salta,** con un resumen para el fotógrafo: lo que no es JPEG (RAW, vídeo, archivos de la cámara), lo que pesa más de 40 MB y lo que ya subió. Una foto ya subida se reconoce por **nombre en la cámara y peso**: con el nombre solo, dos cámaras con `IMG_0001.JPG` chocarían.
+- **Cupo:** si la selección no cabe, se suben las primeras en orden de nombre (como las numera la cámara) y el resto queda como «no caben en tu cupo».
+- **Cola:** 3 subidas en paralelo. Las URLs prefirmadas se piden por lotes pequeños a medida que avanza la cola, para que no venzan esperando turno, y se renuevan si vencen.
+- **Reintentos:** los errores de red y del servidor se reintentan solos hasta 3 veces (1 s, 3 s, 9 s). Lo que el servidor rechaza (cupo lleno, subida cerrada) no se reintenta: la foto queda con el motivo y un botón para reintentarla, y «Reintentar todas» si son varias.
+- Si quedan fotos subiendo, el navegador avisa antes de salir de la página. Al volver, se arrastra la misma carpeta y el subidor salta las que ya están.
+- Sin miniaturas en la lista: decodificar cientos de JPEG grandes en el celular haría lento el subidor.
+
 ### 4.3 Competidor compra
 
 1. Entra al evento y escribe su dorsal. Opcionalmente, en Fase 2, sube un selfie.
@@ -363,7 +374,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Precio de preventa del paquete, opcional, con un periodo de preventa con fecha y hora (`presale_starts_at`, `presale_ends_at`). Detalles en §3.1.
     - En esta tarea solo se configura. El cobro con el precio de preventa se conecta en la 1.13 y la 1.15 (ver §12, decisión 12).
 - [x] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
-- [ ] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
+- [x] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
 - [ ] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
     - Encolarlo desde `ConfirmPhotoUpload`. Un duplicado descartado libera su cupo (`photos_count`).
 - [ ] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
