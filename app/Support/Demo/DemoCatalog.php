@@ -14,9 +14,20 @@ use Illuminate\Support\Facades\File;
  */
 class DemoCatalog
 {
+    /**
+     * Recuadro del dorsal en el recorte «bib» de la foto de «Así de rápido»,
+     * en fracciones: [izquierda, arriba, ancho, alto].
+     *
+     * @var list<float>
+     */
+    public const array HOW_BIB_BOX = [0.37, 0.71, 0.25, 0.21];
+
     public const PHOTOGRAPHER = 'Esteban Benítez';
 
     public const MANIFEST_PATH = 'demo/manifest.json';
+
+    /** Contenido provisional del inicio real, generado por demo:build. */
+    public const HOME_CONTENT_PATH = 'demo/home.json';
 
     /** Anchos de los derivados con marca de agua (galería, resultados y vista ampliada). */
     public const PREVIEW_WIDTHS = [360, 540, 720, 1080, 1440];

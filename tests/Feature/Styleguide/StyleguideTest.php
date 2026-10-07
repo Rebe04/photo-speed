@@ -22,21 +22,21 @@ test('the styleguide is not found outside the local environment', function (stri
     '/styleguide/fotografo/subir',
 ]);
 
-test('the styleguide pages render in the local environment', function (string $uri, string $component) {
+test('the styleguide pages render in the local environment', function (string $uri, string $component, string $prop) {
     asLocal();
 
     $this->get($uri)
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component($component)
-            ->has('demo'));
+            ->has($prop));
 })->with([
-    ['/styleguide', 'styleguide/index'],
-    ['/styleguide/inicio', 'welcome'],
-    ['/styleguide/eventos/media-maraton-del-meta-2026', 'public/events/show'],
-    ['/styleguide/eventos/media-maraton-del-meta-2026/resultados?dorsal=612', 'public/events/results'],
-    ['/styleguide/fotografo', 'photographer/dashboard'],
-    ['/styleguide/fotografo/subir', 'photographer/uploads'],
+    ['/styleguide', 'styleguide/index', 'demo'],
+    ['/styleguide/inicio', 'welcome', 'events'],
+    ['/styleguide/eventos/media-maraton-del-meta-2026', 'public/events/show', 'demo'],
+    ['/styleguide/eventos/media-maraton-del-meta-2026/resultados?dorsal=612', 'public/events/results', 'demo'],
+    ['/styleguide/fotografo', 'photographer/dashboard', 'balances'],
+    ['/styleguide/fotografo/subir', 'photographer/uploads', 'demo'],
 ]);
 
 test('an unknown demo event is not found', function () {

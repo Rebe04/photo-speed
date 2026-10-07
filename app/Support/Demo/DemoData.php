@@ -3,6 +3,7 @@
 namespace App\Support\Demo;
 
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -31,29 +32,61 @@ class DemoData
      */
     public function home(): array
     {
+        return [
+            ...$this->homeContent(),
+            'events' => $this->available() ? $this->eventSummaries() : [],
+            'stats' => null,
+            'photoPrice' => $this->available() ? DemoCatalog::mainEvent()['photoPrice'] : null,
+        ];
+    }
+
+    /**
+     * Fotos del hero, «Así de rápido» e «Instantes». Es también el contenido
+     * provisional del inicio real: demo:build lo escribe en public/demo/home.json
+     * y PHOTOSPEED_HOME_CONTENT lo apunta (config/photospeed.php).
+     *
+     * @return array{hero: array<string, mixed>|null, how: array<string, mixed>|null, moments: list<array<string, mixed>>}
+     */
+    public function homeContent(): array
+    {
         if (! $this->available()) {
-            return ['demo' => false];
+            return ['hero' => null, 'how' => null, 'moments' => []];
         }
 
         $hero = $this->photo(DemoCatalog::SECTIONS['hero']);
         $how = $this->photo(DemoCatalog::SECTIONS['how']);
+        $main = DemoCatalog::mainEvent();
 
         return [
-            'demo' => true,
             'hero' => [
                 'image' => $this->ownPicture($hero, 'clean'),
-                'exif' => $hero['exif'],
+                'exposure' => self::exposureLine($hero['exif']),
                 'focal' => $hero['focal'],
+                'caption' => $main['name'].' · '.Carbon::parse($main['date'])->translatedFormat('j \\d\\e F'),
             ],
-            'events' => $this->eventSummaries(),
             'how' => [
                 'image' => $this->cropPicture($how, 'bib'),
                 'bib' => $how['bibs'][0],
+                // Dónde está el dorsal en el recorte: [izquierda, arriba, ancho, alto].
+                'bibBox' => DemoCatalog::HOW_BIB_BOX,
             ],
             'moments' => $this->moments(),
-            'demoBibs' => DemoCatalog::DEMO_BIBS,
-            'mainEventSlug' => DemoCatalog::mainEvent()['slug'],
         ];
+    }
+
+    /**
+     * Línea del visor: «f/3.5 · 1/320 s · ISO 500 · 85 mm».
+     *
+     * @param  array<string, mixed>  $exif
+     */
+    private static function exposureLine(array $exif): string
+    {
+        return implode(' · ', array_filter([
+            $exif['aperture'] ?? null,
+            $exif['shutter'] ?? null,
+            isset($exif['iso']) ? 'ISO '.$exif['iso'] : null,
+            $exif['focalLength'] ?? null,
+        ]));
     }
 
     /**
@@ -137,11 +170,12 @@ class DemoData
         }
 
         return [
-            'demo' => $this->available(),
+            'period' => substr(DemoCatalog::mainEvent()['date'], 0, 7),
             'event' => Arr::only(DemoCatalog::mainEvent(), ['slug', 'name', 'date']),
             'balances' => ['pending' => 486_210, 'available' => 1_284_500, 'paid' => 3_920_000],
             'month' => ['sales' => 58, 'net' => 1_284_500, 'photos' => 32],
             'sales' => $sales,
+            'uploadUrl' => route('styleguide.photographer.uploads'),
         ];
     }
 
@@ -234,6 +268,7 @@ class DemoData
 
         $events = [[
             ...Arr::only($main, ['slug', 'name', 'sport', 'date', 'city', 'photoCount']),
+            'url' => route('styleguide.event', $main['slug']),
             'cover' => $main['cover'],
             'focal' => $main['coverFocal'],
             'available' => true,
@@ -244,6 +279,7 @@ class DemoData
 
             $events[] = [
                 ...Arr::except($event, 'stock'),
+                'url' => null,
                 'cover' => $stock ? $this->stockPicture($stock) : null,
                 'focal' => [0.5, 0.45],
                 'available' => false,

@@ -36,6 +36,14 @@ Marketplace de fotos de eventos deportivos locales (Colombia). Organizadores cre
 - **Componentes React:** van en `resources/js/components` (los de shadcn en `components/ui`); las páginas en `resources/js/pages/{role}/...`. Carpetas en minúsculas, como en el starter kit.
 - **Diseño:** mobile-first. El comprador usa celular casi siempre.
 
+## Diseño y datos de demostración
+
+- `docs/BRAND.md` es la fuente de verdad de la identidad visual. Cualquier cambio de colores, tipografía, logo o movimiento se refleja ahí en la misma tarea.
+- Las pantallas en `/styleguide` son el diseño de referencia. Al implementar la tarea que corresponde (1.4, 1.11, 1.12, 1.13, 1.16, 1.17), reutiliza ese componente de página y reemplaza los datos de ejemplo por props reales del controlador. Nunca dejes datos ficticios en rutas reales.
+- Cuando una tarea reemplace una pantalla de demo (`/styleguide/inicio`, `/styleguide/eventos/...`, `/styleguide/fotografo...`), elimina en la misma tarea esa ruta y su página de demo.
+- La página principal `/styleguide` (tokens, colores, tipografía, componentes y movimientos de marca) es permanente, solo en local. Cada componente nuevo de la interfaz se agrega ahí.
+- Los datos de demostración solo se crean con `DemoSeeder` (solo en local), que se irá ampliando a medida que existan las tablas: eventos, fotos, órdenes y ventas.
+
 ## Forma de trabajar
 
 1. Antes de escribir código en una tarea nueva, propón un plan corto y espera confirmación.
@@ -50,6 +58,8 @@ Marketplace de fotos de eventos deportivos locales (Colombia). Organizadores cre
 docker compose up -d --wait    # PostgreSQL (pgvector) + Redis
 composer run dev               # servidor + vite + Horizon + logs
 php artisan test               # tests (contra photo_speed_testing en PostgreSQL)
+php artisan db:seed            # en local: cuentas de prueba por rol (DemoSeeder, contraseña «password»)
+php artisan demo:build         # en local: fotos de /styleguide y public/demo/home.json (contenido provisional del inicio)
 php artisan horizon            # colas en local, si no usas composer run dev
 ./vendor/bin/pint              # formato PHP
 ./vendor/bin/phpstan analyse   # análisis estático PHP

@@ -1,5 +1,5 @@
 import { m, useReducedMotionConfig } from 'motion/react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { adaptTransition, spring } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +19,8 @@ type FocusBracketsProps = {
     /** Sin hijos, las esquinas enmarcan el propio contenedor (p. ej. el visor del hero). */
     children?: ReactNode;
     className?: string;
+    /** Posición calculada (p. ej. el recuadro del dorsal en una foto). */
+    style?: CSSProperties;
     /** `brand` (rojo REC) para «te encontramos»; `neutral` para marcar sin énfasis. */
     tone?: 'brand' | 'neutral';
     /** Largo de cada brazo de la esquina, en px. */
@@ -36,6 +38,7 @@ export function FocusBrackets({
     active = true,
     children,
     className,
+    style,
     tone = 'brand',
     size = 16,
     delay = 0,
@@ -43,7 +46,7 @@ export function FocusBrackets({
     const reduced = useReducedMotionConfig();
 
     return (
-        <div className={cn('relative', className)}>
+        <div className={cn('relative', className)} style={style}>
             {children}
             <span aria-hidden className="pointer-events-none absolute inset-0">
                 {corners.map((corner) => {

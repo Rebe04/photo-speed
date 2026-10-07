@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { duration, ease } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import styleguide from '@/routes/styleguide';
-import type { Picture } from '@/types/demo';
+import type { Picture } from '@/types/media';
 
 type DemoFile = {
     id: string;

@@ -8,7 +8,7 @@ import styleguide from '@/routes/styleguide';
 const linkClass =
     'inline-flex h-11 items-center rounded-md px-3 text-sm font-medium text-foreground/80 transition-colors duration-(--motion-instant) hover:text-foreground';
 
-/** Encabezado público: logo, enlaces y carrito. Siempre oscuro, como las galerías. */
+/** Encabezado público: logo, enlaces y carrito (solo en la demo). Siempre oscuro, como las galerías. */
 export function SiteHeader() {
     const page = usePage();
     const isDemo = page.url.startsWith('/styleguide');
@@ -40,7 +40,9 @@ export function SiteHeader() {
                             Ingresar
                         </Link>
                     )}
-                    <CartButton />
+                    {/* El carrito de la demo vive en sessionStorage con fotos de
+                        ejemplo: en las rutas reales aparece con la tarea 1.13. */}
+                    {isDemo && <CartButton />}
                 </nav>
             </div>
         </header>

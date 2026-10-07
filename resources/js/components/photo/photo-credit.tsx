@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import type { Credit } from '@/types/demo';
+import type { Credit } from '@/types/media';
 
 const linkClass = 'underline-offset-2 hover:underline focus-visible:underline';
 

@@ -1,5 +1,6 @@
 /**
- * Props de las pantallas de muestra (app/Support/Demo/DemoData.php).
+ * Fotos, créditos y eventos tal como llegan a las páginas. Los usan las
+ * páginas reales y las de muestra de /styleguide (app/Support/Demo/DemoData.php).
  */
 
 export type Credit = {
@@ -35,6 +36,9 @@ export type Exif = {
 /** Punto focal [x, y] en fracción del ancho y el alto. */
 export type Focal = [number, number];
 
+/** Recuadro dentro de una foto, en fracciones: [izquierda, arriba, ancho, alto]. */
+export type BibBox = [number, number, number, number];
+
 export type EventPhoto = {
     id: string;
     alt: string;
@@ -52,7 +56,9 @@ export type EventSummary = {
     photoCount: number;
     cover: Picture | null;
     focal: Focal;
-    /** false: evento de ejemplo sin página propia en la demo. */
+    /** Página pública del evento; null si no tiene (eventos de ejemplo). */
+    url: string | null;
+    /** false: evento de ejemplo de la demo; lleva la etiqueta «Ejemplo». */
     available: boolean;
 };
 

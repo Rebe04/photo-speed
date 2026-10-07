@@ -18,7 +18,7 @@ import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { Button } from '@/components/ui/button';
 import { exposureLine, formatCameraTime } from '@/lib/format';
 import { SWIPE, duration, spring, transition } from '@/lib/motion';
-import type { EventPhoto } from '@/types/demo';
+import type { EventPhoto } from '@/types/media';
 
 export type PhotoCartState = 'available' | 'in-cart' | 'in-package';
 

@@ -27,8 +27,7 @@ class StyleguideController extends Controller
         return Inertia::render('welcome', $props)
             ->withViewData('preloadImage', isset($props['hero']) ? [
                 ...$props['hero']['image'],
-                // Debe coincidir con SIZES de viewfinder-hero.tsx.
-                'sizes' => '(min-width: 1024px) 600px, 100vw',
+                'sizes' => HomeController::HERO_SIZES,
             ] : null);
     }
 
