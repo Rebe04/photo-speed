@@ -19,6 +19,7 @@ Un mismo usuario puede tener varios roles.
 | `organizer`    | Crea eventos, define reglas y precios, aprueba fotógrafos (si el evento es cerrado), ve ventas del evento.                           |
 | `photographer` | Se inscribe a eventos, sube fotos, corrige dorsales, ve sus ventas y saldo.                                                          |
 | `athlete`      | Busca sus fotos por dorsal o selfie, compra, descarga. Puede comprar con solo su correo: la cuenta se crea o vincula en el checkout. |
+| `superadmin`   | (Planeado, tarea 2.10.) Control total sobre todo lo que el sistema contiene, con cada cambio guardado en un registro de auditoría.   |
 
 ### 2.1 Registro
 
@@ -320,6 +321,14 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 2.7 Cupones de descuento
 - [ ] 2.8 Entrega por WhatsApp
 - [ ] 2.9 Fotos patrocinadas (gratis para el atleta, las paga una marca)
+- [ ] 2.10 Superadmin: control total de la plataforma con registro de cambios
+    - Va después del gestor de contenidos del inicio (ver §12, decisión 11).
+    - Rol `superadmin`, por encima de `admin`: ve y modifica todo lo que el sistema contiene, incluido lo que ningún otro rol puede hacer.
+    - Usuarios: editar, desactivar, banear y eliminar.
+    - Eventos: aprobar, editar (también lo que el organizador ya no puede, como el slug o un evento publicado) y eliminar.
+    - Registro de cambios (auditoría): cada acción del superadmin guarda quién la hizo, cuándo, sobre qué, los valores antes y después y el motivo, para que no sea arbitraria. El registro no se puede editar ni borrar desde la app.
+    - Las métricas de las colas (Horizon) pasan a su panel. Hoy `/horizon` lo ve el rol `admin` (`HorizonServiceProvider`).
+    - Antes de implementarla se resuelve la §12, decisión 10.
 
 ### Fase 3
 
@@ -340,3 +349,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 7. ~~¿Compra como invitado o cuenta obligatoria?~~ **Resuelta:** no hay compra anónima. Cada compra crea o vincula una cuenta por correo; el comprador entra con enlace mágico y puede definir contraseña después.
 8. Nombre y dominio de la plataforma.
 9. Cuándo pasa un evento a `closed` (¿al llegar `sales_end_at`? ¿lo cierra el organizador o el admin?) y qué deja de permitir.
+10. Superadmin (tarea 2.10):
+    - ¿Cómo se asigna el rol? (¿por comando, como `app:make-admin`?) ¿El rol `admin` sigue como está?
+    - Desactivar y banear: ¿qué pierde el usuario en cada caso? ¿El baneo impide registrarse de nuevo con el mismo correo o documento?
+    - Eliminar un usuario o un evento con ventas: ¿borrado real o anonimizado? Las órdenes, los derechos de descarga y el libro contable tienen que conservarse.
+    - «Aprobar eventos»: ¿los eventos pasan a necesitar aprobación antes de publicarse, o es solo una acción disponible para el superadmin?
+11. Gestor de contenidos del inicio: hoy el hero, «Así de rápido» e «Instantes» salen de un JSON provisional (`PHOTOSPEED_HOME_CONTENT`). Falta definir su alcance y en qué fase va; la tarea 2.10 va después.
