@@ -74,6 +74,19 @@ return [
             'report' => false,
         ],
 
+        // Sustituto local de Spaces (PHOTOSPEED_MEDIA_DISK=media_local): Laravel
+        // sirve los archivos en /media y acepta subidas con URL firmada, como
+        // las prefirmadas de Spaces. Solo para desarrollo.
+        'media_local' => [
+            'driver' => 'local',
+            'root' => storage_path('app/media'),
+            'url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/media',
+            'serve' => true,
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

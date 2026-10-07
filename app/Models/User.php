@@ -7,7 +7,9 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -35,6 +37,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read PhotographerProfile|null $photographerProfile
  * @property-read OrganizerProfile|null $organizerProfile
  * @property-read PayoutAccount|null $payoutAccount
+ * @property-read Collection<int, Event> $events
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'document_type', 'document_number'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'phone', 'document_type', 'document_number'])]
@@ -65,6 +68,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function payoutAccount(): HasOne
     {
         return $this->hasOne(PayoutAccount::class);
+    }
+
+    /**
+     * Eventos que organiza.
+     *
+     * @return HasMany<Event, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(Event::class, 'organizer_id');
     }
 
     public function hasIdentityDocument(): bool

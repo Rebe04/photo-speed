@@ -102,6 +102,17 @@ precio_venta
 3. Publica el evento. Desde ese momento los fotógrafos pueden inscribirse.
 4. Después de la fecha del evento, cuando hay fotos procesadas, el evento pasa a `selling`.
 
+Detalles:
+
+- Solo crea eventos quien tiene el rol `organizer` (organizador aprobado). Cada organizador ve y edita solo los suyos.
+- **Deporte:** se elige de una lista que administra el admin (tabla `sports`). El admin puede crear deportes, renombrarlos y desactivarlos. Un deporte desactivado no aparece al crear eventos, pero los eventos que ya lo usan lo conservan.
+- **Fecha:** se permiten fechas pasadas, porque es normal crear el evento después de la carrera. El formulario avisa que la fecha ya pasó, pero no impide continuar.
+- **Portada:** se sube del navegador directo a Spaces con URL prefirmada, como las fotos. Un job encolado (cola `images`) genera las versiones WebP públicas en varios anchos. Lleva crédito obligatorio («Foto: Nombre», ver `docs/BRAND.md` §8).
+- **Slug:** sale del nombre más el año de la fecha (`media-maraton-del-meta-2026`), con sufijo si ya existe. Se recalcula mientras el evento está en borrador y queda fijo al publicar, para no romper los enlaces. La página pública vive en `/eventos/{slug}` (tarea 1.12).
+- **Publicar** exige nombre, deporte, fecha, ciudad, lugar, portada procesada y su crédito. En la 1.5 se agrega tener las reglas configuradas.
+- **Después de publicar** se puede editar todo menos el slug. Un evento publicado no se despublica ni se borra; solo se borran los borradores.
+- El paso a `closed` está pendiente (ver §12).
+
 ### 4.2 Fotógrafo sube fotos
 
 1. Se inscribe al evento. Si el evento es `approval`, espera aprobación.
@@ -175,9 +186,14 @@ payout_accounts       user_id (unique), method (enum: bank_transfer|nequi),
                       details (encrypted json: destino + titular copiado del usuario)
                       -- una por usuario, para todos sus roles
 
-events                id, organizer_id, name, slug, sport (enum), event_date, city, venue,
-                      cover_path, status (enum: draft|published|selling|closed),
+sports                id, name (unique), slug (unique), is_active
+                      -- lista administrada por el admin (ver 4.1)
+events                id, organizer_id, name, slug (unique), sport_id, event_date, city, venue,
+                      cover_path nullable, cover_width, cover_height, cover_credit,
+                      cover_status (enum: processing|ready|failed) nullable, cover_upload_path,
+                      status (enum: draft|published|selling|closed), published_at,
                       has_minors (bool)
+                      -- cover_path es la base de las versiones WebP ({cover_path}-{ancho}.webp)
 event_rules           event_id (unique), photo_price, package_price,
                       presale_package_price, presale_ends_at,
                       platform_fee_bps, organizer_fee_bps,
@@ -244,6 +260,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 **Admin**
 
 - Organizadores y fotógrafos (verificación)
+- Deportes (crear, renombrar, desactivar)
 - Eventos
 - Finanzas: libro contable y liquidaciones
 - Configuración global: comisión de plataforma, tope de comisión del organizador, días de retención
@@ -259,7 +276,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 
 - **Forge:** 1 droplet para la app más workers de Horizon (cola `default` y cola `images` con más procesos).
 - **Base de datos:** Postgres gestionado en DigitalOcean, o en el mismo droplet para el piloto.
-- **Archivos:** Spaces con CDN para thumbs y previews. Los originales van en un bucket o prefijo privado.
+- **Archivos:** Spaces con CDN para thumbs y previews. Los originales van en un bucket o prefijo privado. El bucket necesita CORS que permita `PUT` desde el dominio de la app, para las subidas directas con URL prefirmada. En local, sin credenciales de Spaces, `PHOTOSPEED_MEDIA_DISK=media_local` usa un disco local que Laravel sirve y que acepta las mismas subidas firmadas.
 - **Colas:** Redis gestionado o en el droplet.
 - **Monitoreo:** Sentry o Flare para errores, y Horizon para las colas.
 - **Backups:** diarios de la base de datos. Los originales de fotos se retienen N meses después del evento (por decidir).
@@ -273,7 +290,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.1 Proyecto base: Laravel + Inertia React TS + Tailwind 4 + Pest + Horizon, con disco `spaces` (driver s3) para DigitalOcean Spaces
 - [x] 1.2 Autenticación (registro, login, verificación de correo) y roles con spatie/permission
 - [x] 1.3 Perfiles de fotógrafo y organizador, con datos de pago cifrados
-- [ ] 1.4 Eventos: CRUD del organizador, estados y slug público
+- [x] 1.4 Eventos: CRUD del organizador, estados y slug público
 - [ ] 1.5 Reglas del evento: formulario, validaciones y topes globales
 - [ ] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)
 - [ ] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
@@ -282,6 +299,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
 - [ ] 1.11 Revisión de dorsales del fotógrafo (confirmar, corregir, agregar)
 - [ ] 1.12 Página pública del evento y búsqueda por dorsal
+    - Conectar los eventos publicados al inicio (`GetHomePageData::recentEvents()` y el contador) con enlace a `/eventos/{slug}`, y eliminar `/styleguide/inicio` y su método en `DemoData`.
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
@@ -321,3 +339,4 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 6. Cuánto tiempo se guardan los originales después del evento.
 7. ~~¿Compra como invitado o cuenta obligatoria?~~ **Resuelta:** no hay compra anónima. Cada compra crea o vincula una cuenta por correo; el comprador entra con enlace mágico y puede definir contraseña después.
 8. Nombre y dominio de la plataforma.
+9. Cuándo pasa un evento a `closed` (¿al llegar `sales_end_at`? ¿lo cierra el organizador o el admin?) y qué deja de permitir.

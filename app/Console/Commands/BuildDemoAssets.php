@@ -4,16 +4,14 @@ namespace App\Console\Commands;
 
 use App\Support\Demo\DemoCatalog;
 use App\Support\Demo\DemoData;
+use App\Support\Images;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
-use Imagick;
 use Intervention\Image\Alignment;
-use Intervention\Image\Drivers\Imagick\Driver;
 use Intervention\Image\Encoders\WebpEncoder;
-use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
 use Intervention\Image\Interfaces\ImageManagerInterface;
 
@@ -27,11 +25,6 @@ class BuildDemoAssets extends Command
 
     private const STOCK_CACHE = 'demo/stock.json';
 
-    /** Calidad WebP: la nitidez es el producto, así que no se comprime de más. */
-    private const QUALITY_LARGE = 86;
-
-    private const QUALITY_SMALL = 80;
-
     private ImageManagerInterface $images;
 
     private ImageInterface $watermark;
@@ -44,7 +37,7 @@ class BuildDemoAssets extends Command
             return self::FAILURE;
         }
 
-        $this->images = ImageManager::usingDriver(Driver::class);
+        $this->images = Images::manager();
         $this->watermark = $this->images->decodePath(resource_path('brand/watermark-2x3.png'));
 
         File::ensureDirectoryExists(public_path(self::BUILD));
@@ -168,35 +161,15 @@ class BuildDemoAssets extends Command
                 );
             }
 
-            $this->stripMetadataKeepingProfile($image);
+            Images::stripMetadataKeepingProfile($image);
 
             $image->encode(new WebpEncoder(
-                quality: $width >= 1080 ? self::QUALITY_LARGE : self::QUALITY_SMALL,
+                quality: $width >= 1080 ? Images::QUALITY_LARGE : Images::QUALITY_SMALL,
                 strip: false,
             ))->save(public_path($file));
         }
 
         return $urls;
-    }
-
-    /**
-     * Quita EXIF y XMP de los derivados públicos, pero conserva el perfil ICC
-     * (sRGB) para que los colores no se laven.
-     */
-    private function stripMetadataKeepingProfile(ImageInterface $image): void
-    {
-        $native = $image->core()->native();
-
-        if (! $native instanceof Imagick) {
-            return;
-        }
-
-        $profiles = $native->getImageProfiles('icc', true);
-        $native->stripImage();
-
-        if (isset($profiles['icc'])) {
-            $native->profileImage('icc', $profiles['icc']);
-        }
     }
 
     /**

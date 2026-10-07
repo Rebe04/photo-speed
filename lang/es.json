@@ -56,5 +56,19 @@
     "Request rejected.": "Solicitud rechazada.",
     "Photographer verified.": "Fotógrafo verificado.",
     "Add your identity document before registering a payout account.": "Antes de registrar la cuenta de pago, agrega tu documento de identidad.",
-    "This photographer needs an identity document and a payout account before being verified.": "Para verificar a este fotógrafo, primero tiene que tener documento de identidad y cuenta de pago."
+    "This photographer needs an identity document and a payout account before being verified.": "Para verificar a este fotógrafo, primero tiene que tener documento de identidad y cuenta de pago.",
+    "Draft created. Upload the cover and publish it when it is ready.": "Creamos el borrador. Sube la portada y publícalo cuando esté listo.",
+    "Changes saved.": "Guardamos los cambios.",
+    "The event is published.": "El evento ya está publicado.",
+    "Draft deleted.": "Borramos el borrador.",
+    "Upload a cover before publishing.": "Sube una portada antes de publicar.",
+    "Add who took the cover photo.": "Escribe quién tomó la foto de la portada.",
+    "Cover of :event": "Portada de :event",
+    "We could not find the uploaded cover. Try again.": "No encontramos la portada que subiste. Inténtalo de nuevo.",
+    "The cover can weigh up to :size MB.": "La portada puede pesar hasta :size MB.",
+    "The cover must be a JPG, PNG or WebP photo.": "La portada tiene que ser una foto JPG, PNG o WebP.",
+    "We are processing the cover. It will be ready in a moment.": "Estamos procesando la portada. Queda lista en un momento.",
+    "A sport with that name already exists.": "Ya existe un deporte con ese nombre.",
+    "Sport added.": "Agregamos el deporte.",
+    "Sport saved.": "Guardamos el deporte."
 }
