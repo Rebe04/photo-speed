@@ -92,7 +92,7 @@ precio_venta
 ```
 
 - **Foto individual:** el resto va al fotógrafo dueño de la foto.
-- **Paquete:** el resto se reparte entre los fotógrafos en proporción al número de fotos que cada uno aportó al paquete en el momento de la compra.
+- **Paquete:** el resto se reparte entre los fotógrafos en proporción al número de fotos que cada uno aportó al paquete. Cuentan todas las fotos de ese dorsal subidas antes de la fecha límite de subida, sin importar si se subieron antes o después de la compra (§3.3).
 - **Redondeo:** se trabaja en enteros. El residuo del redondeo va a la plataforma, para que la suma cuadre exacta.
 - Cada parte genera una fila en `ledger_entries`.
 
@@ -102,7 +102,13 @@ precio_venta
 
 - Un paquete es un derecho de acceso: (evento + dorsal + comprador). Da acceso a todas las fotos asociadas a ese dorsal.
 - Las fotos asociadas después de la compra (por corrección manual o, en Fase 2, por facial) también quedan incluidas, sin costo extra.
-- El reparto entre fotógrafos se calcula con las fotos existentes al momento de la compra. Las fotos agregadas después no reabren el reparto.
+- **El reparto entre fotógrafos se calcula al cerrar la subida** (`upload_deadline`), con todas las fotos de ese dorsal que existan en ese momento, sin importar la hora de compra ni la hora de subida. Si el paquete se compra después del cierre de la subida, se calcula al confirmar el pago. Así, todo fotógrafo que aporte fotos gana del paquete. Hasta entonces, la parte de los fotógrafos queda pendiente de asignar.
+- **Paquete sin fotos** (típico de la preventa, que es más barata porque tiene ese riesgo). Si al cerrar la subida el dorsal no tiene ninguna foto:
+    1. Se le pide al comprador un selfie para buscarlo por reconocimiento facial (con su consentimiento, §6). En el MVP, sin búsqueda facial (Fase 2), este paso se salta.
+    2. Si aún no aparece, puede revisar las fotos no identificadas del evento y elegir hasta 20 en las que sale. Esas fotos quedan en su paquete y su reparto va a los fotógrafos que las tomaron.
+    3. Si aún así no hay fotos suyas, se le devuelve lo que pagó menos la comisión de la plataforma, calculada sobre lo pagado (`precio × platform_fee_bps / 10000`), porque la plataforma prestó el servicio. La comisión de la pasarela no se le descuenta.
+    - Hay un plazo para hacer estos pasos y pedir la devolución; si pasa sin hacerlo, pierde el derecho (el plazo está por definir, §12, decisión 15).
+    - Todo esto debe quedar en los términos para compradores (1.19).
 - **Upgrade (Fase 2):** si el competidor ya compró fotos sueltas del evento, el paquete le cuesta `package_price − lo ya pagado`, con un mínimo de $0.
 
 ### 3.4 Liquidaciones
@@ -160,6 +166,13 @@ Detalles de la inscripción (tarea 1.6):
 3. Agrega fotos sueltas o el paquete al carrito y paga.
 4. El webhook de la pasarela confirma el pago. Se crean los derechos de acceso y los movimientos en el libro contable.
 5. Recibe un correo con el enlace a "Mis compras". Las descargas usan URLs temporales firmadas. En Fase 2 también llegan por WhatsApp.
+
+Cuándo se ve y se vende qué (§12, decisión 14):
+
+- **Las fotos se ven y se venden sueltas apenas existen:** desde que algún fotógrafo sube fotos y la búsqueda del competidor (por dorsal o, en Fase 2, por rostro) tiene resultados. No importa si la preventa está abierta.
+- **Durante la preventa** el competidor elige entre las fotos sueltas que ya aparecen, a su precio normal, o el paquete al precio de preventa. El paquete incluye también las fotos que los demás fotógrafos suban después.
+- **El precio de preventa aplica solo al paquete,** nunca a las fotos sueltas. Al cerrar la preventa el paquete vuelve a su precio normal.
+- **Ejemplo:** la preventa va hasta las 8 p. m. Los del 5K terminan a las 9 a. m. y a las 11 a. m. el fotógrafo A ya subió sus fotos. Juanita busca su dorsal y ve las fotos de A: puede comprar una suelta o el paquete en preventa. Las fotos que suba B por la tarde se suman a su paquete, y lo que pagó se reparte entre A y B (ver §12, decisión 12).
 
 ## 5. Pipeline de procesamiento de fotos
 
@@ -259,7 +272,7 @@ orders                id, buyer_id, buyer_email (respaldo), event_id,
                       subtotal, gateway, gateway_reference, gateway_fee, paid_at
 order_items           id, order_id, type (enum: photo|package),
                       photo_id nullable, bib_number nullable, price
-package_snapshots     order_item_id, photo_id, photographer_id   -- fotos al momento de compra
+package_snapshots     order_item_id, photo_id, photographer_id   -- fotos del reparto, al cerrar la subida
 entitlements          id, buyer_id, buyer_email (respaldo), event_id,
                       type (enum: photo|package), photo_id nullable,
                       bib_number nullable, order_item_id
@@ -344,13 +357,17 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.11 Revisión de dorsales del fotógrafo (confirmar, corregir, agregar)
 - [ ] 1.12 Página pública del evento y búsqueda por dorsal
     - Conectar los eventos publicados al inicio (`GetHomePageData::recentEvents()` y el contador) con enlace a `/eventos/{slug}`, y eliminar `/styleguide/inicio` y su método en `DemoData`.
+    - La galería aparece apenas hay resultados, también durante la preventa. Mientras la preventa esté abierta, la oferta del paquete muestra su precio de preventa (§4.3).
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
+    - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
+    - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
 - [ ] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos y compradores)
+    - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
 
 ### Fase 2
@@ -398,6 +415,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Eliminar un usuario o un evento con ventas: ¿borrado real o anonimizado? Las órdenes, los derechos de descarga y el libro contable tienen que conservarse.
     - «Aprobar eventos»: ¿los eventos pasan a necesitar aprobación antes de publicarse, o es solo una acción disponible para el superadmin?
 11. Gestor de contenidos del inicio: hoy el hero, «Así de rápido» e «Instantes» salen de un JSON provisional (`PHOTOSPEED_HOME_CONTENT`). Falta definir su alcance y en qué fase va; la tarea 2.10 va después.
-12. Reparto de un paquete comprado en preventa: el reparto (§3.3) se calcula con las fotos que existen al comprar, y en la preventa todavía no hay ninguna. Propuesta: repartir al cerrar la subida, según las fotos de ese dorsal en ese momento. Falta decidir qué pasa si un dorsal pagado en preventa no tiene ninguna foto. Se resuelve antes de la 1.15.
+12. ~~Reparto de un paquete comprado en preventa.~~ **Resuelta (§3.2 y §3.3):** el reparto es proporcional a las fotos que aportó cada fotógrafo y se calcula al cerrar la subida, para todo paquete, sin importar la hora de compra ni de subida. Un paquete sin fotos pasa por el selfie (Fase 2), luego hasta 20 fotos no identificadas y, si no hay, devolución de lo pagado menos la comisión de la plataforma sobre lo pagado.
 13. Retirar a un fotógrafo que ya subió fotos: hoy no pasa, porque las inscripciones cierran antes del evento. Si la subida (1.7) permite subir antes del cierre, hay que decidir qué pasa con esas fotos.
-14. Cuándo se ven las fotos y empieza la venta normal. En el caso de referencia, la preventa cerró a las 8 p. m. del día del evento y a esa hora se publicaron las fotos («Ya disponibles tus fotos»). Ahí ocurre la mayoría de las ventas, y los fotógrafos procuran tener todo subido antes, aunque la subida cierre a medianoche. ¿Las fotos se muestran y se venden sueltas solo desde el cierre de la preventa? ¿Y sin preventa? Se resuelve antes de la 1.12.
+14. ~~Cuándo se ven las fotos y empieza la venta normal.~~ **Resuelta:** las fotos se ven y se venden sueltas apenas algún fotógrafo las sube y la búsqueda tiene resultados, también durante la preventa. El precio de preventa es solo para el paquete (§4.3).
+15. Plazo del comprador de un paquete sin fotos para subir el selfie, revisar las fotos no identificadas y pedir la devolución (§3.3). Si pasa sin hacerlo, pierde el derecho. Se resuelve antes de la 1.15.
