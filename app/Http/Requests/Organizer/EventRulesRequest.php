@@ -6,9 +6,11 @@ use App\Enums\EnrollmentMode;
 use App\Models\Event;
 use App\Support\Percent;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Reglas del evento (docs/ESPECIFICACION.md §3.1). La comisión de la
@@ -21,6 +23,9 @@ class EventRulesRequest extends FormRequest
     public const int MAX_PRICE = 5_000_000;
 
     public const int MAX_GUIDELINES = 5000;
+
+    /** Formato de <input type="datetime-local">, en hora de Colombia. */
+    public const string DATETIME_FORMAT = 'Y-m-d\TH:i';
 
     private ?int $approvedPhotographers = null;
 
@@ -54,6 +59,17 @@ class EventRulesRequest extends FormRequest
                 is_numeric($this->input('photo_price')),
                 'gt:photo_price',
             )],
+            // Preventa del paquete, opcional: más barata que el paquete, pero
+            // no menos que una foto suelta.
+            'presale_package_price' => ['nullable', ...$price, Rule::when(
+                is_numeric($this->input('package_price')),
+                'lt:package_price',
+            ), Rule::when(
+                is_numeric($this->input('photo_price')),
+                'gte:photo_price',
+            )],
+            'presale_starts_at' => ['nullable', 'date_format:'.self::DATETIME_FORMAT],
+            'presale_ends_at' => ['nullable', 'date_format:'.self::DATETIME_FORMAT],
             'organizer_fee_bps' => ['required', 'integer', 'min:0', 'max:'.$this->event()->organizerFeeCapBps()],
             'enrollment_mode' => ['required', Rule::enum(EnrollmentMode::class)],
             // El cupo no baja de los fotógrafos ya aprobados.
@@ -84,6 +100,8 @@ class EventRulesRequest extends FormRequest
     {
         return [
             'package_price.gt' => __('The package must cost more than a single photo.'),
+            'presale_package_price.lt' => __('The presale price must be lower than the package price.'),
+            'presale_package_price.gte' => __('The presale price cannot be lower than a single photo.'),
             'max_photographers.min' => $this->approvedPhotographers() > 1
                 ? __(':count photographers are already approved. The limit cannot be lower.', ['count' => $this->approvedPhotographers()])
                 : __('The limit must be at least :min.', ['min' => max(1, $this->approvedPhotographers())]),
@@ -96,15 +114,58 @@ class EventRulesRequest extends FormRequest
     }
 
     /**
+     * El periodo de la preventa: abre antes de cerrar y cierra a más tardar
+     * el último día de subida. Sin cierre propio, cierra a la hora de inicio
+     * del evento; sin apertura propia, abre al publicar.
+     *
+     * @return list<Closure(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty() || ! $this->filled('presale_package_price')) {
+                return;
+            }
+
+            $startsAt = $this->dateTime('presale_starts_at');
+            $endsAt = $this->dateTime('presale_ends_at') ?? $this->event()->startsAt();
+
+            if ($endsAt === null) {
+                $validator->errors()->add('presale_ends_at', __('Set when the presale ends, or the start time of the event.'));
+
+                return;
+            }
+
+            if ($startsAt !== null && $endsAt->lessThanOrEqualTo($startsAt)) {
+                $validator->errors()->add('presale_ends_at', $this->filled('presale_ends_at')
+                    ? __('The presale must end after it starts.')
+                    : __('Without an end, the presale ends when the event starts. Open it before that.'));
+
+                return;
+            }
+
+            if ($endsAt->greaterThan($this->endOfDay('upload_deadline'))) {
+                $validator->errors()->add('presale_ends_at', __('The presale must end by the upload deadline.'));
+            }
+        }];
+    }
+
+    /**
      * Las fechas límite cubren el día entero, en hora de Colombia.
      *
-     * @return array{photo_price: int, package_price: int, organizer_fee_bps: int, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
+     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_starts_at: CarbonImmutable|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
      */
     public function rulesData(): array
     {
+        $hasPresale = $this->filled('presale_package_price');
+
         return [
             'photo_price' => $this->integer('photo_price'),
             'package_price' => $this->integer('package_price'),
+            // Sin precio de preventa no hay periodo que guardar.
+            'presale_package_price' => $hasPresale ? $this->integer('presale_package_price') : null,
+            'presale_starts_at' => $hasPresale ? $this->dateTime('presale_starts_at') : null,
+            'presale_ends_at' => $hasPresale ? $this->dateTime('presale_ends_at') : null,
             'organizer_fee_bps' => $this->integer('organizer_fee_bps'),
             'enrollment_mode' => $this->enum('enrollment_mode', EnrollmentMode::class) ?? EnrollmentMode::Open,
             'enrollment_deadline' => $this->endOfDay('enrollment_deadline'),
@@ -123,6 +184,13 @@ class EventRulesRequest extends FormRequest
     {
         return $this->filled($key)
             ? CarbonImmutable::createFromFormat('Y-m-d', $this->string($key)->toString(), config('app.timezone'))?->endOfDay()
+            : null;
+    }
+
+    private function dateTime(string $key): ?CarbonImmutable
+    {
+        return $this->filled($key)
+            ? CarbonImmutable::createFromFormat(self::DATETIME_FORMAT, $this->string($key)->toString(), config('app.timezone'))?->startOfMinute()
             : null;
     }
 

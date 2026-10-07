@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $slug
  * @property int $sport_id
  * @property CarbonImmutable $event_date
+ * @property string|null $start_time HH:MM:SS, hora de Colombia
  * @property string $city
  * @property string $venue
  * @property string|null $cover_path
@@ -43,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read EventRule|null $rules
  * @property-read Collection<int, EventPhotographer> $enrollments
  */
-#[Fillable(['name', 'sport_id', 'event_date', 'city', 'venue', 'cover_credit', 'has_minors'])]
+#[Fillable(['name', 'sport_id', 'event_date', 'start_time', 'city', 'venue', 'cover_credit', 'has_minors'])]
 class Event extends Model
 {
     /** @use HasFactory<EventFactory> */
@@ -79,6 +80,72 @@ class Event extends Model
     public function rules(): HasOne
     {
         return $this->hasOne(EventRule::class);
+    }
+
+    /**
+     * Fecha y hora de inicio, en hora de Colombia. Null si falta la hora.
+     */
+    public function startsAt(): ?CarbonImmutable
+    {
+        return $this->start_time === null
+            ? null
+            : $this->event_date->setTimeFromTimeString($this->start_time);
+    }
+
+    /**
+     * Apertura de la preventa del paquete: la que fijó el organizador o, si
+     * no fijó ninguna, la publicación del evento. Null sin preventa o
+     * mientras el evento sea borrador.
+     */
+    public function presaleStartsAt(): ?CarbonImmutable
+    {
+        if ($this->rules?->presale_package_price === null) {
+            return null;
+        }
+
+        return $this->rules->presale_starts_at ?? $this->published_at;
+    }
+
+    /**
+     * Cierre de la preventa: el que fijó el organizador o, si no fijó
+     * ninguno, la hora de inicio del evento. Null sin preventa.
+     */
+    public function presaleEndsAt(): ?CarbonImmutable
+    {
+        if ($this->rules?->presale_package_price === null) {
+            return null;
+        }
+
+        return $this->rules->presale_ends_at ?? $this->startsAt();
+    }
+
+    public function isPresaleOpen(?CarbonImmutable $at = null): bool
+    {
+        $at ??= now();
+        $startsAt = $this->presaleStartsAt();
+        $endsAt = $this->presaleEndsAt();
+
+        return ! $this->isDraft()
+            && $startsAt !== null
+            && $endsAt !== null
+            && $at->greaterThanOrEqualTo($startsAt)
+            && $at->lessThan($endsAt);
+    }
+
+    /**
+     * Precio del paquete en un momento dado: el de preventa mientras esté
+     * abierta y, si no, el normal. Lo usa el carrito (tarea 1.13). Null
+     * mientras el evento no tenga reglas.
+     */
+    public function packagePriceAt(?CarbonImmutable $at = null): ?int
+    {
+        if ($this->rules === null) {
+            return null;
+        }
+
+        return $this->isPresaleOpen($at)
+            ? $this->rules->presale_package_price
+            : $this->rules->package_price;
     }
 
     /**
@@ -169,13 +236,15 @@ class Event extends Model
     /**
      * Lo que falta para publicar, como claves de campo. Vacío: se puede.
      * Los datos básicos y las reglas ya se validan al guardarlos; aquí solo
-     * queda que existan, más la portada con su crédito.
+     * queda que existan, más la portada con su crédito. La hora de inicio
+     * falta solo en los eventos creados antes de pedirla.
      *
-     * @return list<'cover'|'cover_credit'|'rules'>
+     * @return list<'start_time'|'cover'|'cover_credit'|'rules'>
      */
     public function missingForPublication(): array
     {
         return array_values(array_filter([
+            $this->start_time !== null ? null : 'start_time',
             $this->hasCover() ? null : 'cover',
             filled($this->cover_credit) ? null : 'cover_credit',
             $this->rules()->exists() ? null : 'rules',

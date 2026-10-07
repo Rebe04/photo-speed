@@ -27,6 +27,8 @@ export type EditableEvent = {
     name: string;
     sportId: number;
     eventDate: string;
+    /** HH:MM, hora de Colombia; null en eventos creados antes de pedirla. */
+    startTime: string | null;
     city: string;
     venue: string;
     coverCredit: string | null;
@@ -37,7 +39,12 @@ export type EditableEvent = {
     coverStatus: CoverStatus | null;
     /** Dirección pública; queda fija al publicar. */
     publicUrl: string;
-    missingForPublication: ('cover' | 'cover_credit' | 'rules')[];
+    missingForPublication: (
+        | 'start_time'
+        | 'cover'
+        | 'cover_credit'
+        | 'rules'
+    )[];
     can: { publish: boolean; delete: boolean };
 };
 
@@ -48,6 +55,12 @@ export type EnrollmentMode = 'open' | 'approval';
 export type EventRules = {
     photoPrice: number;
     packagePrice: number;
+    /** null: sin preventa. */
+    presalePackagePrice: number | null;
+    /** AAAA-MM-DDTHH:MM, hora de Colombia; null: abre al publicar. */
+    presaleStartsAt: string | null;
+    /** AAAA-MM-DDTHH:MM, hora de Colombia; null: a la hora de inicio del evento. */
+    presaleEndsAt: string | null;
     organizerFeeBps: number;
     enrollmentMode: EnrollmentMode;
     /** AAAA-MM-DD; null: el día antes del evento. Cubre el día entero. */

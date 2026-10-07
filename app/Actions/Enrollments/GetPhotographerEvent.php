@@ -41,6 +41,8 @@ class GetPhotographerEvent
             'rules' => $rules === null ? null : [
                 'photoPrice' => $rules->photo_price,
                 'packagePrice' => $rules->package_price,
+                'presalePackagePrice' => $rules->presale_package_price,
+                'presaleEndsAt' => $event->presaleEndsAt()?->toIso8601String(),
                 'platformFeeBps' => $event->platformFeeBps(),
                 'organizerFeeBps' => $rules->organizer_fee_bps,
                 'enrollmentMode' => $rules->enrollment_mode->value,

@@ -28,6 +28,7 @@ class PublishEvent
             }
 
             $messages = [
+                'start_time' => __('Add the start time of the event.'),
                 'cover' => __('Upload a cover before publishing.'),
                 'cover_credit' => __('Add who took the cover photo.'),
                 'rules' => __('Set the event rules before publishing.'),

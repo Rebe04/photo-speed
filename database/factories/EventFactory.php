@@ -31,6 +31,7 @@ class EventFactory extends Factory
             'slug' => Str::slug($name).'-'.$date->format('Y').'-'.Str::lower(Str::random(4)),
             'sport_id' => Sport::factory(),
             'event_date' => $date->format('Y-m-d'),
+            'start_time' => '06:00:00',
             'city' => fake()->city(),
             'venue' => 'Parque '.fake()->lastName(),
             'status' => EventStatus::Draft,

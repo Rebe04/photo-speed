@@ -14,12 +14,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Reglas de un evento (docs/ESPECIFICACION.md §3.1). La comisión de la
  * plataforma no la toca el organizador: UpdateEventRules la copia de
  * PlatformSetting mientras el evento es borrador y PublishEvent la fija.
+ * Cuándo rige la preventa lo calcula Event (presaleStartsAt, presaleEndsAt).
  *
  * @property int $id
  * @property int $event_id
  * @property int $photo_price
  * @property int $package_price
  * @property int|null $presale_package_price
+ * @property CarbonImmutable|null $presale_starts_at
  * @property CarbonImmutable|null $presale_ends_at
  * @property int $platform_fee_bps
  * @property int $organizer_fee_bps
@@ -40,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'photo_price', 'package_price', 'organizer_fee_bps',
+    'presale_package_price', 'presale_starts_at', 'presale_ends_at',
     'max_photographers', 'max_photos_per_photographer', 'enrollment_mode', 'enrollment_deadline',
     'upload_deadline', 'sales_end_at', 'bib_min', 'bib_max',
     'watermark_text', 'guidelines',
@@ -82,6 +85,7 @@ class EventRule extends Model
             'photo_price' => 'integer',
             'package_price' => 'integer',
             'presale_package_price' => 'integer',
+            'presale_starts_at' => 'datetime',
             'presale_ends_at' => 'datetime',
             'platform_fee_bps' => 'integer',
             'organizer_fee_bps' => 'integer',

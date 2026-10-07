@@ -50,6 +50,8 @@ class EventRequest extends FormRequest
                     ->when($currentSportId !== null, fn (Builder $query) => $query->orWhere('id', $currentSportId)),
             )],
             'event_date' => ['required', 'date_format:Y-m-d', ...$this->eventDateRules()],
+            // Hora de Colombia. De ella depende el cierre por defecto de la preventa.
+            'start_time' => ['required', 'date_format:H:i'],
             'city' => ['required', 'string', 'max:80'],
             'venue' => ['required', 'string', 'max:120'],
             'cover_credit' => ['nullable', 'string', 'max:80'],
@@ -58,7 +60,7 @@ class EventRequest extends FormRequest
     }
 
     /**
-     * @return array{name: string, sport_id: int, event_date: string, city: string, venue: string, cover_credit: string|null, has_minors: bool}
+     * @return array{name: string, sport_id: int, event_date: string, start_time: string, city: string, venue: string, cover_credit: string|null, has_minors: bool}
      */
     public function eventData(): array
     {
@@ -66,6 +68,7 @@ class EventRequest extends FormRequest
             'name' => $this->string('name')->trim()->toString(),
             'sport_id' => $this->integer('sport_id'),
             'event_date' => $this->string('event_date')->toString(),
+            'start_time' => $this->string('start_time')->toString(),
             'city' => $this->string('city')->trim()->toString(),
             'venue' => $this->string('venue')->trim()->toString(),
             'cover_credit' => $this->filled('cover_credit') ? $this->string('cover_credit')->toString() : null,

@@ -71,6 +71,9 @@ test('the demo seeder gives the organizer a draft without rules and an event pub
         ->and($events->get('clasica-ciclistica-del-llano-2026')->rules)->toBeNull()
         ->and($main->rules->package_price)->toBe(45000)
         ->and($main->rules->guidelines)->toContain('chaleco')
+        ->and($main->startsAt()->format('H:i'))->toBe('06:00')
+        ->and($main->rules->presale_package_price)->toBe(35000)
+        ->and($main->presaleEndsAt()->format('Y-m-d H:i'))->toBe($main->event_date->format('Y-m-d').' 20:00')
         ->and($main->cover_credit)->toBe('Esteban Benítez')
         // Sin la foto original de la demo no hay portada, y sin portada no se publica.
         ->and($main->status === EventStatus::Published)->toBe($main->hasCover())

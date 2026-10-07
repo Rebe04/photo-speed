@@ -23,6 +23,7 @@ function eventForm(array $overrides = []): array
         'name' => 'Media Maratón del Meta',
         'sport_id' => Sport::query()->where('slug', 'running')->value('id'),
         'event_date' => '2026-11-15',
+        'start_time' => '06:30',
         'city' => 'Villavicencio, Meta',
         'venue' => 'Parque Los Fundadores',
         'has_minors' => '0',
@@ -89,6 +90,7 @@ test('creating an event leaves a draft with its slug', function () {
     expect($event->status)->toBe(EventStatus::Draft)
         ->and($event->slug)->toBe('media-maraton-del-meta-2026')
         ->and($event->event_date->toDateString())->toBe('2026-11-15')
+        ->and($event->startsAt()->toIso8601String())->toBe('2026-11-15T06:30:00-05:00')
         ->and($event->has_minors)->toBeTrue()
         ->and($event->published_at)->toBeNull();
 });
@@ -143,6 +145,8 @@ test('the event data is validated', function (array $overrides, string $field) {
     'name too long' => [['name' => str_repeat('a', 121)], 'name'],
     'unknown sport' => [['sport_id' => 999999], 'sport_id'],
     'bad date' => [['event_date' => '15/11/2026'], 'event_date'],
+    'no start time' => [['start_time' => ''], 'start_time'],
+    'bad start time' => [['start_time' => '25:00'], 'start_time'],
     'no city' => [['city' => ''], 'city'],
     'no venue' => [['venue' => ''], 'venue'],
 ]);
@@ -248,6 +252,22 @@ test('publishing needs a processed cover, its credit and the rules', function ()
         ->assertSessionHasErrors(['cover', 'cover_credit', 'rules']);
 
     expect($event->fresh()->status)->toBe(EventStatus::Draft);
+});
+
+test('events created before the start time existed need it to publish', function () {
+    $organizer = organizer();
+    $event = Event::factory()->for($organizer, 'organizer')->withCover()->withRules()->create(['start_time' => null]);
+
+    $this->actingAs($organizer)
+        ->post(route('organizer.events.publish', $event))
+        ->assertSessionHasErrors(['start_time' => __('Add the start time of the event.')])
+        ->assertSessionDoesntHaveErrors(['cover', 'cover_credit', 'rules']);
+
+    $this->actingAs($organizer)
+        ->get(route('organizer.events.edit', $event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('event.startTime', null)
+            ->where('event.missingForPublication', ['start_time']));
 });
 
 test('publishing with a cover but no credit asks for the credit only', function () {

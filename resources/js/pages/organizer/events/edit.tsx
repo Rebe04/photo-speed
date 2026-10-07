@@ -26,7 +26,10 @@ type EditEventProps = {
     sports: SportOption[];
 };
 
+// La hora de inicio solo falta en eventos creados antes de pedirla: se
+// muestra únicamente si falta.
 const requirements = [
+    { key: 'start_time', label: 'Hora de inicio guardada' },
     { key: 'cover', label: 'Portada subida y procesada' },
     { key: 'cover_credit', label: 'Crédito de la portada guardado' },
     { key: 'rules', label: 'Reglas configuradas' },
@@ -143,42 +146,50 @@ function PublishPanel({ event }: { event: EditableEvent }) {
             </div>
 
             <ul className="grid gap-2 text-sm">
-                {requirements.map(({ key, label }) => {
-                    const done = !event.missingForPublication.includes(key);
-                    const Icon = done ? CircleCheck : Circle;
+                {requirements
+                    .filter(
+                        ({ key }) =>
+                            key !== 'start_time' ||
+                            event.missingForPublication.includes(key),
+                    )
+                    .map(({ key, label }) => {
+                        const done = !event.missingForPublication.includes(key);
+                        const Icon = done ? CircleCheck : Circle;
 
-                    return (
-                        <li key={key} className="flex items-center gap-2">
-                            <Icon
-                                aria-hidden
-                                className={
-                                    done
-                                        ? 'size-4 text-success-foreground'
-                                        : 'size-4 text-muted-foreground'
-                                }
-                            />
-                            <span
-                                className={
-                                    done ? undefined : 'text-muted-foreground'
-                                }
-                            >
-                                {key === 'rules' && !done ? (
-                                    <Link
-                                        href={editRules(event.id)}
-                                        className="underline underline-offset-4 hover:text-foreground"
-                                    >
-                                        {label}
-                                    </Link>
-                                ) : (
-                                    label
-                                )}
-                                <span className="sr-only">
-                                    {done ? ' (listo)' : ' (falta)'}
+                        return (
+                            <li key={key} className="flex items-center gap-2">
+                                <Icon
+                                    aria-hidden
+                                    className={
+                                        done
+                                            ? 'size-4 text-success-foreground'
+                                            : 'size-4 text-muted-foreground'
+                                    }
+                                />
+                                <span
+                                    className={
+                                        done
+                                            ? undefined
+                                            : 'text-muted-foreground'
+                                    }
+                                >
+                                    {key === 'rules' && !done ? (
+                                        <Link
+                                            href={editRules(event.id)}
+                                            className="underline underline-offset-4 hover:text-foreground"
+                                        >
+                                            {label}
+                                        </Link>
+                                    ) : (
+                                        label
+                                    )}
+                                    <span className="sr-only">
+                                        {done ? ' (listo)' : ' (falta)'}
+                                    </span>
                                 </span>
-                            </span>
-                        </li>
-                    );
-                })}
+                            </li>
+                        );
+                    })}
             </ul>
 
             <Dialog>

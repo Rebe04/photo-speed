@@ -98,6 +98,7 @@ class DemoSeeder extends Seeder
             'name' => $main['name'],
             'sport_id' => Sport::query()->where('slug', 'running')->value('id'),
             'event_date' => $main['date'],
+            'start_time' => '06:00',
             'city' => $main['city'],
             'venue' => 'Parque Los Fundadores',
             'cover_credit' => DemoCatalog::PHOTOGRAPHER,
@@ -128,6 +129,7 @@ class DemoSeeder extends Seeder
             'name' => 'Clásica Ciclística del Llano',
             'sport_id' => Sport::query()->where('slug', 'ciclismo-de-ruta')->value('id'),
             'event_date' => '2026-11-22',
+            'start_time' => '07:00',
             'city' => 'Villavicencio, Meta',
             'venue' => 'Vía a Puerto López',
         ]);
@@ -152,6 +154,9 @@ class DemoSeeder extends Seeder
         $rules->fill([
             'photo_price' => 12000,
             'package_price' => 45000,
+            // Preventa desde la publicación hasta las 8 p. m. del día del evento.
+            'presale_package_price' => 35000,
+            'presale_ends_at' => $event->event_date->setTime(20, 0),
             'organizer_fee_bps' => 500,
             'enrollment_mode' => EnrollmentMode::Open,
             'max_photographers' => 8,

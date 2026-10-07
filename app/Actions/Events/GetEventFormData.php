@@ -38,6 +38,8 @@ class GetEventFormData
             'name' => $event->name,
             'sportId' => $event->sport_id,
             'eventDate' => $event->event_date->toDateString(),
+            // HH:MM, como <input type="time">.
+            'startTime' => $event->start_time === null ? null : substr($event->start_time, 0, 5),
             'city' => $event->city,
             'venue' => $event->venue,
             'coverCredit' => $event->cover_credit,
