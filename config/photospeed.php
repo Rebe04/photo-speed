@@ -45,4 +45,40 @@ return [
 
     'show_home_stats' => (bool) env('PHOTOSPEED_SHOW_HOME_STATS', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Bancos para liquidaciones por transferencia
+    |--------------------------------------------------------------------------
+    |
+    | Clave estable (lo que se guarda, cifrado, en payout_accounts.details) y
+    | nombre visible. Para agregar un banco basta con sumarlo aquí; no
+    | cambie una clave existente: dejaría cuentas guardadas sin nombre.
+    |
+    */
+
+    'banks' => [
+        'bancolombia' => 'Bancolombia',
+        'banco_de_bogota' => 'Banco de Bogotá',
+        'davivienda' => 'Davivienda',
+        'bbva' => 'BBVA Colombia',
+        'banco_de_occidente' => 'Banco de Occidente',
+        'banco_popular' => 'Banco Popular',
+        'av_villas' => 'Banco AV Villas',
+        'caja_social' => 'Banco Caja Social',
+        'scotiabank_colpatria' => 'Scotiabank Colpatria',
+        'banco_agrario' => 'Banco Agrario',
+        'itau' => 'Banco Itaú',
+        'gnb_sudameris' => 'Banco GNB Sudameris',
+        'banco_falabella' => 'Banco Falabella',
+        'banco_pichincha' => 'Banco Pichincha',
+        'bancoomeva' => 'Bancoomeva',
+        'banco_finandina' => 'Banco Finandina',
+        'banco_serfinanza' => 'Banco Serfinanza',
+        'lulo_bank' => 'Lulo Bank',
+        'nu' => 'Nu Colombia',
+        'banco_w' => 'Banco W',
+        'bancamia' => 'Bancamía',
+        'banco_mundo_mujer' => 'Banco Mundo Mujer',
+    ],
+
 ];

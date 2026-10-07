@@ -179,10 +179,25 @@ return [
     */
 
     'custom' => [
-        'attribute-name' => [
-            'rule-name' => 'custom-message',
+        'phone' => [
+            'regex' => 'Escribe un celular colombiano de 10 dígitos, por ejemplo 300 123 4567.',
+        ],
+        'nequi_phone' => [
+            'regex' => 'Escribe el celular de Nequi, de 10 dígitos, por ejemplo 300 123 4567.',
+        ],
+        'document_number' => [
+            'regex' => 'Escribe el número sin puntos ni espacios. La CC, la CE y el PPT llevan solo dígitos.',
+        ],
+        'account_number' => [
+            'regex' => 'Escribe el número de cuenta, solo dígitos (entre 6 y 20).',
+        ],
+        'instagram' => [
+            'regex' => 'Escribe solo tu usuario de Instagram, por ejemplo @fotosdeportivas.',
         ],
     ],
+
+    'nit_format' => 'Escribe el NIT con su dígito de verificación, por ejemplo 900123456-7.',
+    'nit_check_digit' => 'El dígito de verificación no corresponde a ese NIT. Revísalo en el RUT.',
 
     /*
     |--------------------------------------------------------------------------
@@ -201,6 +216,21 @@ return [
         'password_confirmation' => 'confirmación de contraseña',
         'current_password' => 'contraseña actual',
         'account_type' => 'tipo de cuenta',
+        'phone' => 'celular',
+        'document_type' => 'tipo de documento',
+        'document_number' => 'número de documento',
+        'display_name' => 'nombre público',
+        'bio' => 'presentación',
+        'instagram' => 'Instagram',
+        'city' => 'ciudad',
+        'organization_name' => 'nombre de la organización',
+        'nit' => 'NIT',
+        'method' => 'método de pago',
+        'bank' => 'banco',
+        'bank_account_type' => 'tipo de cuenta bancaria',
+        'account_number' => 'número de cuenta',
+        'nequi_phone' => 'celular de Nequi',
+        'reason' => 'motivo',
     ],
 
 ];

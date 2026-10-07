@@ -323,6 +323,7 @@ Notas de implementación:
 | Logo y loader                                  | `resources/js/components/brand/`, `public/brand/`, `public/favicon.*`                                                                                  |
 | Hero de inicio                                 | `resources/js/components/marketing/viewfinder-hero.tsx`, `config/photospeed.php`, `HomeController`, `GetHomePageData`                                  |
 | Estados vacíos y esquinas quietas              | `resources/js/components/empty-state.tsx`, `resources/js/components/brand/frame-corners.tsx`                                                           |
+| Estados de verificación                        | `resources/js/components/status-notice.tsx` (ícono + título + texto, según §4.3)                                                                       |
 | Autenticación y paneles                        | `resources/js/layouts/auth/auth-brand-layout.tsx`, `resources/js/components/{app-sidebar,app-sidebar-header,theme-toggle}.tsx`                         |
 | Fuentes                                        | `vite.config.ts` (Bunny), `app.tsx` (Archivo de Fontsource)                                                                                            |
 | Componentes de foto y públicos                 | `resources/js/components/photo/` (visor, imagen responsiva, crédito), `resources/js/components/public/` (carrito, buscador por dorsal, vista ampliada) |

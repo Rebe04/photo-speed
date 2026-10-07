@@ -4,6 +4,7 @@ import {
     ExternalLink,
     Images,
     ShieldCheck,
+    UserCheck,
     Upload,
     Wallet,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, home as homeRoute } from '@/routes';
+import { index as verifications } from '@/routes/admin/verifications';
 import styleguide from '@/routes/styleguide';
 import type { NavItem, RoleName } from '@/types';
 
@@ -34,7 +36,18 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
             ? ['Mis eventos', CalendarPlus]
             : ['Mis fotos', Images];
 
-    return [{ title, href: dashboard(), icon }];
+    return [
+        { title, href: dashboard(), icon },
+        ...(roles.includes('admin')
+            ? [
+                  {
+                      title: 'Verificaciones',
+                      href: verifications(),
+                      icon: UserCheck,
+                  },
+              ]
+            : []),
+    ];
 }
 
 // Pantallas de muestra del fotógrafo (/styleguide, solo en local).

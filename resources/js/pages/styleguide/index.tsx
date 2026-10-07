@@ -24,14 +24,20 @@ import {
 } from '@/components/motion/shutter-transition';
 import { SpeedReveal } from '@/components/motion/speed-reveal';
 import { EmptyState } from '@/components/empty-state';
+import { IdentityFields } from '@/components/identity-fields';
+import { PayoutAccountSummary } from '@/components/payout-account-summary';
+import { PayoutMethodPicker } from '@/components/payout-method-picker';
+import { StatusNotice } from '@/components/status-notice';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { duration, ease, pulse, spring } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import styleguide from '@/routes/styleguide';
+import type { PayoutMethod } from '@/types';
 import type { EventPhoto, Picture } from '@/types/media';
 
 type StyleguideProps = {
@@ -402,6 +408,106 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
                                     <AccountTypePicker defaultValue="athlete" />
                                 </div>
                             </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Método de pago · PayoutMethodPicker
+                                </p>
+                                <div className="mt-3">
+                                    <PayoutMethodDemo />
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Cuenta de pago enmascarada ·
+                                    PayoutAccountSummary
+                                </p>
+                                <div className="mt-3 grid gap-3">
+                                    <PayoutAccountSummary
+                                        account={{
+                                            method: 'bank_transfer',
+                                            bank: 'Bancolombia',
+                                            accountType: 'savings',
+                                            last4: '4821',
+                                            holderName: 'Ana Foto',
+                                            holderDocument: 'CC ••••4050',
+                                            updatedAt: null,
+                                        }}
+                                    />
+                                    <PayoutAccountSummary
+                                        account={{
+                                            method: 'nequi',
+                                            bank: null,
+                                            accountType: null,
+                                            last4: '4567',
+                                            holderName: 'Ana Foto',
+                                            holderDocument: 'CC ••••4050',
+                                            updatedAt: null,
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Estado de una verificación · StatusNotice
+                                </p>
+                                <div className="mt-3 grid gap-3">
+                                    <StatusNotice
+                                        tone="success"
+                                        title="Perfil verificado"
+                                    >
+                                        Tus ventas se liquidan en la cuenta que
+                                        registraste.
+                                    </StatusNotice>
+                                    <StatusNotice
+                                        tone="warning"
+                                        title="Tu solicitud está en revisión"
+                                    >
+                                        Te escribimos al correo cuando la
+                                        revisemos.
+                                    </StatusNotice>
+                                    <StatusNotice
+                                        tone="error"
+                                        title="No pudimos aprobar tu solicitud"
+                                    >
+                                        No encontramos el NIT en el RUES.
+                                    </StatusNotice>
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Celular y documento · IdentityFields
+                                </p>
+                                <div className="mt-3 grid gap-8">
+                                    <IdentityFields
+                                        identity={{
+                                            phone: '3001234567',
+                                            documentType: 'cc',
+                                            documentNumber: '1020304050',
+                                            locked: false,
+                                        }}
+                                        errors={{}}
+                                    />
+                                    <IdentityFields
+                                        identity={{
+                                            phone: '3001234567',
+                                            documentType: 'cc',
+                                            documentNumber: '1020304050',
+                                            locked: true,
+                                        }}
+                                        errors={{}}
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Texto largo · Textarea
+                                </p>
+                                <Textarea
+                                    aria-label="Presentación"
+                                    placeholder="Qué fotografías y dónde"
+                                    className="mt-3"
+                                />
+                            </div>
                             {(['light', 'dark'] as const).map((mode) => (
                                 <div
                                     key={mode}
@@ -620,4 +726,11 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
             </div>
         </MotionConfig>
     );
+}
+
+/** El selector de método es controlado: en la página muestra los campos del método. */
+function PayoutMethodDemo() {
+    const [method, setMethod] = useState<PayoutMethod | null>('nequi');
+
+    return <PayoutMethodPicker value={method} onChange={setMethod} />;
 }
