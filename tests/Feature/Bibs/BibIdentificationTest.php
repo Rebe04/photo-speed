@@ -313,3 +313,23 @@ test('a photo of another event or a reading of another photo is not found', func
 
     expect($otherDetection->fresh()->status)->toBe(BibDetectionStatus::Suggested);
 });
+
+test('a photo can have several bibs, one per competitor in it', function () {
+    BibDetection::factory()->for($this->photo)->create(['bib_number' => '617']);
+    $friend = BibDetection::factory()->for($this->photo)->suggested()->create(['bib_number' => '575']);
+
+    // Sigue pendiente por el amigo, aunque ya esté identificada.
+    expect(Photo::query()->pendingBibReview()->pluck('id')->all())->toBe([$this->photo->id]);
+
+    $this->actingAs($this->organizer)
+        ->post(route('organizer.events.bibs.confirm', [$this->event, $this->photo, $friend]))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->organizer)
+        ->post(route('organizer.events.bibs.store', [$this->event, $this->photo]), ['bib_number' => '1534'])
+        ->assertSessionHasNoErrors();
+
+    expect($this->photo->bibDetections()->where('status', BibDetectionStatus::Confirmed)->orderBy('bib_number')->pluck('bib_number')->all())
+        ->toBe(['1534', '575', '617'])
+        ->and(Photo::query()->pendingBibReview()->exists())->toBeFalse();
+});

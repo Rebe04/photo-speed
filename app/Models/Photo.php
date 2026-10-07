@@ -90,14 +90,19 @@ class Photo extends Model
     }
 
     /**
-     * Fotos que esperan la identificación de dorsales (1.11): no
-     * identificadas y sin marcar como revisadas sin dorsal visible.
+     * Fotos que esperan la identificación de dorsales (1.11): las que tienen
+     * una lectura sugerida por resolver, aunque ya tengan otro dorsal
+     * confirmado (dos amigos abrazados: el OCR leyó bien a uno y dudó con
+     * el otro), y las no identificadas sin marcar como revisadas sin dorsal
+     * visible.
      *
      * @param  Builder<self>  $query
      */
     public function scopePendingBibReview(Builder $query): void
     {
-        $query->unidentified()->whereNull('bibs_reviewed_at');
+        $query->where('status', PhotoStatus::Ready)->where(fn (Builder $pending) => $pending
+            ->whereHas('bibDetections', fn (Builder $detections) => $detections->where('status', BibDetectionStatus::Suggested))
+            ->orWhere(fn (Builder $unidentified) => $unidentified->unidentified()->whereNull('bibs_reviewed_at')));
     }
 
     /**
