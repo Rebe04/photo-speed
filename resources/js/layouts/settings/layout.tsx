@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
@@ -6,30 +6,54 @@ import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { edit as editOrganizerProfile } from '@/routes/organizer-profile';
+import { edit as editPayoutAccount } from '@/routes/payout-account';
+import { edit as editPhotographerProfile } from '@/routes/photographer-profile';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
-import type { NavItem } from '@/types';
+import type { NavItem, RoleName } from '@/types';
 
-const sidebarNavItems: NavItem[] = [
-    {
-        title: 'Perfil',
-        href: edit(),
-        icon: null,
-    },
-    {
-        title: 'Seguridad',
-        href: editSecurity(),
-        icon: null,
-    },
-    {
-        title: 'Apariencia',
-        href: editAppearance(),
-        icon: null,
-    },
-];
+/**
+ * Cada rol ve sus secciones. «Organizar eventos» está para todos: es por
+ * donde se pide el rol de organizador.
+ */
+function sidebarNavItems(roles: RoleName[]): NavItem[] {
+    const isPhotographer = roles.includes('photographer');
+    const isOrganizer = roles.includes('organizer');
+
+    return [
+        { title: 'Perfil', href: edit(), icon: null },
+        ...(isPhotographer
+            ? [
+                  {
+                      title: 'Perfil de fotógrafo',
+                      href: editPhotographerProfile(),
+                      icon: null,
+                  },
+              ]
+            : []),
+        {
+            title: isOrganizer ? 'Perfil de organizador' : 'Organizar eventos',
+            href: editOrganizerProfile(),
+            icon: null,
+        },
+        ...(isPhotographer || isOrganizer
+            ? [
+                  {
+                      title: 'Datos de pago',
+                      href: editPayoutAccount(),
+                      icon: null,
+                  },
+              ]
+            : []),
+        { title: 'Seguridad', href: editSecurity(), icon: null },
+        { title: 'Apariencia', href: editAppearance(), icon: null },
+    ];
+}
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { roles } = usePage().props.auth;
 
     return (
         <div className="px-4 py-6">
@@ -44,7 +68,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                         className="flex flex-col space-y-1 space-x-0"
                         aria-label="Ajustes"
                     >
-                        {sidebarNavItems.map((item, index) => (
+                        {sidebarNavItems(roles).map((item, index) => (
                             <Button
                                 key={`${toUrl(item.href)}-${index}`}
                                 size="sm"

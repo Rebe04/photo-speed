@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\DocumentType;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -19,6 +21,9 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property string|null $phone
+ * @property DocumentType|null $document_type
+ * @property string|null $document_number
  * @property Carbon|null $email_verified_at
  * @property string|null $password
  * @property string|null $two_factor_secret
@@ -27,13 +32,56 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read PhotographerProfile|null $photographerProfile
+ * @property-read OrganizerProfile|null $organizerProfile
+ * @property-read PayoutAccount|null $payoutAccount
  */
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'document_type', 'document_number'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'phone', 'document_type', 'document_number'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * @return HasOne<PhotographerProfile, $this>
+     */
+    public function photographerProfile(): HasOne
+    {
+        return $this->hasOne(PhotographerProfile::class);
+    }
+
+    /**
+     * @return HasOne<OrganizerProfile, $this>
+     */
+    public function organizerProfile(): HasOne
+    {
+        return $this->hasOne(OrganizerProfile::class);
+    }
+
+    /**
+     * @return HasOne<PayoutAccount, $this>
+     */
+    public function payoutAccount(): HasOne
+    {
+        return $this->hasOne(PayoutAccount::class);
+    }
+
+    public function hasIdentityDocument(): bool
+    {
+        return $this->document_type !== null && filled($this->document_number);
+    }
+
+    /**
+     * Una vez el admin verificó al fotógrafo o aprobó al organizador, el
+     * documento queda fijo: es con lo que se comprobó la identidad y el
+     * titular de la cuenta de pago. Cambiarlo requiere soporte.
+     */
+    public function identityIsLocked(): bool
+    {
+        return (bool) $this->photographerProfile?->isVerified()
+            || (bool) $this->organizerProfile?->isApproved();
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -44,6 +92,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'document_type' => DocumentType::class,
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];

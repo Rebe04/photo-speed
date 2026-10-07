@@ -1,6 +1,11 @@
 <?php
 
+use App\Enums\OrganizerProfileStatus;
+use App\Enums\PayoutMethod;
 use App\Enums\Role;
+use App\Models\OrganizerProfile;
+use App\Models\PayoutAccount;
+use App\Models\PhotographerProfile;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
@@ -21,8 +26,27 @@ test('the demo seeder creates one account per role in local', function () {
     $this->seed(DemoSeeder::class);
     $this->seed(DemoSeeder::class);
 
-    expect(User::count())->toBe(3)
+    expect(User::count())->toBe(6)
         ->and(User::firstWhere('email', 'fotografo@example.com')->hasRole(Role::Photographer))->toBeTrue()
         ->and(User::firstWhere('email', 'organizador@example.com')->hasRole(Role::Organizer))->toBeTrue()
+        ->and(User::firstWhere('email', 'admin@example.com')->hasRole(Role::Admin))->toBeTrue()
         ->and(User::firstWhere('email', 'test@example.com')->getRoleNames()->all())->toBe([Role::Athlete->value]);
+});
+
+test('the demo seeder leaves profiles ready and two of them waiting for the admin', function () {
+    app()['env'] = 'local';
+
+    $this->seed(DemoSeeder::class);
+    $this->seed(DemoSeeder::class);
+
+    $photographer = User::firstWhere('email', 'fotografo@example.com');
+    $organizer = User::firstWhere('email', 'organizador@example.com');
+
+    expect($photographer->photographerProfile->isVerified())->toBeTrue()
+        ->and($photographer->payoutAccount->method)->toBe(PayoutMethod::Nequi)
+        ->and($organizer->organizerProfile->isApproved())->toBeTrue()
+        ->and($organizer->payoutAccount->method)->toBe(PayoutMethod::BankTransfer)
+        ->and(PhotographerProfile::whereNull('verified_at')->count())->toBe(1)
+        ->and(OrganizerProfile::where('status', OrganizerProfileStatus::Pending)->count())->toBe(1)
+        ->and(PayoutAccount::count())->toBe(3);
 });

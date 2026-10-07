@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
 import { dashboard, home } from '@/routes';
-import { edit as editProfile } from '@/routes/profile';
+import { index as verifications } from '@/routes/admin/verifications';
+import { edit as editOrganizerProfile } from '@/routes/organizer-profile';
 
 type Panel = 'athlete' | 'organizer' | 'admin';
 
@@ -43,11 +44,11 @@ const panels: Record<
         empty: {
             title: 'Aún no tienes eventos',
             description:
-                'Aquí vas a crear tus eventos, fijar sus reglas y ver las ventas de las fotos. Mientras tanto, deja listo tu perfil.',
+                'Aquí vas a crear tus eventos, fijar sus reglas y ver las ventas de las fotos. Mientras tanto, deja listo tu perfil y tu cuenta de pago.',
         },
         actions: (
             <Button asChild variant="outline" className="h-11">
-                <Link href={editProfile()}>Completar mi perfil</Link>
+                <Link href={editOrganizerProfile()}>Ver mi perfil</Link>
             </Button>
         ),
     },
@@ -59,7 +60,11 @@ const panels: Record<
             description:
                 'Aquí vas a ver el libro contable, los saldos de fotógrafos y organizadores y el registro de liquidaciones.',
         },
-        actions: null,
+        actions: (
+            <Button asChild variant="outline" className="h-11">
+                <Link href={verifications()}>Revisar verificaciones</Link>
+            </Button>
+        ),
     },
 };
 
