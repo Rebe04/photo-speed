@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 const corners = [
@@ -11,6 +11,7 @@ const corners = [
 type FrameCornersProps = {
     children?: ReactNode;
     className?: string;
+    style?: CSSProperties;
     /** Largo de cada brazo de la esquina, en px. */
     size?: number;
 };
@@ -23,10 +24,11 @@ type FrameCornersProps = {
 export function FrameCorners({
     children,
     className,
+    style,
     size = 12,
 }: FrameCornersProps) {
     return (
-        <div className={cn('relative', className)}>
+        <div className={cn('relative', className)} style={style}>
             {children}
             <span aria-hidden className="pointer-events-none absolute inset-0">
                 {corners.map((corner) => (

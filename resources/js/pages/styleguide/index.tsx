@@ -27,6 +27,7 @@ import { CoverPreview } from '@/components/cover-uploader';
 import { EmptyState } from '@/components/empty-state';
 import { EnrollmentStatusBadge } from '@/components/enrollment-status-badge';
 import { EventStatusBadge } from '@/components/event-status-badge';
+import { PhotoBibCard } from '@/components/bib-review';
 import { EventTabs } from '@/components/event-tabs';
 import { FeeSplit } from '@/components/fee-split';
 import { IdentityFields } from '@/components/identity-fields';
@@ -46,15 +47,45 @@ import { UploadFileRow } from '@/components/upload-file-row';
 import { duration, ease, pulse, spring } from '@/lib/motion';
 import type { UploadItem } from '@/lib/photo-upload-queue';
 import { cn } from '@/lib/utils';
+import organizerBibs from '@/routes/organizer/events/bibs';
 import styleguide from '@/routes/styleguide';
 import type { PayoutMethod } from '@/types';
+import type { BibReviewPhoto } from '@/types/bibs';
 import type { EventPhoto, Picture } from '@/types/media';
 
 type StyleguideProps = {
     demo: boolean;
     photos?: EventPhoto[];
     hero?: Picture;
+    /** Ejemplos de PhotoBibCard (DemoData::bibReviewPhotos). */
+    bibPhotos?: BibReviewPhoto[];
 };
+
+/** PhotoBibCard sin las fotos de la demo (php artisan demo:build). */
+const fallbackBibPhotos: BibReviewPhoto[] = [
+    {
+        id: 1,
+        name: 'DSC04812.JPG',
+        photographer: 'Fotógrafo de prueba',
+        takenAt: '2026-10-04T07:12:44-05:00',
+        width: 3000,
+        height: 2000,
+        thumbUrl: null,
+        zoomUrl: null,
+        withoutBib: false,
+        bibs: [
+            {
+                id: 1,
+                number: '2381',
+                status: 'suggested',
+                source: 'ocr',
+                confidence: 7420,
+                bbox: null,
+                reviewedBy: null,
+            },
+        ],
+    },
+];
 
 const MAIN_EVENT = 'media-maraton-del-meta-2026';
 
@@ -179,7 +210,11 @@ function Demo({
     );
 }
 
-export default function Styleguide({ photos = [], hero }: StyleguideProps) {
+export default function Styleguide({
+    photos = [],
+    hero,
+    bibPhotos,
+}: StyleguideProps) {
     const [reduce, setReduce] = useState(false);
     const [run, setRun] = useState({
         focus: 0,
@@ -313,6 +348,7 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
                                     <EventTabs
                                         eventId={1}
                                         current="details"
+                                        status="published"
                                         rulesMissing
                                     />
                                 </div>
@@ -719,6 +755,32 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
                                 </div>
                             ))}
                         </div>
+                    </Section>
+
+                    <Section id="dorsales" title="Identificación de dorsales">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            PhotoBibCard (organizador y admin, tarea 1.11): la
+                            foto entera con los recuadros de sus dorsales en
+                            esquinas quietas, y las acciones de cada lectura.
+                            Aquí los formularios no envían nada.
+                        </p>
+                        <ul
+                            className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                            onSubmitCapture={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                            }}
+                        >
+                            {(bibPhotos ?? fallbackBibPhotos).map((photo) => (
+                                <PhotoBibCard
+                                    key={photo.id}
+                                    eventId={0}
+                                    photo={photo}
+                                    routes={organizerBibs}
+                                    bibRange={[1, 3000]}
+                                />
+                            ))}
+                        </ul>
                     </Section>
 
                     <Section id="movimiento" title="Movimientos de marca">

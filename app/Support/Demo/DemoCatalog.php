@@ -46,6 +46,29 @@ class DemoCatalog
         'moments' => ['mmm-07', 'mmm-09', 'mmm-05', 'mmm-12', 'mmm-03', 'mmm-15'],
     ];
 
+    /**
+     * Recuadro del dorsal de la foto de «Así de rápido» en la foto entera,
+     * como lo guarda DetectBibsJob (proporciones de 0 a 1). Sale de
+     * HOW_BIB_BOX y del recorte «bib».
+     *
+     * @return array{left: float, top: float, width: float, height: float}
+     */
+    public static function howBibBoxInPhoto(): array
+    {
+        // Recorte en % del original: [arriba, derecha, abajo, izquierda].
+        [$top, $right, $bottom, $left] = self::photos()[self::SECTIONS['how']]['crops']['bib'] ?? [0, 0, 0, 0];
+        $cropWidth = (100 - $left - $right) / 100;
+        $cropHeight = (100 - $top - $bottom) / 100;
+        [$boxLeft, $boxTop, $boxWidth, $boxHeight] = self::HOW_BIB_BOX;
+
+        return [
+            'left' => round($left / 100 + $boxLeft * $cropWidth, 4),
+            'top' => round($top / 100 + $boxTop * $cropHeight, 4),
+            'width' => round($boxWidth * $cropWidth, 4),
+            'height' => round($boxHeight * $cropHeight, 4),
+        ];
+    }
+
     /** Dorsales con ráfaga, para la búsqueda de ejemplo. */
     public const DEMO_BIBS = ['612', '1534'];
 

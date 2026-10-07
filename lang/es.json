@@ -124,5 +124,17 @@
     "We could not find the uploaded photo. Try again.": "No encontramos la foto subida. Inténtalo de nuevo.",
     "Each photo can weigh up to :size MB.": "Cada foto puede pesar hasta :size MB.",
     "Upload up to :count photos at a time.": "Sube hasta :count fotos a la vez.",
-    "Only JPG photos can be uploaded.": "Solo se pueden subir fotos JPG."
+    "Only JPG photos can be uploaded.": "Solo se pueden subir fotos JPG.",
+    "This photo is not available to identify bibs.": "Esta foto no está disponible para identificar dorsales.",
+    "The bibs of this event go from :min to :max.": "Los dorsales de este evento van del :min al :max.",
+    "This photo already has bib :bib.": "Esta foto ya tiene el dorsal :bib.",
+    "This photo already has a confirmed bib.": "Esta foto ya tiene un dorsal confirmado.",
+    "Write only the bib number.": "Escribe solo el número del dorsal.",
+    "bib": "dorsal",
+    "Bib :bib confirmed.": "Dorsal :bib confirmado.",
+    "Bib :bib discarded.": "Dorsal :bib descartado.",
+    "Bib corrected to :bib.": "Dorsal corregido a :bib.",
+    "Bib :bib added.": "Dorsal :bib agregado.",
+    "Photo marked without a visible bib.": "Foto marcada sin dorsal visible.",
+    "The photo is pending again.": "La foto volvió a las pendientes."
 }

@@ -195,6 +195,48 @@ class DemoData
                 ->map(fn (string $id) => $this->eventPhoto($this->photo($id)))
                 ->all(),
             'hero' => $this->ownPicture($this->photo(DemoCatalog::SECTIONS['hero']), 'clean'),
+            'bibPhotos' => $this->bibReviewPhotos(),
+        ];
+    }
+
+    /**
+     * Fotos de ejemplo para PhotoBibCard, con la forma de GetBibReview: una
+     * con una lectura dudosa, una identificada y una sin dorsal visible.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function bibReviewPhotos(): array
+    {
+        $reviewer = 'Organizador de prueba';
+        $bib = fn (int $id, string $number, string $status, string $source, ?int $confidence, ?array $bbox = null, ?string $reviewedBy = null): array => compact('id', 'number', 'status', 'source', 'confidence', 'bbox', 'reviewedBy');
+
+        $photo = function (string $id, string $name, string $takenAt, array $bibs, bool $withoutBib = false): array {
+            $photo = $this->photo($id);
+
+            return [
+                'id' => crc32($id),
+                'name' => $name,
+                'photographer' => DemoCatalog::PHOTOGRAPHER,
+                'takenAt' => $takenAt,
+                'width' => $photo['width'],
+                'height' => $photo['height'],
+                'thumbUrl' => $photo['thumb'][360] ?? $photo['preview'][360],
+                'zoomUrl' => ($photo['clean'] ?? $photo['preview'])[1440],
+                'withoutBib' => $withoutBib,
+                'bibs' => $bibs,
+            ];
+        };
+
+        return [
+            $photo(DemoCatalog::SECTIONS['how'], 'DSC04812.JPG', '2026-10-04T07:12:44-05:00', [
+                $bib(1, '2381', 'suggested', 'ocr', 7420, DemoCatalog::howBibBoxInPhoto()),
+                $bib(2, '23', 'rejected', 'ocr', 6310, null, $reviewer),
+            ]),
+            $photo('mmm-04', 'DSC04533.JPG', '2026-10-04T06:41:09-05:00', [
+                $bib(3, '617', 'confirmed', 'ocr', 9610),
+                $bib(4, '575', 'confirmed', 'manual', null, null, $reviewer),
+            ]),
+            $photo('mmm-21k-a', 'DSC05712.JPG', '2026-10-04T06:58:30-05:00', [], true),
         ];
     }
 

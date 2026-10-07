@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\BibDetectionStatus;
 use App\Enums\PhotoStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\PhotoFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -31,6 +33,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $phash
  * @property array{aperture: string|null, shutter: string|null, iso: int|null, focalLength: string|null, camera: string|null, lens: string|null, takenAt: string|null, subsec: string|null}|null $exif
  * @property PhotoStatus $status
+ * @property CarbonImmutable|null $bibs_reviewed_at revisada sin dorsal visible (1.11)
+ * @property int|null $bibs_reviewed_by
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Event $event
@@ -74,6 +78,29 @@ class Photo extends Model
     }
 
     /**
+     * Fotos no identificadas (§4.3): listas, sin ningún dorsal confirmado.
+     * Se ven y se venden sueltas en su apartado de la página del evento.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeUnidentified(Builder $query): void
+    {
+        $query->where('status', PhotoStatus::Ready)
+            ->whereDoesntHave('bibDetections', fn (Builder $detections) => $detections->where('status', BibDetectionStatus::Confirmed));
+    }
+
+    /**
+     * Fotos que esperan la identificación de dorsales (1.11): no
+     * identificadas y sin marcar como revisadas sin dorsal visible.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopePendingBibReview(Builder $query): void
+    {
+        $query->unidentified()->whereNull('bibs_reviewed_at');
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -85,6 +112,7 @@ class Photo extends Model
             'height' => 'integer',
             'taken_at' => 'datetime',
             'exif' => 'array',
+            'bibs_reviewed_at' => 'datetime',
         ];
     }
 }

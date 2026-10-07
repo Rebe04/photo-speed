@@ -20,9 +20,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array{left: float, top: float, width: float, height: float}|null $bbox proporciones de la imagen
  * @property BibDetectionSource $source
  * @property BibDetectionStatus $status
+ * @property int|null $reviewed_by quien lo confirmó, rechazó o puso a mano (1.11)
+ * @property CarbonImmutable|null $reviewed_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Photo $photo
+ * @property-read User|null $reviewer
  */
 class BibDetection extends Model
 {
@@ -38,6 +41,14 @@ class BibDetection extends Model
     }
 
     /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -47,6 +58,7 @@ class BibDetection extends Model
             'bbox' => 'array',
             'source' => BibDetectionSource::class,
             'status' => BibDetectionStatus::class,
+            'reviewed_at' => 'datetime',
         ];
     }
 }

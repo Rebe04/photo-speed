@@ -3,6 +3,7 @@ import {
     CalendarPlus,
     CalendarSearch,
     ExternalLink,
+    Hash,
     Images,
     Medal,
     Percent,
@@ -24,6 +25,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, home as homeRoute } from '@/routes';
+import { index as adminBibs } from '@/routes/admin/bibs';
 import { index as sports } from '@/routes/admin/sports';
 import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as verifications } from '@/routes/admin/verifications';
@@ -75,6 +77,7 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                       href: verifications(),
                       icon: UserCheck,
                   },
+                  { title: 'Dorsales', href: adminBibs(), icon: Hash },
                   { title: 'Deportes', href: sports(), icon: Medal },
                   {
                       title: 'Comisiones',

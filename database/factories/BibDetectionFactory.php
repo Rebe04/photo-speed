@@ -31,6 +31,27 @@ class BibDetectionFactory extends Factory
     }
 
     /**
+     * Lectura dudosa del OCR (60 % a 80 %), por revisar.
+     */
+    public function suggested(): static
+    {
+        return $this->state(fn (): array => [
+            'confidence' => 7100,
+            'status' => BibDetectionStatus::Suggested,
+        ]);
+    }
+
+    /**
+     * Descartada por el organizador o el admin (1.11).
+     */
+    public function rejected(): static
+    {
+        return $this->state(fn (): array => [
+            'status' => BibDetectionStatus::Rejected,
+        ]);
+    }
+
+    /**
      * Puesto a mano por el organizador o el admin (1.11).
      */
     public function manual(): static

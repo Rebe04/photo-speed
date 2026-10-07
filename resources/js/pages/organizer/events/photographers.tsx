@@ -93,6 +93,7 @@ export default function EventPhotographersPage({
                 <EventTabs
                     eventId={event.id}
                     current="photographers"
+                    status={event.status}
                     rulesMissing={rulesMissing}
                 />
 
