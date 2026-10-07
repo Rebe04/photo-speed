@@ -8,7 +8,7 @@ return new class extends Migration
 {
     /**
      * Dorsales de cada foto (docs/ESPECIFICACION.md §5 y §7). Los lee
-     * DetectBibsJob (tarea 1.10) y el admin los corrige o agrega (1.11).
+     * DetectBibsJob (tarea 1.10) y el organizador o el admin los corrigen o agregan (1.11).
      */
     public function up(): void
     {

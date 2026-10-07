@@ -31,7 +31,7 @@ class BibDetectionFactory extends Factory
     }
 
     /**
-     * Escrito por el admin (1.11).
+     * Puesto a mano por el organizador o el admin (1.11).
      */
     public function manual(): static
     {

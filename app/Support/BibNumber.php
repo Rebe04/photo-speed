@@ -4,7 +4,7 @@ namespace App\Support;
 
 /**
  * Forma única de un número de dorsal, para que la lectura del OCR, la
- * identificación del admin (1.11) y la búsqueda del competidor (1.12)
+ * identificación a mano (1.11) y la búsqueda del competidor (1.12)
  * coincidan: solo dígitos y sin ceros a la izquierda («0042» es «42»).
  */
 class BibNumber

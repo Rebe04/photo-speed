@@ -154,7 +154,7 @@ test('a photo without a readable bib is ready with no bibs', function () {
         ->and($photo->bibDetections()->count())->toBe(0);
 });
 
-test('running again replaces the OCR readings and keeps the bibs set by the admin', function () {
+test('running again replaces the OCR readings and keeps the bibs set by hand', function () {
     $photo = processedPhoto();
     BibDetection::factory()->for($photo)->create(['bib_number' => '7']);
     BibDetection::factory()->for($photo)->manual()->create(['bib_number' => '42']);
