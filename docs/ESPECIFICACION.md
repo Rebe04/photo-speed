@@ -52,8 +52,8 @@ Un mismo usuario puede tener varios roles.
 | Precio foto individual   | `photo_price`                              | COP entero                                                           |
 | Precio paquete           | `package_price`                            | Todas las fotos del competidor en el evento                          |
 | Precio paquete preventa  | `presale_package_price`, `presale_ends_at` | Opcional                                                             |
-| Comisión plataforma      | `platform_fee_bps`                         | Lo fija el admin. El organizador no lo puede bajar                   |
-| Comisión organizador     | `organizer_fee_bps`                        | La fija el organizador, con un tope que define el admin              |
+| Comisión plataforma      | `platform_fee_bps`                         | La fija el admin (global). El organizador no la puede cambiar        |
+| Comisión organizador     | `organizer_fee_bps`                        | La fija el organizador, de 0% hasta el tope que define el admin      |
 | Cupo de fotógrafos       | `max_photographers`                        | `null` = sin límite                                                  |
 | Máx. fotos por fotógrafo | `max_photos_per_photographer`              | `null` = sin límite                                                  |
 | Tipo de inscripción      | `enrollment_mode`                          | `open` (aprobación automática) / `approval` (el organizador aprueba) |
@@ -62,6 +62,19 @@ Un mismo usuario puede tener varios roles.
 | Rango de dorsales        | `bib_min`, `bib_max`                       | Filtra lecturas OCR erróneas                                         |
 | Búsqueda facial          | `face_search_enabled`                      | Fase 2                                                               |
 | Texto de marca de agua   | `watermark_text`                           | Default: nombre de la plataforma                                     |
+| Instrucciones            | `guidelines`                               | Texto libre del organizador para los fotógrafos (ver abajo)          |
+
+Detalles (tarea 1.5):
+
+- **Comisiones globales:** viven en `platform_settings` (una fila) y el admin las edita en Admin → Comisiones. Valores iniciales: plataforma 15% y tope del organizador 8% (ver §12, decisión 1). Juntas tienen que dejar algo para los fotógrafos.
+- **La comisión de la plataforma se copia al evento:** mientras es borrador sigue a la global y queda fija al publicar. Si el admin la cambia después, aplica solo a borradores y eventos nuevos.
+- **Tope del organizador:** se valida al guardar las reglas. Si el admin baja el tope, un evento publicado conserva la comisión del organizador que ya tenía (no puede subirla por encima del tope nuevo).
+- **Obligatorias para publicar:** precio de la foto, precio del paquete, comisión del organizador (puede ser 0%), tipo de inscripción y fecha límite de subida. Lo demás es opcional: `null` es sin límite, sin fecha de cierre o sin filtro de dorsales.
+- **Validaciones:** precios entre $1.000 y $5.000.000 y el paquete más caro que una foto suelta; la fecha límite de subida no es antes del evento y el fin de ventas no es antes de la fecha límite; el rango de dorsales va completo (`0 ≤ bib_min ≤ bib_max`) o vacío.
+- **Fechas:** `upload_deadline` y `sales_end_at` se eligen como día y cubren el día entero (hasta las 23:59:59, hora de Colombia).
+- **Instrucciones (`guidelines`):** texto libre de hasta 5.000 caracteres, sin formato, con lo que el fotógrafo debe saber y cumplir en el evento (chaleco, zonas permitidas, subir solo fotos propias…). Se muestran al inscribirse (1.6). Los pagos los define la plataforma (§3.4), así que el formulario pide no incluirlos ahí.
+- **Después de publicar** las reglas se siguen editando, menos la comisión de la plataforma. Qué pasa si se baja un cupo por debajo de los inscritos se decide en la 1.6.
+- Las columnas de Fase 2 (`presale_*`, `face_search_enabled`) ya existen, pero el formulario no las muestra todavía.
 
 ### 3.2 Reparto del dinero (por venta)
 
@@ -110,7 +123,7 @@ Detalles:
 - **Fecha:** se permiten fechas pasadas, porque es normal crear el evento después de la carrera. El formulario avisa que la fecha ya pasó, pero no impide continuar.
 - **Portada:** se sube del navegador directo a Spaces con URL prefirmada, como las fotos. Un job encolado (cola `images`) genera las versiones WebP públicas en varios anchos. Lleva crédito obligatorio («Foto: Nombre», ver `docs/BRAND.md` §8).
 - **Slug:** sale del nombre más el año de la fecha (`media-maraton-del-meta-2026`), con sufijo si ya existe. Se recalcula mientras el evento está en borrador y queda fijo al publicar, para no romper los enlaces. La página pública vive en `/eventos/{slug}` (tarea 1.12).
-- **Publicar** exige nombre, deporte, fecha, ciudad, lugar, portada procesada y su crédito. En la 1.5 se agrega tener las reglas configuradas.
+- **Publicar** exige nombre, deporte, fecha, ciudad, lugar, portada procesada y su crédito, y las reglas configuradas (§3.1).
 - **Después de publicar** se puede editar todo menos el slug. Un evento publicado no se despublica ni se borra; solo se borran los borradores.
 - El paso a `closed` está pendiente (ver §12).
 
@@ -200,7 +213,11 @@ event_rules           event_id (unique), photo_price, package_price,
                       platform_fee_bps, organizer_fee_bps,
                       max_photographers, max_photos_per_photographer,
                       enrollment_mode (enum), upload_deadline, sales_end_at,
-                      bib_min, bib_max, face_search_enabled, watermark_text
+                      bib_min, bib_max, face_search_enabled, watermark_text,
+                      guidelines (text nullable)
+                      -- platform_fee_bps: copia de la global, fija al publicar
+platform_settings     platform_fee_bps, max_organizer_fee_bps
+                      -- una sola fila: configuración global del admin
 event_photographers   event_id, user_id, status (enum: pending|approved|rejected),
                       photos_count, unique(event_id, user_id)
 
@@ -292,8 +309,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.2 Autenticación (registro, login, verificación de correo) y roles con spatie/permission
 - [x] 1.3 Perfiles de fotógrafo y organizador, con datos de pago cifrados
 - [x] 1.4 Eventos: CRUD del organizador, estados y slug público
-- [ ] 1.5 Reglas del evento: formulario, validaciones y topes globales
+- [x] 1.5 Reglas del evento: formulario, validaciones y topes globales
 - [ ] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)
+    - Mostrar las instrucciones del evento (`guidelines`) antes de inscribirse.
 - [ ] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
 - [ ] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
 - [ ] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
@@ -340,7 +358,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 
 ## 12. Decisiones pendientes
 
-1. Porcentaje de la plataforma y tope de comisión del organizador.
+1. ~~Porcentaje de la plataforma y tope de comisión del organizador.~~ **Resuelta:** valores iniciales de 15% para la plataforma y 8% de tope para el organizador, editables por el admin (§3.1). El fotógrafo recibe al menos el 77% del neto.
 2. Si la comisión de la pasarela se descuenta antes del reparto (como está escrito en 3.2) o la absorbe la plataforma.
 3. Pasarela del MVP: Wompi o Mercado Pago.
 4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
