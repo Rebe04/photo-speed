@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\EnrollmentStatus;
 use App\Enums\Role;
 use App\Models\Event;
 use App\Models\User;
@@ -52,5 +53,26 @@ class EventPolicy
         }
 
         return $user->hasRole(Role::Photographer) ? Response::allow() : Response::deny();
+    }
+
+    /**
+     * Subir fotos: solo los fotógrafos aprobados en el evento. Que la subida
+     * esté abierta y quede cupo lo revisan CreatePhotoUploads y
+     * ConfirmPhotoUpload.
+     */
+    public function uploadPhotos(User $user, Event $event): Response
+    {
+        if ($event->isDraft()) {
+            return Response::denyAsNotFound();
+        }
+
+        $approved = $user->hasRole(Role::Photographer) && $event->enrollments()
+            ->where('user_id', $user->id)
+            ->where('status', EnrollmentStatus::Approved)
+            ->exists();
+
+        return $approved
+            ? Response::allow()
+            : Response::deny(__('Only photographers approved in this event can upload photos.'));
     }
 }

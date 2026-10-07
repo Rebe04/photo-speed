@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Photographer\EnrollmentController;
 use App\Http\Controllers\Photographer\EventController;
+use App\Http\Controllers\Photographer\PhotoUploadController;
 use Illuminate\Support\Facades\Route;
 
 // El rol cierra la sección; qué eventos ve y si puede inscribirse lo revisan
@@ -17,4 +18,13 @@ Route::middleware(['auth', 'verified', 'role:photographer'])
             ->middleware('throttle:20,1')
             ->name('events.enrollment.store');
         Route::delete('events/{event:slug}/enrollment', [EnrollmentController::class, 'destroy'])->name('events.enrollment.destroy');
+
+        // Subida directa (tarea 1.7): URLs prefirmadas por lotes y una
+        // confirmación por foto. Quién sube lo revisa EventPolicy::uploadPhotos.
+        Route::post('events/{event:slug}/photos/upload-urls', [PhotoUploadController::class, 'uploadUrls'])
+            ->middleware('throttle:60,1')
+            ->name('events.photos.upload-urls');
+        Route::post('events/{event:slug}/photos', [PhotoUploadController::class, 'store'])
+            ->middleware('throttle:600,1')
+            ->name('events.photos.store');
     });

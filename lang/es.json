@@ -115,5 +115,14 @@
     "Set when the presale ends, or the start time of the event.": "Define cuándo cierra la preventa, o la hora de inicio del evento.",
     "The presale must end after it starts.": "La preventa tiene que cerrar después de abrir.",
     "Without an end, the presale ends when the event starts. Open it before that.": "Sin cierre, la preventa cierra a la hora de inicio del evento. Ábrela antes.",
-    "The presale must end by the upload deadline.": "La preventa tiene que cerrar a más tardar el día límite de subida."
+    "The presale must end by the upload deadline.": "La preventa tiene que cerrar a más tardar el día límite de subida.",
+    "Only photographers approved in this event can upload photos.": "Solo los fotógrafos aprobados en este evento pueden subir fotos.",
+    "You reached the photo limit for this event.": "Ya llegaste al máximo de fotos de este evento.",
+    "You can upload :count more photo to this event.|You can upload :count more photos to this event.": "Puedes subir :count foto más a este evento.|Puedes subir :count fotos más a este evento.",
+    "You can upload photos from the start of the event, :date.": "Puedes subir fotos desde el inicio del evento, el :date.",
+    "The upload deadline for this event has passed.": "Ya pasó la fecha límite de subida de este evento.",
+    "We could not find the uploaded photo. Try again.": "No encontramos la foto subida. Inténtalo de nuevo.",
+    "Each photo can weigh up to :size MB.": "Cada foto puede pesar hasta :size MB.",
+    "Upload up to :count photos at a time.": "Sube hasta :count fotos a la vez.",
+    "Only JPG photos can be uploaded.": "Solo se pueden subir fotos JPG."
 }
