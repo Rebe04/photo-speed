@@ -161,6 +161,12 @@ Detalles de la inscripción (tarea 1.6):
 4. El webhook de la pasarela confirma el pago. Se crean los derechos de acceso y los movimientos en el libro contable.
 5. Recibe un correo con el enlace a "Mis compras". Las descargas usan URLs temporales firmadas. En Fase 2 también llegan por WhatsApp.
 
+Cuándo se ve y se vende qué (§12, decisión 14):
+
+- **Durante la preventa** solo se vende el paquete, al precio de preventa y a ciegas: la galería no se muestra y no hay fotos sueltas, aunque ya haya fotos subidas.
+- **Las fotos sueltas** (y la galería) se venden desde que cierra la preventa o, si el evento no tiene preventa, desde ya. En ambos casos, solo cuando algún fotógrafo subió fotos y la búsqueda tiene resultados: fotos procesadas asociadas a ese dorsal.
+- **El precio de preventa aplica solo al paquete,** nunca a las fotos sueltas. Al cerrar la preventa el paquete vuelve a su precio normal.
+
 ## 5. Pipeline de procesamiento de fotos
 
 Todos los pasos son Jobs encolados, idempotentes y con reintentos.
@@ -344,7 +350,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.11 Revisión de dorsales del fotógrafo (confirmar, corregir, agregar)
 - [ ] 1.12 Página pública del evento y búsqueda por dorsal
     - Conectar los eventos publicados al inicio (`GetHomePageData::recentEvents()` y el contador) con enlace a `/eventos/{slug}`, y eliminar `/styleguide/inicio` y su método en `DemoData`.
+    - Mientras la preventa esté abierta, la página ofrece solo el paquete y no muestra la galería (§4.3).
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
+    - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas no se venden durante la preventa ni tienen precio de preventa (§4.3).
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
@@ -400,4 +408,4 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 11. Gestor de contenidos del inicio: hoy el hero, «Así de rápido» e «Instantes» salen de un JSON provisional (`PHOTOSPEED_HOME_CONTENT`). Falta definir su alcance y en qué fase va; la tarea 2.10 va después.
 12. Reparto de un paquete comprado en preventa: el reparto (§3.3) se calcula con las fotos que existen al comprar, y en la preventa todavía no hay ninguna. Propuesta: repartir al cerrar la subida, según las fotos de ese dorsal en ese momento. Falta decidir qué pasa si un dorsal pagado en preventa no tiene ninguna foto. Se resuelve antes de la 1.15.
 13. Retirar a un fotógrafo que ya subió fotos: hoy no pasa, porque las inscripciones cierran antes del evento. Si la subida (1.7) permite subir antes del cierre, hay que decidir qué pasa con esas fotos.
-14. Cuándo se ven las fotos y empieza la venta normal. En el caso de referencia, la preventa cerró a las 8 p. m. del día del evento y a esa hora se publicaron las fotos («Ya disponibles tus fotos»). Ahí ocurre la mayoría de las ventas, y los fotógrafos procuran tener todo subido antes, aunque la subida cierre a medianoche. ¿Las fotos se muestran y se venden sueltas solo desde el cierre de la preventa? ¿Y sin preventa? Se resuelve antes de la 1.12.
+14. ~~Cuándo se ven las fotos y empieza la venta normal.~~ **Resuelta:** durante la preventa solo se vende el paquete, a ciegas. La galería y las fotos sueltas se venden desde que cierra la preventa (o desde ya, si no hay), siempre que algún fotógrafo haya subido fotos y la búsqueda tenga resultados. El precio de preventa es solo para el paquete (§4.3).
