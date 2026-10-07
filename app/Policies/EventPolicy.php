@@ -5,10 +5,14 @@ namespace App\Policies;
 use App\Enums\Role;
 use App\Models\Event;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 /**
  * Cada organizador aprobado maneja solo sus eventos. Publicar y borrar son
  * para borradores: un evento publicado no se despublica ni se borra.
+ *
+ * Los fotógrafos ven los eventos publicados para inscribirse; los borradores
+ * no existen para ellos.
  */
 class EventPolicy
 {
@@ -35,5 +39,18 @@ class EventPolicy
     public function delete(User $user, Event $event): bool
     {
         return $this->update($user, $event) && $event->isDraft();
+    }
+
+    /**
+     * Ver el evento como fotógrafo e inscribirse. Que pueda inscribirse de
+     * verdad (verificado, a tiempo, con cupo) lo revisa EnrollPhotographer.
+     */
+    public function enroll(User $user, Event $event): Response
+    {
+        if ($event->isDraft()) {
+            return Response::denyAsNotFound();
+        }
+
+        return $user->hasRole(Role::Photographer) ? Response::allow() : Response::deny();
     }
 }

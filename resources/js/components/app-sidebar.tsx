@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     CalendarPlus,
+    CalendarSearch,
     ExternalLink,
     Images,
     Medal,
@@ -28,6 +29,7 @@ import { index as sports } from '@/routes/admin/sports';
 import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as verifications } from '@/routes/admin/verifications';
 import { index as organizerEvents } from '@/routes/organizer/events';
+import { index as photographerEvents } from '@/routes/photographer/events';
 import styleguide from '@/routes/styleguide';
 import type { NavItem, RoleName } from '@/types';
 
@@ -38,7 +40,8 @@ import type { NavItem, RoleName } from '@/types';
 function mainNavItems(roles: RoleName[]): NavItem[] {
     const isAdmin = roles.includes('admin');
     const isOrganizer = roles.includes('organizer');
-    const panel: NavItem | null = roles.includes('photographer')
+    const isPhotographer = roles.includes('photographer');
+    const panel: NavItem | null = isPhotographer
         ? { title: 'Mis ventas', href: dashboard(), icon: Wallet }
         : isAdmin
           ? { title: 'Administración', href: dashboard(), icon: ShieldCheck }
@@ -48,6 +51,15 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
 
     return [
         ...(panel ? [panel] : []),
+        ...(isPhotographer
+            ? [
+                  {
+                      title: 'Eventos',
+                      href: photographerEvents(),
+                      icon: CalendarSearch,
+                  },
+              ]
+            : []),
         ...(isOrganizer
             ? [
                   {

@@ -30,6 +30,14 @@ export function formatEventDate(date: string): string {
     return longDate.format(new Date(`${date}T00:00:00Z`)).replace(',', '');
 }
 
+/**
+ * «sábado 14 de noviembre de 2026» a partir de un cierre ISO en hora de
+ * Colombia. Los cierres cubren el día entero, así que basta la fecha.
+ */
+export function formatDeadline(iso: string): string {
+    return formatEventDate(iso.slice(0, 10));
+}
+
 /** «4 oct». */
 export function formatShortDate(date: string): string {
     return shortDate.format(new Date(`${date.slice(0, 10)}T00:00:00Z`));

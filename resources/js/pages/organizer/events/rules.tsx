@@ -59,7 +59,17 @@ type RulesPageProps = {
     rules: EventRules | null;
     fees: EventFees;
     watermarkDefault: string;
+    /** El cupo de fotógrafos no baja de los ya aprobados. */
+    approvedPhotographers: number;
 };
+
+/** El día anterior a una fecha AAAA-MM-DD. */
+function dayBefore(date: string): string {
+    const day = new Date(`${date}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() - 1);
+
+    return day.toISOString().slice(0, 10);
+}
 
 /**
  * Reglas del evento (EventRulesController): precios, comisión del
@@ -71,7 +81,10 @@ export default function EventRulesPage({
     rules,
     fees,
     watermarkDefault,
+    approvedPhotographers,
 }: RulesPageProps) {
+    const lastEnrollmentDay = dayBefore(event.eventDate);
+
     const [packagePrice, setPackagePrice] = useState(
         rules?.packagePrice ?? null,
     );
@@ -261,6 +274,11 @@ export default function EventRulesPage({
                                     <Field
                                         id="max_photographers"
                                         label="Fotógrafos"
+                                        hint={
+                                            approvedPhotographers > 0
+                                                ? `Ya hay ${approvedPhotographers} ${approvedPhotographers === 1 ? 'fotógrafo aprobado' : 'fotógrafos aprobados'}: el cupo no puede ser menor.`
+                                                : undefined
+                                        }
                                         error={errors.max_photographers}
                                     >
                                         <Input
@@ -268,12 +286,20 @@ export default function EventRulesPage({
                                             name="max_photographers"
                                             type="number"
                                             inputMode="numeric"
-                                            min={1}
+                                            min={Math.max(
+                                                1,
+                                                approvedPhotographers,
+                                            )}
                                             max={1000}
                                             defaultValue={
                                                 rules?.maxPhotographers ?? ''
                                             }
                                             placeholder="Sin límite"
+                                            aria-describedby={
+                                                approvedPhotographers > 0
+                                                    ? 'max_photographers-hint'
+                                                    : undefined
+                                            }
                                             aria-invalid={
                                                 errors.max_photographers
                                                     ? true
@@ -317,6 +343,29 @@ export default function EventRulesPage({
                                 hint={`El evento es el ${formatEventDate(event.eventDate)}. Cada fecha cubre el día completo.`}
                             >
                                 <div className="grid gap-6 sm:grid-cols-2">
+                                    <Field
+                                        id="enrollment_deadline"
+                                        label="Cierre de inscripciones"
+                                        hint={`Hasta aquí se inscriben los fotógrafos. Vacío: el ${formatEventDate(lastEnrollmentDay)}.`}
+                                        error={errors.enrollment_deadline}
+                                    >
+                                        <Input
+                                            id="enrollment_deadline"
+                                            name="enrollment_deadline"
+                                            type="date"
+                                            max={lastEnrollmentDay}
+                                            defaultValue={
+                                                rules?.enrollmentDeadline ?? ''
+                                            }
+                                            aria-describedby="enrollment_deadline-hint"
+                                            aria-invalid={
+                                                errors.enrollment_deadline
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
                                     <Field
                                         id="upload_deadline"
                                         label="Límite para subir fotos"

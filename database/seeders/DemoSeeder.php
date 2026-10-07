@@ -5,12 +5,14 @@ namespace Database\Seeders;
 use App\Enums\CoverStatus;
 use App\Enums\DocumentType;
 use App\Enums\EnrollmentMode;
+use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
 use App\Enums\OrganizerProfileStatus;
 use App\Enums\PayoutMethod;
 use App\Enums\Role;
 use App\Jobs\ProcessEventCover;
 use App\Models\Event;
+use App\Models\EventPhotographer;
 use App\Models\PlatformSetting;
 use App\Models\Sport;
 use App\Models\User;
@@ -29,8 +31,8 @@ use Throwable;
  *
  * Hoy crea una cuenta por rol (contraseña «password»), con sus perfiles y
  * cuentas de pago, más dos pendientes para la cola de verificaciones del
- * admin, y dos eventos del organizador: uno publicado con sus reglas y un
- * borrador sin ellas. Se amplía a medida que existan las
+ * admin, y dos eventos del organizador: uno publicado con sus reglas y el
+ * fotógrafo verificado inscrito, y un borrador sin ellas. Se amplía a medida que existan las
  * tablas: fotos (1.9), órdenes (1.13) y ventas (1.15). Las pantallas de /styleguide no lo
  * necesitan: leen el manifiesto de public/demo (php artisan demo:build).
  */
@@ -79,15 +81,16 @@ class DemoSeeder extends Seeder
         $this->organizer($users['organizador@example.com'], 'Club Corredores del Valle', '900123456-8', OrganizerProfileStatus::Approved);
         $this->organizer($users['solicitud@example.com'], 'Liga de Ciclismo de Antioquia', '800197268-4', OrganizerProfileStatus::Pending);
 
-        $this->events($users['organizador@example.com']);
+        $this->events($users['organizador@example.com'], $users['fotografo@example.com']);
     }
 
     /**
-     * Un evento publicado con la portada de la demo y un borrador. Si no está
-     * la foto original (php artisan demo:build) o el disco de medios no
-     * responde, el primero queda en borrador: sin portada no se publica.
+     * Un evento publicado con la portada de la demo, con el fotógrafo
+     * verificado inscrito, y un borrador. Si no está la foto original (php
+     * artisan demo:build) o el disco de medios no responde, el primero queda
+     * en borrador: sin portada no se publica ni recibe fotógrafos.
      */
-    private function events(User $organizer): void
+    private function events(User $organizer, User $photographer): void
     {
         $main = DemoCatalog::mainEvent();
 
@@ -109,6 +112,16 @@ class DemoSeeder extends Seeder
 
         if ($published->hasCover() && $published->isDraft()) {
             $published->forceFill(['status' => EventStatus::Published, 'published_at' => now()])->save();
+        }
+
+        if (! $published->isDraft() && ! $published->enrollments()->where('user_id', $photographer->id)->exists()) {
+            (new EventPhotographer)->forceFill([
+                'event_id' => $published->id,
+                'user_id' => $photographer->id,
+                'status' => EnrollmentStatus::Approved,
+                'guidelines_accepted_at' => now(),
+                'decided_at' => now(),
+            ])->save();
         }
 
         $this->event($organizer, 'clasica-ciclistica-del-llano-2026', [

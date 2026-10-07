@@ -4,6 +4,7 @@ use App\Enums\EnrollmentMode;
 use App\Enums\EventStatus;
 use App\Enums\Role;
 use App\Models\Event;
+use App\Models\EventPhotographer;
 use App\Models\EventRule;
 use App\Models\PlatformSetting;
 use App\Models\User;
@@ -19,6 +20,7 @@ function rulesForm(array $overrides = []): array
         'package_price' => '45000',
         'organizer_fee_bps' => '500',
         'enrollment_mode' => 'approval',
+        'enrollment_deadline' => '2026-11-10',
         'max_photographers' => '8',
         'max_photos_per_photographer' => '1500',
         'upload_deadline' => '2026-11-18',
@@ -83,11 +85,13 @@ test('the deadlines cover the whole day in Colombia', function () {
 
     expect($rules->upload_deadline->format('Y-m-d H:i:s'))->toBe('2026-11-18 23:59:59')
         ->and($rules->upload_deadline->timezone->getName())->toBe('America/Bogota')
-        ->and($rules->sales_end_at->format('Y-m-d H:i:s'))->toBe('2026-12-31 23:59:59');
+        ->and($rules->sales_end_at->format('Y-m-d H:i:s'))->toBe('2026-12-31 23:59:59')
+        ->and($rules->enrollment_deadline->format('Y-m-d H:i:s'))->toBe('2026-11-10 23:59:59');
 
     $this->actingAs($this->organizer)
         ->get(route('organizer.events.rules.edit', $this->event))
         ->assertInertia(fn (Assert $page) => $page
+            ->where('rules.enrollmentDeadline', '2026-11-10')
             ->where('rules.uploadDeadline', '2026-11-18')
             ->where('rules.salesEndAt', '2026-12-31'));
 });
@@ -99,6 +103,7 @@ test('the optional rules can stay empty', function () {
             'max_photographers' => '',
             'max_photos_per_photographer' => '',
             'sales_end_at' => '',
+            'enrollment_deadline' => '',
             'bib_min' => '',
             'bib_max' => '',
             'guidelines' => '   ',
@@ -111,6 +116,8 @@ test('the optional rules can stay empty', function () {
         ->and($rules->max_photographers)->toBeNull()
         ->and($rules->max_photos_per_photographer)->toBeNull()
         ->and($rules->sales_end_at)->toBeNull()
+        ->and($rules->enrollment_deadline)->toBeNull()
+        ->and($this->event->fresh()->enrollmentClosesAt()->toDateTimeString())->toBe('2026-11-14 23:59:59')
         ->and($rules->bib_min)->toBeNull()
         ->and($rules->bib_max)->toBeNull()
         ->and($rules->guidelines)->toBeNull();
@@ -143,6 +150,8 @@ test('invalid rules are refused', function (array $overrides, string $field) {
     'no upload deadline' => [['upload_deadline' => ''], 'upload_deadline'],
     'upload deadline before the event' => [['upload_deadline' => '2026-11-14'], 'upload_deadline'],
     'sales ending before the deadline' => [['sales_end_at' => '2026-11-17'], 'sales_end_at'],
+    'enrollment closing on the event day' => [['enrollment_deadline' => '2026-11-15'], 'enrollment_deadline'],
+    'bad enrollment deadline' => [['enrollment_deadline' => '10/11/2026'], 'enrollment_deadline'],
     'only the first bib' => [['bib_max' => ''], 'bib_max'],
     'only the last bib' => [['bib_min' => ''], 'bib_min'],
     'bib range reversed' => [['bib_min' => '500', 'bib_max' => '100'], 'bib_max'],
@@ -154,6 +163,25 @@ test('the fee cap message speaks in percent', function () {
     $this->actingAs($this->organizer)
         ->put(route('organizer.events.rules.update', $this->event), rulesForm(['organizer_fee_bps' => '900']))
         ->assertSessionHasErrors(['organizer_fee_bps' => 'Tu comisión puede ser de máximo 8%.']);
+});
+
+test('the photographer limit cannot go below the approved photographers', function () {
+    $this->event->forceFill(['status' => EventStatus::Published, 'published_at' => now()])->save();
+    $this->actingAs($this->organizer)->put(route('organizer.events.rules.update', $this->event), rulesForm());
+    EventPhotographer::factory()->for($this->event)->count(3)->create();
+    EventPhotographer::factory()->for($this->event)->pending()->create();
+
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['max_photographers' => '2']))
+        ->assertSessionHasErrors(['max_photographers' => 'Ya hay 3 fotógrafos aprobados. El cupo no puede ser menor.']);
+
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['max_photographers' => '3']))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.rules.edit', $this->event))
+        ->assertInertia(fn (Assert $page) => $page->where('approvedPhotographers', 3));
 });
 
 test('the upload deadline can be the day of the event', function () {

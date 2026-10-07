@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $max_photographers
  * @property int|null $max_photos_per_photographer
  * @property EnrollmentMode $enrollment_mode
+ * @property CarbonImmutable|null $enrollment_deadline
  * @property CarbonImmutable $upload_deadline
  * @property CarbonImmutable|null $sales_end_at
  * @property int|null $bib_min
@@ -39,7 +40,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'photo_price', 'package_price', 'organizer_fee_bps',
-    'max_photographers', 'max_photos_per_photographer', 'enrollment_mode',
+    'max_photographers', 'max_photos_per_photographer', 'enrollment_mode', 'enrollment_deadline',
     'upload_deadline', 'sales_end_at', 'bib_min', 'bib_max',
     'watermark_text', 'guidelines',
 ])]
@@ -87,6 +88,7 @@ class EventRule extends Model
             'max_photographers' => 'integer',
             'max_photos_per_photographer' => 'integer',
             'enrollment_mode' => EnrollmentMode::class,
+            'enrollment_deadline' => 'datetime',
             'upload_deadline' => 'datetime',
             'sales_end_at' => 'datetime',
             'bib_min' => 'integer',

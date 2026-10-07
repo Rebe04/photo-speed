@@ -1,23 +1,29 @@
 import { Link } from '@inertiajs/react';
 import { edit } from '@/routes/organizer/events';
+import { index as photographers } from '@/routes/organizer/events/photographers';
 import { edit as editRules } from '@/routes/organizer/events/rules';
 import { cn } from '@/lib/utils';
 
 type EventTabsProps = {
     eventId: number;
-    current: 'details' | 'rules';
+    current: 'details' | 'rules' | 'photographers';
     /** Marca la pestaña de reglas mientras falten para publicar. */
     rulesMissing?: boolean;
 };
 
 /**
  * Secciones de un evento en edición: sus datos (con la portada y el botón
- * de publicar) y sus reglas.
+ * de publicar), sus reglas y los fotógrafos inscritos.
  */
 export function EventTabs({ eventId, current, rulesMissing }: EventTabsProps) {
     const tabs = [
         { key: 'details', label: 'Datos', href: edit(eventId) },
         { key: 'rules', label: 'Reglas', href: editRules(eventId) },
+        {
+            key: 'photographers',
+            label: 'Fotógrafos',
+            href: photographers(eventId),
+        },
     ] as const;
 
     return (

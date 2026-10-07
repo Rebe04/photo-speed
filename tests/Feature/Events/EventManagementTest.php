@@ -101,14 +101,37 @@ test('after creating, the organizer lands on the edit page', function () {
     $response->assertRedirect(route('organizer.events.edit', $organizer->events()->sole()));
 });
 
-test('past dates are accepted', function () {
+test('the event date is from tomorrow on', function (string $date) {
+    $this->actingAs(organizer())
+        ->post(route('organizer.events.store'), eventForm(['event_date' => $date]))
+        ->assertSessionHasErrors(['event_date' => __('The event date must be from tomorrow on.')]);
+})->with([
+    'past' => ['2026-10-04'],
+    'today' => ['2026-10-07'],
+]);
+
+test('an event that already happened keeps its date when edited', function () {
     $organizer = organizer();
+    $event = Event::factory()->for($organizer, 'organizer')->create(['event_date' => '2026-10-04']);
 
     $this->actingAs($organizer)
-        ->post(route('organizer.events.store'), eventForm(['event_date' => '2026-10-04']))
+        ->put(route('organizer.events.update', $event), eventForm(['event_date' => '2026-10-04']))
         ->assertSessionHasNoErrors();
+});
 
-    expect($organizer->events()->sole()->event_date->toDateString())->toBe('2026-10-04');
+test('the event cannot move to or before the enrollment deadline', function () {
+    $organizer = organizer();
+    $event = Event::factory()->for($organizer, 'organizer')
+        ->withRules(['enrollment_deadline' => '2026-11-10 23:59:59'])
+        ->create(['event_date' => '2026-11-15']);
+
+    $this->actingAs($organizer)
+        ->put(route('organizer.events.update', $event), eventForm(['event_date' => '2026-11-10']))
+        ->assertSessionHasErrors(['event_date' => __('The event must be after the enrollment deadline (:date). Change it in the rules first.', ['date' => '10/11/2026'])]);
+
+    $this->actingAs($organizer)
+        ->put(route('organizer.events.update', $event), eventForm(['event_date' => '2026-11-11']))
+        ->assertSessionHasNoErrors();
 });
 
 test('the event data is validated', function (array $overrides, string $field) {
