@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\EventCoverController;
+use App\Http\Controllers\Organizer\EventRulesController;
 use Illuminate\Support\Facades\Route;
 
 // El rol cierra la sección; que cada evento sea del organizador lo revisa EventPolicy.
@@ -16,4 +17,7 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
             ->middleware('throttle:20,1')
             ->name('events.cover.upload-url');
         Route::post('events/{event}/cover', [EventCoverController::class, 'store'])->name('events.cover.store');
+
+        Route::get('events/{event}/rules', [EventRulesController::class, 'edit'])->name('events.rules.edit');
+        Route::put('events/{event}/rules', [EventRulesController::class, 'update'])->name('events.rules.update');
     });

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Evento deportivo de un organizador (docs/ESPECIFICACION.md §4.1). El
@@ -36,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $updated_at
  * @property-read User $organizer
  * @property-read Sport $sport
+ * @property-read EventRule|null $rules
  */
 #[Fillable(['name', 'sport_id', 'event_date', 'city', 'venue', 'cover_credit', 'has_minors'])]
 class Event extends Model
@@ -67,9 +69,39 @@ class Event extends Model
         return $this->belongsTo(Sport::class);
     }
 
+    /**
+     * @return HasOne<EventRule, $this>
+     */
+    public function rules(): HasOne
+    {
+        return $this->hasOne(EventRule::class);
+    }
+
     public function isDraft(): bool
     {
         return $this->status === EventStatus::Draft;
+    }
+
+    /**
+     * Comisión de la plataforma que aplica al evento: la global mientras es
+     * borrador y, desde que se publica, la que quedó fija en sus reglas.
+     */
+    public function platformFeeBps(): int
+    {
+        return ! $this->isDraft() && $this->rules !== null
+            ? $this->rules->platform_fee_bps
+            : PlatformSetting::current()->platform_fee_bps;
+    }
+
+    /**
+     * Tope de la comisión del organizador. Un evento publicado conserva la
+     * que ya tenía aunque el admin baje el tope después.
+     */
+    public function organizerFeeCapBps(): int
+    {
+        $cap = PlatformSetting::current()->max_organizer_fee_bps;
+
+        return $this->isDraft() ? $cap : max($cap, $this->rules->organizer_fee_bps ?? 0);
     }
 
     public function hasCover(): bool
@@ -79,16 +111,17 @@ class Event extends Model
 
     /**
      * Lo que falta para publicar, como claves de campo. Vacío: se puede.
-     * Los datos básicos ya son obligatorios al guardar; aquí solo queda la
-     * portada con su crédito. Las reglas del evento se suman en la 1.5.
+     * Los datos básicos y las reglas ya se validan al guardarlos; aquí solo
+     * queda que existan, más la portada con su crédito.
      *
-     * @return list<'cover'|'cover_credit'>
+     * @return list<'cover'|'cover_credit'|'rules'>
      */
     public function missingForPublication(): array
     {
         return array_values(array_filter([
             $this->hasCover() ? null : 'cover',
             filled($this->cover_credit) ? null : 'cover_credit',
+            $this->rules()->exists() ? null : 'rules',
         ]));
     }
 

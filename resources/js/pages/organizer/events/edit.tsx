@@ -1,9 +1,10 @@
-import { Form, Head, usePoll } from '@inertiajs/react';
+import { Form, Head, Link, usePoll } from '@inertiajs/react';
 import { CircleCheck, Circle, Link2 } from 'lucide-react';
 import { useEffect } from 'react';
 import EventController from '@/actions/App/Http/Controllers/Organizer/EventController';
 import { CoverUploader } from '@/components/cover-uploader';
 import { EventForm } from '@/components/event-form';
+import { EventTabs } from '@/components/event-tabs';
 import { EventStatusBadge } from '@/components/event-status-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { edit, index } from '@/routes/organizer/events';
+import { edit as editRules } from '@/routes/organizer/events/rules';
 import type { EditableEvent, SportOption } from '@/types/events';
 
 type EditEventProps = {
@@ -27,6 +29,7 @@ type EditEventProps = {
 const requirements = [
     { key: 'cover', label: 'Portada subida y procesada' },
     { key: 'cover_credit', label: 'Crédito de la portada guardado' },
+    { key: 'rules', label: 'Reglas configuradas' },
 ] as const;
 
 /**
@@ -79,6 +82,12 @@ export default function EditEvent({ event, sports }: EditEventProps) {
                         </p>
                     </div>
                 </header>
+
+                <EventTabs
+                    eventId={event.id}
+                    current="details"
+                    rulesMissing={event.missingForPublication.includes('rules')}
+                />
 
                 {isDraft && <PublishPanel event={event} />}
 
@@ -153,7 +162,16 @@ function PublishPanel({ event }: { event: EditableEvent }) {
                                     done ? undefined : 'text-muted-foreground'
                                 }
                             >
-                                {label}
+                                {key === 'rules' && !done ? (
+                                    <Link
+                                        href={editRules(event.id)}
+                                        className="underline underline-offset-4 hover:text-foreground"
+                                    >
+                                        {label}
+                                    </Link>
+                                ) : (
+                                    label
+                                )}
                                 <span className="sr-only">
                                     {done ? ' (listo)' : ' (falta)'}
                                 </span>
@@ -187,7 +205,9 @@ function PublishPanel({ event }: { event: EditableEvent }) {
                             <>
                                 <InputError
                                     message={
-                                        errors.cover ?? errors.cover_credit
+                                        errors.cover ??
+                                        errors.cover_credit ??
+                                        errors.rules
                                     }
                                 />
                                 <DialogFooter className="gap-2">

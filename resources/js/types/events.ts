@@ -37,6 +37,34 @@ export type EditableEvent = {
     coverStatus: CoverStatus | null;
     /** Dirección pública; queda fija al publicar. */
     publicUrl: string;
-    missingForPublication: ('cover' | 'cover_credit')[];
+    missingForPublication: ('cover' | 'cover_credit' | 'rules')[];
     can: { publish: boolean; delete: boolean };
+};
+
+/** Inscripción de fotógrafos (App\Enums\EnrollmentMode). */
+export type EnrollmentMode = 'open' | 'approval';
+
+/** Reglas guardadas de un evento (GetEventRulesFormData). Dinero en pesos, comisiones en puntos básicos. */
+export type EventRules = {
+    photoPrice: number;
+    packagePrice: number;
+    organizerFeeBps: number;
+    enrollmentMode: EnrollmentMode;
+    maxPhotographers: number | null;
+    maxPhotosPerPhotographer: number | null;
+    /** AAAA-MM-DD; cubre el día entero. */
+    uploadDeadline: string;
+    salesEndAt: string | null;
+    bibMin: number | null;
+    bibMax: number | null;
+    watermarkText: string | null;
+    guidelines: string | null;
+};
+
+/** Comisiones que aplican al evento (GetEventRulesFormData). */
+export type EventFees = {
+    platformFeeBps: number;
+    maxOrganizerFeeBps: number;
+    /** Publicado, la comisión de la plataforma ya quedó fija. */
+    platformFeeLocked: boolean;
 };

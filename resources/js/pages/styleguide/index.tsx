@@ -26,9 +26,13 @@ import { SpeedReveal } from '@/components/motion/speed-reveal';
 import { CoverPreview } from '@/components/cover-uploader';
 import { EmptyState } from '@/components/empty-state';
 import { EventStatusBadge } from '@/components/event-status-badge';
+import { EventTabs } from '@/components/event-tabs';
+import { FeeSplit } from '@/components/fee-split';
 import { IdentityFields } from '@/components/identity-fields';
+import { MoneyInput } from '@/components/money-input';
 import { PayoutAccountSummary } from '@/components/payout-account-summary';
 import { PayoutMethodPicker } from '@/components/payout-method-picker';
+import { PercentInput } from '@/components/percent-input';
 import { StatusNotice } from '@/components/status-notice';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -227,6 +231,47 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
 
                     <Section id="color" title="Color">
                         <div className="grid gap-6 lg:grid-cols-2">
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Precio y porcentaje · MoneyInput,
+                                    PercentInput
+                                </p>
+                                <div className="mt-3 grid grid-cols-2 gap-3">
+                                    <MoneyInput
+                                        name="demo_price"
+                                        aria-label="Precio del paquete"
+                                        defaultValue={45000}
+                                    />
+                                    <PercentInput
+                                        name="demo_fee"
+                                        aria-label="Comisión"
+                                        defaultBps={1250}
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Reparto de una venta · FeeSplit
+                                </p>
+                                <FeeSplit
+                                    price={45000}
+                                    platformFeeBps={1500}
+                                    organizerFeeBps={800}
+                                    className="mt-3"
+                                />
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Secciones del evento · EventTabs
+                                </p>
+                                <div className="mt-3">
+                                    <EventTabs
+                                        eventId={1}
+                                        current="details"
+                                        rulesMissing
+                                    />
+                                </div>
+                            </div>
                             {(['light', 'dark'] as const).map((mode) => (
                                 <div
                                     key={mode}

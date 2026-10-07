@@ -4,12 +4,14 @@ namespace Database\Seeders;
 
 use App\Enums\CoverStatus;
 use App\Enums\DocumentType;
+use App\Enums\EnrollmentMode;
 use App\Enums\EventStatus;
 use App\Enums\OrganizerProfileStatus;
 use App\Enums\PayoutMethod;
 use App\Enums\Role;
 use App\Jobs\ProcessEventCover;
 use App\Models\Event;
+use App\Models\PlatformSetting;
 use App\Models\Sport;
 use App\Models\User;
 use App\Support\Demo\DemoCatalog;
@@ -27,7 +29,8 @@ use Throwable;
  *
  * Hoy crea una cuenta por rol (contraseña «password»), con sus perfiles y
  * cuentas de pago, más dos pendientes para la cola de verificaciones del
- * admin, y dos eventos del organizador. Se amplía a medida que existan las
+ * admin, y dos eventos del organizador: uno publicado con sus reglas y un
+ * borrador sin ellas. Se amplía a medida que existan las
  * tablas: fotos (1.9), órdenes (1.13) y ventas (1.15). Las pantallas de /styleguide no lo
  * necesitan: leen el manifiesto de public/demo (php artisan demo:build).
  */
@@ -102,6 +105,8 @@ class DemoSeeder extends Seeder
             $published->refresh();
         }
 
+        $this->rules($published);
+
         if ($published->hasCover() && $published->isDraft()) {
             $published->forceFill(['status' => EventStatus::Published, 'published_at' => now()])->save();
         }
@@ -126,6 +131,25 @@ class DemoSeeder extends Seeder
         $event->save();
 
         return $event;
+    }
+
+    private function rules(Event $event): void
+    {
+        $rules = $event->rules()->firstOrNew();
+        $rules->fill([
+            'photo_price' => 12000,
+            'package_price' => 45000,
+            'organizer_fee_bps' => 500,
+            'enrollment_mode' => EnrollmentMode::Open,
+            'max_photographers' => 8,
+            'max_photos_per_photographer' => 1500,
+            'upload_deadline' => $event->event_date->addDays(3)->endOfDay(),
+            'bib_min' => 1,
+            'bib_max' => 3000,
+            'guidelines' => "Recoge el chaleco de prensa en la carpa de hidratación desde las 5:00 a. m. y úsalo durante toda la carrera.\nNo entres a la vía ni te atravieses a los corredores: ubícate en los puntos marcados del recorrido.\nSube solo fotos tomadas por ti.",
+        ]);
+        $rules->platform_fee_bps = PlatformSetting::current()->platform_fee_bps;
+        $rules->save();
     }
 
     private function demoCover(Event $event, string $file): void

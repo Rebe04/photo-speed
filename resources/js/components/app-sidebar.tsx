@@ -4,6 +4,7 @@ import {
     ExternalLink,
     Images,
     Medal,
+    Percent,
     ShieldCheck,
     UserCheck,
     Upload,
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard, home as homeRoute } from '@/routes';
 import { index as sports } from '@/routes/admin/sports';
+import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as verifications } from '@/routes/admin/verifications';
 import { index as organizerEvents } from '@/routes/organizer/events';
 import styleguide from '@/routes/styleguide';
@@ -63,6 +65,11 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                       icon: UserCheck,
                   },
                   { title: 'Deportes', href: sports(), icon: Medal },
+                  {
+                      title: 'Comisiones',
+                      href: platformSettings(),
+                      icon: Percent,
+                  },
               ]
             : []),
     ];

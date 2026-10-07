@@ -57,7 +57,7 @@ test('the demo seeder leaves profiles ready and two of them waiting for the admi
         ->and(PayoutAccount::count())->toBe(3);
 });
 
-test('the demo seeder gives the organizer a draft and an event published only with its cover', function () {
+test('the demo seeder gives the organizer a draft without rules and an event published only with its cover', function () {
     app()['env'] = 'local';
 
     $this->seed(DemoSeeder::class);
@@ -68,6 +68,9 @@ test('the demo seeder gives the organizer a draft and an event published only wi
 
     expect($events)->toHaveCount(2)
         ->and($events->get('clasica-ciclistica-del-llano-2026')->status)->toBe(EventStatus::Draft)
+        ->and($events->get('clasica-ciclistica-del-llano-2026')->rules)->toBeNull()
+        ->and($main->rules->package_price)->toBe(45000)
+        ->and($main->rules->guidelines)->toContain('chaleco')
         ->and($main->cover_credit)->toBe('Esteban Benítez')
         // Sin la foto original de la demo no hay portada, y sin portada no se publica.
         ->and($main->status === EventStatus::Published)->toBe($main->hasCover());

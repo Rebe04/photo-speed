@@ -6,6 +6,7 @@ use App\Enums\CoverStatus;
 use App\Enums\EventStatus;
 use App\Enums\Role;
 use App\Models\Event;
+use App\Models\EventRule;
 use App\Models\Sport;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -51,9 +52,19 @@ class EventFactory extends Factory
         ]);
     }
 
+    /**
+     * Con las reglas guardadas (EventRuleFactory).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function withRules(array $attributes = []): static
+    {
+        return $this->has(EventRule::factory()->state($attributes), 'rules');
+    }
+
     public function published(): static
     {
-        return $this->withCover()->state(fn (): array => [
+        return $this->withCover()->withRules()->state(fn (): array => [
             'status' => EventStatus::Published,
             'published_at' => now(),
         ]);

@@ -1,0 +1,541 @@
+import { Form, Head } from '@inertiajs/react';
+import { Lock, UserCheck, Users } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import EventRulesController from '@/actions/App/Http/Controllers/Organizer/EventRulesController';
+import { FrameCorners } from '@/components/brand/frame-corners';
+import { EventStatusBadge } from '@/components/event-status-badge';
+import { EventTabs } from '@/components/event-tabs';
+import { FeeSplit } from '@/components/fee-split';
+import InputError from '@/components/input-error';
+import { MoneyInput } from '@/components/money-input';
+import { PercentInput } from '@/components/percent-input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { formatBps, formatEventDate } from '@/lib/format';
+import { edit, index } from '@/routes/organizer/events';
+import { edit as editRules } from '@/routes/organizer/events/rules';
+import type {
+    EnrollmentMode,
+    EventFees,
+    EventRules,
+    EventStatus,
+} from '@/types/events';
+
+const GUIDELINES_MAX = 5000;
+
+const enrollmentOptions: {
+    value: EnrollmentMode;
+    title: string;
+    description: string;
+    icon: LucideIcon;
+}[] = [
+    {
+        value: 'open',
+        title: 'Abierta',
+        description:
+            'Cualquier fotógrafo se inscribe al instante, mientras haya cupo.',
+        icon: Users,
+    },
+    {
+        value: 'approval',
+        title: 'Con aprobación',
+        description: 'Tú apruebas o rechazas a cada fotógrafo que se inscribe.',
+        icon: UserCheck,
+    },
+];
+
+type RulesPageProps = {
+    event: {
+        id: number;
+        name: string;
+        status: EventStatus;
+        /** AAAA-MM-DD */
+        eventDate: string;
+    };
+    rules: EventRules | null;
+    fees: EventFees;
+    watermarkDefault: string;
+};
+
+/**
+ * Reglas del evento (EventRulesController): precios, comisión del
+ * organizador, inscripción, cupos, fechas, dorsales, marca de agua e
+ * instrucciones para los fotógrafos.
+ */
+export default function EventRulesPage({
+    event,
+    rules,
+    fees,
+    watermarkDefault,
+}: RulesPageProps) {
+    const [packagePrice, setPackagePrice] = useState(
+        rules?.packagePrice ?? null,
+    );
+    const [organizerFeeBps, setOrganizerFeeBps] = useState(
+        rules?.organizerFeeBps ?? null,
+    );
+    const [guidelines, setGuidelines] = useState(rules?.guidelines ?? '');
+
+    return (
+        <>
+            <Head title={`Reglas · ${event.name}`} />
+
+            <div className="flex w-full max-w-2xl flex-col gap-8 p-4 lg:p-6">
+                <header className="grid gap-3">
+                    <EventStatusBadge status={event.status} />
+                    <h1 className="font-display text-3xl font-bold font-stretch-semi-expanded">
+                        {event.name}
+                    </h1>
+                </header>
+
+                <EventTabs
+                    eventId={event.id}
+                    current="rules"
+                    rulesMissing={rules === null}
+                />
+
+                <Form
+                    {...EventRulesController.update.form(event.id)}
+                    options={{ preserveScroll: true }}
+                    className="grid gap-10"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <Fieldset
+                                legend="Precios"
+                                hint="En pesos, sin decimales. El paquete trae todas las fotos de un dorsal."
+                            >
+                                <div className="grid gap-6 sm:grid-cols-2">
+                                    <Field
+                                        id="photo_price"
+                                        label="Foto suelta"
+                                        error={errors.photo_price}
+                                    >
+                                        <MoneyInput
+                                            id="photo_price"
+                                            name="photo_price"
+                                            defaultValue={rules?.photoPrice}
+                                            required
+                                            placeholder="12.000"
+                                            aria-invalid={
+                                                errors.photo_price
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 sm:h-9"
+                                        />
+                                    </Field>
+                                    <Field
+                                        id="package_price"
+                                        label="Paquete"
+                                        error={errors.package_price}
+                                    >
+                                        <MoneyInput
+                                            id="package_price"
+                                            name="package_price"
+                                            defaultValue={rules?.packagePrice}
+                                            onValueChange={setPackagePrice}
+                                            required
+                                            placeholder="45.000"
+                                            aria-invalid={
+                                                errors.package_price
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 sm:h-9"
+                                        />
+                                    </Field>
+                                </div>
+                            </Fieldset>
+
+                            <Fieldset
+                                legend="Comisiones"
+                                hint="Se calculan sobre lo que queda de cada venta después de la pasarela de pagos. El resto es para los fotógrafos."
+                            >
+                                <div className="grid gap-6 sm:grid-cols-2">
+                                    <div className="grid gap-2">
+                                        <p className="text-sm leading-none font-medium">
+                                            Plataforma
+                                        </p>
+                                        <p className="flex h-11 items-center gap-2 rounded-md border border-dashed px-3 font-mono tabular-nums sm:h-9">
+                                            <Lock
+                                                aria-hidden
+                                                className="size-4 text-muted-foreground"
+                                            />
+                                            {formatBps(fees.platformFeeBps)}
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {fees.platformFeeLocked
+                                                ? 'Quedó fija al publicar el evento.'
+                                                : 'La fija la plataforma y queda fija al publicar.'}
+                                        </p>
+                                    </div>
+                                    <Field
+                                        id="organizer_fee_bps"
+                                        label="Tu comisión"
+                                        hint={`Puede ser 0%. Máximo ${formatBps(fees.maxOrganizerFeeBps)}.`}
+                                        error={errors.organizer_fee_bps}
+                                    >
+                                        <PercentInput
+                                            id="organizer_fee_bps"
+                                            name="organizer_fee_bps"
+                                            defaultBps={rules?.organizerFeeBps}
+                                            onBpsChange={setOrganizerFeeBps}
+                                            required
+                                            placeholder="5"
+                                            aria-describedby="organizer_fee_bps-hint"
+                                            aria-invalid={
+                                                errors.organizer_fee_bps
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 sm:h-9"
+                                        />
+                                    </Field>
+                                </div>
+                                {packagePrice !== null && packagePrice > 0 && (
+                                    <FeeSplit
+                                        price={packagePrice}
+                                        platformFeeBps={fees.platformFeeBps}
+                                        organizerFeeBps={Math.min(
+                                            organizerFeeBps ?? 0,
+                                            10000 - fees.platformFeeBps,
+                                        )}
+                                        className="rounded-lg border bg-card p-4"
+                                    />
+                                )}
+                            </Fieldset>
+
+                            <fieldset className="grid gap-2">
+                                <legend className="mb-3 font-display text-lg font-bold font-stretch-semi-expanded">
+                                    Inscripción de fotógrafos
+                                </legend>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    {enrollmentOptions.map((option) => (
+                                        <label
+                                            key={option.value}
+                                            className="group relative flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-card p-4 transition-colors duration-(--motion-instant) hover:border-foreground/40 has-checked:border-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                                        >
+                                            <FrameCorners
+                                                size={10}
+                                                className="absolute -inset-1 opacity-0 group-has-checked:opacity-100"
+                                            />
+                                            <input
+                                                type="radio"
+                                                name="enrollment_mode"
+                                                value={option.value}
+                                                defaultChecked={
+                                                    (rules?.enrollmentMode ??
+                                                        'open') === option.value
+                                                }
+                                                required
+                                                className="sr-only"
+                                            />
+                                            <option.icon
+                                                aria-hidden
+                                                className="mt-0.5 size-5 shrink-0 text-muted-foreground group-has-checked:text-foreground"
+                                            />
+                                            <span className="grid gap-1">
+                                                <span className="text-sm font-medium">
+                                                    {option.title}
+                                                </span>
+                                                <span className="text-sm text-muted-foreground">
+                                                    {option.description}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+                                <InputError message={errors.enrollment_mode} />
+                            </fieldset>
+
+                            <Fieldset
+                                legend="Cupos"
+                                hint="Déjalos vacíos si no quieres límite."
+                            >
+                                <div className="grid gap-6 sm:grid-cols-2">
+                                    <Field
+                                        id="max_photographers"
+                                        label="Fotógrafos"
+                                        error={errors.max_photographers}
+                                    >
+                                        <Input
+                                            id="max_photographers"
+                                            name="max_photographers"
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={1}
+                                            max={1000}
+                                            defaultValue={
+                                                rules?.maxPhotographers ?? ''
+                                            }
+                                            placeholder="Sin límite"
+                                            aria-invalid={
+                                                errors.max_photographers
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
+                                    <Field
+                                        id="max_photos_per_photographer"
+                                        label="Fotos por fotógrafo"
+                                        error={
+                                            errors.max_photos_per_photographer
+                                        }
+                                    >
+                                        <Input
+                                            id="max_photos_per_photographer"
+                                            name="max_photos_per_photographer"
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={1}
+                                            max={100000}
+                                            defaultValue={
+                                                rules?.maxPhotosPerPhotographer ??
+                                                ''
+                                            }
+                                            placeholder="Sin límite"
+                                            aria-invalid={
+                                                errors.max_photos_per_photographer
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
+                                </div>
+                            </Fieldset>
+
+                            <Fieldset
+                                legend="Fechas"
+                                hint={`El evento es el ${formatEventDate(event.eventDate)}. Cada fecha cubre el día completo.`}
+                            >
+                                <div className="grid gap-6 sm:grid-cols-2">
+                                    <Field
+                                        id="upload_deadline"
+                                        label="Límite para subir fotos"
+                                        error={errors.upload_deadline}
+                                    >
+                                        <Input
+                                            id="upload_deadline"
+                                            name="upload_deadline"
+                                            type="date"
+                                            min={event.eventDate}
+                                            defaultValue={
+                                                rules?.uploadDeadline ?? ''
+                                            }
+                                            required
+                                            aria-invalid={
+                                                errors.upload_deadline
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
+                                    <Field
+                                        id="sales_end_at"
+                                        label="Fin de ventas"
+                                        hint="Vacío: las fotos siguen a la venta."
+                                        error={errors.sales_end_at}
+                                    >
+                                        <Input
+                                            id="sales_end_at"
+                                            name="sales_end_at"
+                                            type="date"
+                                            min={event.eventDate}
+                                            defaultValue={
+                                                rules?.salesEndAt ?? ''
+                                            }
+                                            aria-describedby="sales_end_at-hint"
+                                            aria-invalid={
+                                                errors.sales_end_at
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
+                                </div>
+                            </Fieldset>
+
+                            <Fieldset
+                                legend="Dorsales"
+                                hint="El rango de números del evento. Ayuda a descartar lecturas erróneas; déjalo vacío si aún no lo sabes."
+                            >
+                                <div className="grid grid-cols-2 gap-6">
+                                    <Field
+                                        id="bib_min"
+                                        label="Primero"
+                                        error={errors.bib_min}
+                                    >
+                                        <Input
+                                            id="bib_min"
+                                            name="bib_min"
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={0}
+                                            max={999999}
+                                            defaultValue={rules?.bibMin ?? ''}
+                                            placeholder="1"
+                                            aria-invalid={
+                                                errors.bib_min
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
+                                    <Field
+                                        id="bib_max"
+                                        label="Último"
+                                        error={errors.bib_max}
+                                    >
+                                        <Input
+                                            id="bib_max"
+                                            name="bib_max"
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={0}
+                                            max={999999}
+                                            defaultValue={rules?.bibMax ?? ''}
+                                            placeholder="3000"
+                                            aria-invalid={
+                                                errors.bib_max
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
+                                </div>
+                            </Fieldset>
+
+                            <Field
+                                id="watermark_text"
+                                label="Texto de la marca de agua"
+                                hint={`Vacío: «${watermarkDefault}».`}
+                                error={errors.watermark_text}
+                            >
+                                <Input
+                                    id="watermark_text"
+                                    name="watermark_text"
+                                    defaultValue={rules?.watermarkText ?? ''}
+                                    maxLength={40}
+                                    autoComplete="off"
+                                    placeholder={watermarkDefault}
+                                    aria-describedby="watermark_text-hint"
+                                    aria-invalid={
+                                        errors.watermark_text ? true : undefined
+                                    }
+                                    className="h-11 sm:h-9"
+                                />
+                            </Field>
+
+                            <Field
+                                id="guidelines"
+                                label="Instrucciones para los fotógrafos"
+                                hint="Lo que deben saber y cumplir en tu evento. Lo leen antes de inscribirse. Los pagos los hace la plataforma según sus términos: no los incluyas aquí."
+                                error={errors.guidelines}
+                            >
+                                <Textarea
+                                    id="guidelines"
+                                    name="guidelines"
+                                    value={guidelines}
+                                    onChange={(e) =>
+                                        setGuidelines(e.target.value)
+                                    }
+                                    maxLength={GUIDELINES_MAX}
+                                    rows={8}
+                                    placeholder={
+                                        'Usa el chaleco de prensa que entregamos en la hidratación.\nNo entres a la vía ni te atravieses a los corredores.\nSube solo fotos tomadas por ti.'
+                                    }
+                                    aria-describedby="guidelines-hint guidelines-count"
+                                    aria-invalid={
+                                        errors.guidelines ? true : undefined
+                                    }
+                                    className="min-h-40"
+                                />
+                                <p
+                                    id="guidelines-count"
+                                    className="justify-self-end text-exif text-muted-foreground tabular-nums"
+                                >
+                                    {guidelines.length} / {GUIDELINES_MAX}
+                                </p>
+                            </Field>
+
+                            <Button
+                                disabled={processing}
+                                className="h-12 w-full sm:h-9 sm:w-auto sm:justify-self-start"
+                            >
+                                Guardar reglas
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            </div>
+        </>
+    );
+}
+
+function Fieldset({
+    legend,
+    hint,
+    children,
+}: {
+    legend: string;
+    hint?: string;
+    children: ReactNode;
+}) {
+    return (
+        <fieldset className="grid gap-4">
+            <legend className="mb-1 font-display text-lg font-bold font-stretch-semi-expanded">
+                {legend}
+            </legend>
+            {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+            {children}
+        </fieldset>
+    );
+}
+
+/** Etiqueta, campo, ayuda (con id `{id}-hint`) y error. */
+function Field({
+    id,
+    label,
+    hint,
+    error,
+    children,
+}: {
+    id: string;
+    label: string;
+    hint?: string;
+    error?: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="grid gap-2">
+            <Label htmlFor={id}>{label}</Label>
+            {children}
+            {hint && (
+                <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+                    {hint}
+                </p>
+            )}
+            <InputError message={error} />
+        </div>
+    );
+}
+
+EventRulesPage.layout = (props: RulesPageProps) => ({
+    breadcrumbs: [
+        { title: 'Mis eventos', href: index() },
+        { title: props.event.name, href: edit(props.event.id) },
+        { title: 'Reglas', href: editRules(props.event.id) },
+    ],
+});
