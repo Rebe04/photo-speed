@@ -242,6 +242,17 @@ Detalles de `DetectBibsJob` (tarea 1.10):
 - **Resultado:** la foto queda en `ready`, también si no se leyó ningún dorsal (es una foto no identificada, §4.3, hasta que el organizador o el admin la identifican en la 1.11). La confianza se guarda en puntos básicos y el recuadro (`bbox`) en proporciones de la imagen (0 a 1). La primera foto lista pasa el evento a `selling` (§4.1).
 - **Reintentos:** reemplaza las lecturas `ocr` de la foto y nunca toca los dorsales puestos a mano (`manual`, por el organizador o el admin); si ya pusieron ese número, manda el suyo. Si Rekognition no responde, se reintenta 3 veces; al agotarse la foto se queda en `processed` (es válida) y `php artisan photos:detect-bibs {slug?}` la vuelve a encolar.
 
+Detalles de la identificación de dorsales (tarea 1.11):
+
+- **Quién:** el organizador en sus eventos (pestaña «Dorsales» del evento, `/organizer/events/{evento}/bibs`) y el admin en cualquiera (Admin → Dorsales, `/admin/bibs`, primero los eventos con más fotos pendientes). El fotógrafo no (§12, decisión 16). Un borrador no tiene fotos. Solo se trabaja sobre fotos en `ready`.
+- **Apartados:** «Con sugerencia» (no identificadas con alguna lectura `suggested`), «Sin sugerencia» (no identificadas sin nada por resolver: el OCR no leyó nada o ya se descartó lo que sugirió), «Sin dorsal visible» (revisadas sin dorsal) y «Todas» (todas las fotos listas, también las identificadas, para corregir un dorsal). Los dos primeros son las fotos pendientes. Sin apartado elegido abre en «Con sugerencia» y, si está vacío, en «Sin sugerencia». Las fotos van en el orden en que se tomaron, 24 por página.
+- **Acciones:** confirmar una lectura sugerida (conserva su origen y su confianza), descartarla (`rejected`), agregar un dorsal a mano y corregir una lectura. Una lectura descartada se puede volver a confirmar, y un dorsal confirmado (también uno del OCR) se puede descartar. Corregir descarta la lectura y agrega el número correcto, que hereda su recuadro. El dorsal a mano se normaliza como el del OCR (`BibNumber`), queda `confirmed` con origen `manual` y sin confianza, y DetectBibsJob nunca lo reemplaza. Si el número ya estaba en la foto (sugerido o descartado), se reusa su fila; si ya estaba confirmado, se avisa.
+- **Rango:** con `bib_min` y `bib_max`, el dorsal a mano tiene que caer dentro. Sin rango se acepta cualquier número de hasta 10 cifras.
+- **Sin dorsal visible:** una foto sin dorsal confirmado (público, paisaje, de espalda) se puede marcar como revisada sin dorsal (`photos.bibs_reviewed_at` y `bibs_reviewed_by`). Sale de las pendientes y sus lecturas sugeridas se descartan, pero para el competidor sigue siendo no identificada (§4.3). Se puede deshacer («Volver a pendientes»). Agregar o confirmar un dorsal quita la marca.
+- **Quién lo hizo:** cada dorsal confirmado, descartado o puesto a mano guarda quién lo hizo y cuándo (`reviewed_by`, `reviewed_at`).
+- **Vista ampliada:** el thumb no alcanza para leer un dorsal pequeño y la vista previa lleva la marca de agua encima. Al tocar la foto se abre la versión para OCR (1920 px, sin marca, privada) con una URL temporal de 30 minutos. Nunca el original.
+- Cada cambio bloquea la foto, porque el organizador y el admin pueden estar en la misma a la vez.
+
 **Propagación (Fase 2):** si una foto tiene dorsal confiable y un solo rostro, ese rostro queda asociado a ese dorsal. Así se encuentran fotos donde el dorsal no se ve.
 
 ## 6. Privacidad y datos biométricos (obligatorio)
@@ -301,15 +312,19 @@ event_photographers   event_id, user_id, status (enum: pending|approved|rejected
 photos                id, event_id, photographer_id, original_path (unique),
                       original_name, size_bytes, ocr_path,
                       preview_path, thumb_path, width, height, taken_at,
-                      phash, exif (jsonb), status (enum: uploaded|processed|ready|failed|duplicate|hidden)
+                      phash, exif (jsonb), status (enum: uploaded|processed|ready|failed|duplicate|hidden),
+                      bibs_reviewed_at nullable, bibs_reviewed_by nullable
                       -- original_name: nombre del archivo en la cámara
+                      -- bibs_reviewed_*: revisada sin dorsal visible (1.11)
                       -- preview_path: base de las vistas previas ({preview_path}-{lado largo}.webp)
 bib_detections        id, photo_id, bib_number (string), confidence nullable,
                       bbox (json) nullable, source (enum: ocr|manual|face),
-                      status (enum: confirmed|suggested|rejected)
+                      status (enum: confirmed|suggested|rejected),
+                      reviewed_by nullable, reviewed_at nullable
                       unique(photo_id, bib_number), index(bib_number, photo_id)
                       -- bib_number sin ceros a la izquierda; confidence en puntos básicos;
-                      -- bbox en proporciones de la imagen (0 a 1)
+                      -- bbox en proporciones de la imagen (0 a 1);
+                      -- reviewed_by: el organizador o el admin que lo confirmó, descartó o puso (1.11)
 face_detections       id, photo_id, embedding vector(512), bbox (json),   -- Fase 2
                       bib_number nullable, expires_at
 face_consents         id, user_id nullable, email, event_id, consent_version,
@@ -405,7 +420,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
     - Encolarlo desde `ConfirmPhotoUpload`. Un duplicado descartado libera su cupo (`photos_count`).
 - [x] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
-- [ ] 1.11 Identificación de dorsales del organizador y el admin (confirmar los sugeridos, corregir, agregar, rechazar)
+- [x] 1.11 Identificación de dorsales del organizador y el admin (confirmar los sugeridos, corregir, agregar, rechazar)
     - El organizador, en sus eventos; el admin, en cualquiera.
     - Trabaja sobre las fotos no identificadas (§4.3). Mientras nadie las identifica, siguen como no identificadas: se ven y se venden sueltas en su apartado.
     - El fotógrafo no participa (§12, decisión 16).
