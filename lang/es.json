@@ -108,5 +108,12 @@
     "The limit must be at least :min.": "El cupo tiene que ser de al menos :min.",
     "Enrollment must close before the day of the event.": "Las inscripciones tienen que cerrar antes del día del evento.",
     "The event must be after the enrollment deadline (:date). Change it in the rules first.": "El evento tiene que ser después del cierre de inscripciones (:date). Cámbialo primero en las reglas.",
-    "The event date must be from tomorrow on.": "La fecha del evento tiene que ser de mañana en adelante."
+    "The event date must be from tomorrow on.": "La fecha del evento tiene que ser de mañana en adelante.",
+    "Add the start time of the event.": "Escribe la hora de inicio del evento.",
+    "The presale price must be lower than the package price.": "El precio de preventa tiene que ser menor que el del paquete.",
+    "The presale price cannot be lower than a single photo.": "El precio de preventa no puede ser menor que el de una foto suelta.",
+    "Set when the presale ends, or the start time of the event.": "Define cuándo cierra la preventa, o la hora de inicio del evento.",
+    "The presale must end after it starts.": "La preventa tiene que cerrar después de abrir.",
+    "Without an end, the presale ends when the event starts. Open it before that.": "Sin cierre, la preventa cierra a la hora de inicio del evento. Ábrela antes.",
+    "The presale must end by the upload deadline.": "La preventa tiene que cerrar a más tardar el día límite de subida."
 }

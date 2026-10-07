@@ -18,7 +18,12 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { formatCop, formatDeadline, formatEventDate } from '@/lib/format';
+import {
+    formatCop,
+    formatDateTime,
+    formatDeadline,
+    formatEventDate,
+} from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { edit as editPayoutAccount } from '@/routes/payout-account';
 import { index, show } from '@/routes/photographer/events';
@@ -41,6 +46,10 @@ type EventPageProps = {
     rules: {
         photoPrice: number;
         packagePrice: number;
+        /** null: sin preventa. */
+        presalePackagePrice: number | null;
+        /** ISO 8601; cierre de la preventa. */
+        presaleEndsAt: string | null;
         platformFeeBps: number;
         organizerFeeBps: number;
         enrollmentMode: EnrollmentMode;
@@ -173,6 +182,13 @@ export default function PhotographerEventPage({
                                     label="Precios"
                                     value={`Foto ${formatCop(rules.photoPrice)} · Paquete ${formatCop(rules.packagePrice)}`}
                                 />
+                                {rules.presalePackagePrice !== null &&
+                                    rules.presaleEndsAt && (
+                                        <Detail
+                                            label="Preventa del paquete"
+                                            value={`${formatCop(rules.presalePackagePrice)} hasta el ${formatDateTime(rules.presaleEndsAt)}`}
+                                        />
+                                    )}
                             </dl>
                         </section>
 

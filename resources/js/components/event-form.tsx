@@ -92,19 +92,40 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
                     <InputError message={errors.sport_id} />
                 </div>
 
-                <div className="grid gap-2">
-                    <Label htmlFor="event_date">Fecha</Label>
-                    <Input
-                        id="event_date"
-                        name="event_date"
-                        type="date"
-                        defaultValue={event?.eventDate}
-                        min={minDate}
-                        required
-                        aria-invalid={errors.event_date ? true : undefined}
-                        className="h-11 font-mono tabular-nums sm:h-9"
+                <div className="grid grid-cols-[3fr_2fr] gap-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="event_date">Fecha</Label>
+                        <Input
+                            id="event_date"
+                            name="event_date"
+                            type="date"
+                            defaultValue={event?.eventDate}
+                            min={minDate}
+                            required
+                            aria-invalid={errors.event_date ? true : undefined}
+                            className="h-11 font-mono tabular-nums sm:h-9"
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="start_time">Hora de inicio</Label>
+                        <Input
+                            id="start_time"
+                            name="start_time"
+                            type="time"
+                            defaultValue={event?.startTime ?? undefined}
+                            required
+                            aria-invalid={errors.start_time ? true : undefined}
+                            className="h-11 font-mono tabular-nums sm:h-9"
+                        />
+                    </div>
+                    <InputError
+                        message={errors.event_date}
+                        className="col-span-2"
                     />
-                    <InputError message={errors.event_date} />
+                    <InputError
+                        message={errors.start_time}
+                        className="col-span-2"
+                    />
                 </div>
             </div>
 

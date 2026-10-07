@@ -38,6 +38,14 @@ export function formatDeadline(iso: string): string {
     return formatEventDate(iso.slice(0, 10));
 }
 
+/**
+ * «domingo 15 de noviembre de 2026, 6:00 a. m.» a partir de un ISO en hora
+ * de Colombia (con su desfase o sin él).
+ */
+export function formatDateTime(iso: string): string {
+    return `${formatEventDate(iso.slice(0, 10))}, ${formatCameraTime(iso, false)}`;
+}
+
 /** «4 oct». */
 export function formatShortDate(date: string): string {
     return shortDate.format(new Date(`${date.slice(0, 10)}T00:00:00Z`));

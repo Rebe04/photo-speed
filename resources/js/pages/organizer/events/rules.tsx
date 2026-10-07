@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { formatBps, formatEventDate } from '@/lib/format';
+import { formatBps, formatDateTime, formatEventDate } from '@/lib/format';
 import { edit, index } from '@/routes/organizer/events';
 import { edit as editRules } from '@/routes/organizer/events/rules';
 import type {
@@ -55,6 +55,8 @@ type RulesPageProps = {
         status: EventStatus;
         /** AAAA-MM-DD */
         eventDate: string;
+        /** ISO 8601; null si el evento no tiene hora de inicio. */
+        startsAt: string | null;
     };
     rules: EventRules | null;
     fees: EventFees;
@@ -87,6 +89,9 @@ export default function EventRulesPage({
 
     const [packagePrice, setPackagePrice] = useState(
         rules?.packagePrice ?? null,
+    );
+    const [presalePrice, setPresalePrice] = useState(
+        rules?.presalePackagePrice ?? null,
     );
     const [organizerFeeBps, setOrganizerFeeBps] = useState(
         rules?.organizerFeeBps ?? null,
@@ -163,6 +168,91 @@ export default function EventRulesPage({
                                         />
                                     </Field>
                                 </div>
+                            </Fieldset>
+
+                            <Fieldset
+                                legend="Preventa del paquete"
+                                hint="Opcional. Mientras dure, el paquete se vende a este precio, aunque todavía no haya fotos. Al cerrar, rige el precio normal."
+                            >
+                                <Field
+                                    id="presale_package_price"
+                                    label="Precio de preventa"
+                                    hint="Menor que el paquete y no menos que una foto suelta. Vacío: sin preventa."
+                                    error={errors.presale_package_price}
+                                >
+                                    <MoneyInput
+                                        id="presale_package_price"
+                                        name="presale_package_price"
+                                        defaultValue={
+                                            rules?.presalePackagePrice ??
+                                            undefined
+                                        }
+                                        onValueChange={setPresalePrice}
+                                        placeholder="35.000"
+                                        aria-describedby="presale_package_price-hint"
+                                        aria-invalid={
+                                            errors.presale_package_price
+                                                ? true
+                                                : undefined
+                                        }
+                                        className="h-11 sm:h-9 sm:max-w-56"
+                                    />
+                                </Field>
+                                {presalePrice !== null && (
+                                    <div className="grid gap-6 sm:grid-cols-2">
+                                        <Field
+                                            id="presale_starts_at"
+                                            label="Abre"
+                                            hint="Vacío: al publicar el evento."
+                                            error={errors.presale_starts_at}
+                                        >
+                                            <Input
+                                                id="presale_starts_at"
+                                                name="presale_starts_at"
+                                                type="datetime-local"
+                                                defaultValue={
+                                                    rules?.presaleStartsAt ?? ''
+                                                }
+                                                aria-describedby="presale_starts_at-hint"
+                                                aria-invalid={
+                                                    errors.presale_starts_at
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 font-mono tabular-nums sm:h-9"
+                                            />
+                                        </Field>
+                                        <Field
+                                            id="presale_ends_at"
+                                            label="Cierra"
+                                            hint={
+                                                event.startsAt
+                                                    ? `Vacío: al iniciar el evento, el ${formatDateTime(event.startsAt)}. Puede ser más tarde, hasta el día límite de subida.`
+                                                    : 'Obligatorio: el evento aún no tiene hora de inicio.'
+                                            }
+                                            error={errors.presale_ends_at}
+                                        >
+                                            <Input
+                                                id="presale_ends_at"
+                                                name="presale_ends_at"
+                                                type="datetime-local"
+                                                defaultValue={
+                                                    rules?.presaleEndsAt ?? ''
+                                                }
+                                                required={
+                                                    event.startsAt === null
+                                                }
+                                                aria-describedby="presale_ends_at-hint"
+                                                aria-invalid={
+                                                    errors.presale_ends_at
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 font-mono tabular-nums sm:h-9"
+                                            />
+                                        </Field>
+                                    </div>
+                                )}
                             </Fieldset>
 
                             <Fieldset
