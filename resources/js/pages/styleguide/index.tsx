@@ -34,6 +34,7 @@ import { MoneyInput } from '@/components/money-input';
 import { PayoutAccountSummary } from '@/components/payout-account-summary';
 import { PayoutMethodPicker } from '@/components/payout-method-picker';
 import { PercentInput } from '@/components/percent-input';
+import { PhotoDropzone } from '@/components/photo-dropzone';
 import { StatusNotice } from '@/components/status-notice';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { UploadFileRow } from '@/components/upload-file-row';
 import { duration, ease, pulse, spring } from '@/lib/motion';
+import type { UploadItem } from '@/lib/photo-upload-queue';
 import { cn } from '@/lib/utils';
 import styleguide from '@/routes/styleguide';
 import type { PayoutMethod } from '@/types';
@@ -77,6 +80,47 @@ const contrasts = [
     ['input / background (borde)', '3,05', '3,73'],
     ['error / background', '6,29', '8,21'],
 ];
+
+/** Una fila del subidor por cada estado. */
+const uploadRows: UploadItem[] = (
+    [
+        ['queued', 0, false, null],
+        ['uploading', 42, false, null],
+        ['uploading', 0, true, null],
+        ['confirming', 100, false, null],
+        ['done', 100, false, null],
+        ['failed', 0, false, 'Revisa tu conexión y reintenta.'],
+    ] as const
+).map(([status, progress, retrying, error], id) => ({
+    id,
+    name: `IMG_${4810 + id}.JPG`,
+    size: 12_400_000 + id * 310_000,
+    status,
+    progress,
+    retrying,
+    error,
+}));
+
+/** Cuenta lo que se soltó o eligió, sin subir nada. */
+function PhotoDropzoneDemo() {
+    const [count, setCount] = useState<number | null>(null);
+
+    return (
+        <div className="mt-3 grid gap-2">
+            <PhotoDropzone
+                onFiles={(files) => setCount(files.length)}
+                accept={['image/jpeg']}
+                hint="Solo JPG, hasta 40 MB por foto."
+            />
+            {count !== null && (
+                <p className="text-sm text-muted-foreground">
+                    {count === 1 ? '1 archivo' : `${count} archivos`} (no se
+                    suben)
+                </p>
+            )}
+        </div>
+    );
+}
 
 function Section({
     id,
@@ -611,6 +655,26 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
                                         errors={{}}
                                     />
                                 </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Subidor de fotos · PhotoDropzone
+                                </p>
+                                <PhotoDropzoneDemo />
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Foto en el subidor · UploadFileRow
+                                </p>
+                                <ul className="mt-3 divide-y rounded-lg border bg-card">
+                                    {uploadRows.map((item) => (
+                                        <UploadFileRow
+                                            key={item.id}
+                                            item={item}
+                                            onRetry={() => {}}
+                                        />
+                                    ))}
+                                </ul>
                             </div>
                             <div>
                                 <p className="text-exif text-muted-foreground">

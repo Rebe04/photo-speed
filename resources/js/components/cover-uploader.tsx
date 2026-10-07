@@ -1,4 +1,4 @@
-import { http, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { ImageIcon, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
@@ -10,6 +10,8 @@ import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { postJson, putFile, validationMessage } from '@/lib/direct-upload';
+import type { UploadTarget } from '@/lib/direct-upload';
 import type { CoverStatus } from '@/types/events';
 import type { Picture } from '@/types/media';
 
@@ -93,66 +95,6 @@ export function CoverPreview({
     );
 }
 
-type UploadTarget = {
-    path: string;
-    url: string;
-    headers: Record<string, string | string[]>;
-};
-
-/** Primer mensaje de un error de validación de Laravel (422), si lo hay. */
-function validationMessage(error: unknown): string | null {
-    const response = (error as { response?: { status: number; data: string } })
-        .response;
-
-    if (response?.status !== 422) {
-        return null;
-    }
-
-    try {
-        const { errors } = JSON.parse(response.data) as {
-            errors?: Record<string, string[]>;
-        };
-
-        return Object.values(errors ?? {})[0]?.[0] ?? null;
-    } catch {
-        return null;
-    }
-}
-
-/** Sube el archivo directo al disco de medios con la URL prefirmada. */
-function putFile(
-    target: UploadTarget,
-    file: File,
-    onProgress: (percent: number) => void,
-): Promise<void> {
-    return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('PUT', target.url);
-
-        Object.entries(target.headers).forEach(([name, value]) => {
-            // El navegador pone Host por su cuenta y no deja cambiarlo.
-            if (name.toLowerCase() !== 'host') {
-                xhr.setRequestHeader(
-                    name,
-                    Array.isArray(value) ? value.join(', ') : value,
-                );
-            }
-        });
-
-        xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable) {
-                onProgress(Math.round((event.loaded / event.total) * 100));
-            }
-        };
-        xhr.onload = () =>
-            xhr.status >= 200 && xhr.status < 300
-                ? resolve()
-                : reject(new Error(`PUT ${xhr.status}`));
-        xhr.onerror = () => reject(new Error('PUT network error'));
-        xhr.send(file);
-    });
-}
-
 async function imageWidth(file: File): Promise<number | null> {
     try {
         const bitmap = await createImageBitmap(file);
@@ -212,12 +154,10 @@ export function CoverUploader({
         setProgress(0);
 
         try {
-            const response = await http.getClient().request({
-                method: 'post',
-                url: EventCoverController.uploadUrl.url(eventId),
-                data: { content_type: file.type, size: file.size },
-            });
-            const target = JSON.parse(response.data) as UploadTarget;
+            const target = await postJson<UploadTarget>(
+                EventCoverController.uploadUrl.url(eventId),
+                { content_type: file.type, size: file.size },
+            );
 
             await putFile(target, file, setProgress);
 

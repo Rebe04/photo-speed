@@ -33,7 +33,7 @@ type DashboardProps = {
     balances: { pending: number; available: number; paid: number };
     month: { sales: number; net: number; photos: number };
     sales: Sale[];
-    /** Subidor de fotos; null mientras no exista (tarea 1.8). */
+    /** Subidor del evento del panel (photographer.events.photos.create); se conecta en la 1.17. */
     uploadUrl: string | null;
 };
 

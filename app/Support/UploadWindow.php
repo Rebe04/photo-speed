@@ -20,21 +20,31 @@ class UploadWindow
      */
     public static function ensureOpen(Event $event, ?CarbonImmutable $at = null, string $key = 'files'): void
     {
+        $reason = self::closedReason($event, $at);
+
+        if ($reason !== null) {
+            throw ValidationException::withMessages([$key => $reason]);
+        }
+    }
+
+    /**
+     * Por qué el evento no recibe fotos en ese momento, o null si las recibe.
+     */
+    public static function closedReason(Event $event, ?CarbonImmutable $at = null): ?string
+    {
         $at ??= now();
 
         if ($event->acceptsUploadsAt($at)) {
-            return;
+            return null;
         }
 
         $opensAt = $event->uploadOpensAt();
         $isActive = in_array($event->status, [EventStatus::Published, EventStatus::Selling], true);
 
-        throw ValidationException::withMessages([
-            $key => $isActive && $opensAt !== null && $at->lessThan($opensAt)
-                ? __('You can upload photos from the start of the event, :date.', [
-                    'date' => $opensAt->translatedFormat('j \\d\\e F, g:i a'),
-                ])
-                : __('The upload deadline for this event has passed.'),
-        ]);
+        return $isActive && $opensAt !== null && $at->lessThan($opensAt)
+            ? __('Uploads open on :date, at the start of the event.', [
+                'date' => $opensAt->translatedFormat('j \\d\\e F, g:i a'),
+            ])
+            : __('The upload deadline for this event has passed.');
     }
 }

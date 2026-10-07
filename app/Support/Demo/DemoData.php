@@ -175,34 +175,8 @@ class DemoData
             'balances' => ['pending' => 486_210, 'available' => 1_284_500, 'paid' => 3_920_000],
             'month' => ['sales' => 58, 'net' => 1_284_500, 'photos' => 32],
             'sales' => $sales,
-            'uploadUrl' => route('styleguide.photographer.uploads'),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function photographerUploads(): array
-    {
-        $files = [];
-
-        if ($this->available()) {
-            foreach (array_slice(DemoCatalog::photos(), 15, 8, preserve_keys: true) as $id => $definition) {
-                $photo = $this->photo($id);
-                $files[] = [
-                    'id' => $id,
-                    'name' => Str::after($definition['file'], 'Est-'),
-                    'size' => filesize(public_path('demo/originales/'.$definition['file'])) ?: 0,
-                    'thumb' => $this->ownPicture($photo, 'thumb'),
-                ];
-            }
-        }
-
-        return [
-            'demo' => $this->available(),
-            'event' => Arr::only(DemoCatalog::mainEvent(), ['slug', 'name', 'date']),
-            'quota' => ['used' => 32, 'max' => 800],
-            'files' => $files,
+            // El subidor real es por evento; la demo no tiene a dónde enlazar.
+            'uploadUrl' => null,
         ];
     }
 

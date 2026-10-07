@@ -119,7 +119,7 @@
     "Only photographers approved in this event can upload photos.": "Solo los fotógrafos aprobados en este evento pueden subir fotos.",
     "You reached the photo limit for this event.": "Ya llegaste al máximo de fotos de este evento.",
     "You can upload :count more photo to this event.|You can upload :count more photos to this event.": "Puedes subir :count foto más a este evento.|Puedes subir :count fotos más a este evento.",
-    "You can upload photos from the start of the event, :date.": "Puedes subir fotos desde el inicio del evento, el :date.",
+    "Uploads open on :date, at the start of the event.": "La subida abre el :date, a la hora de inicio del evento.",
     "The upload deadline for this event has passed.": "Ya pasó la fecha límite de subida de este evento.",
     "We could not find the uploaded photo. Try again.": "No encontramos la foto subida. Inténtalo de nuevo.",
     "Each photo can weigh up to :size MB.": "Cada foto puede pesar hasta :size MB.",
