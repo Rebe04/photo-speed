@@ -105,7 +105,7 @@ precio_venta
 - **El reparto entre fotógrafos se calcula al cerrar la subida** (`upload_deadline`), con todas las fotos de ese dorsal que existan en ese momento, sin importar la hora de compra ni la hora de subida. Si el paquete se compra después del cierre de la subida, se calcula al confirmar el pago. Así, todo fotógrafo que aporte fotos gana del paquete. Hasta entonces, la parte de los fotógrafos queda pendiente de asignar.
 - **Paquete sin fotos** (típico de la preventa, que es más barata porque tiene ese riesgo). Si al cerrar la subida el dorsal no tiene ninguna foto:
     1. Se le pide al comprador un selfie para buscarlo por reconocimiento facial (con su consentimiento, §6). En el MVP, sin búsqueda facial (Fase 2), este paso se salta.
-    2. Si aún no aparece, puede revisar las fotos no identificadas del evento y elegir hasta 20 en las que sale. Esas fotos quedan en su paquete y su reparto va a los fotógrafos que las tomaron.
+    2. Si aún no aparece, puede revisar las fotos no identificadas del evento (§4.3) y elegir hasta 20 en las que sale. Esas fotos quedan en su paquete y su reparto va a los fotógrafos que las tomaron.
     3. Si aún así no hay fotos suyas, se le devuelve lo que pagó menos la comisión de la plataforma, calculada sobre lo pagado (`precio × platform_fee_bps / 10000`), porque la plataforma prestó el servicio. La comisión de la pasarela no se le descuenta.
     - Hay un plazo para hacer estos pasos y pedir la devolución; si pasa sin hacerlo, pierde el derecho (el plazo está por definir, §12, decisión 15).
     - Todo esto debe quedar en los términos para compradores (1.19).
@@ -124,7 +124,7 @@ precio_venta
 1. Crea el evento en borrador: nombre, deporte, fecha, hora de inicio, ciudad, lugar y portada.
 2. Configura las reglas (3.1).
 3. Publica el evento. Desde ese momento los fotógrafos pueden inscribirse.
-4. Después de la fecha del evento, cuando hay fotos procesadas, el evento pasa a `selling`.
+4. Cuando la primera foto del evento queda lista (en `ready`, con sus dorsales leídos), el evento pasa a `selling` (tarea 1.10).
 
 Detalles:
 
@@ -193,6 +193,7 @@ Cuándo se ve y se vende qué (§12, decisión 14):
 - **Las fotos se ven y se venden sueltas apenas existen:** desde que algún fotógrafo sube fotos y la búsqueda del competidor (por dorsal o, en Fase 2, por rostro) tiene resultados. No importa si la preventa está abierta.
 - **Durante la preventa** el competidor elige entre las fotos sueltas que ya aparecen, a su precio normal, o el paquete al precio de preventa. El paquete incluye también las fotos que los demás fotógrafos suban después.
 - **El precio de preventa aplica solo al paquete,** nunca a las fotos sueltas. Al cerrar la preventa el paquete vuelve a su precio normal.
+- **Fotos no identificadas:** son las fotos en `ready` sin ningún dorsal confirmado (el OCR no lo leyó, o solo lo sugirió y el fotógrafo todavía no lo confirma). La página del evento tiene un apartado para verlas, donde el competidor revisa si sale en alguna, y se venden sueltas a su precio normal (1.12). Es el mismo apartado donde el comprador de un paquete sin fotos elige hasta 20 (§3.3).
 - **Ejemplo:** la preventa va hasta las 8 p. m. Los del 5K terminan a las 9 a. m. y a las 11 a. m. el fotógrafo A ya subió sus fotos. Juanita busca su dorsal y ve las fotos de A: puede comprar una suelta o el paquete en preventa. Las fotos que suba B por la tarde se suman a su paquete, y lo que pagó se reparte entre A y B (ver §12, decisión 12).
 
 ## 5. Pipeline de procesamiento de fotos
@@ -229,7 +230,17 @@ Detalles de `ProcessPhotoJob` (tarea 1.9):
 - **Marca de agua:** ver `docs/BRAND.md` §8. Usa el texto del evento (`watermark_text` o, si está vacío, el nombre de la plataforma).
 - **Errores:** un archivo que no es un JPEG legible queda en `failed`, conserva el original para revisarlo y libera su cupo. Si falla la infraestructura (Spaces no responde), se reintenta 3 veces; al agotarse queda en `failed` y conserva su cupo, porque la foto es válida y se puede reprocesar.
 
-**Umbrales:** se aceptan detecciones con confianza ≥ 80%. Las que estén entre 60% y 80% quedan como `suggested` para revisión del fotógrafo.
+**Umbrales:** se aceptan detecciones con confianza ≥ 80%. Las que estén entre 60% y 80% quedan como `suggested` para revisión del fotógrafo. Por debajo de 60% se descartan.
+
+Detalles de `DetectBibsJob` (tarea 1.10):
+
+- **Cuándo:** `ProcessPhotoJob` lo encola en la cola `images` al dejar la foto en `processed`; las fotos `duplicate` o `failed` no pasan por aquí. Solo trabaja fotos en `processed`.
+- **Qué se manda:** la versión para OCR (1920 px, sin marca de agua, alrededor de 1 MB), como bytes, porque Rekognition no lee de Spaces. Nunca el original. Se pide a Rekognition solo palabras desde 60% de confianza.
+- **Qué cuenta como dorsal:** solo las palabras (no las líneas, que las repiten) que son números, con puntuación a las orillas permitida (`#123`, `123.`). Se guardan sin ceros a la izquierda (`0042` es `42`, `App\Support\BibNumber`); la corrección del fotógrafo (1.11) y la búsqueda (1.12) normalizan igual.
+- **Rango:** con `bib_min` y `bib_max` se descarta lo que cae fuera. Sin rango se aceptan números de hasta 6 cifras, para no tomar años, horas o teléfonos de los pendones.
+- **Un dorsal por foto:** si el mismo número aparece dos veces, se guarda una sola con su lectura más confiable.
+- **Resultado:** la foto queda en `ready`, también si no se leyó ningún dorsal (es una foto no identificada, §4.3, y el fotógrafo la corrige en la 1.11). La confianza se guarda en puntos básicos y el recuadro (`bbox`) en proporciones de la imagen (0 a 1). La primera foto lista pasa el evento a `selling` (§4.1).
+- **Reintentos:** reemplaza las lecturas `ocr` de la foto y nunca toca los dorsales que puso el fotógrafo; si el fotógrafo ya puso ese número, manda el suyo. Si Rekognition no responde, se reintenta 3 veces; al agotarse la foto se queda en `processed` (es válida) y `php artisan photos:detect-bibs {slug?}` la vuelve a encolar.
 
 **Propagación (Fase 2):** si una foto tiene dorsal confiable y un solo rostro, ese rostro queda asociado a ese dorsal. Así se encuentran fotos donde el dorsal no se ve.
 
@@ -293,10 +304,12 @@ photos                id, event_id, photographer_id, original_path (unique),
                       phash, exif (jsonb), status (enum: uploaded|processed|ready|failed|duplicate|hidden)
                       -- original_name: nombre del archivo en la cámara
                       -- preview_path: base de las vistas previas ({preview_path}-{lado largo}.webp)
-bib_detections        id, photo_id, bib_number (string), confidence,
-                      bbox (json), source (enum: ocr|manual|face),
+bib_detections        id, photo_id, bib_number (string), confidence nullable,
+                      bbox (json) nullable, source (enum: ocr|manual|face),
                       status (enum: confirmed|suggested|rejected)
-                      index(bib_number, photo_id)
+                      unique(photo_id, bib_number), index(bib_number, photo_id)
+                      -- bib_number sin ceros a la izquierda; confidence en puntos básicos;
+                      -- bbox en proporciones de la imagen (0 a 1)
 face_detections       id, photo_id, embedding vector(512), bbox (json),   -- Fase 2
                       bib_number nullable, expires_at
 face_consents         id, user_id nullable, email, event_id, consent_version,
@@ -389,11 +402,12 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
 - [x] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
     - Encolarlo desde `ConfirmPhotoUpload`. Un duplicado descartado libera su cupo (`photos_count`).
-- [ ] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
+- [x] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
 - [ ] 1.11 Revisión de dorsales del fotógrafo (confirmar, corregir, agregar)
 - [ ] 1.12 Página pública del evento y búsqueda por dorsal
     - Conectar los eventos publicados al inicio (`GetHomePageData::recentEvents()` y el contador) con enlace a `/eventos/{slug}`, y eliminar `/styleguide/inicio` y su método en `DemoData`.
     - La galería aparece apenas hay resultados, también durante la preventa. Mientras la preventa esté abierta, la oferta del paquete muestra su precio de preventa (§4.3).
+    - Apartado de fotos no identificadas (en `ready` sin dorsal confirmado), para revisarlas y comprarlas sueltas (§4.3).
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
     - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente

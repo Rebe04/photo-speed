@@ -56,6 +56,10 @@ AWS_REKOGNITION_COLLECTION=photo-speed
 
 Las credenciales de Spaces (`DO_SPACES_*`) van separadas de las de AWS (`AWS_*`), que se reservan para Rekognition.
 Rekognition no puede leer de Spaces: las imágenes se envían como bytes (máx. 5 MB), redimensionadas antes con Intervention.
+El usuario IAM de esas credenciales solo necesita `rekognition:DetectText` en el MVP.
+
+Si Rekognition no respondió y la lectura de dorsales agotó sus reintentos, las fotos quedan en `processed`.
+`php artisan photos:detect-bibs {slug?}` las vuelve a encolar (todas, o las de un evento).
 
 Acceso a `/horizon` en producción: solo usuarios con el rol `admin`.
 
