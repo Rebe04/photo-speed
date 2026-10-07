@@ -277,7 +277,7 @@ Cruzar la cara con el dorsal valida dos cosas a la vez y resuelve los tres casos
 **Cómo funciona:**
 
 - **Caras del evento (1.11b):** cada foto en `ready` pasa por `IndexFacesJob`, que registra sus caras en la colección de Rekognition del evento (una por evento) con la versión para OCR, nunca el original. Rekognition guarda los vectores; nosotros guardamos el `FaceId`, el recuadro y la nitidez en `face_detections`. No se usa `pgvector`.
-- **Personas:** cada cara nueva se busca en la colección del evento y se une a la persona de las caras iguales (`face_people`), o crea una nueva. Dos caras se unen solo si al menos una es nítida: en la prueba, las caras borrosas del público y de los fotógrafos se encadenaban entre sí en una persona falsa.
+- **Personas:** cada cara nueva se busca en la colección del evento y se une a la persona de las caras iguales (`face_people`), o crea una nueva. **Ninguna cara se descarta por desenfoque:** una persona medio desenfocada, lejos o en movimiento también tiene que encontrarse, así que no se usa el filtro de calidad de Rekognition. Solo se pueden dejar fuera las caras diminutas, con un tamaño mínimo que se calibra en la 1.11b. Dos caras se unen solo si al menos una es nítida, y una borrosa entra a la persona de la nítida que se le parece: en la prueba, las caras borrosas del público y de los fotógrafos se encadenaban entre sí en una persona falsa.
 - **Dorsal ↔ cara:** cada número leído se asocia a la cara que tiene encima, en la misma vertical y a distancia de torso (el dorsal va en el pecho o la cintura). Así una foto con varias personas da a cada una su número.
 - **El dorsal de cada persona (1.11c):** el número que más se repite en sus fotos y que no aparece en otras personas.
 - **Números que no son dorsales:** un número que aparece en muchas personas distintas (el «10» salió en 59, el «2026» en 14) no identifica a nadie, y sus lecturas se descartan en esas personas. Si para una persona es su único número, se queda con él: así el competidor con el dorsal 2026 no pierde sus fotos aunque todas las camisetas digan 2026. No hace falta que el organizador liste esos números.
@@ -521,6 +521,8 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
     - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).
+    - Medir cuánto tarda el pipeline por foto con fotos reales (los fotógrafos exportan a unos 3.000 px de lado largo, 3–5 MB) y dejar listo cómo sumar workers de imágenes para un evento grande. Un evento con 30 fotógrafos puede pasar de 150.000 fotos; se estima ~1 s de procesador por foto y Rekognition no debería ser el límite. La meta es que el procesamiento vaya al ritmo de las subidas, con cada foto lista minutos después de subirla.
+    - Revisar los límites de llamadas por segundo de Rekognition en la cuenta y pedir que los amplíen si hace falta. Costo de referencia: unos USD 0,004 por foto con dorsales y caras (unos USD 600 para 150.000 fotos).
 
 ### Fase 2
 
