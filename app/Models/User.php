@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DocumentType;
+use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -38,6 +39,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read OrganizerProfile|null $organizerProfile
  * @property-read PayoutAccount|null $payoutAccount
  * @property-read Collection<int, Event> $events
+ * @property-read Collection<int, EventPhotographer> $enrollments
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'document_type', 'document_number'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'phone', 'document_type', 'document_number'])]
@@ -78,6 +80,25 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function events(): HasMany
     {
         return $this->hasMany(Event::class, 'organizer_id');
+    }
+
+    /**
+     * Inscripciones como fotógrafo.
+     *
+     * @return HasMany<EventPhotographer, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(EventPhotographer::class);
+    }
+
+    /**
+     * Solo los fotógrafos verificados por el admin se inscriben a eventos
+     * (docs/ESPECIFICACION.md §2.2).
+     */
+    public function isVerifiedPhotographer(): bool
+    {
+        return $this->hasRole(Role::Photographer) && (bool) $this->photographerProfile?->isVerified();
     }
 
     public function hasIdentityDocument(): bool

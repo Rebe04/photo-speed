@@ -3,14 +3,17 @@
 namespace App\Http\Requests\Organizer;
 
 use App\Models\Event;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Datos del evento, al crearlo y al editarlo. Se aceptan fechas pasadas:
- * el formulario solo avisa (docs/ESPECIFICACION.md §4.1).
+ * Datos del evento, al crearlo y al editarlo. La fecha es de mañana en
+ * adelante: las inscripciones de fotógrafos cierran a más tardar el día
+ * antes (docs/ESPECIFICACION.md §4.1). Un evento que ya pasó conserva su
+ * fecha mientras no la cambien.
  */
 class EventRequest extends FormRequest
 {
@@ -46,7 +49,7 @@ class EventRequest extends FormRequest
                 fn (Builder $query) => $query->where('is_active', true)
                     ->when($currentSportId !== null, fn (Builder $query) => $query->orWhere('id', $currentSportId)),
             )],
-            'event_date' => ['required', 'date_format:Y-m-d'],
+            'event_date' => ['required', 'date_format:Y-m-d', ...$this->eventDateRules()],
             'city' => ['required', 'string', 'max:80'],
             'venue' => ['required', 'string', 'max:120'],
             'cover_credit' => ['nullable', 'string', 'max:80'],
@@ -68,6 +71,50 @@ class EventRequest extends FormRequest
             'cover_credit' => $this->filled('cover_credit') ? $this->string('cover_credit')->toString() : null,
             'has_minors' => $this->boolean('has_minors'),
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function eventDateRules(): array
+    {
+        if (! $this->changesEventDate()) {
+            return [];
+        }
+
+        $deadline = $this->enrollmentDeadline();
+
+        // Las inscripciones tienen que cerrar antes del día del evento.
+        return $deadline === null ? ['after:today'] : ['after:today', 'after:'.$deadline];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        $deadline = $this->enrollmentDeadline();
+
+        return [
+            'event_date.after' => $deadline !== null && $this->string('event_date')->toString() > today()->toDateString()
+                ? __('The event must be after the enrollment deadline (:date). Change it in the rules first.', [
+                    'date' => CarbonImmutable::parse($deadline)->format('d/m/Y'),
+                ])
+                : __('The event date must be from tomorrow on.'),
+        ];
+    }
+
+    private function changesEventDate(): bool
+    {
+        return $this->event()?->event_date->toDateString() !== $this->input('event_date');
+    }
+
+    /**
+     * Cierre de inscripciones que fijó el organizador, como AAAA-MM-DD.
+     */
+    private function enrollmentDeadline(): ?string
+    {
+        return $this->event()?->rules?->enrollment_deadline?->toDateString();
     }
 
     private function event(): ?Event

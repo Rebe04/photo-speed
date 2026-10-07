@@ -9,7 +9,8 @@ import {
     formatMonthPeriod,
     formatShortDate,
 } from '@/lib/format';
-import { dashboard, home } from '@/routes';
+import { dashboard } from '@/routes';
+import { index as photographerEvents } from '@/routes/photographer/events';
 import { edit as editProfile } from '@/routes/profile';
 import type { Picture } from '@/types/media';
 
@@ -104,11 +105,11 @@ export default function PhotographerDashboard({
                     <EmptyState
                         icon={Camera}
                         title="Aún no tienes ventas"
-                        description="Cuando te inscribas en un evento y subas tus fotos, aquí vas a ver cada venta y lo que recibes por ella. Mientras tanto, revisa los eventos publicados y deja listo tu perfil."
+                        description="Cuando te inscribas en un evento y subas tus fotos, aquí vas a ver cada venta y lo que recibes por ella. Mientras tanto, busca eventos con inscripciones abiertas y deja listo tu perfil."
                         actions={
                             <>
                                 <Button asChild className="h-11">
-                                    <Link href={`${home.url()}#eventos`}>
+                                    <Link href={photographerEvents()}>
                                         Ver eventos
                                     </Link>
                                 </Button>

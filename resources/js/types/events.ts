@@ -50,6 +50,8 @@ export type EventRules = {
     packagePrice: number;
     organizerFeeBps: number;
     enrollmentMode: EnrollmentMode;
+    /** AAAA-MM-DD; null: el día antes del evento. Cubre el día entero. */
+    enrollmentDeadline: string | null;
     maxPhotographers: number | null;
     maxPhotosPerPhotographer: number | null;
     /** AAAA-MM-DD; cubre el día entero. */
@@ -67,4 +69,26 @@ export type EventFees = {
     maxOrganizerFeeBps: number;
     /** Publicado, la comisión de la plataforma ya quedó fija. */
     platformFeeLocked: boolean;
+};
+
+/** Estado de la inscripción de un fotógrafo (App\Enums\EnrollmentStatus). */
+export type EnrollmentStatus = 'pending' | 'approved' | 'rejected';
+
+/** Evento en la lista del fotógrafo (GetPhotographerEvents). */
+export type PhotographerEventSummary = {
+    slug: string;
+    name: string;
+    sport: string;
+    /** AAAA-MM-DD */
+    eventDate: string;
+    city: string;
+    cover: Picture | null;
+    enrollmentMode: EnrollmentMode;
+    /** ISO 8601, hora de Colombia. */
+    enrollmentClosesAt: string;
+    isOpen: boolean;
+    /** null: sin límite. */
+    spotsLeft: number | null;
+    /** null: no está inscrito. */
+    enrollmentStatus: EnrollmentStatus | null;
 };

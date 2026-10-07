@@ -3,13 +3,16 @@
 namespace App\Models;
 
 use App\Enums\CoverStatus;
+use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -38,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read User $organizer
  * @property-read Sport $sport
  * @property-read EventRule|null $rules
+ * @property-read Collection<int, EventPhotographer> $enrollments
  */
 #[Fillable(['name', 'sport_id', 'event_date', 'city', 'venue', 'cover_credit', 'has_minors'])]
 class Event extends Model
@@ -75,6 +79,59 @@ class Event extends Model
     public function rules(): HasOne
     {
         return $this->hasOne(EventRule::class);
+    }
+
+    /**
+     * Inscripciones de fotógrafos, en cualquier estado.
+     *
+     * @return HasMany<EventPhotographer, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(EventPhotographer::class);
+    }
+
+    /**
+     * Cierre de inscripciones: el que fijó el organizador o, si no fijó
+     * ninguno, el día antes del evento hasta la medianoche. Null mientras
+     * el evento no tenga reglas.
+     */
+    public function enrollmentClosesAt(): ?CarbonImmutable
+    {
+        if ($this->rules === null) {
+            return null;
+        }
+
+        return $this->rules->enrollment_deadline
+            ?? $this->event_date->subDay()->endOfDay();
+    }
+
+    /**
+     * Si hoy se puede inscribir, aprobar, rechazar o retirar fotógrafos:
+     * evento publicado (o ya en venta) y antes del cierre de inscripciones.
+     */
+    public function isOpenForEnrollment(): bool
+    {
+        $closesAt = $this->enrollmentClosesAt();
+
+        return in_array($this->status, [EventStatus::Published, EventStatus::Selling], true)
+            && $closesAt !== null
+            && now()->lessThanOrEqualTo($closesAt);
+    }
+
+    public function approvedPhotographersCount(): int
+    {
+        return $this->enrollments()->where('status', EnrollmentStatus::Approved)->count();
+    }
+
+    /**
+     * Cupos libres para fotógrafos. Null: sin límite.
+     */
+    public function photographerSpotsLeft(?int $approved = null): ?int
+    {
+        $max = $this->rules?->max_photographers;
+
+        return $max === null ? null : max(0, $max - ($approved ?? $this->approvedPhotographersCount()));
     }
 
     public function isDraft(): bool

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\EventCoverController;
+use App\Http\Controllers\Organizer\EventPhotographerController;
 use App\Http\Controllers\Organizer\EventRulesController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,4 +21,12 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
 
         Route::get('events/{event}/rules', [EventRulesController::class, 'edit'])->name('events.rules.edit');
         Route::put('events/{event}/rules', [EventRulesController::class, 'update'])->name('events.rules.update');
+
+        Route::get('events/{event}/photographers', [EventPhotographerController::class, 'index'])->name('events.photographers.index');
+        Route::post('events/{event}/photographers/{enrollment}/approve', [EventPhotographerController::class, 'approve'])
+            ->scopeBindings()
+            ->name('events.photographers.approve');
+        Route::post('events/{event}/photographers/{enrollment}/reject', [EventPhotographerController::class, 'reject'])
+            ->scopeBindings()
+            ->name('events.photographers.reject');
     });

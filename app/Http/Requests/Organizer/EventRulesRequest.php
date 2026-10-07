@@ -22,6 +22,8 @@ class EventRulesRequest extends FormRequest
 
     public const int MAX_GUIDELINES = 5000;
 
+    private ?int $approvedPhotographers = null;
+
     public function authorize(): bool
     {
         return $this->user()->can('update', $this->event());
@@ -44,6 +46,7 @@ class EventRulesRequest extends FormRequest
     public function rules(): array
     {
         $price = ['integer', 'min:'.self::MIN_PRICE, 'max:'.self::MAX_PRICE];
+        $eventDate = $this->event()->event_date->toDateString();
 
         return [
             'photo_price' => ['required', ...$price],
@@ -53,10 +56,13 @@ class EventRulesRequest extends FormRequest
             )],
             'organizer_fee_bps' => ['required', 'integer', 'min:0', 'max:'.$this->event()->organizerFeeCapBps()],
             'enrollment_mode' => ['required', Rule::enum(EnrollmentMode::class)],
-            'max_photographers' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            // El cupo no baja de los fotógrafos ya aprobados.
+            'max_photographers' => ['nullable', 'integer', 'min:'.max(1, $this->approvedPhotographers()), 'max:1000'],
             'max_photos_per_photographer' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            // Vacía: el día antes del evento (Event::enrollmentClosesAt()).
+            'enrollment_deadline' => ['nullable', 'date_format:Y-m-d', 'before:'.$eventDate],
             // Se sube después de la carrera; la fecha del evento cuenta.
-            'upload_deadline' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$this->event()->event_date->toDateString()],
+            'upload_deadline' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$eventDate],
             'sales_end_at' => ['nullable', 'date_format:Y-m-d', Rule::when(
                 $this->filled('upload_deadline'),
                 'after_or_equal:upload_deadline',
@@ -78,6 +84,10 @@ class EventRulesRequest extends FormRequest
     {
         return [
             'package_price.gt' => __('The package must cost more than a single photo.'),
+            'max_photographers.min' => $this->approvedPhotographers() > 1
+                ? __(':count photographers are already approved. The limit cannot be lower.', ['count' => $this->approvedPhotographers()])
+                : __('The limit must be at least :min.', ['min' => max(1, $this->approvedPhotographers())]),
+            'enrollment_deadline.before' => __('Enrollment must close before the day of the event.'),
             'organizer_fee_bps.max' => __('Your fee can be up to :cap.', ['cap' => Percent::format($this->event()->organizerFeeCapBps())]),
             'upload_deadline.after_or_equal' => __('The upload deadline cannot be before the event.'),
             'sales_end_at.after_or_equal' => __('Sales cannot end before the upload deadline.'),
@@ -88,7 +98,7 @@ class EventRulesRequest extends FormRequest
     /**
      * Las fechas límite cubren el día entero, en hora de Colombia.
      *
-     * @return array{photo_price: int, package_price: int, organizer_fee_bps: int, enrollment_mode: EnrollmentMode, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
+     * @return array{photo_price: int, package_price: int, organizer_fee_bps: int, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
      */
     public function rulesData(): array
     {
@@ -97,6 +107,7 @@ class EventRulesRequest extends FormRequest
             'package_price' => $this->integer('package_price'),
             'organizer_fee_bps' => $this->integer('organizer_fee_bps'),
             'enrollment_mode' => $this->enum('enrollment_mode', EnrollmentMode::class) ?? EnrollmentMode::Open,
+            'enrollment_deadline' => $this->endOfDay('enrollment_deadline'),
             'max_photographers' => $this->filled('max_photographers') ? $this->integer('max_photographers') : null,
             'max_photos_per_photographer' => $this->filled('max_photos_per_photographer') ? $this->integer('max_photos_per_photographer') : null,
             'upload_deadline' => $this->endOfDay('upload_deadline') ?? CarbonImmutable::now()->endOfDay(),
@@ -113,6 +124,11 @@ class EventRulesRequest extends FormRequest
         return $this->filled($key)
             ? CarbonImmutable::createFromFormat('Y-m-d', $this->string($key)->toString(), config('app.timezone'))?->endOfDay()
             : null;
+    }
+
+    private function approvedPhotographers(): int
+    {
+        return $this->approvedPhotographers ??= $this->event()->approvedPhotographersCount();
     }
 
     private function event(): Event

@@ -73,5 +73,7 @@ test('the demo seeder gives the organizer a draft without rules and an event pub
         ->and($main->rules->guidelines)->toContain('chaleco')
         ->and($main->cover_credit)->toBe('Esteban Benítez')
         // Sin la foto original de la demo no hay portada, y sin portada no se publica.
-        ->and($main->status === EventStatus::Published)->toBe($main->hasCover());
+        ->and($main->status === EventStatus::Published)->toBe($main->hasCover())
+        // Publicado, el fotógrafo verificado queda inscrito (una sola vez).
+        ->and($main->enrollments()->count())->toBe($main->hasCover() ? 1 : 0);
 });

@@ -1,5 +1,3 @@
-import { TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,9 +19,12 @@ const bogotaToday = new Intl.DateTimeFormat('en-CA', {
     day: '2-digit',
 });
 
-/** Hoy en Colombia, como AAAA-MM-DD (el formato de <input type="date">). */
-function todayInBogota(): string {
-    return bogotaToday.format(new Date());
+/** Mañana en Colombia, como AAAA-MM-DD (el formato de <input type="date">). */
+function tomorrowInBogota(): string {
+    const today = new Date(`${bogotaToday.format(new Date())}T00:00:00Z`);
+    today.setUTCDate(today.getUTCDate() + 1);
+
+    return today.toISOString().slice(0, 10);
 }
 
 type EventFormProps = {
@@ -36,12 +37,13 @@ type EventFormProps = {
 
 /**
  * Campos del evento, para crear y editar (EventRequest). Va dentro del
- * <Form> de la página. Una fecha pasada solo genera un aviso: es normal
- * crear el evento después de la carrera.
+ * <Form> de la página. La fecha es de mañana en adelante: las inscripciones
+ * de fotógrafos cierran a más tardar el día antes. Un evento que ya pasó
+ * conserva su fecha.
  */
 export function EventForm({ sports, errors, event, cover }: EventFormProps) {
-    const [eventDate, setEventDate] = useState(event?.eventDate ?? '');
-    const isPast = eventDate !== '' && eventDate < todayInBogota();
+    const tomorrow = tomorrowInBogota();
+    const minDate = event && event.eventDate < tomorrow ? undefined : tomorrow;
 
     return (
         <div className="grid gap-6">
@@ -96,29 +98,12 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
                         id="event_date"
                         name="event_date"
                         type="date"
-                        value={eventDate}
-                        onChange={(e) => setEventDate(e.target.value)}
+                        defaultValue={event?.eventDate}
+                        min={minDate}
                         required
-                        aria-describedby={
-                            isPast ? 'event_date-past' : undefined
-                        }
                         aria-invalid={errors.event_date ? true : undefined}
                         className="h-11 font-mono tabular-nums sm:h-9"
                     />
-                    {isPast && (
-                        <p
-                            id="event_date-past"
-                            role="status"
-                            className="flex items-start gap-2 text-sm text-warning-foreground"
-                        >
-                            <TriangleAlert
-                                aria-hidden
-                                className="mt-0.5 size-4 shrink-0"
-                            />
-                            Esta fecha ya pasó. Puedes seguir: es normal crear
-                            el evento después de la carrera.
-                        </p>
-                    )}
                     <InputError message={errors.event_date} />
                 </div>
             </div>

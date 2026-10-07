@@ -28,6 +28,7 @@ class GetEventRulesFormData
                 'packagePrice' => $rules->package_price,
                 'organizerFeeBps' => $rules->organizer_fee_bps,
                 'enrollmentMode' => $rules->enrollment_mode->value,
+                'enrollmentDeadline' => $rules->enrollment_deadline?->toDateString(),
                 'maxPhotographers' => $rules->max_photographers,
                 'maxPhotosPerPhotographer' => $rules->max_photos_per_photographer,
                 'uploadDeadline' => $rules->upload_deadline->toDateString(),
@@ -44,6 +45,8 @@ class GetEventRulesFormData
                 'platformFeeLocked' => ! $event->isDraft(),
             ],
             'watermarkDefault' => (string) config('app.name'),
+            // El cupo de fotógrafos no baja de los ya aprobados.
+            'approvedPhotographers' => $event->approvedPhotographersCount(),
         ];
     }
 }

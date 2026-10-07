@@ -34,7 +34,7 @@ Un mismo usuario puede tener varios roles.
 
 - **Identidad:** el fotógrafo y el organizador registran celular y documento (CC, CE, PPT o pasaporte) en su perfil. Se guardan en `users`.
 - **Solicitud de organizador:** cualquier usuario la envía con el nombre de la organización, el NIT (opcional, con dígito de verificación) y su identidad. Queda `pending` y se avisa por correo a los admins. El admin la aprueba (se asigna el rol `organizer`) o la rechaza con un motivo que le llega al usuario, quien puede corregirla y enviarla de nuevo.
-- **Verificación del fotógrafo:** el admin lo verifica cuando tiene documento y cuenta de pago registrados. Por ahora la verificación no bloquea nada; qué impide no estar verificado se decide en la 1.6 (inscripción) y la 1.18 (liquidaciones).
+- **Verificación del fotógrafo:** el admin lo verifica en Admin → Verificaciones cuando tiene perfil, documento y cuenta de pago registrados, y le llega un correo. Solo los fotógrafos verificados se inscriben a eventos (1.6). Qué más impide no estar verificado se decide en la 1.18 (liquidaciones).
 - **Nadie revisa su propia solicitud ni se verifica a sí mismo,** tampoco un admin.
 - **Identidad fija:** una vez verificado el fotógrafo o aprobado el organizador, el documento y el NIT ya no se pueden cambiar desde la app. Para cambiarlos hay que escribir a soporte.
 - **Cuenta de pago:** una por usuario, compartida entre sus roles. Puede ser por transferencia (banco, tipo y número de cuenta) o por Nequi (celular). Las registran el fotógrafo y el organizador aprobado.
@@ -57,6 +57,7 @@ Un mismo usuario puede tener varios roles.
 | Cupo de fotógrafos       | `max_photographers`                        | `null` = sin límite                                                  |
 | Máx. fotos por fotógrafo | `max_photos_per_photographer`              | `null` = sin límite                                                  |
 | Tipo de inscripción      | `enrollment_mode`                          | `open` (aprobación automática) / `approval` (el organizador aprueba) |
+| Cierre de inscripciones  | `enrollment_deadline`                      | `null` = el día antes del evento, hasta la medianoche                |
 | Fecha límite de subida   | `upload_deadline`                          |                                                                      |
 | Fin de ventas            | `sales_end_at`                             | `null` = indefinido                                                  |
 | Rango de dorsales        | `bib_min`, `bib_max`                       | Filtra lecturas OCR erróneas                                         |
@@ -70,10 +71,10 @@ Detalles (tarea 1.5):
 - **La comisión de la plataforma se copia al evento:** mientras es borrador sigue a la global y queda fija al publicar. Si el admin la cambia después, aplica solo a borradores y eventos nuevos.
 - **Tope del organizador:** se valida al guardar las reglas. Si el admin baja el tope, un evento publicado conserva la comisión del organizador que ya tenía (no puede subirla por encima del tope nuevo).
 - **Obligatorias para publicar:** precio de la foto, precio del paquete, comisión del organizador (puede ser 0%), tipo de inscripción y fecha límite de subida. Lo demás es opcional: `null` es sin límite, sin fecha de cierre o sin filtro de dorsales.
-- **Validaciones:** precios entre $1.000 y $5.000.000 y el paquete más caro que una foto suelta; la fecha límite de subida no es antes del evento y el fin de ventas no es antes de la fecha límite; el rango de dorsales va completo (`0 ≤ bib_min ≤ bib_max`) o vacío.
-- **Fechas:** `upload_deadline` y `sales_end_at` se eligen como día y cubren el día entero (hasta las 23:59:59, hora de Colombia).
+- **Validaciones:** precios entre $1.000 y $5.000.000 y el paquete más caro que una foto suelta; el cierre de inscripciones es antes del día del evento; la fecha límite de subida no es antes del evento y el fin de ventas no es antes de la fecha límite; el rango de dorsales va completo (`0 ≤ bib_min ≤ bib_max`) o vacío; el cupo de fotógrafos no baja de los ya aprobados (1.6).
+- **Fechas:** `enrollment_deadline`, `upload_deadline` y `sales_end_at` se eligen como día y cubren el día entero (hasta las 23:59:59, hora de Colombia).
 - **Instrucciones (`guidelines`):** texto libre de hasta 5.000 caracteres, sin formato, con lo que el fotógrafo debe saber y cumplir en el evento (chaleco, zonas permitidas, subir solo fotos propias…). Se muestran al inscribirse (1.6). Los pagos los define la plataforma (§3.4), así que el formulario pide no incluirlos ahí.
-- **Después de publicar** las reglas se siguen editando, menos la comisión de la plataforma. Qué pasa si se baja un cupo por debajo de los inscritos se decide en la 1.6.
+- **Después de publicar** las reglas se siguen editando, menos la comisión de la plataforma. El cupo de fotógrafos no puede bajar de los ya aprobados.
 - Las columnas de Fase 2 (`presale_*`, `face_search_enabled`) ya existen, pero el formulario no las muestra todavía.
 
 ### 3.2 Reparto del dinero (por venta)
@@ -120,7 +121,7 @@ Detalles:
 
 - Solo crea eventos quien tiene el rol `organizer` (organizador aprobado). Cada organizador ve y edita solo los suyos.
 - **Deporte:** se elige de una lista que administra el admin (tabla `sports`). El admin puede crear deportes, renombrarlos y desactivarlos. Un deporte desactivado no aparece al crear eventos, pero los eventos que ya lo usan lo conservan.
-- **Fecha:** se permiten fechas pasadas, porque es normal crear el evento después de la carrera. El formulario avisa que la fecha ya pasó, pero no impide continuar.
+- **Fecha:** de mañana en adelante, al crear el evento o al cambiarle la fecha. Las inscripciones de fotógrafos cierran a más tardar el día antes, así que un evento de hoy o pasado no tendría quién lo fotografíe. Un evento que ya pasó conserva su fecha mientras no la cambien. Si el organizador fijó un cierre de inscripciones, el evento no puede moverse a ese día o antes.
 - **Portada:** se sube del navegador directo a Spaces con URL prefirmada, como las fotos. Un job encolado (cola `images`) genera las versiones WebP públicas en varios anchos. Lleva crédito obligatorio («Foto: Nombre», ver `docs/BRAND.md` §8).
 - **Slug:** sale del nombre más el año de la fecha (`media-maraton-del-meta-2026`), con sufijo si ya existe. Se recalcula mientras el evento está en borrador y queda fijo al publicar, para no romper los enlaces. La página pública vive en `/eventos/{slug}` (tarea 1.12).
 - **Publicar** exige nombre, deporte, fecha, ciudad, lugar, portada procesada y su crédito, y las reglas configuradas (§3.1).
@@ -135,6 +136,18 @@ Detalles:
 4. El navegador sube los archivos directo a Spaces (en paralelo, con reintentos).
 5. El backend confirma cada archivo y crea `photos` en estado `uploaded`, lo que dispara el pipeline (sección 5).
 6. El fotógrafo revisa sus fotos y corrige o agrega dorsales en las que el OCR falló.
+
+Detalles de la inscripción (tarea 1.6):
+
+- **Solo fotógrafos verificados** (§2.2), también en eventos `open`. Al que no lo está, la página del evento le muestra qué le falta: perfil con documento, cuenta de pago y la revisión del admin.
+- **Ventana:** el evento tiene que estar `published` o `selling` y no haber pasado el cierre de inscripciones (`enrollment_deadline`, o el día antes del evento hasta la medianoche si no se fijó). Después del cierre no hay inscripciones nuevas, ni aprobaciones, rechazos ni retiros.
+- **Instrucciones:** si el evento tiene `guidelines`, se muestran antes de inscribirse y el fotógrafo tiene que aceptarlas. Se guarda cuándo las aceptó.
+- **Modos:** en `open` la inscripción queda aprobada al instante si hay cupo. En `approval` queda pendiente y se avisa por correo al organizador, que aprueba o rechaza; al fotógrafo le llega un correo con la decisión.
+- **Cupo:** solo los aprobados ocupan cupo. En `approval` puede haber más solicitudes pendientes que cupos, pero aprobar exige un cupo libre. Inscribirse y aprobar bloquean el evento para que dos fotógrafos no tomen el mismo cupo.
+- **Rechazo y retiro:** el motivo es opcional y le llega al fotógrafo. El organizador también puede retirar a un fotógrafo aprobado, mientras las inscripciones sigan abiertas, y eso libera el cupo. Quien fue rechazado o retirado no vuelve a pedir cupo en ese evento, pero el organizador puede aprobarlo después.
+- **El fotógrafo se retira** (cancela su solicitud o deja su cupo) mientras las inscripciones sigan abiertas y no haya subido fotos. Puede volver a inscribirse antes del cierre.
+- **El organizador en su propio evento:** si también es fotógrafo verificado, su inscripción se aprueba sola (nadie revisa su propia solicitud) y ocupa cupo como las demás.
+- Si el modo cambia de `approval` a `open`, las solicitudes pendientes siguen pendientes hasta que el organizador las resuelva.
 
 ### 4.3 Competidor compra
 
@@ -212,14 +225,17 @@ event_rules           event_id (unique), photo_price, package_price,
                       presale_package_price, presale_ends_at,
                       platform_fee_bps, organizer_fee_bps,
                       max_photographers, max_photos_per_photographer,
-                      enrollment_mode (enum), upload_deadline, sales_end_at,
+                      enrollment_mode (enum), enrollment_deadline nullable,
+                      upload_deadline, sales_end_at,
                       bib_min, bib_max, face_search_enabled, watermark_text,
                       guidelines (text nullable)
                       -- platform_fee_bps: copia de la global, fija al publicar
 platform_settings     platform_fee_bps, max_organizer_fee_bps
                       -- una sola fila: configuración global del admin
 event_photographers   event_id, user_id, status (enum: pending|approved|rejected),
-                      photos_count, unique(event_id, user_id)
+                      photos_count, guidelines_accepted_at, rejection_reason,
+                      decided_at, unique(event_id, user_id)
+                      -- rejected: rechazado o retirado por el organizador
 
 photos                id, event_id, photographer_id, original_path, ocr_path,
                       preview_path, thumb_path, width, height, taken_at,
@@ -310,8 +326,13 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.3 Perfiles de fotógrafo y organizador, con datos de pago cifrados
 - [x] 1.4 Eventos: CRUD del organizador, estados y slug público
 - [x] 1.5 Reglas del evento: formulario, validaciones y topes globales
-- [ ] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)
+- [x] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)
     - Mostrar las instrucciones del evento (`guidelines`) antes de inscribirse.
+- [ ] 1.6b Hora de inicio del evento y preventa del paquete (antes tarea 2.6)
+    - Hora de inicio del evento (`events`, junto a `event_date`).
+    - Precio de preventa del paquete, opcional y menor que el del paquete, con un periodo de preventa con fecha y hora (`presale_starts_at`, `presale_ends_at`).
+    - Si hay precio de preventa pero no se define cuándo empieza, la preventa abre al publicar el evento. Si no se define cuándo termina, cierra a la hora de inicio del evento.
+    - En esta tarea solo se configura. El cobro con el precio de preventa se conecta en la 1.13 y la 1.15 (ver §12, decisión 12).
 - [ ] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
 - [ ] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
 - [ ] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
@@ -335,7 +356,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 2.3 Propagación rostro ↔ dorsal
 - [ ] 2.4 Expiración y borrado de datos faciales (comando programado)
 - [ ] 2.5 Upgrade de fotos sueltas a paquete
-- [ ] 2.6 Precio de preventa del paquete
+- [ ] ~~2.6 Precio de preventa del paquete~~ (pasó a la Fase 1 como 1.6b)
 - [ ] 2.7 Cupones de descuento
 - [ ] 2.8 Entrega por WhatsApp
 - [ ] 2.9 Fotos patrocinadas (gratis para el atleta, las paga una marca)
@@ -373,3 +394,5 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Eliminar un usuario o un evento con ventas: ¿borrado real o anonimizado? Las órdenes, los derechos de descarga y el libro contable tienen que conservarse.
     - «Aprobar eventos»: ¿los eventos pasan a necesitar aprobación antes de publicarse, o es solo una acción disponible para el superadmin?
 11. Gestor de contenidos del inicio: hoy el hero, «Así de rápido» e «Instantes» salen de un JSON provisional (`PHOTOSPEED_HOME_CONTENT`). Falta definir su alcance y en qué fase va; la tarea 2.10 va después.
+12. Reparto de un paquete comprado en preventa: el reparto (§3.3) se calcula con las fotos que existen al comprar, y en la preventa todavía no hay ninguna. Propuesta: repartir al cerrar la subida, según las fotos de ese dorsal en ese momento. Falta decidir qué pasa si un dorsal pagado en preventa no tiene ninguna foto. Se resuelve antes de la 1.15.
+13. Retirar a un fotógrafo que ya subió fotos: hoy no pasa, porque las inscripciones cierran antes del evento. Si la subida (1.7) permite subir antes del cierre, hay que decidir qué pasa con esas fotos.

@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Actions\Enrollments;
+
+use App\Actions\Admin\VerifyPhotographer;
+use App\Enums\EnrollmentStatus;
+use App\Models\Event;
+use App\Models\User;
+use App\Support\EventCover;
+
+/**
+ * Props de resources/js/pages/photographer/events/show.tsx: lo que el
+ * fotógrafo necesita saber antes de inscribirse (fechas, cupos, reparto e
+ * instrucciones), su inscripción y, si no está verificado, qué le falta.
+ */
+class GetPhotographerEvent
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function handle(Event $event, User $photographer): array
+    {
+        $event->loadMissing(['sport', 'rules', 'organizer.organizerProfile']);
+        $rules = $event->rules;
+        $enrollment = $event->enrollments()->where('user_id', $photographer->id)->first();
+        $profile = $photographer->photographerProfile;
+        $isOpen = $event->isOpenForEnrollment();
+
+        return [
+            'event' => [
+                'id' => $event->id,
+                'slug' => $event->slug,
+                'name' => $event->name,
+                'sport' => $event->sport->name,
+                'eventDate' => $event->event_date->toDateString(),
+                'city' => $event->city,
+                'venue' => $event->venue,
+                'organizer' => $event->organizer->organizerProfile->organization_name ?? $event->organizer->name,
+                'cover' => EventCover::picture($event),
+            ],
+            'rules' => $rules === null ? null : [
+                'photoPrice' => $rules->photo_price,
+                'packagePrice' => $rules->package_price,
+                'platformFeeBps' => $event->platformFeeBps(),
+                'organizerFeeBps' => $rules->organizer_fee_bps,
+                'enrollmentMode' => $rules->enrollment_mode->value,
+                'maxPhotographers' => $rules->max_photographers,
+                'maxPhotosPerPhotographer' => $rules->max_photos_per_photographer,
+                'uploadDeadline' => $rules->upload_deadline->toDateString(),
+                'guidelines' => $rules->guidelines,
+            ],
+            'enrollment' => [
+                'closesAt' => $event->enrollmentClosesAt()?->toIso8601String(),
+                'isOpen' => $isOpen,
+                'spotsLeft' => $event->photographerSpotsLeft(),
+                'isOwnEvent' => $event->organizer_id === $photographer->id,
+                'status' => $enrollment?->status->value,
+                'rejectionReason' => $enrollment?->rejection_reason,
+                'canWithdraw' => $enrollment !== null
+                    && $photographer->can('delete', $enrollment)
+                    && $isOpen
+                    && $enrollment->photos_count === 0
+                    && $enrollment->status !== EnrollmentStatus::Rejected,
+            ],
+            // Lo que pide el admin para verificar (VerifyPhotographer::isReady).
+            'verification' => [
+                'verified' => $photographer->isVerifiedPhotographer(),
+                'hasProfile' => $profile !== null,
+                'hasIdentity' => $photographer->hasIdentityDocument(),
+                'hasPayoutAccount' => $photographer->payoutAccount()->exists(),
+                'ready' => $profile !== null && VerifyPhotographer::isReady($profile),
+            ],
+        ];
+    }
+}

@@ -62,9 +62,14 @@ class EventFactory extends Factory
         return $this->has(EventRule::factory()->state($attributes), 'rules');
     }
 
-    public function published(): static
+    /**
+     * Publicado, con portada y reglas.
+     *
+     * @param  array<string, mixed>  $rules
+     */
+    public function published(array $rules = []): static
     {
-        return $this->withCover()->withRules()->state(fn (): array => [
+        return $this->withCover()->withRules($rules)->state(fn (): array => [
             'status' => EventStatus::Published,
             'published_at' => now(),
         ]);

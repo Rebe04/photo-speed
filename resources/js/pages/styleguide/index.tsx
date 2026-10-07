@@ -25,6 +25,7 @@ import {
 import { SpeedReveal } from '@/components/motion/speed-reveal';
 import { CoverPreview } from '@/components/cover-uploader';
 import { EmptyState } from '@/components/empty-state';
+import { EnrollmentStatusBadge } from '@/components/enrollment-status-badge';
 import { EventStatusBadge } from '@/components/event-status-badge';
 import { EventTabs } from '@/components/event-tabs';
 import { FeeSplit } from '@/components/fee-split';
@@ -534,6 +535,26 @@ export default function Styleguide({ photos = [], hero }: StyleguideProps) {
                                         ] as const
                                     ).map((status) => (
                                         <EventStatusBadge
+                                            key={status}
+                                            status={status}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Inscripción del fotógrafo ·
+                                    EnrollmentStatusBadge
+                                </p>
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                    {(
+                                        [
+                                            'pending',
+                                            'approved',
+                                            'rejected',
+                                        ] as const
+                                    ).map((status) => (
+                                        <EnrollmentStatusBadge
                                             key={status}
                                             status={status}
                                         />
