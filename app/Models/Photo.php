@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Enums\PhotoStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\PhotoFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Foto de un evento (docs/ESPECIFICACION.md §5 y §7). La crea
@@ -33,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $updated_at
  * @property-read Event $event
  * @property-read User $photographer
+ * @property-read Collection<int, BibDetection> $bibDetections
  */
 class Photo extends Model
 {
@@ -60,6 +63,14 @@ class Photo extends Model
     public function photographer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'photographer_id');
+    }
+
+    /**
+     * @return HasMany<BibDetection, $this>
+     */
+    public function bibDetections(): HasMany
+    {
+        return $this->hasMany(BibDetection::class);
     }
 
     /**

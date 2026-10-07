@@ -6,8 +6,11 @@ namespace App\Enums;
  * Estado de una foto en el pipeline (docs/ESPECIFICACION.md §5).
  *
  * - Uploaded: el fotógrafo confirmó la subida (tarea 1.7); espera ProcessPhotoJob.
- * - Processed: ya tiene thumb y preview con marca de agua (1.9).
- * - Ready: ya pasó por la lectura de dorsales (1.10).
+ * - Processed: ya tiene thumb y preview con marca de agua (1.9); espera
+ *   DetectBibsJob. Si Rekognition no respondió, se queda aquí hasta que
+ *   `photos:detect-bibs` la vuelve a encolar.
+ * - Ready: ya pasó por la lectura de dorsales (1.10), con o sin dorsales.
+ *   Sin un dorsal confirmado es una foto no identificada.
  * - Failed: el pipeline no la pudo procesar. Si el archivo no es una foto
  *   legible, libera su cupo; si falló la infraestructura, no (se puede
  *   reprocesar).

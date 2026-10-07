@@ -40,6 +40,22 @@ class PhotoFactory extends Factory
     }
 
     /**
+     * Ya pasó por ProcessPhotoJob: tiene sus rutas (los archivos no existen
+     * en el disco) y espera la lectura de dorsales.
+     */
+    public function processed(): static
+    {
+        return $this->state(fn (): array => [
+            'thumb_path' => fn (array $attributes): string => EventPhoto::thumbPath(EventPhoto::derivativeBase($attributes['original_path'])),
+            'preview_path' => fn (array $attributes): string => EventPhoto::derivativeBase($attributes['original_path']),
+            'ocr_path' => fn (array $attributes): string => EventPhoto::ocrPath($attributes['original_path']),
+            'width' => 6000,
+            'height' => 4000,
+            'status' => PhotoStatus::Processed,
+        ]);
+    }
+
+    /**
      * Subida por el fotógrafo de esta inscripción, en su evento.
      */
     public function uploadedBy(EventPhotographer $enrollment): static
