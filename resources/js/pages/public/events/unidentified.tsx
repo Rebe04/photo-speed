@@ -42,7 +42,7 @@ export default function Unidentified({
     const addPhoto = (photo: EventPhoto) => {
         const time = formatCameraTime(photo.exif.takenAt);
 
-        cart.add({
+        const replaced = cart.add({
             id: `photo-${photo.id}`,
             kind: 'photo',
             label: `Foto sin identificar${time ? ` · ${time}` : ''}`,
@@ -50,7 +50,11 @@ export default function Unidentified({
             event: event.slug,
             thumb: photo.image,
         });
-        confirm('Foto agregada al carrito');
+        confirm(
+            replaced
+                ? 'Empezamos un carrito nuevo para este evento'
+                : 'Foto agregada al carrito',
+        );
     };
 
     return (

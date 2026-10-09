@@ -224,3 +224,10 @@ test('the public pages only carry the watermarked previews', function () {
             ->where('photos.0.image.width', 4000)
             ->where('photos.0.image.height', 6000));
 });
+
+test('a closed event keeps its public pages', function () {
+    $this->event->forceFill(['status' => EventStatus::Closed])->save();
+
+    $this->get(route('events.show', $this->event))->assertOk();
+    $this->get(route('events.unidentified', $this->event))->assertOk();
+});

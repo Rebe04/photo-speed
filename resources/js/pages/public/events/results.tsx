@@ -50,7 +50,7 @@ export default function Results({ event, bib, photos }: ResultsProps) {
     const addPhoto = (photo: EventPhoto) => {
         const time = formatCameraTime(photo.exif.takenAt);
 
-        cart.add({
+        const replaced = cart.add({
             id: `photo-${photo.id}`,
             kind: 'photo',
             label: `Foto · dorsal ${bib}${time ? ` · ${time}` : ''}`,
@@ -59,11 +59,15 @@ export default function Results({ event, bib, photos }: ResultsProps) {
             bib,
             thumb: photo.image,
         });
-        confirm('Foto agregada al carrito');
+        confirm(
+            replaced
+                ? 'Empezamos un carrito nuevo para este evento'
+                : 'Foto agregada al carrito',
+        );
     };
 
     const addPackage = () => {
-        cart.add({
+        const replaced = cart.add({
             id: `package-${event.slug}-${bib}`,
             kind: 'package',
             label: `Paquete · dorsal ${bib}${presale ? ' · preventa' : ''}`,
@@ -72,7 +76,11 @@ export default function Results({ event, bib, photos }: ResultsProps) {
             bib,
             thumb: photos[0]?.image,
         });
-        confirm('Paquete agregado al carrito');
+        confirm(
+            replaced
+                ? 'Empezamos un carrito nuevo para este evento'
+                : 'Paquete agregado al carrito',
+        );
     };
 
     return (
@@ -120,9 +128,9 @@ export default function Results({ event, bib, photos }: ResultsProps) {
 
                 {photos.length === 0 && (
                     <p className="mt-6 max-w-md text-foreground/85">
-                        Todavía no hay fotos con el dorsal {bib}. Los fotógrafos
-                        pueden seguir subiendo fotos; revisa el número o vuelve
-                        más tarde.
+                        {event.salesEnded
+                            ? `No hay fotos con el dorsal ${bib}. Revisa el número.`
+                            : `Todavía no hay fotos con el dorsal ${bib}. Los fotógrafos pueden seguir subiendo fotos; revisa el número o vuelve más tarde.`}
                     </p>
                 )}
 

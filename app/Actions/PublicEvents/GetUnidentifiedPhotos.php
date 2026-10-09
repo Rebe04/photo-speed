@@ -23,17 +23,20 @@ class GetUnidentifiedPhotos
      */
     public function handle(Event $event): array
     {
+        $summary = $this->publicEvent->summary($event);
+
+        // El total ya lo contó el resumen: en un evento grande es la consulta más cara.
         $photos = Photo::query()
             ->whereBelongsTo($event)
             ->unidentified()
             ->with('photographer.photographerProfile')
             ->orderByRaw('taken_at is null, taken_at')
             ->orderBy('id')
-            ->paginate(self::PER_PAGE)
+            ->paginate(self::PER_PAGE, total: $summary['unidentifiedCount'])
             ->withQueryString();
 
         return [
-            'event' => $this->publicEvent->summary($event),
+            'event' => $summary,
             'photos' => array_values(array_map(
                 fn (Photo $photo): array => PublicPhoto::present($photo, $event->name),
                 $photos->items(),

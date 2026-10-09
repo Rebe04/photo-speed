@@ -36,7 +36,11 @@ type CartValue = {
     added: number;
     open: boolean;
     setOpen: (open: boolean) => void;
-    add: (item: CartItem) => void;
+    /**
+     * Agrega un ítem. Cada orden es de un solo evento (§7): si el carrito
+     * tenía ítems de otro evento, empieza de nuevo y devuelve true.
+     */
+    add: (item: CartItem) => boolean;
     remove: (id: string) => void;
     has: (id: string) => boolean;
     /** true si hay un paquete del dorsal en el evento: sus fotos ya están incluidas. */
@@ -90,21 +94,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setOpen,
         add: (item) => {
             if (items.some((existing) => existing.id === item.id)) {
-                return;
+                return false;
             }
 
+            const sameEvent = items.filter(
+                (existing) => existing.event === item.event,
+            );
             // El paquete incluye todas las fotos del dorsal: se quitan las sueltas.
             const rest =
                 item.kind === 'package'
-                    ? items.filter(
-                          (existing) =>
-                              existing.event !== item.event ||
-                              existing.bib !== item.bib,
-                      )
-                    : items;
+                    ? sameEvent.filter((existing) => existing.bib !== item.bib)
+                    : sameEvent;
 
             persist([...rest, item]);
             setAdded((count) => count + 1);
+
+            return sameEvent.length < items.length;
         },
         remove: (id) => persist(items.filter((item) => item.id !== id)),
         has: (id) => items.some((item) => item.id === id),

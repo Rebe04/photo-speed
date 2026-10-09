@@ -210,7 +210,7 @@ Detalles de la página pública (tarea 1.12):
 - **Lo que llega al navegador:** solo las vistas previas con marca de agua, con el crédito del fotógrafo (su nombre público). Nunca el thumb (no lleva marca), la versión para OCR ni el original.
 - **Página del evento:** fotos listas, fotógrafos con fotos, fotos sin identificar con enlace a su apartado, y 12 fotos de muestra. La búsqueda por selfie se agrega en la 1.12b.
 - **Inicio:** los 24 eventos públicos de fecha más reciente, con enlace a su página; el contador suma las fotos listas y los eventos públicos, y «Así de rápido» toma el precio de foto más bajo.
-- **Carrito:** hasta la 1.13 vive en el navegador, separado por evento (cada orden es de un evento), y el botón de pagar queda desactivado.
+- **Carrito:** hasta la 1.13 vive en el navegador y es de un solo evento, porque cada orden es de un evento: agregar algo de otro evento empieza un carrito nuevo, y se avisa. El botón de pagar queda desactivado.
 
 ## 5. Pipeline de procesamiento de fotos
 
@@ -598,6 +598,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
     - Antes de empezar, resolver las decisiones 20 (evento que paga el organizador) y 21 (comisión mínima de la plataforma) de la §12.
     - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
+    - El carrito del navegador (1.12) guarda el precio del momento en que se agregó: la orden recalcula los precios en el servidor (una preventa puede cerrar con el paquete en el carrito).
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
     - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).
