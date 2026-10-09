@@ -542,6 +542,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - El paso del selfie del paquete sin fotos (§3.3).
     - El paquete por cara de quien no tiene dorsal leído (§3.3). Su compra y su reparto se conectan en la 1.13 y la 1.15.
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
+    - Antes de empezar, resolver las decisiones 20 (evento que paga el organizador) y 21 (comisión mínima de la plataforma) de la §12.
     - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
@@ -612,3 +613,14 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 17. ~~Base legal para procesar las caras de todos los participantes de un evento.~~ **Resuelta (§6):** el organizador informa y obtiene la autorización en la inscripción de la carrera, también la de los padres o acudientes de los menores, y responde por ello según los términos para organizadores (1.19). La plataforma se compromete a cuidar la información. El texto se revisa con asesoría jurídica.
 18. ~~¿El reconocimiento facial se puede apagar por evento?~~ **Resuelta (§3.1):** no. Todos los eventos lo usan; el organizador recoge la autorización. Se elimina `face_search_enabled`. El selfie lo autoriza quien lo sube, según los términos de uso, con cuenta o sin ella (§6).
 19. ~~Paquete de alguien que la cara encontró pero cuyo dorsal nunca se leyó.~~ **Resuelta (§3.3):** se lleva el paquete completo de su persona: si sale su cara, son sus fotos.
+20. Evento que paga el organizador: fotos gratis para los corredores. Pasó en una carrera real: el organizador les pagó a los fotógrafos, les pidió subir las fotos a Fotop y pagó solo la comisión de la plataforma, así que los corredores descargaron sus fotos gratis. Se parece a las fotos patrocinadas (2.9), con el organizador en lugar de una marca. Falta definir:
+    - Si el organizador paga la comisión por cada foto o paquete que se descarga, o un monto por el evento (por ejemplo, por foto subida).
+    - Si a los fotógrafos les paga el organizador por fuera o la plataforma con lo que pone el organizador.
+    - Cuándo y cómo paga el organizador (por adelantado o al cierre) y qué pasa si no paga.
+    - Si el corredor necesita cuenta para descargar y si hay límite de descargas.
+    - Se revisa antes de la 1.13, para decidir si entra al MVP o va con la 2.9.
+21. Comisión mínima de la plataforma por foto y por paquete. Hoy los precios van de $1.000 a $5.000.000 y la plataforma cobra un porcentaje (§3.1). La idea: cada venta deja a la plataforma al menos un mínimo que cubra lo que cuesta el evento (almacenamiento, procesamiento y Rekognition: unos USD 40 para 10.000 fotos con dorsales y caras) y una ganancia. El organizador pone los precios por encima del umbral que resulta. Falta definir:
+    - Si el mínimo es un valor fijo en pesos por foto y por paquete que fija el admin, o si se calcula con el costo del evento (por ejemplo, con su número de fotos).
+    - Cómo se combina con el porcentaje: se cobra el mayor de los dos, o el precio mínimo es el que hace que el porcentaje alcance el mínimo.
+    - Qué pasa con un evento que vende poco y no cubre lo que costó procesar sus fotos.
+    - Se revisa antes de la 1.13. Cambia las validaciones de precios (1.5) y el reparto (§3.2, 1.15).
