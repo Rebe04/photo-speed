@@ -366,7 +366,12 @@ Para los dos:
 - La colección del evento y sus `face_detections` se borran a los 90 días del fin de ventas (configurable), con un comando programado (1.11d). Un evento sin fin de ventas cuenta los 90 días desde el cierre de la subida. Los dorsales que la cara ayudó a identificar se conservan, porque las compras dependen de ellos, y también las personas (`face_people`) con su dorsal.
     - **Después del borrado** (`events.faces_deleted_at`), el evento no registra caras ni identifica dorsales por cara: sin caras, la identificación (1.11c) borraría los dorsales con origen `face`. El rescate (1.10b) tampoco las vuelve a encolar.
     - **Orden:** primero se marca el evento (`faces_deleted_at`), después se borran las filas y al final la colección, y se anota que Rekognition confirmó su borrado (`face_collection_deleted_at`). Así, un job que registró caras mientras se borraban deja filas o pierde sus vectores con la colección. El comando vuelve al día siguiente a los eventos sin la confirmación o que todavía tienen filas.
-- Habrá un botón "borrar mis datos" para el titular: con un selfie se encuentra su persona en los eventos y sus caras se borran de las colecciones. Sus fotos se siguen encontrando por dorsal.
+- **«Borrar mis datos»** (`/borrar-mis-datos`, enlazado desde el pie de las páginas públicas): el titular sube un selfie, con cuenta o sin ella, y se busca en las colecciones de todos los eventos que todavía tienen caras. Donde aparece, se borran de la colección y de `face_detections` todas las caras de su persona, también las que encontró sin persona. Sus fotos se siguen encontrando por dorsal.
+    - **Se conservan** sus dorsales y el de su persona. La identificación por cara (1.11c) ya no toca lo que decidió con sus caras (`bib_detections.face_erased_at`, `face_people.faces_erased_at`): los dorsales unidos a ellas, de todo origen, y en sus fotos los números de la persona. Sin sus caras, borraría los que puso la cara y devolvería al estado del OCR las lecturas que corrigió: el «867» de su «1867» se le vendería al corredor del 867.
+    - **La respuesta es siempre la misma**, encuentre o no la cara: cualquiera puede subir la foto de otra persona, y decir dónde la encontró revelaría a qué carreras fue.
+    - El selfie se procesa en el request, en memoria (no se puede guardar ni encolar), y deja su registro en `face_consents`. El correo es opcional. Busca en 5 colecciones a la vez. Máximo 10 intentos por hora desde la misma IP: cada uno busca en todas las colecciones.
+    - **Orden:** en cada evento donde la encuentra, bloquea el evento (como al unir caras a personas, 1.11b) y vuelve a buscar, para incluir una foto suya que se estaba registrando. Después marca sus dorsales y su persona, borra las filas y al final las caras de la colección, dentro de la misma transacción: si Rekognition falla, no se borra nada de ese evento y el titular lo intenta de nuevo. Lo borrado en otros eventos queda borrado.
+    - Las fotos que se registren después vuelven a registrar su cara: para reconocerlo habría que guardar su cara. La página le dice que repita el borrado.
 - Habrá una página pública con la política de tratamiento de datos, los términos para fotógrafos (licencia de venta de sus fotos) y los términos para organizadores (1.19).
 
 ## 7. Modelo de datos
@@ -427,16 +432,18 @@ photos                id, event_id, photographer_id, original_path (unique),
 bib_detections        id, photo_id, face_detection_id nullable, bib_number (string), confidence nullable,
                       bbox (json) nullable, source (enum: ocr|manual|face),
                       status (enum: confirmed|suggested|rejected),
-                      reviewed_by nullable, reviewed_at nullable
+                      reviewed_by nullable, reviewed_at nullable, face_erased_at nullable
                       unique(photo_id, bib_number), index(bib_number, photo_id)
                       -- bib_number sin ceros a la izquierda; confidence en puntos básicos;
                       -- bbox en proporciones de la imagen (0 a 1);
                       -- reviewed_by: el organizador o el admin que lo confirmó, descartó o puso (1.11)
                       -- source face: lo puso la identificación por cara (1.11c)
                       -- face_detection_id: la cara que tiene encima (1.11b); se vacía al borrar los datos faciales
-face_people           id, event_id, bib_number nullable                    -- 1.11b
+                      -- face_erased_at: el titular borró la cara que lo decidió (1.11d); la identificación ya no lo toca
+face_people           id, event_id, bib_number nullable, faces_erased_at nullable   -- 1.11b
                       -- una persona del evento: las caras que Rekognition da por iguales;
                       -- bib_number: su dorsal según la 1.11c
+                      -- faces_erased_at: el titular borró sus caras (1.11d); conserva su dorsal
 face_detections       id, photo_id, face_person_id nullable, rekognition_face_id (unique),
                       bbox (json), sharpness, width_px                     -- 1.11b
                       -- sin vectores: los guarda Rekognition en la colección del evento;
@@ -444,8 +451,12 @@ face_detections       id, photo_id, face_person_id nullable, rekognition_face_id
                       -- face_person_id vacío: cara borrosa que todavía no se parece a una nítida;
                       -- bbox en proporciones de la versión para OCR; sharpness de Rekognition en
                       -- puntos básicos; width_px: ancho en la versión para OCR (1920 px)
-face_consents         id, user_id nullable, email, event_id, consent_version,
-                      ip, user_agent, consented_at, revoked_at            -- 1.12b
+face_consents         id, user_id nullable, email nullable, event_id nullable,
+                      purpose (enum: search|erasure), consent_version,
+                      ip, user_agent nullable, consented_at, revoked_at nullable   -- 1.11d, 1.12b
+                      -- un registro por selfie; event_id vacío en el borrado (busca en todos los eventos);
+                      -- email: el de la cuenta o el que dio quien no tiene cuenta, si lo dio;
+                      -- consent_version: config('photospeed.terms_version')
 
 orders                id, buyer_id, buyer_email (respaldo), event_id,
                       status (enum: pending|paid|failed|refunded),
@@ -558,7 +569,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.11c Identificación por cara y dorsal (antes tarea 2.3)
     - Dorsal de cada persona, números que no son dorsales, correcciones, propagación y desempate (§5.1). Lo dudoso va a «Con sugerencia» de la 1.11.
     - Calibrar los umbrales con las fotos de la prueba.
-- [ ] 1.11d Borrado de datos faciales (antes tarea 2.4)
+- [x] 1.11d Borrado de datos faciales (antes tarea 2.4)
     - Comando programado (`faces:delete-expired`) que borra la colección del evento y sus `face_detections` a los 90 días del fin de ventas, o del cierre de la subida si no tiene fin de ventas. La copia a `entitlement_photos` se conecta en la 1.15, cuando existan los entitlements.
     - Después del borrado, la identificación por cara (1.11c) deja de correr en ese evento: sin caras borraría los dorsales con origen `face`, que se conservan.
     - «Borrar mis datos» con un selfie (§6).
@@ -585,10 +596,13 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
     - Términos de uso: quien sube un selfie autoriza su uso, con cuenta o sin ella (§6). Al crear una cuenta (registro o checkout) se aceptan los términos y condiciones, y se guarda qué versión y cuándo.
+    - Publicarlos en `/terminos`: el aviso del selfie ya enlaza ahí (`SelfieNotice`, `FaceDataErasureController`). La versión que guarda `face_consents` sale de `config('photospeed.terms_version')`: cambiarla con cada versión de los términos.
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
     - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).
     - Medir cuánto tarda el pipeline por foto con fotos reales (los fotógrafos exportan a unos 3.000 px de lado largo, 3–5 MB) y dejar listo cómo sumar workers de imágenes para un evento grande. Un evento con 30 fotógrafos puede pasar de 150.000 fotos; se estima ~1 s de procesador por foto y Rekognition no debería ser el límite. La meta es que el procesamiento vaya al ritmo de las subidas, con cada foto lista minutos después de subirla.
+    - Medir «borrar mis datos» (1.11d) con muchos eventos con caras: hace una búsqueda por colección dentro del request, 5 a la vez (`EraseFaceData::CONCURRENCY`). Ajustarlo al límite de peticiones por segundo de Rekognition y al tiempo máximo del request.
+    - PHP acepta subidas de al menos 21 MB (`upload_max_filesize`, `post_max_size`): el selfie llega del celular sin reducir, hasta 20 MB (`Selfie::MAX_KB`).
     - Medir la identificación por cara (1.11c) con un evento grande: memoria del worker y cuántas vueltas tarda la primera escritura. En la prueba, 1.543 fotos tardaron 0,3 s.
     - Revisar los límites de llamadas por segundo de Rekognition en la cuenta y pedir que los amplíen si hace falta. Costo de referencia: unos USD 0,004 por foto con dorsales y caras (unos USD 600 para 150.000 fotos).
 

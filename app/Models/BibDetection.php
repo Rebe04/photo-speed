@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property BibDetectionStatus $status
  * @property int|null $reviewed_by quien lo confirmó, rechazó o puso a mano (1.11)
  * @property CarbonImmutable|null $reviewed_at
+ * @property CarbonImmutable|null $face_erased_at cuándo el titular borró la cara que lo decidió (1.11d): la identificación por cara ya no lo toca
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Photo $photo
@@ -69,6 +70,7 @@ class BibDetection extends Model
             'source' => BibDetectionSource::class,
             'status' => BibDetectionStatus::class,
             'reviewed_at' => 'datetime',
+            'face_erased_at' => 'datetime',
         ];
     }
 }

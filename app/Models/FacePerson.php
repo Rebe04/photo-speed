@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $event_id
  * @property string|null $bib_number su dorsal según la 1.11c
+ * @property CarbonImmutable|null $faces_erased_at cuándo el titular borró sus caras (1.11d): conserva su dorsal
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Event $event
@@ -43,5 +44,15 @@ class FacePerson extends Model
     public function faceDetections(): HasMany
     {
         return $this->hasMany(FaceDetection::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'faces_erased_at' => 'datetime',
+        ];
     }
 }

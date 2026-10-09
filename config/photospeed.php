@@ -75,6 +75,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Versión de los términos de uso
+    |--------------------------------------------------------------------------
+    |
+    | La que queda en `face_consents` con cada selfie (§6). La 1.19 publica
+    | los términos en /terminos y la cambia con cada versión.
+    |
+    */
+
+    'terms_version' => '2026-10-09',
+
+    /*
+    |--------------------------------------------------------------------------
     | Bancos para liquidaciones por transferencia
     |--------------------------------------------------------------------------
     |

@@ -36,6 +36,8 @@ import { PayoutAccountSummary } from '@/components/payout-account-summary';
 import { PayoutMethodPicker } from '@/components/payout-method-picker';
 import { PercentInput } from '@/components/percent-input';
 import { PhotoDropzone } from '@/components/photo-dropzone';
+import { SelfieNotice } from '@/components/public/selfie-notice';
+import { SelfiePicker } from '@/components/public/selfie-picker';
 import { StatusNotice } from '@/components/status-notice';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -711,6 +713,19 @@ export default function Styleguide({
                                         />
                                     ))}
                                 </ul>
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Selfie y su aviso · SelfiePicker,
+                                    SelfieNotice
+                                </p>
+                                <div className="mt-3 flex max-w-xs flex-col gap-3">
+                                    <SelfiePicker />
+                                    <SelfieNotice
+                                        purpose="buscar tu cara y borrarla"
+                                        termsUrl="/terminos"
+                                    />
+                                </div>
                             </div>
                             <div>
                                 <p className="text-exif text-muted-foreground">
