@@ -238,7 +238,7 @@ Detalles de `ProcessPhotoJob` (tarea 1.9):
 - **Duplicados:** se descarta una foto cuando el mismo fotógrafo ya subió en el mismo evento una que se ve igual (phash a 2 bits o menos) **y** se tomó en el mismo instante, con fracciones de segundo. Una ráfaga se parece mucho, pero cada cuadro tiene su instante, así que no se descarta. Sin EXIF, dos fotos sin hora de toma cuentan como del mismo instante. La foto descartada queda en `duplicate`: se borra su original, no se generan versiones y libera su cupo. La fila se conserva para que el subidor (1.8) no la vuelva a subir. Las fotos de otros fotógrafos o de otros eventos nunca son duplicados.
 - **Versiones** (rutas en `App\Support\EventPhoto`): thumb con lado corto de 400 px, sin marca de agua (lo ve el fotógrafo al revisar sus fotos); vistas previas con lado largo de 480, 800 y 1200 px con marca de agua (una foto más pequeña tiene una sola, de su tamaño), y versión para OCR de 1920 px, sin marca y privada. Los WebP públicos usan calidad 86 desde 1080 px y 80 por debajo.
 - **Marca de agua:** ver `docs/BRAND.md` §8. Usa el texto del evento (`watermark_text` o, si está vacío, el nombre de la plataforma).
-- **Errores:** un archivo que no es un JPEG legible queda en `failed`, conserva el original para revisarlo y libera su cupo. Si falla la infraestructura (Spaces no responde), se reintenta 3 veces; al agotarse queda en `failed` y conserva su cupo, porque la foto es válida y se puede reprocesar.
+- **Errores:** un archivo que no es un JPEG legible queda en `failed`, conserva el original para revisarlo y libera su cupo. Si falla la infraestructura (Spaces no responde), se reintenta 3 veces; al agotarse la foto se queda en `uploaded` con su cupo, porque es válida, y el rescate de fotos atascadas la vuelve a encolar (1.10b).
 
 **Umbrales:** se aceptan detecciones con confianza ≥ 80%. Las que estén entre 60% y 80% quedan como `suggested` para que el organizador o el admin las revisen. Por debajo de 60% se descartan.
 
@@ -250,7 +250,14 @@ Detalles de `DetectBibsJob` (tarea 1.10):
 - **Rango:** con `bib_min` y `bib_max` se descarta lo que cae fuera. Sin rango se aceptan números de hasta 6 cifras, para no tomar años, horas o teléfonos de los pendones.
 - **Un dorsal por foto:** si el mismo número aparece dos veces, se guarda una sola con su lectura más confiable.
 - **Resultado:** la foto queda en `ready`, también si no se leyó ningún dorsal (es una foto no identificada, §4.3, hasta que el organizador o el admin la identifican en la 1.11). La confianza se guarda en puntos básicos y el recuadro (`bbox`) en proporciones de la imagen (0 a 1). La primera foto lista pasa el evento a `selling` (§4.1).
-- **Reintentos:** reemplaza las lecturas `ocr` de la foto y nunca toca los dorsales puestos a mano (`manual`, por el organizador o el admin); si ya pusieron ese número, manda el suyo. Si Rekognition no responde, se reintenta 3 veces; al agotarse la foto se queda en `processed` (es válida) y `php artisan photos:detect-bibs {slug?}` la vuelve a encolar.
+- **Reintentos:** reemplaza las lecturas `ocr` de la foto y nunca toca los dorsales puestos a mano (`manual`, por el organizador o el admin); si ya pusieron ese número, manda el suyo. Si Rekognition no responde, se reintenta 3 veces; al agotarse la foto se queda en `processed` (es válida) y el rescate de fotos atascadas la vuelve a encolar (1.10b).
+
+Rescate de fotos atascadas (tarea 1.10b):
+
+- **Por qué:** un job perdido (un despliegue, un reinicio de Redis) o agotado (Spaces o Rekognition no respondieron) deja la foto en `uploaded` o en `processed`, y nadie la vuelve a encolar: queda invisible para siempre.
+- **Cómo:** `php artisan photos:requeue-stuck {slug?}` corre cada 10 minutos. Toma las fotos que llevan 15 minutos o más sin moverse en `uploaded` o en `processed` y las devuelve al job de su paso (`ProcessPhotoJob` o `DetectBibsJob`). Con el slug se lanza a mano para un evento.
+- **Sin jobs repetidos:** los jobs del pipeline son únicos por foto durante una hora. En un evento grande la cola puede ir horas atrasada, y una foto que solo espera turno no recibe otro job. Si un job falla del todo, el candado se suelta y la foto vuelve en la siguiente vuelta.
+- **Sin tope de intentos:** una foto que falla siempre se reintenta en cada vuelta, y cada fallo queda a la vista en Horizon. Si hace falta, se agrega un contador más adelante.
 
 Detalles de la identificación de dorsales (tarea 1.11):
 
@@ -487,7 +494,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.9 `ProcessPhotoJob`: EXIF, phash, thumb, preview con marca de agua
     - Encolarlo desde `ConfirmPhotoUpload`. Un duplicado descartado libera su cupo (`photos_count`).
 - [x] 1.10 `DetectBibsJob` con Rekognition, filtro por rango y umbrales
-- [ ] 1.10b Rescatar fotos atascadas en el pipeline
+- [x] 1.10b Rescatar fotos atascadas en el pipeline
     - Un comando programado vuelve a encolar las fotos que llevan un rato en `uploaded` o en `processed`, porque un job perdido (un despliegue, un reinicio de Redis) las deja invisibles para siempre. Reemplaza a `photos:detect-bibs`.
 - [x] 1.11 Identificación de dorsales del organizador y el admin (confirmar los sugeridos, corregir, agregar, rechazar)
     - El organizador, en sus eventos; el admin, en cualquiera.
