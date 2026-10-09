@@ -138,15 +138,18 @@ test('a number read on many people is not a bib, unless it is the only number of
 
     $only = $scene->face(4, 40, '10');
     $scene->face(4, 41, '10');
+    $scene->face(4, 42);
 
     $plan = $scene->plan();
 
     expect(collect($scene->readings)->where('bib_number', '10')->whereNotIn('photo_id', [40, 41])
         ->every(fn (array $reading): bool => $plan->readingStatuses[$reading['id']] === BibDetectionStatus::Rejected))->toBeTrue()
         ->and($plan->readingStatuses[$only])->toBe(BibDetectionStatus::Confirmed)
-        ->and($plan->personBibs)->toBe([1 => '1001', 2 => '1002', 3 => '1003', 4 => '10'])
+        ->and($plan->personBibs)->toBe([1 => '1001', 2 => '1002', 3 => '1003', 4 => null])
         // La foto del «10» recibe el dorsal de su persona.
-        ->and(faceBibs($plan))->toMatchArray(['12:1001' => BibDetectionStatus::Confirmed]);
+        ->and(faceBibs($plan))->toMatchArray(['12:1001' => BibDetectionStatus::Confirmed])
+        // Y el «10» de la otra solo se sugiere: puede ser el «10K» de su camiseta.
+        ->and(faceBibs($plan))->toMatchArray(['42:10' => BibDetectionStatus::Suggested]);
 });
 
 test('a number read on fewer people is still a bib', function () {
@@ -192,16 +195,26 @@ test('pieces add to the full number, even when they are read more often', functi
         ]);
 });
 
-test('a digit confused once is corrected', function () {
+test('a confused digit is not corrected: it goes to review with the bib of the person', function () {
     $scene = new PlannerScene;
-    $scene->face(1, 1, '2258');
-    $scene->face(1, 2, '2258');
-    $confused = $scene->face(1, 3, '2256');
+    $scene->face(1, 1, '1224');
+    $scene->face(1, 2, '1224');
+    // Puede ser la corredora del 1226 que la cara unió con la del 1224.
+    $other = $scene->face(1, 3, '1226');
 
     $plan = $scene->plan();
 
-    expect($plan->readingStatuses[$confused])->toBe(BibDetectionStatus::Rejected)
-        ->and(faceBibs($plan))->toBe(['3:2258' => BibDetectionStatus::Confirmed]);
+    expect($plan->readingStatuses[$other])->toBe(BibDetectionStatus::Suggested)
+        ->and(faceBibs($plan))->toBe(['3:1224' => BibDetectionStatus::Suggested]);
+});
+
+test('a short number that is not inside the bib is not a piece of it', function () {
+    $scene = new PlannerScene;
+    $scene->face(1, 1, '1867');
+    $scene->face(1, 2, '1867');
+    $other = $scene->face(1, 3, '187');
+
+    expect($scene->plan()->readingStatuses[$other])->toBe(BibDetectionStatus::Suggested);
 });
 
 test('two bibs that repeat are two people: nothing is corrected and both are suggested', function () {
@@ -234,17 +247,25 @@ test('two different numbers read once each are not decided', function () {
     ]);
 });
 
-test('an unrelated number under the face goes to review with the bib of the person', function () {
+test('an unrelated number under the face goes to review and the bib of the person is no longer firm', function () {
     $scene = new PlannerScene;
     $scene->face(1, 1, '1867');
     $scene->face(1, 2, '1867');
-    $other = $scene->face(1, 3, '4521');
+    $scene->face(1, 3, '867');
+    $other = $scene->face(1, 4, '4521');
+    $scene->face(1, 5);
 
     $plan = $scene->plan();
 
-    expect($plan->personBibs)->toBe([1 => '1867'])
+    // Puede ser otra persona que la cara unió: nada se confirma ni se corrige.
+    expect($plan->personBibs)->toBe([1 => null])
         ->and($plan->readingStatuses[$other])->toBe(BibDetectionStatus::Suggested)
-        ->and(faceBibs($plan))->toBe(['3:1867' => BibDetectionStatus::Suggested]);
+        ->and($plan->readingStatuses[5])->toBe(BibDetectionStatus::Confirmed)
+        ->and(faceBibs($plan))->toBe([
+            '3:1867' => BibDetectionStatus::Suggested,
+            '4:1867' => BibDetectionStatus::Suggested,
+            '5:1867' => BibDetectionStatus::Suggested,
+        ]);
 });
 
 test('a bib confirmed by the organizer is firm with a single photo', function () {
@@ -323,15 +344,3 @@ test('a person without readings gets nothing', function () {
     expect($plan->personBibs)->toBe([1 => null])
         ->and($plan->faceBibs)->toBe([]);
 });
-
-test('it recognizes pieces and confused digits', function (string $reading, string $bib, bool $expected) {
-    expect(FaceBibPlanner::isMisreadingOf($reading, $bib))->toBe($expected);
-})->with([
-    'piece' => ['867', '1867', true],
-    'covered digit' => ['12', '612', true],
-    'confused digit' => ['2256', '2258', true],
-    'same number' => ['1867', '1867', false],
-    'two digits' => ['2266', '2258', false],
-    'longer' => ['18671', '1867', false],
-    'not inside' => ['187', '1867', false],
-]);

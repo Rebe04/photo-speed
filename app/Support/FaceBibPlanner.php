@@ -9,8 +9,8 @@ use App\Enums\BibDetectionStatus;
  * Identificación por cara y dorsal (docs/ESPECIFICACION.md §5.1, tarea
  * 1.11c): con las lecturas unidas a las caras de cada persona del evento,
  * decide su dorsal, descarta los números que no son dorsales, corrige las
- * lecturas a medias o con un dígito confundido y da el dorsal a las fotos
- * donde sale su cara sin que se haya leído.
+ * lecturas a medias y da el dorsal a las fotos donde sale su cara sin que
+ * se haya leído.
  *
  * No toca la base de datos: recibe el evento completo y devuelve cómo
  * deberían quedar los dorsales que pone el sistema (FaceBibPlan). Lo que
@@ -95,46 +95,20 @@ final class FaceBibPlanner
     }
 
     /**
-     * Si el número es un pedazo del dorsal («867» de 1867, «12» de 612) o
-     * tiene un dígito confundido («2256» por 2258).
-     */
-    public static function isMisreadingOf(string $reading, string $bib): bool
-    {
-        if ($reading === $bib) {
-            return false;
-        }
-
-        if (strlen($reading) < strlen($bib)) {
-            return str_contains($bib, $reading);
-        }
-
-        if (strlen($reading) !== strlen($bib)) {
-            return false;
-        }
-
-        $differences = 0;
-
-        for ($i = 0; $i < strlen($bib); $i++) {
-            $differences += (int) ($reading[$i] !== $bib[$i]);
-        }
-
-        return $differences === 1;
-    }
-
-    /**
-     * Si una lectura de la persona se corrige con su dorsal: un pedazo
-     * siempre (el mismo dedo tapa el 6 en toda la ráfaga); un dígito
-     * confundido, solo si se leyó una vez. Si se repite, es otro dorsal: en
-     * la prueba, dos corredoras parecidas con el 1224 y el 1226 quedaron en
-     * una sola persona. Lo que confirmó alguien no se corrige.
+     * Si una lectura de la persona se corrige con su dorsal: solo un pedazo,
+     * aunque se repita (el mismo dedo tapa el 6 en toda la ráfaga). Un
+     * dígito confundido no: en la calibración, la cara unió a dos corredoras
+     * con el 1224 y el 1226, y corregirlo le daba a una la foto de la otra.
+     * Va a la revisión, como un número sin parecido. Lo que confirmó alguien
+     * no se corrige.
      *
      * @param  array<string, Stats>  $stats
      */
     private static function isCorrectable(string $number, string $bib, array $stats): bool
     {
-        return self::isMisreadingOf($number, $bib)
-            && ! $stats[$number]['reviewed']
-            && (strlen($number) < strlen($bib) || $stats[$number]['readings'] < 2);
+        return ! $stats[$number]['reviewed']
+            && strlen($number) < strlen($bib)
+            && str_contains($bib, $number);
     }
 
     /**
@@ -189,8 +163,9 @@ final class FaceBibPlanner
         // Un número que no es dorsal se descarta, salvo si es el único de la
         // persona: el competidor con el 2026 no pierde sus fotos.
         $bibs = array_diff_key($numbers, $notBibs);
+        $onlyNotBibs = $bibs === [];
 
-        if ($bibs === []) {
+        if ($onlyNotBibs) {
             $bibs = $numbers;
         } else {
             foreach (array_diff_key($numbers, $bibs) as $readings) {
@@ -226,7 +201,19 @@ final class FaceBibPlanner
             return null;
         }
 
-        $firm = $stats[$top]['reviewed'] || $stats[$top]['readings'] >= $this->firmReadings;
+        // Un número suelto que no es un pedazo del dorsal: puede ser otra
+        // persona que la cara unió (en la calibración, las corredoras del
+        // 1224 y el 1226). El dorsal ya no es firme en ninguna de sus fotos.
+        $strays = array_flip(array_filter(
+            array_map('strval', array_keys($stats)),
+            fn (string $number): bool => $number !== $top && ! self::isCorrectable($number, $top, $stats),
+        ));
+
+        // Un número que no es dorsal se queda con quien lo tiene como único
+        // número, pero no se da como firme a sus demás fotos: el «21» del
+        // «21K» le daría sus fotos al corredor del dorsal 21.
+        $firm = ! $onlyNotBibs && $strays === []
+            && ($stats[$top]['reviewed'] || $stats[$top]['readings'] >= $this->firmReadings);
 
         foreach ($faces as $face) {
             $status = $firm ? BibDetectionStatus::Confirmed : BibDetectionStatus::Suggested;
@@ -237,17 +224,17 @@ final class FaceBibPlanner
                     continue;
                 }
 
-                if (! $firm) {
-                    // Sin dorsal firme no se corrige nada: solo se sugiere.
+                if (isset($strays[$reading['bib_number']])) {
+                    // La cara pudo quedar con el dorsal de otro: los dos van
+                    // a la revisión.
+                    $this->demote($reading, BibDetectionStatus::Suggested);
                     $status = BibDetectionStatus::Suggested;
-                } elseif (self::isCorrectable($reading['bib_number'], $top, $stats)) {
-                    // El dorsal correcto queda en el mismo lugar de la foto.
+                } elseif ($firm) {
+                    // Un pedazo: el dorsal correcto queda en su lugar de la foto.
                     $this->demote($reading, BibDetectionStatus::Rejected);
                     $bbox ??= $reading['bbox'];
                 } else {
-                    // Un número sin parecido: la cara pudo quedar con el
-                    // dorsal de otro. Los dos van a la revisión.
-                    $this->demote($reading, BibDetectionStatus::Suggested);
+                    // Sin dorsal firme no se corrige nada: solo se sugiere.
                     $status = BibDetectionStatus::Suggested;
                 }
             }
