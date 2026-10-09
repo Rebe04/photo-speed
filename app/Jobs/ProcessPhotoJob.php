@@ -13,6 +13,7 @@ use App\Support\PhotoExif;
 use App\Support\Watermark;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
@@ -23,7 +24,6 @@ use Intervention\Image\Encoders\JpegEncoder;
 use Intervention\Image\Encoders\WebpEncoder;
 use Intervention\Image\Interfaces\ImageInterface;
 use RuntimeException;
-use Throwable;
 
 /**
  * Primer paso del pipeline de una foto confirmada (docs/ESPECIFICACION.md §5):
@@ -33,9 +33,11 @@ use Throwable;
  *
  * Es idempotente: solo toma fotos en `uploaded` y escribe siempre en las
  * mismas rutas, así que un reintento sobrescribe lo que haya quedado a medias.
+ * Si falla la infraestructura después de los reintentos, la foto se queda en
+ * `uploaded` (es válida) y `photos:requeue-stuck` la vuelve a encolar.
  */
 #[DeleteWhenMissingModels]
-class ProcessPhotoJob implements ShouldQueue
+class ProcessPhotoJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
@@ -53,9 +55,17 @@ class ProcessPhotoJob implements ShouldQueue
     /** Menos que `retry_after` de Redis (90 s), para que otro worker no la tome a medias. */
     public int $timeout = 60;
 
+    /** Un job por foto: `photos:requeue-stuck` no le suma otro mientras espera turno. */
+    public int $uniqueFor = 3600;
+
     public function __construct(public Photo $photo)
     {
         $this->onQueue('images');
+    }
+
+    public function uniqueId(): string
+    {
+        return (string) $this->photo->id;
     }
 
     public function handle(): void
@@ -74,18 +84,6 @@ class ProcessPhotoJob implements ShouldQueue
         } finally {
             @unlink($local);
         }
-    }
-
-    /**
-     * Agotados los reintentos (por ejemplo, el disco no responde). La foto
-     * es válida y se puede reprocesar, así que conserva su cupo y su original.
-     */
-    public function failed(?Throwable $exception): void
-    {
-        Photo::query()
-            ->whereKey($this->photo->id)
-            ->where('status', PhotoStatus::Uploaded)
-            ->update(['status' => PhotoStatus::Failed]);
     }
 
     private function process(Photo $photo, Filesystem $disk, string $local): void

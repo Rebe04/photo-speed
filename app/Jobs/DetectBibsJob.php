@@ -10,6 +10,7 @@ use App\Models\Photo;
 use App\Support\BibReader;
 use App\Support\Media;
 use Aws\Rekognition\RekognitionClient;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
@@ -25,10 +26,10 @@ use RuntimeException;
  * Es idempotente: solo toma fotos en `processed` y reemplaza las lecturas
  * del OCR sin tocar los dorsales puestos a mano. Si Rekognition
  * no responde después de los reintentos, la foto se queda en `processed` (es
- * válida) y `photos:detect-bibs` la vuelve a encolar.
+ * válida) y `photos:requeue-stuck` la vuelve a encolar.
  */
 #[DeleteWhenMissingModels]
-class DetectBibsJob implements ShouldQueue
+class DetectBibsJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
@@ -40,9 +41,17 @@ class DetectBibsJob implements ShouldQueue
     /** Menos que `retry_after` de Redis (90 s), para que otro worker no la tome a medias. */
     public int $timeout = 60;
 
+    /** Un job por foto: `photos:requeue-stuck` no le suma otro mientras espera turno. */
+    public int $uniqueFor = 3600;
+
     public function __construct(public Photo $photo)
     {
         $this->onQueue('images');
+    }
+
+    public function uniqueId(): string
+    {
+        return (string) $this->photo->id;
     }
 
     public function handle(RekognitionClient $rekognition): void

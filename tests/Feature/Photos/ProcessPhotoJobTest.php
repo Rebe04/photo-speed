@@ -309,21 +309,14 @@ test('a missing original is retried instead of failing the photo', function () {
         ->and($photo->refresh()->status)->toBe(PhotoStatus::Uploaded);
 });
 
-test('when the retries run out the photo fails but keeps its quota', function () {
+test('when the retries run out the photo stays uploaded with its quota to be requeued', function () {
     $photo = uploadedPhoto(FakeJpeg::make(800, 600));
+    Media::disk()->delete($photo->original_path);
 
-    (new ProcessPhotoJob($photo))->failed(new RuntimeException('Spaces is down'));
-
-    expect($photo->refresh()->status)->toBe(PhotoStatus::Failed)
+    // La cola sync falla el job del todo al primer error, como al agotar los reintentos.
+    expect(fn () => ProcessPhotoJob::dispatchSync($photo))->toThrow(UnableToReadFile::class)
+        ->and($photo->refresh()->status)->toBe(PhotoStatus::Uploaded)
         ->and(enrollmentOf($photo)->photos_count)->toBe(1);
-});
-
-test('a processed photo is not turned into failed by a late failure', function () {
-    $photo = processPhoto(uploadedPhoto(FakeJpeg::make(800, 600)));
-
-    (new ProcessPhotoJob($photo))->failed(new RuntimeException('late'));
-
-    expect($photo->refresh()->status)->toBe(PhotoStatus::Processed);
 });
 
 test('the job runs on the images queue', function () {

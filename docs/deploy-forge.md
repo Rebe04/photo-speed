@@ -25,7 +25,7 @@ php artisan horizon:terminate
 ## Procesos
 
 - **Daemon**: `php artisan horizon` (Forge lo reinicia si se cae).
-- **Scheduler**: activarlo en Forge (`php artisan schedule:run` cada minuto). Ejecuta `horizon:snapshot` cada cinco minutos.
+- **Scheduler**: activarlo en Forge (`php artisan schedule:run` cada minuto). Ejecuta `horizon:snapshot` cada cinco minutos y `photos:requeue-stuck` cada diez.
 
 ## Variables de entorno de producción
 
@@ -58,8 +58,9 @@ Las credenciales de Spaces (`DO_SPACES_*`) van separadas de las de AWS (`AWS_*`)
 Rekognition no puede leer de Spaces: las imágenes se envían como bytes (máx. 5 MB), redimensionadas antes con Intervention.
 El usuario IAM de esas credenciales solo necesita `rekognition:DetectText` en el MVP.
 
-Si Rekognition no respondió y la lectura de dorsales agotó sus reintentos, las fotos quedan en `processed`.
-`php artisan photos:detect-bibs {slug?}` las vuelve a encolar (todas, o las de un evento).
+Si un job del pipeline se pierde o agota sus reintentos (Spaces o Rekognition no respondieron), la foto queda en
+`uploaded` o en `processed`. El scheduler corre `php artisan photos:requeue-stuck` cada 10 minutos y las vuelve a
+encolar; también se puede lanzar a mano, con el slug de un evento o sin él.
 
 Acceso a `/horizon` en producción: solo usuarios con el rol `admin`.
 
