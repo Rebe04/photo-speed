@@ -33,7 +33,8 @@ use Throwable;
  * encolar. Al terminar pide la identificación por cara del evento
  * (IdentifyBibsByFaceJob, 1.11c). Un intento que falla borra las caras que
  * registró; si ni eso alcanza (el worker muere), el intento nuevo borra las
- * que guardó.
+ * que guardó. Un evento con los datos faciales borrados (1.11d) no registra
+ * caras.
  */
 #[DeleteWhenMissingModels]
 class IndexFacesJob implements ShouldBeUnique, ShouldQueue
@@ -65,7 +66,7 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
     {
         $photo = $this->photo->fresh();
 
-        if ($photo === null || $photo->status !== PhotoStatus::Ready || $photo->faces_indexed_at !== null) {
+        if ($photo === null || $photo->status !== PhotoStatus::Ready || $photo->faces_indexed_at !== null || $photo->event->facesDeleted()) {
             return;
         }
 

@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  * el organizador o el admin pueden estar revisándola (1.11). Repetirla sin
  * datos nuevos no cambia nada.
  *
+ * No corre en un evento con los datos faciales borrados (1.11d): sin caras
+ * desharía los dorsales de origen `face`, que se conservan.
+ *
  * @phpstan-import-type Reading from FaceBibPlanner
  * @phpstan-import-type Face from FaceBibPlanner
  * @phpstan-import-type FaceBib from FaceBibPlan
@@ -44,9 +47,21 @@ class IdentifyBibsByFace
     {
         $startedAt = now();
         $deadline = microtime(true) + $writeSeconds;
+
+        if ($this->facesDeleted($event)) {
+            return true;
+        }
+
         $readings = $this->readings($event);
         $withoutBib = $this->withoutBib($event);
         $plan = $this->planner->plan($readings, $this->faces($event), $withoutBib);
+
+        // El borrado marca el evento antes de borrar las caras: si empezó
+        // mientras se leían, el plan pudo verlas a medias.
+        if ($this->facesDeleted($event)) {
+            return true;
+        }
+
         $changes = $this->changes($readings, $plan, array_flip($withoutBib));
         unset($readings);
 
@@ -63,6 +78,16 @@ class IdentifyBibsByFace
         Event::query()->whereKey($event->id)->toBase()->update(['bibs_identified_at' => $startedAt]);
 
         return true;
+    }
+
+    /**
+     * Se lee de la base cada vez: el borrado puede empezar mientras corre.
+     *
+     * @phpstan-impure
+     */
+    private function facesDeleted(Event $event): bool
+    {
+        return Event::query()->whereKey($event->id)->whereNotNull('faces_deleted_at')->exists();
     }
 
     /**

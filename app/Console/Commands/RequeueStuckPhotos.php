@@ -12,6 +12,7 @@ use App\Models\Photo;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 
 #[Signature('photos:requeue-stuck {event? : Slug del evento; sin él, todos los eventos}')]
 #[Description('Vuelve a encolar las fotos que llevan un rato en uploaded, en processed o listas sin sus caras, y la identificación por cara pendiente')]
@@ -29,7 +30,8 @@ class RequeueStuckPhotos extends Command
      * o Rekognition no respondieron) deja la foto en `uploaded` o en
      * `processed`, invisible para siempre, o lista sin sus caras
      * (docs/ESPECIFICACION.md §5). También la identificación por cara de un
-     * evento que se pidió y no terminó (1.11c).
+     * evento que se pidió y no terminó (1.11c), salvo si sus datos faciales
+     * ya se borraron (1.11d).
      * Se programa en routes/console.php.
      */
     public function handle(): int
@@ -52,7 +54,9 @@ class RequeueStuckPhotos extends Command
         Photo::query()
             ->where(fn ($query) => $query
                 ->whereIn('status', [PhotoStatus::Uploaded, PhotoStatus::Processed])
-                ->orWhere(fn ($ready) => $ready->where('status', PhotoStatus::Ready)->whereNull('faces_indexed_at')))
+                ->orWhere(fn (Builder $ready) => $ready->where('status', PhotoStatus::Ready)->whereNull('faces_indexed_at')
+                    // Sin datos faciales (1.11d) ya no se registran caras.
+                    ->whereHas('event', fn ($event) => $event->whereNull('faces_deleted_at'))))
             ->where('updated_at', '<=', now()->subMinutes(self::STUCK_AFTER_MINUTES))
             ->when($event !== null, fn ($query) => $query->where('event_id', $event?->id))
             ->select(['id', 'status'])
@@ -72,6 +76,7 @@ class RequeueStuckPhotos extends Command
 
         Event::query()
             ->whereNotNull('bibs_identification_requested_at')
+            ->whereNull('faces_deleted_at')
             ->where('bibs_identification_requested_at', '<=', now()->subMinutes(self::STUCK_AFTER_MINUTES))
             ->where(fn ($query) => $query
                 ->whereNull('bibs_identified_at')

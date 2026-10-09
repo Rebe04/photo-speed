@@ -12,3 +12,6 @@ Schedule::command('horizon:snapshot')->everyFiveMinutes();
 
 // Fotos que un job perdido dejó a medio pipeline (docs/ESPECIFICACION.md §5).
 Schedule::command('photos:requeue-stuck')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+
+// Datos faciales de los eventos que cumplieron su plazo (docs/ESPECIFICACION.md §6).
+Schedule::command('faces:delete-expired')->dailyAt('03:00')->withoutOverlapping()->onOneServer();

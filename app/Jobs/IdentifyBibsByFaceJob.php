@@ -52,17 +52,20 @@ class IdentifyBibsByFaceJob implements ShouldBeUniqueUntilProcessing, ShouldQueu
 
     /**
      * Pedir una vuelta para el evento. Queda anotado cuándo se pidió, para
-     * rescatarla si el job se pierde.
+     * rescatarla si el job se pierde. Un evento con los datos faciales
+     * borrados (1.11d) no la pide.
      */
     public static function request(int $eventId): void
     {
-        Event::query()->whereKey($eventId)->toBase()->update(['bibs_identification_requested_at' => now()]);
-
         $event = Event::query()->find($eventId);
 
-        if ($event !== null) {
-            self::dispatch($event);
+        if ($event === null || $event->facesDeleted()) {
+            return;
         }
+
+        Event::query()->whereKey($eventId)->toBase()->update(['bibs_identification_requested_at' => now()]);
+
+        self::dispatch($event);
     }
 
     public function uniqueId(): string
