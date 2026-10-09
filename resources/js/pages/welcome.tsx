@@ -26,10 +26,7 @@ type WelcomeProps = {
     photoPrice: number | null;
 };
 
-/**
- * Inicio. La ruta real (HomeController) y la de muestra (/styleguide/inicio)
- * usan esta misma página; solo cambian las props.
- */
+/** Inicio (HomeController, GetHomePageData). */
 export default function Welcome({
     hero,
     events,

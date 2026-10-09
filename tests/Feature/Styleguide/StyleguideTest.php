@@ -15,9 +15,6 @@ test('the styleguide is not found outside the local environment', function (stri
     $this->get($uri)->assertNotFound();
 })->with([
     '/styleguide',
-    '/styleguide/inicio',
-    '/styleguide/eventos/media-maraton-del-meta-2026',
-    '/styleguide/eventos/media-maraton-del-meta-2026/resultados?dorsal=612',
     '/styleguide/fotografo',
 ]);
 
@@ -31,9 +28,6 @@ test('the styleguide pages render in the local environment', function (string $u
             ->has($prop));
 })->with([
     ['/styleguide', 'styleguide/index', 'demo'],
-    ['/styleguide/inicio', 'welcome', 'events'],
-    ['/styleguide/eventos/media-maraton-del-meta-2026', 'public/events/show', 'demo'],
-    ['/styleguide/eventos/media-maraton-del-meta-2026/resultados?dorsal=612', 'public/events/results', 'demo'],
     ['/styleguide/fotografo', 'photographer/dashboard', 'balances'],
 ]);
 
@@ -43,19 +37,15 @@ test('the uploader demo was replaced by the real uploader', function () {
     $this->get('/styleguide/fotografo/subir')->assertNotFound();
 });
 
-test('an unknown demo event is not found', function () {
+test('the home and event demos were replaced by the real pages', function (string $uri) {
     asLocal();
 
-    $this->get('/styleguide/eventos/otro-evento')->assertNotFound();
-});
-
-test('the results page keeps only the digits of the bib', function () {
-    asLocal();
-
-    $this->get('/styleguide/eventos/media-maraton-del-meta-2026/resultados?dorsal=0612abc')
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('bib', '612'));
-});
+    $this->get($uri)->assertNotFound();
+})->with([
+    '/styleguide/inicio',
+    '/styleguide/eventos/media-maraton-del-meta-2026',
+    '/styleguide/eventos/media-maraton-del-meta-2026/resultados?dorsal=612',
+]);
 
 test('the photographer demo shows a sample user without signing in', function () {
     asLocal();

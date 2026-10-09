@@ -64,6 +64,7 @@
     "Upload a cover before publishing.": "Sube una portada antes de publicar.",
     "Add who took the cover photo.": "Escribe quién tomó la foto de la portada.",
     "Cover of :event": "Portada de :event",
+    "Photo of :event by :photographer": "Foto de :event, por :photographer",
     "We could not find the uploaded cover. Try again.": "No encontramos la portada que subiste. Inténtalo de nuevo.",
     "The cover can weigh up to :size MB.": "La portada puede pesar hasta :size MB.",
     "The cover must be a JPG, PNG or WebP photo.": "La portada tiene que ser una foto JPG, PNG o WebP.",

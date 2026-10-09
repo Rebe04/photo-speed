@@ -4,7 +4,6 @@ namespace App\Support\Demo;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 use LogicException;
 
 /**
@@ -25,19 +24,6 @@ class DemoData
     public function available(): bool
     {
         return $this->manifest !== null;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function home(): array
-    {
-        return [
-            ...$this->homeContent(),
-            'events' => $this->available() ? $this->eventSummaries() : [],
-            'stats' => null,
-            'photoPrice' => $this->available() ? DemoCatalog::mainEvent()['photoPrice'] : null,
-        ];
     }
 
     /**
@@ -87,55 +73,6 @@ class DemoData
             isset($exif['iso']) ? 'ISO '.$exif['iso'] : null,
             $exif['focalLength'] ?? null,
         ]));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function event(): array
-    {
-        if (! $this->available()) {
-            return ['demo' => false];
-        }
-
-        $gallery = collect($this->manifest['photos'])
-            ->reject(fn (array $photo) => Str::startsWith($photo['id'], ['mmm-612', 'mmm-1534', 'mmm-21k']))
-            ->take(9)
-            ->map(fn (array $photo) => $this->ownPicture($photo, 'preview'))
-            ->values()
-            ->all();
-
-        return [
-            'demo' => true,
-            'event' => $this->mainEvent(),
-            'gallery' => $gallery,
-            'demoBibs' => DemoCatalog::DEMO_BIBS,
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function results(string $bib): array
-    {
-        if (! $this->available()) {
-            return ['demo' => false, 'bib' => $bib];
-        }
-
-        $photos = collect($this->manifest['photos'])
-            ->filter(fn (array $photo) => in_array($bib, $photo['bibs'], true))
-            ->sortBy(fn (array $photo) => $photo['exif']['takenAt'] ?? '')
-            ->map(fn (array $photo) => $this->eventPhoto($photo))
-            ->values()
-            ->all();
-
-        return [
-            'demo' => true,
-            'event' => $this->mainEvent(),
-            'bib' => $bib,
-            'photos' => $photos,
-            'demoBibs' => DemoCatalog::DEMO_BIBS,
-        ];
     }
 
     /**
@@ -261,51 +198,6 @@ class DemoData
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    private function mainEvent(): array
-    {
-        $cover = $this->photo(DemoCatalog::SECTIONS['cover']);
-
-        return [
-            ...DemoCatalog::mainEvent(),
-            'photoCount' => count($this->manifest['photos'] ?? []),
-            'cover' => $this->ownPicture($cover, 'clean'),
-            'coverFocal' => $cover['focal'],
-        ];
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function eventSummaries(): array
-    {
-        $main = $this->mainEvent();
-
-        $events = [[
-            ...Arr::only($main, ['slug', 'name', 'sport', 'date', 'city', 'photoCount']),
-            'url' => route('styleguide.event', $main['slug']),
-            'cover' => $main['cover'],
-            'focal' => $main['coverFocal'],
-            'available' => true,
-        ]];
-
-        foreach (DemoCatalog::otherEvents() as $event) {
-            $stock = $this->manifest['stock'][$event['stock']] ?? null;
-
-            $events[] = [
-                ...Arr::except($event, 'stock'),
-                'url' => null,
-                'cover' => $stock ? $this->stockPicture($stock) : null,
-                'focal' => [0.5, 0.45],
-                'available' => false,
-            ];
-        }
-
-        return $events;
-    }
-
-    /**
      * «Instantes»: las seis fotos aprobadas, intercaladas con el stock.
      *
      * @return list<array<string, mixed>>
@@ -342,9 +234,9 @@ class DemoData
     private function eventPhoto(array $photo): array
     {
         return [
-            'id' => $photo['id'],
+            // Numérico, como el id de una foto real (App\Support\PublicPhoto).
+            'id' => crc32($photo['id']),
             'alt' => $photo['alt'],
-            'bibs' => $photo['bibs'],
             'exif' => $photo['exif'],
             'image' => $this->ownPicture($photo, 'preview'),
         ];

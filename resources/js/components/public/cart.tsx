@@ -22,6 +22,8 @@ export type CartItem = {
     label: string;
     /** Pesos colombianos enteros. */
     price: number;
+    /** Slug del evento: cada orden es de un solo evento (§7). */
+    event: string;
     bib?: string;
     thumb?: Picture;
 };
@@ -37,13 +39,13 @@ type CartValue = {
     add: (item: CartItem) => void;
     remove: (id: string) => void;
     has: (id: string) => boolean;
-    /** true si hay un paquete del dorsal: sus fotos ya están incluidas. */
-    hasPackage: (bib: string) => boolean;
+    /** true si hay un paquete del dorsal en el evento: sus fotos ya están incluidas. */
+    hasPackage: (event: string, bib: string) => boolean;
 };
 
 const CartContext = createContext<CartValue | null>(null);
 
-const STORAGE_KEY = 'photospeed:demo-cart';
+const STORAGE_KEY = 'photospeed:cart';
 
 function readStoredItems(): CartItem[] {
     try {
@@ -56,8 +58,8 @@ function readStoredItems(): CartItem[] {
 }
 
 /**
- * Carrito de la demo: solo estado del cliente (el carrito real llega con la
- * tarea 1.13). Se guarda en sessionStorage para sobrevivir a la navegación.
+ * Carrito del cliente: se guarda en sessionStorage para sobrevivir a la
+ * navegación. La orden y el pago se conectan en las tareas 1.13 y 1.14.
  */
 export function CartProvider({ children }: { children: ReactNode }) {
     const [items, setItems] = useState<CartItem[]>([]);
@@ -94,7 +96,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
             // El paquete incluye todas las fotos del dorsal: se quitan las sueltas.
             const rest =
                 item.kind === 'package'
-                    ? items.filter((existing) => existing.bib !== item.bib)
+                    ? items.filter(
+                          (existing) =>
+                              existing.event !== item.event ||
+                              existing.bib !== item.bib,
+                      )
                     : items;
 
             persist([...rest, item]);
@@ -102,8 +108,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         },
         remove: (id) => persist(items.filter((item) => item.id !== id)),
         has: (id) => items.some((item) => item.id === id),
-        hasPackage: (bib) =>
-            items.some((item) => item.kind === 'package' && item.bib === bib),
+        hasPackage: (event, bib) =>
+            items.some(
+                (item) =>
+                    item.kind === 'package' &&
+                    item.event === event &&
+                    item.bib === bib,
+            ),
     };
 
     return (
@@ -216,7 +227,7 @@ function CartSheet() {
                         Ir a pagar
                     </Button>
                     <p className="text-xs text-muted-foreground">
-                        Demo: el pago se conecta en la tarea 1.14.
+                        Muy pronto podrás pagar aquí.
                     </p>
                 </SheetFooter>
             </SheetContent>

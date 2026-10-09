@@ -8,6 +8,7 @@ use App\Enums\EventStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -264,6 +265,28 @@ class Event extends Model
     public function isDraft(): bool
     {
         return $this->status === EventStatus::Draft;
+    }
+
+    /**
+     * Eventos con página pública (1.12): todos menos los borradores.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeVisibleToPublic(Builder $query): void
+    {
+        $query->whereIn('status', [EventStatus::Published, EventStatus::Selling, EventStatus::Closed]);
+    }
+
+    /**
+     * Si ya pasó el fin de ventas (`sales_end_at`, hasta el último segundo
+     * de ese día). Sin fin de ventas, nunca. Las fotos se siguen viendo,
+     * pero ya no se venden.
+     */
+    public function salesEnded(?CarbonImmutable $at = null): bool
+    {
+        $endsAt = $this->rules?->sales_end_at;
+
+        return $endsAt !== null && ($at ?? now())->greaterThan($endsAt);
     }
 
     /**

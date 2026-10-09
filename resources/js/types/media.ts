@@ -39,10 +39,10 @@ export type Focal = [number, number];
 /** Recuadro dentro de una foto, en fracciones: [izquierda, arriba, ancho, alto]. */
 export type BibBox = [number, number, number, number];
 
+/** Foto del evento para el público: solo vistas previas con marca de agua (App\Support\PublicPhoto). */
 export type EventPhoto = {
-    id: string;
+    id: number;
     alt: string;
-    bibs: string[];
     exif: Exif;
     image: Picture;
 };
@@ -56,24 +56,44 @@ export type EventSummary = {
     photoCount: number;
     cover: Picture | null;
     focal: Focal;
-    /** Página pública del evento; null si no tiene (eventos de ejemplo). */
-    url: string | null;
-    /** false: evento de ejemplo de la demo; lleva la etiqueta «Ejemplo». */
-    available: boolean;
+    /** Página pública del evento (/eventos/{slug}). */
+    url: string;
 };
 
-export type DemoEvent = {
+/** Resumen de un evento en sus páginas públicas (App\Actions\PublicEvents\GetPublicEvent::summary). */
+export type PublicEvent = {
     slug: string;
     name: string;
     sport: string;
+    /** Y-m-d */
     date: string;
+    /** HH:MM, hora de Colombia. */
+    startTime: string | null;
     city: string;
-    distances: string[];
-    photographers: string[];
-    bibRange: [number, number];
+    venue: string;
+    cover: Picture | null;
+    /** null: el evento no fijó rango de dorsales. */
+    bibRange: [number, number] | null;
+    /** Pesos colombianos enteros. */
     photoPrice: number;
+    /** Precio vigente: el de preventa mientras está abierta. */
     packagePrice: number;
+    regularPackagePrice: number;
+    /** Cierre de la preventa (ISO), solo mientras está abierta. */
+    presaleEndsAt: string | null;
+    salesEndAt: string | null;
+    /** Ya pasó el fin de ventas: las fotos se ven pero no se venden. */
+    salesEnded: boolean;
     photoCount: number;
-    cover: Picture;
-    coverFocal: Focal;
+    unidentifiedCount: number;
+};
+
+export type Pagination = {
+    currentPage: number;
+    lastPage: number;
+    from: number | null;
+    to: number | null;
+    total: number;
+    prevUrl: string | null;
+    nextUrl: string | null;
 };

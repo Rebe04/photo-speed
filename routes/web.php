@@ -3,9 +3,17 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Faces\FaceDataErasureController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\PublicEvents\EventPageController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+
+// Páginas públicas del evento (1.12): con cuenta o sin ella.
+Route::controller(EventPageController::class)->prefix('eventos/{event:slug}')->name('events.')->group(function () {
+    Route::get('/', 'show')->name('show');
+    Route::get('resultados', 'results')->name('results');
+    Route::get('sin-identificar', 'unidentified')->name('unidentified');
+});
 
 // «Borrar mis datos» (§6, 1.11d): público, con cuenta o sin ella.
 Route::controller(FaceDataErasureController::class)->prefix('borrar-mis-datos')->name('face-data-erasure.')->group(function () {
