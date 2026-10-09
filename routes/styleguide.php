@@ -11,8 +11,5 @@ Route::middleware(EnsureLocalEnvironment::class)
     ->controller(StyleguideController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::get('inicio', 'home')->name('home');
-        Route::get('eventos/{slug}', 'event')->name('event');
-        Route::get('eventos/{slug}/resultados', 'results')->name('results');
         Route::get('fotografo', 'photographerDashboard')->name('photographer.dashboard');
     });

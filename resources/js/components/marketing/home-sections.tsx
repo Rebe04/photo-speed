@@ -89,11 +89,6 @@ function EventCard({ event }: { event: EventSummary }) {
                 <p className="absolute top-2.5 left-3 text-exif text-paper/90">
                     {event.sport}
                 </p>
-                {!event.available && (
-                    <p className="absolute right-2.5 bottom-2.5 rounded-sm bg-graphite-950/80 px-1.5 py-0.5 text-exif text-paper/85">
-                        Ejemplo
-                    </p>
-                )}
             </div>
             <div className="flex flex-col gap-1 pt-3">
                 <h3 className="font-display text-base leading-tight font-bold text-balance font-stretch-semi-condensed sm:text-lg">
@@ -103,25 +98,30 @@ function EventCard({ event }: { event: EventSummary }) {
                     {formatShortDate(event.date)} · {event.city}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                    <span className="text-figure text-foreground">
-                        {formatFigure(event.photoCount, 'thousands')}
-                    </span>{' '}
-                    fotos
+                    {event.photoCount === 0 ? (
+                        'Todavía sin fotos'
+                    ) : (
+                        <>
+                            <span className="text-figure text-foreground">
+                                {formatFigure(event.photoCount, 'thousands')}
+                            </span>{' '}
+                            {event.photoCount === 1 ? 'foto' : 'fotos'}
+                        </>
+                    )}
                 </p>
             </div>
         </>
     );
 
-    return event.url ? (
-        <Link
-            href={event.url}
-            className="group block rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-            {body}
-        </Link>
-    ) : (
-        <div className="group">
-            {body}
+    // El crédito va fuera del enlace: puede llevar el suyo al perfil del autor.
+    return (
+        <div>
+            <Link
+                href={event.url}
+                className="group block rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+                {body}
+            </Link>
             {event.cover && (
                 <PhotoCredit
                     credit={event.cover.credit}

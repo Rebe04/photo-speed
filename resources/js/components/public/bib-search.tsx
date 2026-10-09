@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { CircleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -9,12 +9,14 @@ import { cn } from '@/lib/utils';
 type BibSearchProps = {
     /** URL de resultados; el dorsal va como ?dorsal=. */
     action: string;
-    range: [number, number];
-    /** Dorsales de ejemplo para la demo. */
-    suggestions?: string[];
+    /** null: el evento no fijó rango de dorsales. */
+    range: [number, number] | null;
     initialBib?: string;
     className?: string;
 };
+
+/** Cifras de un dorsal sin rango (App\Support\BibNumber::MAX_LENGTH). */
+const MAX_DIGITS = 10;
 
 /**
  * Buscador por dorsal: la acción principal del evento. El número escrito se
@@ -25,14 +27,17 @@ type BibSearchProps = {
 export function BibSearch({
     action,
     range,
-    suggestions = [],
     initialBib = '',
     className,
 }: BibSearchProps) {
     const id = useId();
+    // Un dorsal que el servidor rechazó vuelve a la página del evento con su error.
+    const serverError = usePage().props.errors?.dorsal ?? null;
     const [bib, setBib] = useState(initialBib);
-    const [error, setError] = useState<string | null>(null);
-    const digits = String(range[1]).length;
+    const [error, setError] = useState<string | null>(serverError);
+    const digits = range ? String(range[1]).length : MAX_DIGITS;
+    // Sin rango, el tablero muestra cuatro ceros: diez no caben en el celular.
+    const placeholder = '0'.repeat(range ? digits : 4);
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -44,7 +49,7 @@ export function BibSearch({
             return;
         }
 
-        if (value < range[0] || value > range[1]) {
+        if (range && (value < range[0] || value > range[1])) {
             setError(
                 `Ese dorsal no está en este evento. Van del ${range[0]} al ${range[1]}.`,
             );
@@ -94,7 +99,7 @@ export function BibSearch({
                         <NumberRoll value={bib} />
                     ) : (
                         <span className="text-figure leading-none text-muted-foreground/50">
-                            {'0'.repeat(digits)}
+                            {placeholder}
                         </span>
                     )}
                 </div>
@@ -111,29 +116,9 @@ export function BibSearch({
                 </p>
             ) : (
                 <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-                    Dorsales del {range[0]} al {range[1]}.
-                    {suggestions.length > 0 && (
-                        <>
-                            {' '}
-                            Prueba con{' '}
-                            {suggestions.map((suggestion, index) => (
-                                <span key={suggestion}>
-                                    {index > 0 && ' o '}
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setBib(suggestion);
-                                            setError(null);
-                                        }}
-                                        className="text-figure text-foreground underline underline-offset-2"
-                                    >
-                                        {suggestion}
-                                    </button>
-                                </span>
-                            ))}
-                            .
-                        </>
-                    )}
+                    {range
+                        ? `Dorsales del ${range[0]} al ${range[1]}.`
+                        : 'El número que llevas en el pecho.'}
                 </p>
             )}
 

@@ -3,21 +3,19 @@ import { Logo } from '@/components/brand/logo';
 import { CartButton } from '@/components/public/cart';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
-import styleguide from '@/routes/styleguide';
 
 const linkClass =
     'inline-flex h-11 items-center rounded-md px-3 text-sm font-medium text-foreground/80 transition-colors duration-(--motion-instant) hover:text-foreground';
 
-/** Encabezado público: logo, enlaces y carrito (solo en la demo). Siempre oscuro, como las galerías. */
+/** Encabezado público: logo, enlaces y carrito. Siempre oscuro, como las galerías. */
 export function SiteHeader() {
     const page = usePage();
-    const isDemo = page.url.startsWith('/styleguide');
 
     return (
         <header className="sticky top-0 z-40 border-b border-border bg-background">
             <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-10">
                 <Link
-                    href={isDemo ? styleguide.home() : home()}
+                    href={home()}
                     className="-ml-1 rounded-sm p-1 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                     aria-label="PhotoSpeed, inicio"
                 >
@@ -40,9 +38,7 @@ export function SiteHeader() {
                             Ingresar
                         </Link>
                     )}
-                    {/* El carrito de la demo vive en sessionStorage con fotos de
-                        ejemplo: en las rutas reales aparece con la tarea 1.13. */}
-                    {isDemo && <CartButton />}
+                    <CartButton />
                 </nav>
             </div>
         </header>

@@ -1,4 +1,5 @@
 import { m, useReducedMotionConfig } from 'motion/react';
+import { formatCop } from '@/lib/format';
 import { spring } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
@@ -8,17 +9,11 @@ const thousandsFormat = new Intl.NumberFormat('es-CO', {
     maximumFractionDigits: 0,
 });
 
-const copFormat = new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-});
-
 export type FigureFormat = 'plain' | 'thousands' | 'cop';
 
 /**
  * `plain` deja el valor tal cual (dorsales: «0042» conserva los ceros),
- * `thousands` agrupa con punto (12.480) y `cop` da formato de precio ($ 45.000).
+ * `thousands` agrupa con punto (12.480) y `cop` da formato de precio ($45.000).
  */
 export function formatFigure(
     value: number | string,
@@ -28,9 +23,7 @@ export function formatFigure(
         return String(value);
     }
 
-    return format === 'cop'
-        ? copFormat.format(value)
-        : thousandsFormat.format(value);
+    return format === 'cop' ? formatCop(value) : thousandsFormat.format(value);
 }
 
 type NumberRollProps = {

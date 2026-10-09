@@ -1,0 +1,178 @@
+import { Head, Link } from '@inertiajs/react';
+import { LazyMotion, domMax } from 'motion/react';
+import { ArrowLeft, Images } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { useCart } from '@/components/public/cart';
+import { CartToast, useCartToast } from '@/components/public/cart-toast';
+import { PhotoGrid } from '@/components/public/photo-grid';
+import type { PhotoCartState } from '@/components/public/photo-viewer';
+import { Button } from '@/components/ui/button';
+import { formatCameraTime, formatDeadline } from '@/lib/format';
+import events from '@/routes/events';
+import type { EventPhoto, Pagination, PublicEvent } from '@/types/media';
+
+type UnidentifiedProps = {
+    event: PublicEvent;
+    photos: EventPhoto[];
+    pagination: Pagination;
+};
+
+/**
+ * Fotos no identificadas del evento (EventPageController@unidentified, §4.3):
+ * las que no tienen ningún dorsal confirmado. El competidor revisa si sale
+ * en alguna y la compra suelta.
+ */
+export default function Unidentified({
+    event,
+    photos,
+    pagination,
+}: UnidentifiedProps) {
+    const cart = useCart();
+    const [confirmation, confirm] = useCartToast();
+
+    const cartState = (photo: EventPhoto): PhotoCartState => {
+        if (event.salesEnded) {
+            return 'sales-ended';
+        }
+
+        return cart.has(`photo-${photo.id}`) ? 'in-cart' : 'available';
+    };
+
+    const addPhoto = (photo: EventPhoto) => {
+        const time = formatCameraTime(photo.exif.takenAt);
+
+        const replaced = cart.add({
+            id: `photo-${photo.id}`,
+            kind: 'photo',
+            label: `Foto sin identificar${time ? ` · ${time}` : ''}`,
+            price: event.photoPrice,
+            event: event.slug,
+            thumb: photo.image,
+        });
+        confirm(
+            replaced
+                ? 'Empezamos un carrito nuevo para este evento'
+                : 'Foto agregada al carrito',
+        );
+    };
+
+    return (
+        // El arrastre del visor necesita domMax (ver results.tsx).
+        <LazyMotion features={domMax}>
+            <Head title={`Fotos sin identificar · ${event.name}`} />
+
+            <div className="mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-10 lg:pt-10">
+                <Link
+                    href={events.show(event.slug)}
+                    className="inline-flex h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+                >
+                    <ArrowLeft aria-hidden className="size-4" />
+                    {event.name}
+                </Link>
+
+                <header className="mt-2 flex max-w-2xl flex-col gap-2">
+                    <h1 className="font-display text-4xl leading-none font-extrabold uppercase font-stretch-semi-expanded sm:text-5xl">
+                        Fotos sin identificar
+                    </h1>
+                    <p className="text-foreground/85">
+                        Fotos en las que todavía no identificamos ningún dorsal:
+                        de lado, tapado por el brazo o de espaldas. Revisa si
+                        sales en alguna.
+                    </p>
+                    {event.salesEnded && (
+                        <p className="text-sm text-muted-foreground">
+                            Las ventas de este evento cerraron
+                            {event.salesEndAt &&
+                                ` el ${formatDeadline(event.salesEndAt)}`}
+                            . Todavía puedes ver las fotos.
+                        </p>
+                    )}
+                </header>
+
+                {photos.length === 0 ? (
+                    <EmptyState
+                        icon={Images}
+                        title="Todas las fotos tienen dorsal"
+                        description="Busca tu número de dorsal en la página del evento para ver tus fotos."
+                        actions={
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 bg-transparent"
+                            >
+                                <Link href={events.show(event.slug)}>
+                                    Buscar mi dorsal
+                                </Link>
+                            </Button>
+                        }
+                        className="mt-8"
+                    />
+                ) : (
+                    <PhotoGrid
+                        // Al cambiar de página, la grilla vuelve a entrar.
+                        key={pagination.currentPage}
+                        className="mt-8"
+                        photos={photos}
+                        price={event.photoPrice}
+                        cartState={cartState}
+                        onAdd={addPhoto}
+                    />
+                )}
+
+                {pagination.lastPage > 1 && (
+                    <nav
+                        aria-label="Páginas"
+                        className="mt-10 flex flex-wrap items-center justify-between gap-3"
+                    >
+                        <p className="text-sm text-muted-foreground">
+                            Fotos{' '}
+                            <span className="text-figure">
+                                {pagination.from}–{pagination.to}
+                            </span>{' '}
+                            de{' '}
+                            <span className="text-figure">
+                                {pagination.total}
+                            </span>
+                        </p>
+                        <div className="flex gap-2">
+                            <PageLink href={pagination.prevUrl}>
+                                Anterior
+                            </PageLink>
+                            <PageLink href={pagination.nextUrl}>
+                                Siguiente
+                            </PageLink>
+                        </div>
+                    </nav>
+                )}
+            </div>
+
+            <CartToast
+                message={confirmation}
+                className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-30 -translate-x-1/2"
+            />
+        </LazyMotion>
+    );
+}
+
+function PageLink({
+    href,
+    children,
+}: {
+    href: string | null;
+    children: ReactNode;
+}) {
+    if (href === null) {
+        return (
+            <Button variant="outline" disabled className="h-11 bg-transparent">
+                {children}
+            </Button>
+        );
+    }
+
+    return (
+        <Button asChild variant="outline" className="h-11 bg-transparent">
+            <Link href={href}>{children}</Link>
+        </Button>
+    );
+}

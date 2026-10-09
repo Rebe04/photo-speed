@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { MotionConfig, m } from 'motion/react';
+import { LazyMotion, MotionConfig, domMax, m } from 'motion/react';
 import {
     Calendar,
     Camera,
@@ -36,6 +36,9 @@ import { PayoutAccountSummary } from '@/components/payout-account-summary';
 import { PayoutMethodPicker } from '@/components/payout-method-picker';
 import { PercentInput } from '@/components/percent-input';
 import { PhotoDropzone } from '@/components/photo-dropzone';
+import { CartToast, useCartToast } from '@/components/public/cart-toast';
+import { PackagePrice } from '@/components/public/package-price';
+import { PhotoGrid } from '@/components/public/photo-grid';
 import { SelfieNotice } from '@/components/public/selfie-notice';
 import { SelfiePicker } from '@/components/public/selfie-picker';
 import { StatusNotice } from '@/components/status-notice';
@@ -88,8 +91,6 @@ const fallbackBibPhotos: BibReviewPhoto[] = [
         ],
     },
 ];
-
-const MAIN_EVENT = 'media-maraton-del-meta-2026';
 
 const swatches = [
     ['background', 'bg-background'],
@@ -228,6 +229,8 @@ export default function Styleguide({
     const [bib, setBib] = useState('612');
     const [price, setPrice] = useState(12000);
     const [shutterOpen, setShutterOpen] = useState(true);
+    const [inCart, setInCart] = useState<number[]>([]);
+    const [confirmation, confirm] = useCartToast();
     const replay = (key: keyof typeof run) =>
         setRun((current) => ({ ...current, [key]: current[key] + 1 }));
 
@@ -284,23 +287,6 @@ export default function Styleguide({
                             aria-label="Pantallas de muestra"
                             className="mt-6 flex flex-wrap gap-2"
                         >
-                            <Button asChild variant="outline">
-                                <Link href={styleguide.home()}>Inicio</Link>
-                            </Button>
-                            <Button asChild variant="outline">
-                                <Link href={styleguide.event(MAIN_EVENT)}>
-                                    Página del evento
-                                </Link>
-                            </Button>
-                            <Button asChild variant="outline">
-                                <Link
-                                    href={styleguide.results(MAIN_EVENT, {
-                                        query: { dorsal: '612' },
-                                    })}
-                                >
-                                    Resultados (dorsal 612)
-                                </Link>
-                            </Button>
                             <Button asChild variant="outline">
                                 <Link
                                     href={styleguide.photographer.dashboard()}
@@ -456,7 +442,7 @@ export default function Styleguide({
                                     Cifras · JetBrains Mono (text-figure)
                                 </p>
                                 <p className="mt-2 text-figure text-3xl">
-                                    1534 · $ 45.000 · 0612
+                                    1534 · $45.000 · 0612
                                 </p>
                                 <p className="mt-2 text-exif text-muted-foreground">
                                     f/2.8 · 1/500 s · ISO 800 · 85 mm
@@ -769,6 +755,47 @@ export default function Styleguide({
                                     />
                                 </div>
                             ))}
+                        </div>
+                    </Section>
+
+                    <Section id="galeria" title="Galería del competidor">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            PhotoGrid (resultados por dorsal y fotos sin
+                            identificar, tarea 1.12): la grilla con la hora de
+                            cada foto, su botón de compra y la vista ampliada.
+                            PackagePrice tacha el precio normal durante la
+                            preventa y CartToast confirma lo agregado. Aquí el
+                            carrito es solo de esta página.
+                        </p>
+                        <div className="dark mt-6 rounded-lg bg-background p-4 text-foreground">
+                            <PackagePrice
+                                event={{
+                                    packagePrice: 35000,
+                                    regularPackagePrice: 45000,
+                                    presaleEndsAt: '2026-10-04T20:00:00-05:00',
+                                }}
+                                align="start"
+                            />
+                            <LazyMotion features={domMax}>
+                                <PhotoGrid
+                                    className="mt-6"
+                                    photos={photos.slice(0, 4)}
+                                    price={12000}
+                                    cartState={(photo) =>
+                                        inCart.includes(photo.id)
+                                            ? 'in-cart'
+                                            : 'available'
+                                    }
+                                    onAdd={(photo) => {
+                                        setInCart((ids) => [...ids, photo.id]);
+                                        confirm('Foto agregada al carrito');
+                                    }}
+                                />
+                                <CartToast
+                                    message={confirmation}
+                                    className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2"
+                                />
+                            </LazyMotion>
                         </div>
                     </Section>
 

@@ -17,6 +17,15 @@ use Illuminate\Auth\Access\Response;
  */
 class EventPolicy
 {
+    /**
+     * Página pública del evento (1.12), también sin cuenta. Los borradores
+     * no existen para el público.
+     */
+    public function view(?User $user, Event $event): Response
+    {
+        return $event->isDraft() ? Response::denyAsNotFound() : Response::allow();
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->hasRole(Role::Organizer);

@@ -3,8 +3,8 @@ import { LogoSymbol } from '@/components/brand/logo';
 import { register } from '@/routes';
 import faceDataErasure from '@/routes/face-data-erasure';
 
-/** Pie público: marca, enlaces y la nota de datos de ejemplo de la demo. */
-export function SiteFooter({ demo = false }: { demo?: boolean }) {
+/** Pie público: marca y enlaces. */
+export function SiteFooter() {
     return (
         <footer className="border-t border-border">
             <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-10">
@@ -28,11 +28,6 @@ export function SiteFooter({ demo = false }: { demo?: boolean }) {
                     >
                         Borrar mis datos
                     </Link>
-                    {demo && (
-                        <p className="text-exif text-muted-foreground">
-                            Demo con datos de ejemplo
-                        </p>
-                    )}
                 </div>
             </div>
         </footer>

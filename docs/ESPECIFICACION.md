@@ -199,6 +199,19 @@ Cuándo se ve y se vende qué (§12, decisión 14):
 - **Fotos no identificadas:** son las fotos en `ready` sin ningún dorsal confirmado (el OCR no lo leyó, o solo lo sugirió y todavía nadie lo confirma). La página del evento tiene un apartado para verlas, donde el competidor revisa si sale en alguna, y se venden sueltas a su precio normal (1.12). Es el mismo apartado donde el comprador de un paquete sin fotos elige hasta 20 (§3.3).
 - **Ejemplo:** la preventa va hasta las 8 p. m. Los del 5K terminan a las 9 a. m. y a las 11 a. m. el fotógrafo A ya subió sus fotos. Juanita busca su dorsal y ve las fotos de A: puede comprar una suelta o el paquete en preventa. Las fotos que suba B por la tarde se suman a su paquete, y lo que pagó se reparte entre A y B (ver §12, decisión 12).
 
+Detalles de la página pública (tarea 1.12):
+
+- **Rutas,** con cuenta o sin ella: `/eventos/{slug}` (el evento con su buscador), `/eventos/{slug}/resultados?dorsal=` y `/eventos/{slug}/sin-identificar`. Se ven los eventos publicados, en venta o cerrados; un borrador no existe para el público.
+- **Búsqueda por dorsal:** el número se normaliza como lo guarda el OCR (`BibNumber`: «#0612» es 612). Si el evento tiene rango, el buscador avisa antes de buscar un dorsal fuera de él. Lo que no es un número vuelve a la página del evento con el error.
+- **Resultados:** las fotos en `ready` con ese dorsal confirmado, lo haya leído el OCR, puesto el organizador o el admin, o dado la cara. En el orden en que se tomaron y sin paginar, porque el paquete las cubre todas.
+- **El paquete** se ofrece arriba con su precio vigente (`Event::packagePriceAt()`). Durante la preventa muestra el precio normal tachado y hasta cuándo dura. Un dorsal sin fotos solo ve la oferta mientras la preventa está abierta (§3.1); fuera de ella, la página dice que todavía no hay fotos.
+- **Fin de ventas:** después de `sales_end_at` la página, la búsqueda y las fotos siguen a la vista, pero ya no se ofrece comprar y se avisa que las ventas cerraron.
+- **Fotos no identificadas** (§4.3): 24 por página, en el orden en que se tomaron, también las revisadas sin dorsal visible. Se compran sueltas.
+- **Lo que llega al navegador:** solo las vistas previas con marca de agua, con el crédito del fotógrafo (su nombre público). Nunca el thumb (no lleva marca), la versión para OCR ni el original.
+- **Página del evento:** fotos listas, fotógrafos con fotos, fotos sin identificar con enlace a su apartado, y 12 fotos de muestra. La búsqueda por selfie se agrega en la 1.12b.
+- **Inicio:** los 24 eventos públicos de fecha más reciente, con enlace a su página; el contador suma las fotos listas y los eventos públicos, y «Así de rápido» toma el precio de foto más bajo.
+- **Carrito:** hasta la 1.13 vive en el navegador y es de un solo evento, porque cada orden es de un evento: agregar algo de otro evento empieza un carrito nuevo, y se avisa. El botón de pagar queda desactivado.
+
 ## 5. Pipeline de procesamiento de fotos
 
 Todos los pasos son Jobs encolados, idempotentes y con reintentos.
@@ -573,7 +586,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Comando programado (`faces:delete-expired`) que borra la colección del evento y sus `face_detections` a los 90 días del fin de ventas, o del cierre de la subida si no tiene fin de ventas. La copia a `entitlement_photos` se conecta en la 1.15, cuando existan los entitlements.
     - Después del borrado, la identificación por cara (1.11c) deja de correr en ese evento: sin caras borraría los dorsales con origen `face`, que se conservan.
     - «Borrar mis datos» con un selfie (§6).
-- [ ] 1.12 Página pública del evento y búsqueda por dorsal
+- [x] 1.12 Página pública del evento y búsqueda por dorsal
     - Conectar los eventos publicados al inicio (`GetHomePageData::recentEvents()` y el contador) con enlace a `/eventos/{slug}`, y eliminar `/styleguide/inicio` y su método en `DemoData`.
     - La galería aparece apenas hay resultados, también durante la preventa. Mientras la preventa esté abierta, la oferta del paquete muestra su precio de preventa (§4.3).
     - Apartado de fotos no identificadas (en `ready` sin dorsal confirmado), para revisarlas y comprarlas sueltas (§4.3).
@@ -585,6 +598,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
     - Antes de empezar, resolver las decisiones 20 (evento que paga el organizador) y 21 (comisión mínima de la plataforma) de la §12.
     - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
+    - El carrito del navegador (1.12) guarda el precio del momento en que se agregó: la orden recalcula los precios en el servidor (una preventa puede cerrar con el paquete en el carrito).
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
     - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).

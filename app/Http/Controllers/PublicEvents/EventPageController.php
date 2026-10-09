@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Http\Controllers\PublicEvents;
+
+use App\Actions\PublicEvents\GetPublicEvent;
+use App\Actions\PublicEvents\GetUnidentifiedPhotos;
+use App\Actions\PublicEvents\SearchPhotosByBib;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\PublicEvents\SearchBibRequest;
+use App\Models\Event;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Páginas públicas del evento (1.12), con cuenta o sin ella: el evento con
+ * su buscador, los resultados por dorsal y las fotos no identificadas.
+ */
+class EventPageController extends Controller
+{
+    /**
+     * Ancho que ocupa la portada. Debe coincidir con sizes de la portada en
+     * resources/js/pages/public/events/show.tsx.
+     */
+    public const COVER_SIZES = '(min-width: 1024px) 800px, 100vw';
+
+    public function show(Event $event, GetPublicEvent $data): Response
+    {
+        Gate::authorize('view', $event);
+
+        $props = $data->handle($event);
+        $cover = $props['event']['cover'];
+
+        return Inertia::render('public/events/show', $props)
+            ->withViewData('preloadImage', $cover !== null ? [...$cover, 'sizes' => self::COVER_SIZES] : null);
+    }
+
+    public function results(SearchBibRequest $request, Event $event, SearchPhotosByBib $search): Response
+    {
+        return Inertia::render('public/events/results', $search->handle($event, $request->bibNumber()));
+    }
+
+    public function unidentified(Event $event, GetUnidentifiedPhotos $photos): Response
+    {
+        Gate::authorize('view', $event);
+
+        return Inertia::render('public/events/unidentified', $photos->handle($event));
+    }
+}

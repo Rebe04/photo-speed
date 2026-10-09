@@ -1,116 +1,86 @@
 import { Head, Link } from '@inertiajs/react';
-import {
-    AnimatePresence,
-    LazyMotion,
-    domMax,
-    m,
-    useReducedMotionConfig,
-} from 'motion/react';
-import { ArrowLeft, Check, CircleCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { FocusBrackets } from '@/components/motion/focus-brackets';
+import { LazyMotion, domMax } from 'motion/react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
-import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { BibSearch } from '@/components/public/bib-search';
 import { useCart } from '@/components/public/cart';
-import { PhotoViewer } from '@/components/public/photo-viewer';
+import { CartToast, useCartToast } from '@/components/public/cart-toast';
+import { PackagePrice } from '@/components/public/package-price';
+import { PhotoGrid } from '@/components/public/photo-grid';
 import type { PhotoCartState } from '@/components/public/photo-viewer';
 import { Button } from '@/components/ui/button';
-import { formatCameraTime } from '@/lib/format';
-import {
-    adaptTransition,
-    shouldAnimateItem,
-    staggerDelay,
-    transition,
-} from '@/lib/motion';
-import styleguide from '@/routes/styleguide';
-import type { DemoEvent, EventPhoto } from '@/types/media';
+import { formatCameraTime, formatDeadline } from '@/lib/format';
+import events from '@/routes/events';
+import type { EventPhoto, PublicEvent } from '@/types/media';
 
 type ResultsProps = {
-    demo: boolean;
-    event?: DemoEvent;
+    event: PublicEvent;
+    /** Dorsal normalizado: sin ceros a la izquierda. */
     bib: string;
-    photos?: EventPhoto[];
-    demoBibs?: string[];
+    photos: EventPhoto[];
 };
 
-/** Tiempo que se muestra la confirmación al agregar al carrito. */
-const CONFIRMATION_MS = 2200;
-
-export default function Results({
-    event,
-    bib,
-    photos = [],
-    demoBibs = [],
-}: ResultsProps) {
+/**
+ * Resultados de la búsqueda por dorsal (EventPageController@results): las
+ * fotos con el dorsal confirmado y la oferta del paquete arriba (§4.3).
+ */
+export default function Results({ event, bib, photos }: ResultsProps) {
     const cart = useCart();
-    const reduced = useReducedMotionConfig();
-    const [open, setOpen] = useState<number | null>(null);
-    const [arrived, setArrived] = useState(false);
-    const [confirmation, setConfirmation] = useState<string | null>(null);
+    const [confirmation, confirm] = useCartToast();
 
-    // Los corchetes se cierran cuando los resultados ya están en pantalla.
-    useEffect(() => {
-        const id = window.requestAnimationFrame(() => setArrived(true));
-
-        return () => window.cancelAnimationFrame(id);
-    }, []);
-
-    useEffect(() => {
-        if (!confirmation) {
-            return;
-        }
-
-        const id = window.setTimeout(
-            () => setConfirmation(null),
-            CONFIRMATION_MS,
-        );
-
-        return () => window.clearTimeout(id);
-    }, [confirmation]);
-
-    if (!event) {
-        return (
-            <p className="mx-auto max-w-7xl px-4 py-20 text-muted-foreground">
-                Genera la demo con <code>php artisan demo:build</code>.
-            </p>
-        );
-    }
-
-    const packageInCart = cart.hasPackage(bib);
+    const presale = event.presaleEndsAt !== null;
+    // El paquete se vende con fotos o, en preventa, antes de que existan (§3.1).
+    const sellsPackage = !event.salesEnded && (photos.length > 0 || presale);
+    const packageInCart = cart.hasPackage(event.slug, bib);
     const separately = event.photoPrice * photos.length;
     const savings = Math.max(separately - event.packagePrice, 0);
 
     const cartState = (photo: EventPhoto): PhotoCartState => {
+        if (event.salesEnded) {
+            return 'sales-ended';
+        }
+
         if (packageInCart) {
             return 'in-package';
         }
 
-        return cart.has(photo.id) ? 'in-cart' : 'available';
+        return cart.has(`photo-${photo.id}`) ? 'in-cart' : 'available';
     };
 
     const addPhoto = (photo: EventPhoto) => {
-        cart.add({
-            id: photo.id,
+        const time = formatCameraTime(photo.exif.takenAt);
+
+        const replaced = cart.add({
+            id: `photo-${photo.id}`,
             kind: 'photo',
-            label: `Foto · dorsal ${bib} · ${formatCameraTime(photo.exif.takenAt)}`,
+            label: `Foto · dorsal ${bib}${time ? ` · ${time}` : ''}`,
             price: event.photoPrice,
+            event: event.slug,
             bib,
             thumb: photo.image,
         });
-        setConfirmation('Foto agregada al carrito');
+        confirm(
+            replaced
+                ? 'Empezamos un carrito nuevo para este evento'
+                : 'Foto agregada al carrito',
+        );
     };
 
     const addPackage = () => {
-        cart.add({
-            id: `package-${bib}`,
+        const replaced = cart.add({
+            id: `package-${event.slug}-${bib}`,
             kind: 'package',
-            label: `Paquete · dorsal ${bib} · ${photos.length} fotos`,
+            label: `Paquete · dorsal ${bib}${presale ? ' · preventa' : ''}`,
             price: event.packagePrice,
+            event: event.slug,
             bib,
             thumb: photos[0]?.image,
         });
-        setConfirmation('Paquete agregado al carrito');
+        confirm(
+            replaced
+                ? 'Empezamos un carrito nuevo para este evento'
+                : 'Paquete agregado al carrito',
+        );
     };
 
     return (
@@ -121,7 +91,7 @@ export default function Results({
 
             <div className="mx-auto max-w-7xl px-4 pt-6 pb-40 sm:px-6 lg:px-10 lg:pt-10">
                 <Link
-                    href={styleguide.event(event.slug)}
+                    href={events.show(event.slug)}
                     className="inline-flex h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
                 >
                     <ArrowLeft aria-hidden className="size-4" />
@@ -147,153 +117,100 @@ export default function Results({
                     )}
                 </header>
 
-                {photos.length === 0 ? (
-                    <div className="mt-8 max-w-md">
-                        <p className="text-foreground/85">
-                            Todavía no hay fotos con el dorsal {bib}. Los
-                            fotógrafos pueden seguir subiendo fotos; revisa el
-                            número o vuelve más tarde.
-                        </p>
-                        <BibSearch
-                            className="mt-6"
-                            action={styleguide.results.url(event.slug)}
-                            range={event.bibRange}
-                            suggestions={demoBibs}
-                        />
-                    </div>
-                ) : (
-                    <>
-                        {/* Oferta del paquete arriba (especificación §4.3). */}
-                        <section className="mt-6 rounded-lg border border-foreground/25 bg-card p-4">
+                {event.salesEnded && (
+                    <p className="mt-6 max-w-md text-sm text-muted-foreground">
+                        Las ventas de este evento cerraron
+                        {event.salesEndAt &&
+                            ` el ${formatDeadline(event.salesEndAt)}`}
+                        . Todavía puedes ver las fotos.
+                    </p>
+                )}
+
+                {photos.length === 0 && (
+                    <p className="mt-6 max-w-md text-foreground/85">
+                        {event.salesEnded
+                            ? `No hay fotos con el dorsal ${bib}. Revisa el número.`
+                            : `Todavía no hay fotos con el dorsal ${bib}. Los fotógrafos pueden seguir subiendo fotos; revisa el número o vuelve más tarde.`}
+                    </p>
+                )}
+
+                {sellsPackage && (
+                    // Oferta del paquete arriba (especificación §4.3).
+                    <section className="mt-6 max-w-2xl rounded-lg border border-foreground/25 bg-card p-4">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                             <p className="font-medium">
-                                Todas tus fotos por{' '}
-                                <span className="text-figure">
-                                    {formatFigure(event.packagePrice, 'cop')}
-                                </span>
+                                {presale
+                                    ? 'Todas tus fotos, en preventa'
+                                    : 'Todas tus fotos'}
                             </p>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                {photos.length} fotos sueltas costarían{' '}
+                            <PackagePrice event={event} align="start" />
+                        </div>
+                        {photos.length > 0 && (
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {photos.length === 1
+                                    ? 'La foto suelta costaría'
+                                    : `Las ${photos.length} fotos sueltas costarían`}{' '}
                                 <span className="text-figure">
                                     {formatFigure(separately, 'cop')}
                                 </span>
-                                {savings > 0 && (
-                                    <>
-                                        : ahorras{' '}
-                                        <span className="text-figure text-foreground">
-                                            {formatFigure(savings, 'cop')}
-                                        </span>
-                                    </>
-                                )}
-                                . Incluye las fotos que se agreguen después.
+                                .
                             </p>
-                        </section>
+                        )}
+                        {savings > 0 && (
+                            <p className="mt-1 font-semibold">
+                                Ahorras:{' '}
+                                <span className="text-figure">
+                                    {formatFigure(savings, 'cop')}
+                                </span>
+                            </p>
+                        )}
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            Incluye las fotos con tu dorsal que se agreguen
+                            después.
+                        </p>
+                    </section>
+                )}
 
-                        <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
-                            {photos.map((photo, index) => {
-                                const state = cartState(photo);
+                {photos.length > 0 ? (
+                    <PhotoGrid
+                        className="mt-6"
+                        photos={photos}
+                        price={event.photoPrice}
+                        cartState={cartState}
+                        onAdd={addPhoto}
+                    />
+                ) : (
+                    <BibSearch
+                        className="mt-8 max-w-md"
+                        action={events.results.url(event.slug)}
+                        range={event.bibRange}
+                    />
+                )}
 
-                                return (
-                                    <li
-                                        key={photo.id}
-                                        // Entrada en CSS: los resultados son contenido
-                                        // crítico y no deben esperar a JavaScript.
-                                        className={
-                                            shouldAnimateItem(index)
-                                                ? 'animate-page-in motion-reduce:animate-fade-in'
-                                                : undefined
-                                        }
-                                        style={{
-                                            animationDelay: `${staggerDelay(index)}s`,
-                                        }}
-                                    >
-                                        <FocusBrackets
-                                            active={arrived}
-                                            size={14}
-                                            delay={0.2 + staggerDelay(index)}
-                                        >
-                                            <button
-                                                type="button"
-                                                data-photo-id={photo.id}
-                                                onClick={() => setOpen(index)}
-                                                className="block w-full overflow-hidden rounded-sm bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-                                                aria-label={`Ver foto ${index + 1} de ${photos.length} en grande`}
-                                            >
-                                                <ResponsiveImage
-                                                    picture={photo.image}
-                                                    sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-
-                                                    priority={index < 2}
-                                                    className="aspect-[2/3] w-full object-cover"
-                                                />
-                                            </button>
-                                        </FocusBrackets>
-                                        <p className="mt-2 text-exif text-muted-foreground">
-                                            {formatCameraTime(
-                                                photo.exif.takenAt,
-                                            )}
-                                        </p>
-                                        {state === 'available' ? (
-                                            <Button
-                                                variant="outline"
-                                                className="mt-2 h-11 w-full bg-transparent"
-                                                onClick={() => addPhoto(photo)}
-                                            >
-                                                Agregar ·{' '}
-                                                <span className="text-figure">
-                                                    {formatFigure(
-                                                        event.photoPrice,
-                                                        'cop',
-                                                    )}
-                                                </span>
-                                            </Button>
-                                        ) : (
-                                            <p className="mt-2 flex h-11 items-center justify-center gap-1.5 text-sm text-muted-foreground">
-                                                <Check
-                                                    aria-hidden
-                                                    className="size-4 text-success-foreground"
-                                                />
-                                                {state === 'in-cart'
-                                                    ? 'En tu carrito'
-                                                    : 'En tu paquete'}
-                                            </p>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </>
+                {event.unidentifiedCount > 0 && (
+                    <Link
+                        href={events.unidentified(event.slug)}
+                        className="mt-8 inline-flex min-h-11 items-center gap-2 text-sm text-foreground/85 hover:text-foreground"
+                    >
+                        ¿Faltan fotos tuyas? Revisa las fotos sin identificar
+                        <ArrowRight aria-hidden className="size-4 shrink-0" />
+                    </Link>
                 )}
             </div>
 
-            {photos.length > 0 && (
+            {sellsPackage && (
                 // Barra del paquete: siempre al alcance del pulgar.
                 <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
-                    <AnimatePresence>
-                        {confirmation && (
-                            <m.p
-                                key={confirmation}
-                                role="status"
-                                className="absolute -top-12 left-1/2 flex h-9 -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm whitespace-nowrap"
-                                initial={{ opacity: 0, y: 6 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0 }}
-                                transition={adaptTransition(
-                                    reduced,
-                                    transition.fade,
-                                )}
-                            >
-                                <CircleCheck
-                                    aria-hidden
-                                    className="size-4 text-success-foreground"
-                                />
-                                {confirmation}
-                            </m.p>
-                        )}
-                    </AnimatePresence>
+                    <CartToast
+                        message={confirmation}
+                        className="absolute -top-12 left-1/2 -translate-x-1/2"
+                    />
                     <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
                         <div className="min-w-0">
                             <p className="truncate text-sm font-medium">
-                                Paquete · {photos.length} fotos
+                                {presale ? 'Paquete en preventa' : 'Paquete'}
+                                {photos.length > 0 &&
+                                    ` · ${photos.length} ${photos.length === 1 ? 'foto' : 'fotos'}`}
                             </p>
                             <p className="text-figure text-lg leading-tight">
                                 {formatFigure(event.packagePrice, 'cop')}
@@ -321,16 +238,6 @@ export default function Results({
                     </div>
                 </div>
             )}
-
-            <PhotoViewer
-                photos={photos}
-                index={open}
-                onIndexChange={setOpen}
-                onClose={() => setOpen(null)}
-                price={event.photoPrice}
-                cartState={cartState}
-                onAdd={addPhoto}
-            />
         </LazyMotion>
     );
 }

@@ -2,6 +2,11 @@
 
 namespace App\Actions\Home;
 
+use App\Enums\PhotoStatus;
+use App\Models\Event;
+use App\Models\Photo;
+use App\Support\EventCover;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use JsonException;
@@ -9,8 +14,8 @@ use JsonException;
 /**
  * Props de la página de inicio (resources/js/pages/welcome.tsx).
  *
- * - Eventos y contador: leen de fuentes que hoy están vacías; se llenan con
- *   los eventos publicados (tareas 1.4 y 1.12). Nunca con datos de ejemplo.
+ * - Eventos, contador y precio de la foto: de los eventos publicados (1.12).
+ *   Nunca con datos de ejemplo.
  * - Hero, «Así de rápido» e «Instantes»: salen del archivo de contenido de
  *   config/photospeed.php (PHOTOSPEED_HOME_CONTENT), provisional hasta el
  *   gestor de contenidos. Una sección que falta o viene incompleta usa su
@@ -18,6 +23,9 @@ use JsonException;
  */
 class GetHomePageData
 {
+    /** Eventos de la sección «Eventos recientes»; la página los filtra por nombre, ciudad y deporte. */
+    public const int RECENT_EVENTS = 24;
+
     /**
      * @return array{
      *     hero: array{image: array<string, mixed>, exposure: ?string, focal: list<float>, caption: ?string}|null,
@@ -38,7 +46,7 @@ class GetHomePageData
             'how' => $this->how($content['how'] ?? null),
             'moments' => $this->moments($content['moments'] ?? null),
             'stats' => $this->stats(),
-            'photoPrice' => null,
+            'photoPrice' => $this->lowestPhotoPrice(),
         ];
     }
 
@@ -183,36 +191,66 @@ class GetHomePageData
     }
 
     /**
-     * Eventos publicados más recientes de todos los deportes.
+     * Eventos publicados más recientes de todos los deportes, con enlace a
+     * su página (/eventos/{slug}). Primero los de fecha más reciente.
      *
      * @return list<array<string, mixed>>
      */
     private function recentEvents(): array
     {
-        // Se conecta con la tabla de eventos en las tareas 1.4 y 1.12.
-        return [];
+        return array_values(Event::query()
+            ->visibleToPublic()
+            ->with('sport')
+            ->withCount(['photos as ready_photos_count' => fn (Builder $photos) => $photos->where('status', PhotoStatus::Ready)])
+            ->orderByDesc('event_date')
+            ->orderByDesc('id')
+            ->limit(self::RECENT_EVENTS)
+            ->get()
+            ->map(fn (Event $event): array => [
+                'slug' => $event->slug,
+                'name' => $event->name,
+                'sport' => $event->sport->name,
+                'date' => $event->event_date->toDateString(),
+                'city' => $event->city,
+                'photoCount' => (int) $event->getAttribute('ready_photos_count'),
+                'cover' => EventCover::picture($event),
+                'focal' => [0.5, 0.5],
+                'url' => route('events.show', $event),
+            ])
+            ->all());
     }
 
     /**
-     * Fotos publicadas y eventos. Se oculta si está apagado en la
+     * Fotos a la venta y eventos publicados. Se oculta si está apagado en la
      * configuración o si todavía no hay fotos.
      *
      * @return array{photos: int, events: int}|null
      */
     private function stats(): ?array
     {
-        $photos = $this->publishedPhotoCount();
-
-        if (! config('photospeed.show_home_stats') || $photos === 0) {
+        if (! config('photospeed.show_home_stats')) {
             return null;
         }
 
-        return ['photos' => $photos, 'events' => count($this->recentEvents())];
+        $photos = Photo::query()
+            ->where('status', PhotoStatus::Ready)
+            ->whereHas('event', fn (Builder $events) => $events->visibleToPublic())
+            ->count();
+
+        return $photos === 0 ? null : ['photos' => $photos, 'events' => Event::query()->visibleToPublic()->count()];
     }
 
-    private function publishedPhotoCount(): int
+    /**
+     * Precio más bajo de una foto suelta entre los eventos publicados, para
+     * «Así de rápido». Null mientras no haya eventos.
+     */
+    private function lowestPhotoPrice(): ?int
     {
-        // Se conecta con las fotos publicadas cuando exista la tabla (tarea 1.9).
-        return 0;
+        $price = Event::query()
+            ->visibleToPublic()
+            ->join('event_rules', 'event_rules.event_id', '=', 'events.id')
+            ->min('event_rules.photo_price');
+
+        return $price === null ? null : (int) $price;
     }
 }

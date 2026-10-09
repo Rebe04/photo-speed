@@ -20,7 +20,12 @@ import { exposureLine, formatCameraTime } from '@/lib/format';
 import { SWIPE, duration, spring, transition } from '@/lib/motion';
 import type { EventPhoto } from '@/types/media';
 
-export type PhotoCartState = 'available' | 'in-cart' | 'in-package';
+/** sales-ended: ya pasó el fin de ventas del evento; la foto se ve pero no se vende. */
+export type PhotoCartState =
+    | 'available'
+    | 'in-cart'
+    | 'in-package'
+    | 'sales-ended';
 
 type PhotoViewerProps = {
     photos: EventPhoto[];
@@ -40,7 +45,7 @@ type Flight = {
 };
 
 /** Miniatura de la grilla (marcada con data-photo-id) para el viaje de ida y vuelta. */
-function thumbnailRect(id: string): DOMRect | null {
+function thumbnailRect(id: number): DOMRect | null {
     const thumb = document.querySelector(`[data-photo-id="${id}"] img`);
     const rect = thumb?.getBoundingClientRect();
 
@@ -360,13 +365,17 @@ function ViewerDialog({
                                 </Button>
                             ) : (
                                 <p className="flex h-12 items-center justify-center gap-2 rounded-md border border-border text-sm">
-                                    <Check
-                                        aria-hidden
-                                        className="size-4 text-success-foreground"
-                                    />
+                                    {state !== 'sales-ended' && (
+                                        <Check
+                                            aria-hidden
+                                            className="size-4 text-success-foreground"
+                                        />
+                                    )}
                                     {state === 'in-cart'
                                         ? 'Esta foto está en tu carrito'
-                                        : 'Incluida en tu paquete'}
+                                        : state === 'in-package'
+                                          ? 'Incluida en tu paquete'
+                                          : 'Las ventas de este evento cerraron'}
                                 </p>
                             )}
                             <p className="text-center text-xs text-muted-foreground sm:hidden">

@@ -69,9 +69,6 @@ class DemoCatalog
         ];
     }
 
-    /** Dorsales con ráfaga, para la búsqueda de ejemplo. */
-    public const DEMO_BIBS = ['612', '1534'];
-
     /**
      * Fotos de Esteban Benítez en la Media Maratón del Meta (4 de octubre de 2026).
      *
@@ -141,39 +138,17 @@ class DemoCatalog
     }
 
     /**
-     * El evento real de la demo. Los precios son valores de ejemplo.
+     * El evento real de la demo (DemoSeeder lo crea con sus fotos).
      *
-     * @return array<string, mixed>
+     * @return array{slug: string, name: string, date: string, city: string}
      */
     public static function mainEvent(): array
     {
         return [
             'slug' => 'media-maraton-del-meta-2026',
             'name' => 'Media Maratón del Meta',
-            'sport' => 'Running',
             'date' => '2026-10-04',
             'city' => 'Villavicencio, Meta',
-            'distances' => ['21K', '10K'],
-            'photographers' => [self::PHOTOGRAPHER],
-            'bibRange' => [1, 3500],
-            'photoPrice' => 12000,
-            'packagePrice' => 45000,
-        ];
-    }
-
-    /**
-     * Eventos de otros deportes: nombres ficticios con fotos de stock.
-     *
-     * @return list<array{slug: string, name: string, sport: string, date: string, city: string, photoCount: int, stock: string}>
-     */
-    public static function otherEvents(): array
-    {
-        return [
-            ['slug' => 'clasica-ciclistica-del-llano', 'name' => 'Clásica Ciclística del Llano', 'sport' => 'Ciclismo', 'date' => '2026-09-27', 'city' => 'Villavicencio, Meta', 'photoCount' => 1240, 'stock' => 'L0q7im5B9cQ'],
-            ['slug' => 'liga-futbol-8-interbarrios', 'name' => 'Liga de Fútbol 8 Interbarrios · Fecha 12', 'sport' => 'Fútbol', 'date' => '2026-09-26', 'city' => 'Bogotá', 'photoCount' => 386, 'stock' => 'r-krWscXjvQ'],
-            ['slug' => 'copa-abierta-natacion-orinoquia', 'name' => 'Copa Abierta de Natación Orinoquía', 'sport' => 'Natación', 'date' => '2026-09-20', 'city' => 'Yopal, Casanare', 'photoCount' => 912, 'stock' => 'q4tScOAuIm8'],
-            ['slug' => 'gran-premio-patinaje-de-carreras', 'name' => 'Gran Premio de Patinaje de Carreras', 'sport' => 'Patinaje', 'date' => '2026-09-13', 'city' => 'Cali, Valle del Cauca', 'photoCount' => 1718, 'stock' => '_IEUzefgku0'],
-            ['slug' => 'triatlon-sprint-sochagota', 'name' => 'Triatlón Sprint Sochagota', 'sport' => 'Triatlón', 'date' => '2026-08-30', 'city' => 'Paipa, Boyacá', 'photoCount' => 654, 'stock' => 'XcvocqxlQ-A'],
         ];
     }
 

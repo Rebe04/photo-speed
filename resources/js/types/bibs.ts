@@ -1,4 +1,5 @@
 import type { EventStatus } from '@/types/events';
+import type { Pagination } from '@/types/media';
 
 /** Estado de un dorsal en una foto (App\Enums\BibDetectionStatus). */
 export type BibStatus = 'confirmed' | 'suggested' | 'rejected';
@@ -52,15 +53,7 @@ export type BibReviewPhoto = {
     bibs: PhotoBib[];
 };
 
-export type BibReviewPagination = {
-    currentPage: number;
-    lastPage: number;
-    from: number | null;
-    to: number | null;
-    total: number;
-    prevUrl: string | null;
-    nextUrl: string | null;
-};
+export type BibReviewPagination = Pagination;
 
 /** Props de GetBibReview, las mismas para el organizador y el admin. */
 export type BibReviewProps = {
