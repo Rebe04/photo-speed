@@ -5,6 +5,7 @@ use App\Enums\BibDetectionStatus;
 use App\Enums\EventStatus;
 use App\Enums\PhotoStatus;
 use App\Jobs\DetectBibsJob;
+use App\Jobs\IndexFacesJob;
 use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\EventPhotographer;
@@ -51,6 +52,8 @@ function bibsOf(Photo $photo): array
 beforeEach(function () {
     Storage::fake(Media::diskName());
     $this->rekognition = FakeRekognition::bind();
+    // Las caras se prueban en IndexFacesJobTest.
+    Queue::fake([IndexFacesJob::class]);
 });
 
 test('the bibs read on the OCR version are saved and the photo becomes ready', function () {
@@ -217,6 +220,22 @@ test('the first ready photo puts the event on sale', function () {
 
     expect(detectBibs($next)->status)->toBe(PhotoStatus::Ready)
         ->and($photo->event->refresh()->status)->toBe(EventStatus::Selling);
+});
+
+test('a ready photo is queued to index its faces', function () {
+    $this->rekognition->detects([]);
+
+    $photo = detectBibs(processedPhoto());
+
+    Queue::assertPushedOn('images', IndexFacesJob::class, fn (IndexFacesJob $job): bool => $job->photo->is($photo));
+});
+
+test('a photo that is not read is not queued to index its faces', function () {
+    $this->rekognition->fails();
+
+    rescue(fn () => DetectBibsJob::dispatchSync(processedPhoto()), report: false);
+
+    Queue::assertNotPushed(IndexFacesJob::class);
 });
 
 test('a photo that is not read leaves the event as it was', function () {

@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $photo_id
+ * @property int|null $face_detection_id la cara que tiene encima (1.11b)
  * @property string $bib_number
  * @property int|null $confidence puntos básicos (9734 = 97,34 %)
  * @property array{left: float, top: float, width: float, height: float}|null $bbox proporciones de la imagen
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Photo $photo
+ * @property-read FaceDetection|null $faceDetection
  * @property-read User|null $reviewer
  */
 class BibDetection extends Model
@@ -38,6 +40,14 @@ class BibDetection extends Model
     public function photo(): BelongsTo
     {
         return $this->belongsTo(Photo::class);
+    }
+
+    /**
+     * @return BelongsTo<FaceDetection, $this>
+     */
+    public function faceDetection(): BelongsTo
+    {
+        return $this->belongsTo(FaceDetection::class);
     }
 
     /**

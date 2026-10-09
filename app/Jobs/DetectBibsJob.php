@@ -21,7 +21,7 @@ use RuntimeException;
  * Segundo paso del pipeline (docs/ESPECIFICACION.md §5): lee los dorsales
  * de la versión para OCR con Rekognition DetectText, los guarda en
  * `bib_detections` y deja la foto en `ready`. La primera foto lista del
- * evento lo pasa a `selling`.
+ * evento lo pasa a `selling`. Después encola IndexFacesJob.
  *
  * Es idempotente: solo toma fotos en `processed` y reemplaza las lecturas
  * del OCR sin tocar los dorsales puestos a mano. Si Rekognition
@@ -79,12 +79,12 @@ class DetectBibsJob implements ShouldBeUnique, ShouldQueue
         $detections = $result['TextDetections'] ?? [];
         $bibs = BibReader::read($detections, $photo->event->rules?->bib_min, $photo->event->rules?->bib_max);
 
-        DB::transaction(function () use ($photo, $bibs): void {
+        $ready = DB::transaction(function () use ($photo, $bibs): bool {
             // Con la foto bloqueada: si dos copias del job terminan a la vez, la segunda ya la ve lista.
             $locked = Photo::query()->whereKey($photo->id)->lockForUpdate()->first();
 
             if ($locked === null || $locked->status !== PhotoStatus::Processed) {
-                return;
+                return false;
             }
 
             $locked->bibDetections()->where('source', BibDetectionSource::Ocr)->delete();
@@ -107,6 +107,13 @@ class DetectBibsJob implements ShouldBeUnique, ShouldQueue
                 ->whereKey($locked->event_id)
                 ->where('status', EventStatus::Published)
                 ->update(['status' => EventStatus::Selling]);
+
+            return true;
         });
+
+        // La foto ya se vende; las caras la mejoran después (§5.1).
+        if ($ready) {
+            IndexFacesJob::dispatch($photo);
+        }
     }
 }

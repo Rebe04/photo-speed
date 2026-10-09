@@ -18,7 +18,8 @@ use Illuminate\Validation\ValidationException;
  * reemplaza.
  *
  * Corregir es lo mismo con la lectura equivocada en $replaces: se rechaza y
- * el número nuevo hereda su recuadro, porque es el mismo dorsal en la foto.
+ * el número nuevo hereda su recuadro y su cara, porque es el mismo dorsal en
+ * la foto.
  */
 class AddPhotoBib
 {
@@ -66,6 +67,7 @@ class AddPhotoBib
                 'bib_number' => $bibNumber,
                 'confidence' => null,
                 'bbox' => $existing->bbox ?? $replaces?->bbox,
+                'face_detection_id' => $existing->face_detection_id ?? $replaces?->face_detection_id,
                 'source' => BibDetectionSource::Manual,
                 'status' => BibDetectionStatus::Confirmed,
                 'reviewed_by' => $reviewer->id,

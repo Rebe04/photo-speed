@@ -14,7 +14,6 @@ use App\Support\Watermark;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Intervention\Image\Encoders\PngEncoder;
 use League\Flysystem\UnableToReadFile;
 use Tests\Support\FakeJpeg;
 
@@ -171,8 +170,11 @@ test('the watermark depends on the text and the seed, and repeats with the same 
     $mark = function (string $text, int $seed): string {
         $image = Images::manager()->decodeBinary(FakeJpeg::flat(1200, 800));
         Watermark::apply($image, $text, $seed);
+        // Los píxeles, no el PNG: ImageMagick le escribe la hora (tIME) y cambia de un segundo a otro.
+        $native = $image->core()->native();
+        $native->setImageFormat('rgba');
 
-        return (string) $image->encode(new PngEncoder);
+        return $native->getImageBlob();
     };
 
     expect($mark('PhotoSpeed', 1))->toBe($mark('PhotoSpeed', 1))

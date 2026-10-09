@@ -33,7 +33,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $sales_end_at
  * @property int|null $bib_min
  * @property int|null $bib_max
- * @property bool $face_search_enabled
  * @property string|null $watermark_text
  * @property string|null $guidelines
  * @property CarbonImmutable|null $created_at
@@ -51,13 +50,6 @@ class EventRule extends Model
 {
     /** @use HasFactory<EventRuleFactory> */
     use HasFactory;
-
-    /**
-     * @var array<string, mixed>
-     */
-    protected $attributes = [
-        'face_search_enabled' => false,
-    ];
 
     /**
      * @return BelongsTo<Event, $this>
@@ -97,7 +89,6 @@ class EventRule extends Model
             'sales_end_at' => 'datetime',
             'bib_min' => 'integer',
             'bib_max' => 'integer',
-            'face_search_enabled' => 'boolean',
         ];
     }
 }

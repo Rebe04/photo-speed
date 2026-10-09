@@ -87,6 +87,15 @@ class EventPhoto
     }
 
     /**
+     * Ancho en píxeles de la versión para OCR de una foto de este tamaño: la
+     * versión se reduce a 1920 px de lado largo, nunca se agranda.
+     */
+    public static function ocrWidth(int $width, int $height): float
+    {
+        return $width * min(1, self::OCR_SIZE / max($width, $height, 1));
+    }
+
+    /**
      * Lados largos de las vistas previas de una foto: las que no superan el
      * original o, si es más pequeño que todas, una de su tamaño.
      *
