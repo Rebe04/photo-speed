@@ -27,22 +27,42 @@ use Illuminate\Support\Facades\DB;
  */
 class IdentifyBibsByFace
 {
+    /**
+     * Segundos para escribir los cambios, menos que el tiempo del job. En un
+     * evento grande la primera vuelta puede cambiar decenas de miles de
+     * fotos: se corta aquí y la vuelta siguiente sigue donde quedó, porque
+     * cada foto se escribe en su propia transacción.
+     */
+    public const int WRITE_SECONDS = 45;
+
     public function __construct(private FaceBibPlanner $planner) {}
 
-    public function handle(Event $event): void
+    /**
+     * @return bool si terminó; si no, hay que pedir otra vuelta
+     */
+    public function handle(Event $event, int $writeSeconds = self::WRITE_SECONDS): bool
     {
         $startedAt = now();
+        $deadline = microtime(true) + $writeSeconds;
         $readings = $this->readings($event);
         $withoutBib = $this->withoutBib($event);
         $plan = $this->planner->plan($readings, $this->faces($event), $withoutBib);
+        $changes = $this->changes($readings, $plan, array_flip($withoutBib));
+        unset($readings);
 
-        foreach ($this->changes($readings, $plan, array_flip($withoutBib)) as $photoId => $changes) {
-            $this->apply($photoId, $changes);
+        foreach ($changes as $photoId => $photoChanges) {
+            if (microtime(true) > $deadline) {
+                return false;
+            }
+
+            $this->apply($photoId, $photoChanges);
         }
 
         $this->savePersonBibs($event, $plan);
 
         Event::query()->whereKey($event->id)->toBase()->update(['bibs_identified_at' => $startedAt]);
+
+        return true;
     }
 
     /**
@@ -86,19 +106,26 @@ class IdentifyBibsByFace
      */
     private function faces(Event $event): array
     {
-        return array_values(DB::table('face_detections')
+        $faces = [];
+
+        DB::table('face_detections')
             ->join('photos', 'photos.id', '=', 'face_detections.photo_id')
             ->where('photos.event_id', $event->id)
             ->where('photos.status', PhotoStatus::Ready->value)
             ->whereNotNull('face_detections.face_person_id')
             ->orderBy('face_detections.id')
-            ->get(['face_detections.id', 'face_detections.photo_id', 'face_detections.face_person_id'])
-            ->map(fn (object $row): array => [
-                'id' => (int) $row->id,
-                'photo_id' => (int) $row->photo_id,
-                'face_person_id' => (int) $row->face_person_id,
-            ])
-            ->all());
+            ->select(['face_detections.id', 'face_detections.photo_id', 'face_detections.face_person_id'])
+            ->cursor()
+            ->each(function (object $row) use (&$faces): void {
+                /** @var object{id: int, photo_id: int, face_person_id: int} $row */
+                $faces[] = [
+                    'id' => (int) $row->id,
+                    'photo_id' => (int) $row->photo_id,
+                    'face_person_id' => (int) $row->face_person_id,
+                ];
+            });
+
+        return $faces;
     }
 
     /**

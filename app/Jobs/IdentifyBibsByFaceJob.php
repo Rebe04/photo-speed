@@ -36,10 +36,17 @@ class IdentifyBibsByFaceJob implements ShouldBeUniqueUntilProcessing, ShouldQueu
     /** Menos que `retry_after` de Redis (90 s), para que otro worker no la tome a medias. */
     public int $timeout = 60;
 
-    public int $uniqueFor = 3600;
+    /**
+     * Si el job se pierde mientras espera, el candado se suelta solo antes
+     * de que `photos:requeue-stuck` lo busque.
+     */
+    public int $uniqueFor = 900;
 
     public function __construct(public Event $event)
     {
+        // En la cola de imágenes: sus workers tienen la memoria para cargar
+        // un evento grande.
+        $this->onQueue('images');
         $this->delay(self::DELAY_SECONDS);
     }
 
@@ -65,6 +72,9 @@ class IdentifyBibsByFaceJob implements ShouldBeUniqueUntilProcessing, ShouldQueu
 
     public function handle(IdentifyBibsByFace $identify): void
     {
-        $identify->handle($this->event);
+        // Un evento grande no alcanza a escribirse en una vuelta: sigue en la próxima.
+        if (! $identify->handle($this->event)) {
+            self::request($this->event->id);
+        }
     }
 }

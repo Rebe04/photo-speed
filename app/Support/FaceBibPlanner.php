@@ -161,8 +161,13 @@ final class FaceBibPlanner
         }
 
         // Un número que no es dorsal se descarta, salvo si es el único de la
-        // persona: el competidor con el 2026 no pierde sus fotos.
-        $bibs = array_diff_key($numbers, $notBibs);
+        // persona (el competidor con el 2026 no pierde sus fotos) o si lo
+        // confirmó alguien en ella: es el corredor del dorsal 10.
+        $bibs = array_filter(
+            $numbers,
+            fn (array $readings, int|string $number): bool => ! isset($notBibs[$number]) || in_array(true, array_column($readings, 'reviewed'), true),
+            ARRAY_FILTER_USE_BOTH,
+        );
         $onlyNotBibs = $bibs === [];
 
         if ($onlyNotBibs) {

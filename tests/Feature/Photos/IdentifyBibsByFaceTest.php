@@ -149,7 +149,7 @@ test('asking for it saves when and queues one job for the event, a little later'
     IdentifyBibsByFaceJob::request($this->event->id);
 
     expect($this->event->fresh()->bibs_identification_requested_at)->not->toBeNull();
-    Queue::assertPushed(IdentifyBibsByFaceJob::class, fn (IdentifyBibsByFaceJob $job): bool => $job->event->is($this->event)
+    Queue::assertPushedOn('images', IdentifyBibsByFaceJob::class, fn (IdentifyBibsByFaceJob $job): bool => $job->event->is($this->event)
         && $job->delay === IdentifyBibsByFaceJob::DELAY_SECONDS
         && $job->uniqueId() === (string) $this->event->id);
 });
@@ -183,4 +183,41 @@ test('a reviewer decision on a photo without faces does not', function () {
     app(RejectBibDetection::class)->handle($photo, $reading, $reviewer);
 
     Queue::assertNotPushed(IdentifyBibsByFaceJob::class);
+});
+
+test('a bib the face gave and a reviewer rejected is not given again', function () {
+    personInPhoto($this->enrollment, $this->person, '1867');
+    personInPhoto($this->enrollment, $this->person, '1867');
+    $unread = personInPhoto($this->enrollment, $this->person);
+    identifyByFace($this->event);
+
+    $reviewer = User::factory()->create()->assignRole(Role::Athlete, Role::Admin);
+    app(RejectBibDetection::class)->handle($unread->photo, $unread->photo->bibDetections()->sole(), $reviewer);
+    identifyByFace($this->event);
+
+    $given = $unread->photo->bibDetections()->sole();
+
+    expect($given->status)->toBe(BibDetectionStatus::Rejected)
+        ->and($given->reviewed_by)->toBe($reviewer->id);
+});
+
+test('without time left it stops writing and is not marked as done', function () {
+    personInPhoto($this->enrollment, $this->person, '1867');
+    personInPhoto($this->enrollment, $this->person, '1867');
+    $unread = personInPhoto($this->enrollment, $this->person);
+
+    $finished = app(IdentifyBibsByFace::class)->handle($this->event, writeSeconds: -1);
+
+    expect($finished)->toBeFalse()
+        ->and($unread->photo->bibDetections()->exists())->toBeFalse()
+        ->and($this->event->fresh()->bibs_identified_at)->toBeNull();
+});
+
+test('a job that did not finish asks for another round', function () {
+    Queue::fake();
+    $this->mock(IdentifyBibsByFace::class, fn ($mock) => $mock->shouldReceive('handle')->once()->andReturn(false));
+
+    (new IdentifyBibsByFaceJob($this->event))->handle(app(IdentifyBibsByFace::class));
+
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, 1);
 });

@@ -152,6 +152,42 @@ test('a number read on many people is not a bib, unless it is the only number of
         ->and(faceBibs($plan))->toMatchArray(['42:10' => BibDetectionStatus::Suggested]);
 });
 
+test('a not-a-bib number a reviewer confirmed on the person is their bib', function () {
+    $scene = new PlannerScene;
+
+    foreach ([1, 2, 3, 4] as $person) {
+        $scene->face($person, $person * 10, (string) (1000 + $person));
+        $scene->face($person, $person * 10 + 1, (string) (1000 + $person));
+        $scene->face($person, $person * 10 + 2, '10');
+    }
+
+    // El corredor del dorsal 10, confirmado por el organizador.
+    $scene->face(5, 50, '10', ['reviewed' => true]);
+    $scene->face(5, 51);
+
+    $plan = $scene->plan();
+
+    expect($plan->personBibs[5])->toBe('10')
+        ->and(faceBibs($plan))->toMatchArray(['51:10' => BibDetectionStatus::Confirmed]);
+});
+
+test('giving the bib of a person in the photo wins over discarding it under the face of another', function () {
+    $scene = new PlannerScene;
+    $scene->face(1, 1, '1867');
+    $scene->face(1, 2, '1867');
+    $scene->face(1, 9);
+    // En la misma foto, el 1867 quedó unido a la cara de otra persona.
+    $scene->face(2, 3, '2000');
+    $scene->face(2, 4, '2000');
+    $shared = $scene->face(2, 9, '1867');
+
+    $plan = $scene->plan();
+
+    expect($plan->personBibs)->toBe([1 => '1867', 2 => null])
+        ->and($plan->readingStatuses[$shared])->toBe(BibDetectionStatus::Confirmed)
+        ->and(faceBibs($plan))->toMatchArray(['9:2000' => BibDetectionStatus::Suggested]);
+});
+
 test('a number read on fewer people is still a bib', function () {
     $scene = new PlannerScene;
 
