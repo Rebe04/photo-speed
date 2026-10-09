@@ -39,6 +39,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property bool $has_minors
  * @property CarbonImmutable|null $bibs_identification_requested_at cuándo se pidió la identificación por cara (1.11c)
  * @property CarbonImmutable|null $bibs_identified_at cuándo empezó la última que terminó
+ * @property CarbonImmutable|null $faces_deleted_at cuándo empezó el borrado de sus datos faciales (1.11d)
+ * @property CarbonImmutable|null $face_collection_deleted_at cuándo se confirmó el borrado de su colección
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User $organizer
@@ -286,6 +288,15 @@ class Event extends Model
         return $this->isDraft() ? $cap : max($cap, $this->rules->organizer_fee_bps ?? 0);
     }
 
+    /**
+     * Si empezó el borrado de sus datos faciales (1.11d): desde ahí el evento
+     * no registra caras ni identifica dorsales por cara.
+     */
+    public function facesDeleted(): bool
+    {
+        return $this->faces_deleted_at !== null;
+    }
+
     public function hasCover(): bool
     {
         return $this->cover_path !== null;
@@ -322,6 +333,8 @@ class Event extends Model
             'has_minors' => 'boolean',
             'bibs_identification_requested_at' => 'datetime',
             'bibs_identified_at' => 'datetime',
+            'faces_deleted_at' => 'datetime',
+            'face_collection_deleted_at' => 'datetime',
         ];
     }
 }

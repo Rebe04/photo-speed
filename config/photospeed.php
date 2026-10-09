@@ -61,6 +61,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Retención de los datos faciales
+    |--------------------------------------------------------------------------
+    |
+    | Días que se guardan la colección de Rekognition de un evento y sus
+    | `face_detections`, contados desde el fin de ventas o, si el evento no
+    | tiene fin de ventas, desde el cierre de la subida (§6, tarea 1.11d).
+    | Pasado el plazo, `faces:delete-expired` los borra.
+    |
+    */
+
+    'face_data_retention_days' => (int) env('PHOTOSPEED_FACE_DATA_RETENTION_DAYS', 90),
+
+    /*
+    |--------------------------------------------------------------------------
     | Bancos para liquidaciones por transferencia
     |--------------------------------------------------------------------------
     |

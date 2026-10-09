@@ -363,7 +363,9 @@ Para los dos:
 - La búsqueda por dorsal siempre está disponible. La búsqueda por selfie nunca es obligatoria.
 - El selfie no se almacena. Se procesa en memoria y se descarta. Solo se guarda el resultado de la búsqueda.
 - Rekognition guarda los vectores faciales en la colección del evento; nosotros no guardamos vectores ni recortes de caras.
-- La colección del evento y sus `face_detections` se borran a los 90 días del fin de ventas (configurable), con un comando programado (1.11d). Los dorsales que la cara ayudó a identificar se conservan, porque las compras dependen de ellos.
+- La colección del evento y sus `face_detections` se borran a los 90 días del fin de ventas (configurable), con un comando programado (1.11d). Un evento sin fin de ventas cuenta los 90 días desde el cierre de la subida. Los dorsales que la cara ayudó a identificar se conservan, porque las compras dependen de ellos, y también las personas (`face_people`) con su dorsal.
+    - **Después del borrado** (`events.faces_deleted_at`), el evento no registra caras ni identifica dorsales por cara: sin caras, la identificación (1.11c) borraría los dorsales con origen `face`. El rescate (1.10b) tampoco las vuelve a encolar.
+    - **Orden:** primero se marca el evento (`faces_deleted_at`), después se borran las filas y al final la colección, y se anota que Rekognition confirmó su borrado (`face_collection_deleted_at`). Así, un job que registró caras mientras se borraban deja filas o pierde sus vectores con la colección. El comando vuelve al día siguiente a los eventos sin la confirmación o que todavía tienen filas.
 - Habrá un botón "borrar mis datos" para el titular: con un selfie se encuentra su persona en los eventos y sus caras se borran de las colecciones. Sus fotos se siguen encontrando por dorsal.
 - Habrá una página pública con la política de tratamiento de datos, los términos para fotógrafos (licencia de venta de sus fotos) y los términos para organizadores (1.19).
 
@@ -390,9 +392,13 @@ events                id, organizer_id, name, slug (unique), sport_id, event_dat
                       cover_path nullable, cover_width, cover_height, cover_credit,
                       cover_status (enum: processing|ready|failed) nullable, cover_upload_path,
                       status (enum: draft|published|selling|closed), published_at,
-                      has_minors (bool)
+                      has_minors (bool),
+                      bibs_identification_requested_at, bibs_identified_at,
+                      faces_deleted_at, face_collection_deleted_at
                       -- cover_path es la base de las versiones WebP ({cover_path}-{ancho}.webp)
                       -- has_minors: informativo, ya no desactiva el reconocimiento facial (§6)
+                      -- bibs_identification_*: rescate de la identificación por cara (§5.1, 1.11c)
+                      -- faces_deleted_at: cuándo empezó el borrado de sus datos faciales; face_collection_deleted_at: cuándo se confirmó el de su colección (§6, 1.11d)
 event_rules           event_id (unique), photo_price, package_price,
                       presale_package_price, presale_starts_at, presale_ends_at,
                       platform_fee_bps, organizer_fee_bps,
@@ -553,7 +559,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Dorsal de cada persona, números que no son dorsales, correcciones, propagación y desempate (§5.1). Lo dudoso va a «Con sugerencia» de la 1.11.
     - Calibrar los umbrales con las fotos de la prueba.
 - [ ] 1.11d Borrado de datos faciales (antes tarea 2.4)
-    - Comando programado que borra la colección del evento y sus `face_detections` a los 90 días del fin de ventas. Antes copia las fotos de cada paquete por cara a `entitlement_photos` (§7).
+    - Comando programado (`faces:delete-expired`) que borra la colección del evento y sus `face_detections` a los 90 días del fin de ventas, o del cierre de la subida si no tiene fin de ventas. La copia a `entitlement_photos` se conecta en la 1.15, cuando existan los entitlements.
     - Después del borrado, la identificación por cara (1.11c) deja de correr en ese evento: sin caras borraría los dorsales con origen `face`, que se conservan.
     - «Borrar mis datos» con un selfie (§6).
 - [ ] 1.12 Página pública del evento y búsqueda por dorsal
@@ -571,6 +577,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
     - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).
+    - Antes de borrar los datos faciales (`DeleteEventFaceData` y el «borrar mis datos» de la 1.11d), copiar las fotos de cada paquete por cara a `entitlement_photos` (§7), con su test.
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
