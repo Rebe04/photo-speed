@@ -2,6 +2,7 @@
 
 use App\Actions\Faces\AssignFacesToPeople;
 use App\Enums\PhotoStatus;
+use App\Jobs\IdentifyBibsByFaceJob;
 use App\Jobs\IndexFacesJob;
 use App\Models\BibDetection;
 use App\Models\Event;
@@ -13,6 +14,7 @@ use App\Support\FaceCollection;
 use App\Support\FaceRules;
 use App\Support\Media;
 use Aws\Rekognition\Exception\RekognitionException;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\FakeRekognition;
 
@@ -402,4 +404,14 @@ test('when Rekognition does not answer the photo keeps waiting for its faces', f
 
     expect($photo->refresh()->faces_indexed_at)->toBeNull()
         ->and($photo->status)->toBe(PhotoStatus::Ready);
+});
+
+test('after its faces it asks for the identification by face of the event', function () {
+    Queue::fake([IdentifyBibsByFaceJob::class]);
+    $photo = readyPhoto($this->enrollment);
+    $this->rekognition->indexes([])->finds();
+
+    indexFaces($photo);
+
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, fn (IdentifyBibsByFaceJob $job): bool => $job->event->id === $photo->event_id);
 });

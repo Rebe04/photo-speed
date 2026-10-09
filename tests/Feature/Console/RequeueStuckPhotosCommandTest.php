@@ -3,8 +3,10 @@
 use App\Console\Commands\RequeueStuckPhotos;
 use App\Enums\PhotoStatus;
 use App\Jobs\DetectBibsJob;
+use App\Jobs\IdentifyBibsByFaceJob;
 use App\Jobs\IndexFacesJob;
 use App\Jobs\ProcessPhotoJob;
+use App\Models\Event;
 use App\Models\Photo;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Queue;
@@ -95,4 +97,36 @@ test('it runs every ten minutes', function () {
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('*/10 * * * *');
+});
+
+test('it requeues the identification by face that was asked for and did not run', function () {
+    $stuck = Event::factory()->published()->create(['bibs_identification_requested_at' => now()->subMinutes(20)]);
+    $behind = Event::factory()->published()->create([
+        'bibs_identification_requested_at' => now()->subMinutes(20),
+        'bibs_identified_at' => now()->subMinutes(30),
+    ]);
+    Event::factory()->published()->create(['bibs_identification_requested_at' => now()->subMinutes(5)]);
+    Event::factory()->published()->create([
+        'bibs_identification_requested_at' => now()->subMinutes(20),
+        'bibs_identified_at' => now()->subMinutes(19),
+    ]);
+    Event::factory()->published()->create();
+
+    $this->artisan('photos:requeue-stuck')
+        ->expectsOutputToContain('y 2 eventos para identificar dorsales por cara')
+        ->assertSuccessful();
+
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, 2);
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, fn (IdentifyBibsByFaceJob $job): bool => $job->event->is($stuck));
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, fn (IdentifyBibsByFaceJob $job): bool => $job->event->is($behind));
+});
+
+test('with a slug it only requeues the identification of that event', function () {
+    $event = Event::factory()->published()->create(['bibs_identification_requested_at' => now()->subMinutes(20)]);
+    Event::factory()->published()->create(['bibs_identification_requested_at' => now()->subMinutes(20)]);
+
+    $this->artisan('photos:requeue-stuck', ['event' => $event->slug])->assertSuccessful();
+
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, 1);
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, fn (IdentifyBibsByFaceJob $job): bool => $job->event->is($event));
 });

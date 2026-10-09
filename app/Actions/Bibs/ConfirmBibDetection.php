@@ -20,7 +20,7 @@ class ConfirmBibDetection
 
     public function handle(Photo $photo, BibDetection $detection, User $reviewer): BibDetection
     {
-        return DB::transaction(function () use ($photo, $detection, $reviewer): BibDetection {
+        $detection = DB::transaction(function () use ($photo, $detection, $reviewer): BibDetection {
             $photo = $this->lockReadyPhoto($photo);
             $detection = $this->lockDetection($photo, $detection);
 
@@ -34,5 +34,9 @@ class ConfirmBibDetection
 
             return $detection;
         });
+
+        $this->reidentifyByFace($photo);
+
+        return $detection;
     }
 }

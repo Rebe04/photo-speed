@@ -39,5 +39,7 @@ class MarkPhotoWithoutBib
 
             $photo->forceFill(['bibs_reviewed_at' => now(), 'bibs_reviewed_by' => $reviewer->id])->save();
         });
+
+        $this->reidentifyByFace($photo);
     }
 }

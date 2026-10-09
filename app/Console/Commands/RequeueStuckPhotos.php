@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\PhotoStatus;
 use App\Jobs\DetectBibsJob;
+use App\Jobs\IdentifyBibsByFaceJob;
 use App\Jobs\IndexFacesJob;
 use App\Jobs\ProcessPhotoJob;
 use App\Models\Event;
@@ -13,7 +14,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('photos:requeue-stuck {event? : Slug del evento; sin él, todos los eventos}')]
-#[Description('Vuelve a encolar las fotos que llevan un rato en uploaded, en processed o listas sin sus caras')]
+#[Description('Vuelve a encolar las fotos que llevan un rato en uploaded, en processed o listas sin sus caras, y la identificación por cara pendiente')]
 class RequeueStuckPhotos extends Command
 {
     /**
@@ -27,7 +28,8 @@ class RequeueStuckPhotos extends Command
      * Un job perdido (un despliegue, un reinicio de Redis) o agotado (Spaces
      * o Rekognition no respondieron) deja la foto en `uploaded` o en
      * `processed`, invisible para siempre, o lista sin sus caras
-     * (docs/ESPECIFICACION.md §5).
+     * (docs/ESPECIFICACION.md §5). También la identificación por cara de un
+     * evento que se pidió y no terminó (1.11c).
      * Se programa en routes/console.php.
      */
     public function handle(): int
@@ -65,11 +67,28 @@ class RequeueStuckPhotos extends Command
                 $counts[$photo->status->value]++;
             });
 
+        // La identificación por cara de un evento (1.11c) que se pidió y no corrió.
+        $events = 0;
+
+        Event::query()
+            ->whereNotNull('bibs_identification_requested_at')
+            ->where('bibs_identification_requested_at', '<=', now()->subMinutes(self::STUCK_AFTER_MINUTES))
+            ->where(fn ($query) => $query
+                ->whereNull('bibs_identified_at')
+                ->orWhereColumn('bibs_identified_at', '<', 'bibs_identification_requested_at'))
+            ->when($event !== null, fn ($query) => $query->whereKey($event?->id))
+            ->lazyById()
+            ->each(function (Event $stuck) use (&$events): void {
+                IdentifyBibsByFaceJob::dispatch($stuck);
+                $events++;
+            });
+
         $this->components->info(sprintf(
-            'Se encolaron %d fotos para procesar, %d para leer sus dorsales y %d para registrar sus caras.',
+            'Se encolaron %d fotos para procesar, %d para leer sus dorsales y %d para registrar sus caras, y %d eventos para identificar dorsales por cara.',
             $counts[PhotoStatus::Uploaded->value],
             $counts[PhotoStatus::Processed->value],
             $counts[PhotoStatus::Ready->value],
+            $events,
         ));
 
         return self::SUCCESS;

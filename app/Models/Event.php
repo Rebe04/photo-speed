@@ -37,6 +37,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property EventStatus $status
  * @property CarbonImmutable|null $published_at
  * @property bool $has_minors
+ * @property CarbonImmutable|null $bibs_identification_requested_at cuándo se pidió la identificación por cara (1.11c)
+ * @property CarbonImmutable|null $bibs_identified_at cuándo empezó la última que terminó
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User $organizer
@@ -318,6 +320,8 @@ class Event extends Model
             'status' => EventStatus::class,
             'published_at' => 'datetime',
             'has_minors' => 'boolean',
+            'bibs_identification_requested_at' => 'datetime',
+            'bibs_identified_at' => 'datetime',
         ];
     }
 }

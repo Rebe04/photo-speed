@@ -1,0 +1,383 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\BibDetectionSource;
+use App\Enums\BibDetectionStatus;
+
+/**
+ * Identificación por cara y dorsal (docs/ESPECIFICACION.md §5.1, tarea
+ * 1.11c): con las lecturas unidas a las caras de cada persona del evento,
+ * decide su dorsal, descarta los números que no son dorsales, corrige las
+ * lecturas a medias o con un dígito confundido y da el dorsal a las fotos
+ * donde sale su cara sin que se haya leído.
+ *
+ * No toca la base de datos: recibe el evento completo y devuelve cómo
+ * deberían quedar los dorsales que pone el sistema (FaceBibPlan). Lo que
+ * revisó una persona (`reviewed`) y las fotos sin dorsal visible no se
+ * tocan nunca.
+ *
+ * @phpstan-import-type Box from BoundingBox
+ * @phpstan-import-type FaceBib from FaceBibPlan
+ *
+ * @phpstan-type Reading array{id: int, photo_id: int, face_detection_id: int|null, bib_number: string, confidence: int|null, bbox: Box|null, source: BibDetectionSource, status: BibDetectionStatus, reviewed: bool}
+ * @phpstan-type Face array{id: int, photo_id: int, face_person_id: int}
+ * @phpstan-type Stats array{readings: int, support: int, reviewed: bool, confidence: int}
+ */
+final class FaceBibPlanner
+{
+    /** @var array<string, Reading> "foto:dorsal" => la fila de ese dorsal en la foto */
+    private array $rows = [];
+
+    /** @var array<int, BibDetectionStatus> id de la lectura => el estado más bajo que le piden */
+    private array $demotions = [];
+
+    /** @var array<int, BibDetectionStatus> id de la lectura => el estado más alto que le piden */
+    private array $promotions = [];
+
+    /** @var array<string, FaceBib> */
+    private array $faceBibs = [];
+
+    public function __construct(
+        private readonly int $firmReadings = FaceRules::FIRM_BIB_READINGS,
+        private readonly int $notABibPeople = FaceRules::NOT_A_BIB_PEOPLE,
+    ) {}
+
+    /**
+     * @param  iterable<Reading>  $readings  los dorsales de las fotos listas del evento, de todo origen
+     * @param  iterable<Face>  $faces  las caras con persona de las fotos listas del evento
+     * @param  list<int>  $withoutBib  fotos revisadas sin dorsal visible (1.11)
+     */
+    public function plan(iterable $readings, iterable $faces, array $withoutBib): FaceBibPlan
+    {
+        $this->rows = $this->demotions = $this->promotions = $this->faceBibs = [];
+        $skipped = array_flip($withoutBib);
+
+        /** @var array<int, int> $personOfFace */
+        $personOfFace = [];
+        /** @var array<int, list<Face>> $facesOfPerson */
+        $facesOfPerson = [];
+
+        foreach ($faces as $face) {
+            if (! isset($skipped[$face['photo_id']])) {
+                $personOfFace[$face['id']] = $face['face_person_id'];
+                $facesOfPerson[$face['face_person_id']][] = $face;
+            }
+        }
+
+        /** @var array<int, array<string, list<Reading>>> $evidence persona => dorsal => sus lecturas */
+        $evidence = [];
+        /** @var array<int, list<Reading>> $readingsOfFace */
+        $readingsOfFace = [];
+
+        foreach ($readings as $reading) {
+            if (isset($skipped[$reading['photo_id']])) {
+                continue;
+            }
+
+            $this->rows[FaceBibPlan::key($reading['photo_id'], $reading['bib_number'])] = $reading;
+            $person = $reading['face_detection_id'] !== null ? ($personOfFace[$reading['face_detection_id']] ?? null) : null;
+
+            if ($person !== null && self::isEvidence($reading)) {
+                $evidence[$person][$reading['bib_number']][] = $reading;
+                $readingsOfFace[(int) $reading['face_detection_id']][] = $reading;
+            }
+        }
+
+        $notBibs = $this->notBibs($evidence);
+        $personBibs = [];
+
+        foreach ($facesOfPerson as $person => $personFaces) {
+            $personBibs[$person] = $this->identify($evidence[$person] ?? [], $personFaces, $readingsOfFace, $notBibs);
+        }
+
+        return new FaceBibPlan($this->readingStatuses(), $this->faceBibs, $personBibs);
+    }
+
+    /**
+     * Si el número es un pedazo del dorsal («867» de 1867, «12» de 612) o
+     * tiene un dígito confundido («2256» por 2258).
+     */
+    public static function isMisreadingOf(string $reading, string $bib): bool
+    {
+        if ($reading === $bib) {
+            return false;
+        }
+
+        if (strlen($reading) < strlen($bib)) {
+            return str_contains($bib, $reading);
+        }
+
+        if (strlen($reading) !== strlen($bib)) {
+            return false;
+        }
+
+        $differences = 0;
+
+        for ($i = 0; $i < strlen($bib); $i++) {
+            $differences += (int) ($reading[$i] !== $bib[$i]);
+        }
+
+        return $differences === 1;
+    }
+
+    /**
+     * Si una lectura de la persona se corrige con su dorsal: un pedazo
+     * siempre (el mismo dedo tapa el 6 en toda la ráfaga); un dígito
+     * confundido, solo si se leyó una vez. Si se repite, es otro dorsal: en
+     * la prueba, dos corredoras parecidas con el 1224 y el 1226 quedaron en
+     * una sola persona. Lo que confirmó alguien no se corrige.
+     *
+     * @param  array<string, Stats>  $stats
+     */
+    private static function isCorrectable(string $number, string $bib, array $stats): bool
+    {
+        return self::isMisreadingOf($number, $bib)
+            && ! $stats[$number]['reviewed']
+            && (strlen($number) < strlen($bib) || $stats[$number]['readings'] < 2);
+    }
+
+    /**
+     * Lo que dice cuál es el dorsal de una persona: lo que leyó el OCR y lo
+     * que confirmó o puso alguien. No lo que puso el sistema, para que una
+     * vuelta no se alimente de la anterior.
+     *
+     * @param  Reading  $reading
+     */
+    private static function isEvidence(array $reading): bool
+    {
+        return $reading['reviewed']
+            ? $reading['status'] === BibDetectionStatus::Confirmed
+            : $reading['source'] === BibDetectionSource::Ocr;
+    }
+
+    /**
+     * Los números que aparecen en muchas personas distintas no identifican
+     * a nadie (el «10» del «10K», el «2026» del año).
+     *
+     * @param  array<int, array<string, list<Reading>>>  $evidence
+     * @return array<string, true>
+     */
+    private function notBibs(array $evidence): array
+    {
+        $people = [];
+
+        foreach ($evidence as $numbers) {
+            foreach (array_keys($numbers) as $number) {
+                $people[$number] = ($people[$number] ?? 0) + 1;
+            }
+        }
+
+        return array_fill_keys(array_map('strval', array_keys(array_filter($people, fn (int $count): bool => $count >= $this->notABibPeople))), true);
+    }
+
+    /**
+     * El dorsal de una persona y lo que eso cambia en sus fotos.
+     *
+     * @param  array<string, list<Reading>>  $numbers
+     * @param  list<Face>  $faces
+     * @param  array<int, list<Reading>>  $readingsOfFace
+     * @param  array<string, true>  $notBibs
+     * @return string|null su dorsal, si es firme
+     */
+    private function identify(array $numbers, array $faces, array $readingsOfFace, array $notBibs): ?string
+    {
+        if ($numbers === []) {
+            return null;
+        }
+
+        // Un número que no es dorsal se descarta, salvo si es el único de la
+        // persona: el competidor con el 2026 no pierde sus fotos.
+        $bibs = array_diff_key($numbers, $notBibs);
+
+        if ($bibs === []) {
+            $bibs = $numbers;
+        } else {
+            foreach (array_diff_key($numbers, $bibs) as $readings) {
+                foreach ($readings as $reading) {
+                    $this->demote($reading, BibDetectionStatus::Rejected);
+                }
+            }
+        }
+
+        $stats = $this->stats($bibs);
+        $top = (string) array_key_first($stats);
+        $strength = fn (string $number): int => $stats[$number]['reviewed'] ? PHP_INT_MAX : $stats[$number]['readings'];
+
+        // Otro número que se repite (o que pesa lo mismo): son dos personas
+        // que la cara unió, o el dorsal no se puede decidir. No se corrige
+        // nada y los dos van a la revisión.
+        $rivals = array_values(array_filter(
+            array_map('strval', array_keys($stats)),
+            fn (string $number): bool => $number !== $top
+                && ! self::isCorrectable($number, $top, $stats)
+                && ($strength($number) >= 2 || $strength($number) >= $strength($top)),
+        ));
+
+        if ($rivals !== []) {
+            foreach ($faces as $face) {
+                if (! isset($readingsOfFace[$face['id']])) {
+                    foreach ([$top, ...$rivals] as $number) {
+                        $this->propose($face, $number, null, BibDetectionStatus::Suggested);
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        $firm = $stats[$top]['reviewed'] || $stats[$top]['readings'] >= $this->firmReadings;
+
+        foreach ($faces as $face) {
+            $status = $firm ? BibDetectionStatus::Confirmed : BibDetectionStatus::Suggested;
+            $bbox = null;
+
+            foreach ($readingsOfFace[$face['id']] ?? [] as $reading) {
+                if ($reading['bib_number'] === $top || ! isset($bibs[$reading['bib_number']])) {
+                    continue;
+                }
+
+                if (! $firm) {
+                    // Sin dorsal firme no se corrige nada: solo se sugiere.
+                    $status = BibDetectionStatus::Suggested;
+                } elseif (self::isCorrectable($reading['bib_number'], $top, $stats)) {
+                    // El dorsal correcto queda en el mismo lugar de la foto.
+                    $this->demote($reading, BibDetectionStatus::Rejected);
+                    $bbox ??= $reading['bbox'];
+                } else {
+                    // Un número sin parecido: la cara pudo quedar con el
+                    // dorsal de otro. Los dos van a la revisión.
+                    $this->demote($reading, BibDetectionStatus::Suggested);
+                    $status = BibDetectionStatus::Suggested;
+                }
+            }
+
+            $this->propose($face, $top, $bbox, $status);
+        }
+
+        return $firm ? $top : null;
+    }
+
+    /**
+     * Cada número con cuántas fotos lo leyeron, de mayor a menor. Un número
+     * suma también las lecturas que se corrigen con él (isCorrectable()):
+     * «867» leído tres veces y «1867» dos es la persona del 1867.
+     *
+     * @param  array<string, list<Reading>>  $numbers
+     * @return array<string, Stats>
+     */
+    private function stats(array $numbers): array
+    {
+        $stats = [];
+
+        foreach ($numbers as $number => $readings) {
+            $stats[(string) $number] = [
+                'readings' => count(array_unique(array_column($readings, 'photo_id'))),
+                'support' => 0,
+                'reviewed' => in_array(true, array_column($readings, 'reviewed'), true),
+                'confidence' => max(0, ...array_map(fn (array $reading): int => $reading['confidence'] ?? 0, $readings)),
+            ];
+        }
+
+        foreach (array_keys($stats) as $number) {
+            foreach ($stats as $other => $otherStats) {
+                if ($other === $number || self::isCorrectable((string) $other, (string) $number, $stats)) {
+                    $stats[$number]['support'] += $otherStats['readings'];
+                }
+            }
+        }
+
+        uksort($stats, fn (string $a, string $b): int => [$stats[$b]['reviewed'], $stats[$b]['support'], $stats[$b]['readings'], strlen($b), $stats[$b]['confidence'], $a]
+            <=> [$stats[$a]['reviewed'], $stats[$a]['support'], $stats[$a]['readings'], strlen($a), $stats[$a]['confidence'], $b]);
+
+        return $stats;
+    }
+
+    /**
+     * Darle el dorsal a la foto de una cara. Si la foto ya tiene ese número,
+     * lo leyó el OCR y se reusa su fila (sin bajarle el estado); si lo revisó
+     * alguien, manda lo que decidió.
+     *
+     * @param  Face  $face
+     * @param  Box|null  $bbox
+     */
+    private function propose(array $face, string $number, ?array $bbox, BibDetectionStatus $status): void
+    {
+        $key = FaceBibPlan::key($face['photo_id'], $number);
+        $row = $this->rows[$key] ?? null;
+
+        if ($row !== null && $row['reviewed']) {
+            return;
+        }
+
+        if ($row !== null && $row['source'] === BibDetectionSource::Ocr) {
+            $current = $this->promotions[$row['id']] ?? null;
+            $this->promotions[$row['id']] = $current !== null ? self::max($current, $status) : $status;
+
+            return;
+        }
+
+        $current = $this->faceBibs[$key] ?? null;
+
+        if ($current === null || self::rank($status) > self::rank($current['status'])) {
+            $this->faceBibs[$key] = [
+                'photo_id' => $face['photo_id'],
+                'bib_number' => $number,
+                'face_detection_id' => $face['id'],
+                'bbox' => $bbox ?? $current['bbox'] ?? null,
+                'status' => $status,
+            ];
+        }
+    }
+
+    /**
+     * @param  Reading  $reading
+     */
+    private function demote(array $reading, BibDetectionStatus $status): void
+    {
+        if ($reading['reviewed'] || $reading['source'] !== BibDetectionSource::Ocr) {
+            return;
+        }
+
+        $current = $this->demotions[$reading['id']] ?? null;
+        $this->demotions[$reading['id']] = $current !== null && self::rank($current) < self::rank($status) ? $current : $status;
+    }
+
+    /**
+     * El estado de cada lectura del OCR sin revisar: el de su confianza, o
+     * el que le dio la cara. Darle a la foto el dorsal de una persona que
+     * sale en ella pesa más que descartarlo por otra.
+     *
+     * @return array<int, BibDetectionStatus>
+     */
+    private function readingStatuses(): array
+    {
+        $statuses = [];
+
+        foreach ($this->rows as $row) {
+            if ($row['reviewed'] || $row['source'] !== BibDetectionSource::Ocr) {
+                continue;
+            }
+
+            $status = $this->demotions[$row['id']] ?? BibReader::statusFor($row['confidence'] ?? 0);
+            $promotion = $this->promotions[$row['id']] ?? null;
+            $statuses[$row['id']] = $promotion !== null ? self::max($status, $promotion) : $status;
+        }
+
+        return $statuses;
+    }
+
+    private static function rank(BibDetectionStatus $status): int
+    {
+        return match ($status) {
+            BibDetectionStatus::Rejected => 0,
+            BibDetectionStatus::Suggested => 1,
+            BibDetectionStatus::Confirmed => 2,
+        };
+    }
+
+    private static function max(BibDetectionStatus $a, BibDetectionStatus $b): BibDetectionStatus
+    {
+        return self::rank($a) >= self::rank($b) ? $a : $b;
+    }
+}

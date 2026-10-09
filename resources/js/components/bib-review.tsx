@@ -417,26 +417,49 @@ export function PhotoBibCard({
     );
 }
 
-/** «Sugerido · 71 %», «Leído · 97 %», «Puesto a mano», «Descartado». */
+/**
+ * Desde esta confianza el OCR confirma solo (BibReader::CONFIRMED_BPS); una
+ * lectura confirmada por debajo la confirmó la cara.
+ */
+const OCR_CONFIRMED_BPS = 8000;
+
+/**
+ * «Sugerido · 71 %», «Leído · 97 %», «Puesto a mano», «Por cara»,
+ * «Descartado». Lo que cambió la identificación por cara (1.11c) no tiene
+ * quién lo revisó.
+ */
 function describeBib(bib: PhotoBib): string {
     const confidence =
         bib.confidence === null ? null : formatBps(bib.confidence);
     const by = bib.reviewedBy ? ` por ${bib.reviewedBy}` : '';
 
-    switch (bib.status) {
-        case 'suggested':
-            return `Sugerido · ${confidence}`;
-        case 'rejected':
-            return `Descartado${by}`;
-        default:
-            if (bib.source === 'manual') {
-                return `Puesto a mano${by}`;
-            }
-
-            return bib.reviewedBy
-                ? `Confirmado${by} · ${confidence}`
-                : `Leído · ${confidence}`;
+    if (bib.status === 'rejected') {
+        return bib.reviewedBy ? `Descartado${by}` : 'Descartado por la cara';
     }
+
+    if (bib.source === 'face') {
+        if (bib.status === 'suggested') {
+            return 'Sugerido por cara';
+        }
+
+        return bib.reviewedBy ? `Confirmado${by}` : 'Por cara';
+    }
+
+    if (bib.status === 'suggested') {
+        return `Sugerido · ${confidence}`;
+    }
+
+    if (bib.source === 'manual') {
+        return `Puesto a mano${by}`;
+    }
+
+    if (bib.reviewedBy) {
+        return `Confirmado${by} · ${confidence}`;
+    }
+
+    return bib.confidence !== null && bib.confidence < OCR_CONFIRMED_BPS
+        ? `Confirmado por cara · ${confidence}`
+        : `Leído · ${confidence}`;
 }
 
 function BibRow({
