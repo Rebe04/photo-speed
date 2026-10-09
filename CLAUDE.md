@@ -29,7 +29,7 @@ Marketplace de fotos de eventos deportivos locales (Colombia). Organizadores cre
 - **Lógica de negocio:** va en clases Action (`app/Actions/...`), una acción por caso de uso. Los controladores deben ser delgados.
 - **Validación:** con Form Requests. **Autorización:** con Policies.
 - **Estados:** como PHP Enums (`app/Enums`), con un cast en el modelo.
-- **Trabajo pesado:** todo procesamiento de imágenes y llamadas a IA va en Jobs encolados, nunca en el request.
+- **Trabajo pesado:** todo procesamiento de imágenes y llamadas a IA va en Jobs encolados, nunca en el request. La única excepción es el selfie («borrar mis datos» y la búsqueda por selfie): se procesa en el request y en memoria, porque no se puede guardar ni encolar (especificación, sección 6).
 - **Subidas:** las fotos se suben del navegador directo a Spaces con URL prefirmada. El servidor solo recibe la confirmación.
 - **Privacidad de archivos:** los originales son privados. Solo se sirven con URLs temporales firmadas y únicamente a quien los compró.
 - **Datos biométricos:** el selfie y los vectores faciales se tratan como datos sensibles. Requieren consentimiento explícito, se pueden borrar y tienen expiración (ver la especificación, sección 6).

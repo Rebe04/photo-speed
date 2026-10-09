@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { LogoSymbol } from '@/components/brand/logo';
 import { register } from '@/routes';
+import faceDataErasure from '@/routes/face-data-erasure';
 
 /** Pie público: marca, enlaces y la nota de datos de ejemplo de la demo. */
 export function SiteFooter({ demo = false }: { demo?: boolean }) {
@@ -20,6 +21,12 @@ export function SiteFooter({ demo = false }: { demo?: boolean }) {
                         className="text-foreground/85 hover:text-foreground"
                     >
                         Vende tus fotos
+                    </Link>
+                    <Link
+                        href={faceDataErasure.show()}
+                        className="text-foreground/85 hover:text-foreground"
+                    >
+                        Borrar mis datos
                     </Link>
                     {demo && (
                         <p className="text-exif text-muted-foreground">

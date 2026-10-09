@@ -22,7 +22,9 @@ use Illuminate\Support\Facades\DB;
  * datos nuevos no cambia nada.
  *
  * No corre en un evento con los datos faciales borrados (1.11d): sin caras
- * desharía los dorsales de origen `face`, que se conservan.
+ * desharía los dorsales de origen `face`, que se conservan. Por lo mismo, no
+ * toca los dorsales ni el de la persona de quien borró sus caras con
+ * «borrar mis datos» (`face_erased_at`, `faces_erased_at`).
  *
  * @phpstan-import-type Reading from FaceBibPlanner
  * @phpstan-import-type Face from FaceBibPlanner
@@ -101,6 +103,8 @@ class IdentifyBibsByFace
             ->join('photos', 'photos.id', '=', 'bib_detections.photo_id')
             ->where('photos.event_id', $event->id)
             ->where('photos.status', PhotoStatus::Ready->value)
+            // Sin cara de la que salieron: el plan los borraría.
+            ->whereNull('bib_detections.face_erased_at')
             ->select([
                 'bib_detections.id', 'bib_detections.photo_id', 'bib_detections.face_detection_id',
                 'bib_detections.bib_number', 'bib_detections.confidence', 'bib_detections.bbox',
@@ -259,17 +263,19 @@ class IdentifyBibsByFace
 
     /**
      * La fila, si sigue como la dejó el sistema: nadie la revisó mientras
-     * se calculaba el plan.
+     * se calculaba el plan, ni borró la cara de la que salió.
      */
     private function untouched(?BibDetection $row, BibDetectionSource $source): ?BibDetection
     {
-        return $row !== null && $row->reviewed_by === null && $row->source === $source ? $row : null;
+        return $row !== null && $row->reviewed_by === null && $row->face_erased_at === null && $row->source === $source ? $row : null;
     }
 
     private function savePersonBibs(Event $event, FaceBibPlan $plan): void
     {
         FacePerson::query()
             ->where('event_id', $event->id)
+            // Sin caras se quedaría sin dorsal: lo conserva.
+            ->whereNull('faces_erased_at')
             ->select(['id', 'bib_number'])
             ->lazyById()
             ->each(function (FacePerson $person) use ($plan): void {

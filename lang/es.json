@@ -136,5 +136,10 @@
     "Bib corrected to :bib.": "Dorsal corregido a :bib.",
     "Bib :bib added.": "Dorsal :bib agregado.",
     "Photo marked without a visible bib.": "Foto marcada sin dorsal visible.",
-    "The photo is pending again.": "La foto volvió a las pendientes."
+    "The photo is pending again.": "La foto volvió a las pendientes.",
+    "selfie": "selfie",
+    "We could not read the photo. Try another one.": "No pudimos leer la foto. Prueba con otra.",
+    "We could not find a face in the photo. Upload one where your face can be seen.": "No encontramos una cara en la foto. Sube una donde se vea bien tu cara.",
+    "We could not finish deleting your data. Try again in a few minutes.": "No pudimos terminar de borrar tus datos. Inténtalo de nuevo en unos minutos.",
+    "You tried too many times. Try again in an hour.": "Lo intentaste muchas veces. Inténtalo de nuevo en una hora."
 }
