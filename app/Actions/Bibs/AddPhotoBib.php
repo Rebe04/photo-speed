@@ -39,7 +39,7 @@ class AddPhotoBib
             ]);
         }
 
-        return DB::transaction(function () use ($photo, $bibNumber, $reviewer, $replaces): BibDetection {
+        $detection = DB::transaction(function () use ($photo, $bibNumber, $reviewer, $replaces): BibDetection {
             $photo = $this->lockReadyPhoto($photo);
             $replaces = $replaces !== null ? $this->lockDetection($photo, $replaces) : null;
 
@@ -78,5 +78,9 @@ class AddPhotoBib
 
             return $detection;
         });
+
+        $this->reidentifyByFace($photo);
+
+        return $detection;
     }
 }

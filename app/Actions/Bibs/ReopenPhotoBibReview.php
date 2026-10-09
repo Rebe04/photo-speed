@@ -19,5 +19,7 @@ class ReopenPhotoBibReview
         DB::transaction(function () use ($photo): void {
             $this->clearWithoutBibMark($this->lockReadyPhoto($photo));
         });
+
+        $this->reidentifyByFace($photo);
     }
 }

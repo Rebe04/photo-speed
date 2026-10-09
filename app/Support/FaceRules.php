@@ -35,6 +35,19 @@ class FaceRules
     /** Cuántas caras parecidas pide cada búsqueda en la colección. */
     public const int SEARCH_MAX_FACES = 50;
 
+    /**
+     * Lecturas (en fotos distintas) desde las que el dorsal de una persona es
+     * firme: corrige las lecturas que no coinciden y se da confirmado a sus
+     * demás fotos (1.11c). Con menos, se da solo como sugerencia.
+     */
+    public const int FIRM_BIB_READINGS = 2;
+
+    /**
+     * Desde cuántas personas distintas un número deja de ser dorsal: el «10»
+     * del «10K» y el «2026» del año salen en todas las camisetas (1.11c).
+     */
+    public const int NOT_A_BIB_PEOPLE = 4;
+
     public static function isSharp(int $sharpnessBps): bool
     {
         return $sharpnessBps >= self::SHARP_FROM_BPS;

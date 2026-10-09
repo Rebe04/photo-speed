@@ -30,8 +30,10 @@ use Throwable;
  * La foto ya está en `ready` y se vende desde antes: las caras la mejoran
  * después. Solo toma fotos listas sin `faces_indexed_at`; si Rekognition no
  * responde después de los reintentos, `photos:requeue-stuck` la vuelve a
- * encolar. Un intento que falla borra las caras que registró; si ni eso
- * alcanza (el worker muere), el intento nuevo borra las que guardó.
+ * encolar. Al terminar pide la identificación por cara del evento
+ * (IdentifyBibsByFaceJob, 1.11c). Un intento que falla borra las caras que
+ * registró; si ni eso alcanza (el worker muere), el intento nuevo borra las
+ * que guardó.
  */
 #[DeleteWhenMissingModels]
 class IndexFacesJob implements ShouldBeUnique, ShouldQueue
@@ -94,6 +96,9 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
 
             throw $exception;
         }
+
+        // Las caras nuevas pueden cambiar el dorsal de sus personas (1.11c).
+        IdentifyBibsByFaceJob::request($photo->event_id);
     }
 
     /**

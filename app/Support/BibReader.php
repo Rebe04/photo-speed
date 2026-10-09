@@ -56,10 +56,19 @@ class BibReader
                 'bib_number' => $number,
                 'confidence' => $confidence,
                 'bbox' => BoundingBox::fromRekognition($detection['Geometry']['BoundingBox'] ?? null),
-                'status' => $confidence >= self::CONFIRMED_BPS ? BibDetectionStatus::Confirmed : BibDetectionStatus::Suggested,
+                'status' => self::statusFor($confidence),
             ];
         }
 
         return array_values($bibs);
+    }
+
+    /**
+     * El estado que el OCR le da a una lectura por su confianza. La
+     * identificación por cara (1.11c) vuelve a él cuando deja de corregirla.
+     */
+    public static function statusFor(int $confidence): BibDetectionStatus
+    {
+        return $confidence >= self::CONFIRMED_BPS ? BibDetectionStatus::Confirmed : BibDetectionStatus::Suggested;
     }
 }

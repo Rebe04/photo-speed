@@ -26,4 +26,24 @@ class BoundingBox
             'height' => round((float) ($box['Height'] ?? 0), 4),
         ];
     }
+
+    /**
+     * El recuadro como se guarda en la base de datos (`bbox` de
+     * `bib_detections` y `face_detections`).
+     *
+     * @return Box|null
+     */
+    public static function fromStored(mixed $box): ?array
+    {
+        if (! is_array($box)) {
+            return null;
+        }
+
+        return [
+            'left' => (float) ($box['left'] ?? 0),
+            'top' => (float) ($box['top'] ?? 0),
+            'width' => (float) ($box['width'] ?? 0),
+            'height' => (float) ($box['height'] ?? 0),
+        ];
+    }
 }

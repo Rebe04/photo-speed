@@ -3,6 +3,7 @@
 namespace App\Actions\Bibs\Concerns;
 
 use App\Enums\PhotoStatus;
+use App\Jobs\IdentifyBibsByFaceJob;
 use App\Models\BibDetection;
 use App\Models\Photo;
 use Illuminate\Validation\ValidationException;
@@ -41,5 +42,17 @@ trait LocksReadyPhoto
     private function clearWithoutBibMark(Photo $photo): void
     {
         $photo->forceFill(['bibs_reviewed_at' => null, 'bibs_reviewed_by' => null])->save();
+    }
+
+    /**
+     * Lo que decide una persona cambia el dorsal de las caras de la foto:
+     * se vuelve a calcular la identificación por cara del evento (1.11c).
+     * Llamar después de la transacción.
+     */
+    private function reidentifyByFace(Photo $photo): void
+    {
+        if ($photo->faceDetections()->exists()) {
+            IdentifyBibsByFaceJob::request($photo->event_id);
+        }
     }
 }
