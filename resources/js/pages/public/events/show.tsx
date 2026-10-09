@@ -109,7 +109,11 @@ export default function EventShow({
                         </dl>
                         {photographers.length > 0 && (
                             <p className="mt-3 text-sm text-muted-foreground">
-                                Fotos de {photographers.join(', ')}.
+                                Fotos tomadas por{' '}
+                                {new Intl.ListFormat('es', {
+                                    type: 'conjunction',
+                                }).format(photographers)}
+                                .
                             </p>
                         )}
                     </header>

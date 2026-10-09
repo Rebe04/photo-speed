@@ -106,9 +106,13 @@ const percentFormat = new Intl.NumberFormat('es-CO', {
     maximumFractionDigits: 2,
 });
 
-/** «$ 45.000». El dinero siempre llega en pesos enteros. */
+/**
+ * «$45.000». El dinero siempre llega en pesos enteros. Sin el espacio que
+ * pone Intl tras el signo: en las cifras mono ocupa lo que un dígito y
+ * separa el signo del número.
+ */
 export function formatCop(value: number): string {
-    return copFormat.format(value);
+    return copFormat.format(value).replace(/\$\s/u, '$');
 }
 
 /** «45.000», sin símbolo (campos de dinero). */

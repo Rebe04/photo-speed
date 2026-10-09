@@ -442,7 +442,7 @@ export default function Styleguide({
                                     Cifras · JetBrains Mono (text-figure)
                                 </p>
                                 <p className="mt-2 text-figure text-3xl">
-                                    1534 · $ 45.000 · 0612
+                                    1534 · $45.000 · 0612
                                 </p>
                                 <p className="mt-2 text-exif text-muted-foreground">
                                     f/2.8 · 1/500 s · ISO 800 · 85 mm

@@ -145,27 +145,26 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                             </p>
                             <PackagePrice event={event} align="start" />
                         </div>
+                        {photos.length > 0 && (
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {photos.length === 1
+                                    ? 'La foto suelta costaría'
+                                    : `Las ${photos.length} fotos sueltas costarían`}{' '}
+                                <span className="text-figure">
+                                    {formatFigure(separately, 'cop')}
+                                </span>
+                                .
+                            </p>
+                        )}
+                        {savings > 0 && (
+                            <p className="mt-1 font-semibold">
+                                Ahorras:{' '}
+                                <span className="text-figure">
+                                    {formatFigure(savings, 'cop')}
+                                </span>
+                            </p>
+                        )}
                         <p className="mt-2 text-sm text-muted-foreground">
-                            {photos.length > 0 && (
-                                <>
-                                    {photos.length}{' '}
-                                    {photos.length === 1
-                                        ? 'foto suelta costaría'
-                                        : 'fotos sueltas costarían'}{' '}
-                                    <span className="text-figure">
-                                        {formatFigure(separately, 'cop')}
-                                    </span>
-                                    {savings > 0 && (
-                                        <>
-                                            : ahorras{' '}
-                                            <span className="text-figure text-foreground">
-                                                {formatFigure(savings, 'cop')}
-                                            </span>
-                                        </>
-                                    )}
-                                    .{' '}
-                                </>
-                            )}
                             Incluye las fotos con tu dorsal que se agreguen
                             después.
                         </p>

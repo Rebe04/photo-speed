@@ -28,7 +28,7 @@ Español colombiano neutro, cercano, con energía pero sin exagerar. Tuteamos.
 - **Frases cortas y concretas.** Primero lo que pasó y luego qué hacer.
 - **Sin jerga** (ni técnica ni regional: nada de «parce» ni «bacano»), sin mayúsculas sostenidas en frases y sin más de un signo de exclamación.
 - **Los errores no culpan:** «No pudimos…», nunca «Ingresaste mal…».
-- **Formatos:** precios `$ 45.000` (pesos enteros, punto de miles; usa `formatFigure(valor, 'cop')`); fechas «domingo 12 de octubre»; horas «7:30 a. m.».
+- **Formatos:** precios `$45.000` (pesos enteros, punto de miles y sin espacio tras el signo, que en las cifras mono ocupa lo que un dígito; usa `formatFigure(valor, 'cop')`); fechas «domingo 12 de octubre»; horas «7:30 a. m.».
 - Los textos del backend van en `lang/es`; los de React, directamente en español (ver CLAUDE.md).
 
 ## 3. Principios de interfaz
