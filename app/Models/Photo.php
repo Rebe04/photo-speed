@@ -35,11 +35,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PhotoStatus $status
  * @property CarbonImmutable|null $bibs_reviewed_at revisada sin dorsal visible (1.11)
  * @property int|null $bibs_reviewed_by
+ * @property CarbonImmutable|null $faces_indexed_at ya pasó por IndexFacesJob (1.11b)
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Event $event
  * @property-read User $photographer
  * @property-read Collection<int, BibDetection> $bibDetections
+ * @property-read Collection<int, FaceDetection> $faceDetections
  */
 class Photo extends Model
 {
@@ -75,6 +77,14 @@ class Photo extends Model
     public function bibDetections(): HasMany
     {
         return $this->hasMany(BibDetection::class);
+    }
+
+    /**
+     * @return HasMany<FaceDetection, $this>
+     */
+    public function faceDetections(): HasMany
+    {
+        return $this->hasMany(FaceDetection::class);
     }
 
     /**
@@ -118,6 +128,7 @@ class Photo extends Model
             'taken_at' => 'datetime',
             'exif' => 'array',
             'bibs_reviewed_at' => 'datetime',
+            'faces_indexed_at' => 'datetime',
         ];
     }
 }

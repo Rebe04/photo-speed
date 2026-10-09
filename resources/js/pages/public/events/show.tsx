@@ -108,15 +108,11 @@ export default function EventShow({
                             range={event.bibRange}
                             suggestions={demoBibs}
                         />
-                        {event.faceSearchEnabled && (
-                            <>
-                                <div className="flex items-center gap-3 text-exif text-muted-foreground">
-                                    <span className="h-px flex-1 bg-border" />o
-                                    <span className="h-px flex-1 bg-border" />
-                                </div>
-                                <SelfieConsent />
-                            </>
-                        )}
+                        <div className="flex items-center gap-3 text-exif text-muted-foreground">
+                            <span className="h-px flex-1 bg-border" />o
+                            <span className="h-px flex-1 bg-border" />
+                        </div>
+                        <SelfieConsent />
 
                         <dl className="flex flex-col gap-2 border-t border-border pt-4 text-sm">
                             <div className="flex items-baseline justify-between">

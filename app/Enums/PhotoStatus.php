@@ -12,7 +12,9 @@ namespace App\Enums;
  *   la foto se queda en su estado hasta que `photos:requeue-stuck` la vuelve
  *   a encolar (1.10b).
  * - Ready: ya pasó por la lectura de dorsales (1.10), con o sin dorsales.
- *   Sin un dorsal confirmado es una foto no identificada.
+ *   Sin un dorsal confirmado es una foto no identificada. Ya se vende;
+ *   después IndexFacesJob registra sus caras (1.11b, `faces_indexed_at`).
+ *   Si ese job se pierde, `photos:requeue-stuck` también la rescata.
  * - Failed: el archivo no es una foto legible. Libera su cupo y conserva el
  *   original para revisar qué llegó.
  * - Duplicate: la misma foto ya estaba subida por ese fotógrafo en el evento

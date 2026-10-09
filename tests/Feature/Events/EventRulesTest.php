@@ -72,8 +72,7 @@ test('saving the rules stores them with the platform fee copied from the global 
         ->and($rules->bib_max)->toBe(3000)
         ->and($rules->watermark_text)->toBeNull()
         ->and($rules->watermark())->toBe(config('app.name'))
-        ->and($rules->guidelines)->toBe("Usa el chaleco de prensa.\nNo entres a la vía.")
-        ->and($rules->face_search_enabled)->toBeFalse();
+        ->and($rules->guidelines)->toBe("Usa el chaleco de prensa.\nNo entres a la vía.");
 });
 
 test('the deadlines cover the whole day in Colombia', function () {

@@ -55,30 +55,11 @@ class BibReader
             $bibs[$number] = [
                 'bib_number' => $number,
                 'confidence' => $confidence,
-                'bbox' => self::bbox($detection['Geometry']['BoundingBox'] ?? null),
+                'bbox' => BoundingBox::fromRekognition($detection['Geometry']['BoundingBox'] ?? null),
                 'status' => $confidence >= self::CONFIRMED_BPS ? BibDetectionStatus::Confirmed : BibDetectionStatus::Suggested,
             ];
         }
 
         return array_values($bibs);
-    }
-
-    /**
-     * Recuadro en proporciones de la imagen (0 a 1), como lo entrega Rekognition.
-     *
-     * @return array{left: float, top: float, width: float, height: float}|null
-     */
-    private static function bbox(mixed $box): ?array
-    {
-        if (! is_array($box)) {
-            return null;
-        }
-
-        return [
-            'left' => round((float) ($box['Left'] ?? 0), 4),
-            'top' => round((float) ($box['Top'] ?? 0), 4),
-            'width' => round((float) ($box['Width'] ?? 0), 4),
-            'height' => round((float) ($box['Height'] ?? 0), 4),
-        ];
     }
 }

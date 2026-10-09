@@ -56,10 +56,12 @@ AWS_REKOGNITION_COLLECTION=photo-speed
 
 Las credenciales de Spaces (`DO_SPACES_*`) van separadas de las de AWS (`AWS_*`), que se reservan para Rekognition.
 Rekognition no puede leer de Spaces: las imágenes se envían como bytes (máx. 5 MB), redimensionadas antes con Intervention.
-El usuario IAM de esas credenciales solo necesita `rekognition:DetectText` en el MVP.
+El usuario IAM de esas credenciales necesita los permisos de la sección «Rekognition», más abajo.
+`AWS_REKOGNITION_COLLECTION` es el prefijo de las colecciones de caras: cada evento tiene la suya,
+`{prefijo}-{APP_ENV}-event-{id}`, así que local y producción no se mezclan aunque usen la misma cuenta.
 
 Si un job del pipeline se pierde o agota sus reintentos (Spaces o Rekognition no respondieron), la foto queda en
-`uploaded` o en `processed`. El scheduler corre `php artisan photos:requeue-stuck` cada 10 minutos y las vuelve a
+`uploaded`, en `processed` o lista sin sus caras (`faces_indexed_at` vacío). El scheduler corre `php artisan photos:requeue-stuck` cada 10 minutos y las vuelve a
 encolar; también se puede lanzar a mano, con el slug de un evento o sin él.
 
 Acceso a `/horizon` en producción: solo usuarios con el rol `admin`.

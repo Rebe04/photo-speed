@@ -73,7 +73,6 @@ export type DemoEvent = {
     bibRange: [number, number];
     photoPrice: number;
     packagePrice: number;
-    faceSearchEnabled: boolean;
     photoCount: number;
     cover: Picture;
     coverFocal: Focal;

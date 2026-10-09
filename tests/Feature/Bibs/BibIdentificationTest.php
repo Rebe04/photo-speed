@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\EventPhotographer;
+use App\Models\FaceDetection;
 use App\Models\Photo;
 use App\Models\User;
 use App\Support\Media;
@@ -144,10 +145,12 @@ test('a bib the photo already has is not added twice', function () {
     expect($this->photo->bibDetections()->count())->toBe(1);
 });
 
-test('correcting a reading rejects it and the new number keeps its box', function () {
+test('correcting a reading rejects it and the new number keeps its box and its face', function () {
+    $face = FaceDetection::factory()->for($this->photo)->create();
     $wrong = BibDetection::factory()->for($this->photo)->suggested()->create([
         'bib_number' => '128',
         'bbox' => ['left' => 0.3, 'top' => 0.5, 'width' => 0.1, 'height' => 0.05],
+        'face_detection_id' => $face->id,
     ]);
 
     $this->actingAs($this->organizer)
@@ -159,7 +162,8 @@ test('correcting a reading rejects it and the new number keeps its box', functio
     expect($wrong->fresh()->status)->toBe(BibDetectionStatus::Rejected)
         ->and($right->status)->toBe(BibDetectionStatus::Confirmed)
         ->and($right->source)->toBe(BibDetectionSource::Manual)
-        ->and($right->bbox)->toEqual(['left' => 0.3, 'top' => 0.5, 'width' => 0.1, 'height' => 0.05]);
+        ->and($right->bbox)->toEqual(['left' => 0.3, 'top' => 0.5, 'width' => 0.1, 'height' => 0.05])
+        ->and($right->face_detection_id)->toBe($face->id);
 });
 
 test('correcting a reading to its own number confirms it', function () {

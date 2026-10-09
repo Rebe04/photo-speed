@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Models;
+
+use Carbon\CarbonImmutable;
+use Database\Factories\FacePersonFactory;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Una persona del evento: las caras que Rekognition da por iguales
+ * (docs/ESPECIFICACION.md §5.1, tarea 1.11b).
+ *
+ * @property int $id
+ * @property int $event_id
+ * @property string|null $bib_number su dorsal según la 1.11c
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property-read Event $event
+ * @property-read Collection<int, FaceDetection> $faceDetections
+ */
+class FacePerson extends Model
+{
+    /** @use HasFactory<FacePersonFactory> */
+    use HasFactory;
+
+    protected $table = 'face_people';
+
+    /**
+     * @return BelongsTo<Event, $this>
+     */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * @return HasMany<FaceDetection, $this>
+     */
+    public function faceDetections(): HasMany
+    {
+        return $this->hasMany(FaceDetection::class);
+    }
+}

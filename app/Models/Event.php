@@ -44,6 +44,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read EventRule|null $rules
  * @property-read Collection<int, EventPhotographer> $enrollments
  * @property-read Collection<int, Photo> $photos
+ * @property-read Collection<int, FacePerson> $facePeople
  */
 #[Fillable(['name', 'sport_id', 'event_date', 'start_time', 'city', 'venue', 'cover_credit', 'has_minors'])]
 class Event extends Model
@@ -193,6 +194,16 @@ class Event extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(Photo::class);
+    }
+
+    /**
+     * Las personas que encontró la identificación por cara (1.11b).
+     *
+     * @return HasMany<FacePerson, $this>
+     */
+    public function facePeople(): HasMany
+    {
+        return $this->hasMany(FacePerson::class);
     }
 
     /**

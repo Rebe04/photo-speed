@@ -3,6 +3,7 @@
 use App\Console\Commands\RequeueStuckPhotos;
 use App\Enums\PhotoStatus;
 use App\Jobs\DetectBibsJob;
+use App\Jobs\IndexFacesJob;
 use App\Jobs\ProcessPhotoJob;
 use App\Models\Photo;
 use Illuminate\Console\Scheduling\Schedule;
@@ -21,15 +22,18 @@ function stuckPhoto(PhotoStatus $status, int $minutes = RequeueStuckPhotos::STUC
 test('it requeues each stuck photo in the job of its step', function () {
     $uploaded = stuckPhoto(PhotoStatus::Uploaded);
     $processed = stuckPhoto(PhotoStatus::Processed);
+    $ready = stuckPhoto(PhotoStatus::Ready);
 
     $this->artisan('photos:requeue-stuck')
-        ->expectsOutputToContain('1 fotos para procesar y 1 para leer sus dorsales')
+        ->expectsOutputToContain('1 fotos para procesar, 1 para leer sus dorsales y 1 para registrar sus caras')
         ->assertSuccessful();
 
     Queue::assertPushed(ProcessPhotoJob::class, 1);
     Queue::assertPushedOn('images', ProcessPhotoJob::class, fn (ProcessPhotoJob $job): bool => $job->photo->is($uploaded));
     Queue::assertPushed(DetectBibsJob::class, 1);
     Queue::assertPushedOn('images', DetectBibsJob::class, fn (DetectBibsJob $job): bool => $job->photo->is($processed));
+    Queue::assertPushed(IndexFacesJob::class, 1);
+    Queue::assertPushedOn('images', IndexFacesJob::class, fn (IndexFacesJob $job): bool => $job->photo->is($ready));
 });
 
 test('it leaves alone the photos that moved recently', function (PhotoStatus $status) {
@@ -38,7 +42,7 @@ test('it leaves alone the photos that moved recently', function (PhotoStatus $st
     $this->artisan('photos:requeue-stuck')->assertSuccessful();
 
     Queue::assertNothingPushed();
-})->with([PhotoStatus::Uploaded, PhotoStatus::Processed]);
+})->with([PhotoStatus::Uploaded, PhotoStatus::Processed, PhotoStatus::Ready]);
 
 test('it leaves alone the photos that are not waiting for the pipeline', function (PhotoStatus $status) {
     stuckPhoto($status, 60);
@@ -46,17 +50,27 @@ test('it leaves alone the photos that are not waiting for the pipeline', functio
     $this->artisan('photos:requeue-stuck')->assertSuccessful();
 
     Queue::assertNothingPushed();
-})->with([PhotoStatus::Ready, PhotoStatus::Failed, PhotoStatus::Duplicate, PhotoStatus::Hidden]);
+})->with([PhotoStatus::Failed, PhotoStatus::Duplicate, PhotoStatus::Hidden]);
+
+test('it leaves alone the ready photos that already have their faces', function () {
+    stuckPhoto(PhotoStatus::Ready, 60, ['faces_indexed_at' => now()->subHour()]);
+
+    $this->artisan('photos:requeue-stuck')->assertSuccessful();
+
+    Queue::assertNothingPushed();
+});
 
 test('it does not queue a second job for a photo still waiting in the queue', function () {
     stuckPhoto(PhotoStatus::Uploaded);
     stuckPhoto(PhotoStatus::Processed);
+    stuckPhoto(PhotoStatus::Ready);
 
     $this->artisan('photos:requeue-stuck')->assertSuccessful();
     $this->artisan('photos:requeue-stuck')->assertSuccessful();
 
     Queue::assertPushed(ProcessPhotoJob::class, 1);
     Queue::assertPushed(DetectBibsJob::class, 1);
+    Queue::assertPushed(IndexFacesJob::class, 1);
 });
 
 test('it can be limited to one event', function () {

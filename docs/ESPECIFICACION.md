@@ -254,8 +254,8 @@ Detalles de `DetectBibsJob` (tarea 1.10):
 
 Rescate de fotos atascadas (tarea 1.10b):
 
-- **Por qué:** un job perdido (un despliegue, un reinicio de Redis) o agotado (Spaces o Rekognition no respondieron) deja la foto en `uploaded` o en `processed`, y nadie la vuelve a encolar: queda invisible para siempre.
-- **Cómo:** `php artisan photos:requeue-stuck {slug?}` corre cada 10 minutos. Toma las fotos que llevan 15 minutos o más sin moverse en `uploaded` o en `processed` y las devuelve al job de su paso (`ProcessPhotoJob` o `DetectBibsJob`). Con el slug se lanza a mano para un evento.
+- **Por qué:** un job perdido (un despliegue, un reinicio de Redis) o agotado (Spaces o Rekognition no respondieron) deja la foto en `uploaded` o en `processed`, y nadie la vuelve a encolar: queda invisible para siempre. O la deja lista sin sus caras (1.11b): se vende, pero la cara no ayuda a encontrarla.
+- **Cómo:** `php artisan photos:requeue-stuck {slug?}` corre cada 10 minutos. Toma las fotos que llevan 15 minutos o más sin moverse en `uploaded`, en `processed` o en `ready` sin `faces_indexed_at`, y las devuelve al job de su paso (`ProcessPhotoJob`, `DetectBibsJob` o `IndexFacesJob`). Con el slug se lanza a mano para un evento.
 - **Sin jobs repetidos:** los jobs del pipeline son únicos por foto durante una hora. En un evento grande la cola puede ir horas atrasada, y una foto que solo espera turno no recibe otro job. Si un job falla del todo, el candado se suelta y la foto vuelve en la siguiente vuelta.
 - **Sin tope de intentos:** una foto que falla siempre se reintenta en cada vuelta, y cada fallo queda a la vista en Horizon. Si hace falta, se agrega un contador más adelante.
 
@@ -290,7 +290,7 @@ Cruzar la cara con el dorsal valida dos cosas a la vez y resuelve los tres casos
 **Cómo funciona:**
 
 - **Caras del evento (1.11b):** cada foto en `ready` pasa por `IndexFacesJob`, que registra sus caras en la colección de Rekognition del evento (una por evento) con la versión para OCR, nunca el original. Rekognition guarda los vectores; nosotros guardamos el `FaceId`, el recuadro y la nitidez en `face_detections`. No se usa `pgvector`.
-- **Personas:** cada cara nueva se busca en la colección del evento y se une a la persona de las caras iguales (`face_people`), o crea una nueva. **Las caras medio desenfocadas entran:** una persona algo blanda, lejos o en movimiento también tiene que encontrarse, así que no se usa el filtro de calidad automático de Rekognition, que en la prueba descartó caras así. Se descartan solo las que no se pueden reconocer, como el público al fondo. El corte es por tamaño, porque la nitidez que da Rekognition casi no distingue entre caras pequeñas: en la prueba, las de menos de 30 px de ancho en la versión de 1920 px no se reconocían, y desde ahí sí, aunque estuvieran borrosas. Se confirma en la 1.11b. Esa persona no se pierde: sale nítida en otras fotos, cuando pasa frente al fotógrafo. Dos caras se unen solo si al menos una es nítida, y una borrosa entra a la persona de la nítida que se le parece: en la prueba, las caras borrosas del público y de los fotógrafos se encadenaban entre sí en una persona falsa.
+- **Personas:** cada cara nueva se busca en la colección del evento y se une a la persona de las caras iguales (`face_people`), o crea una nueva. **Las caras medio desenfocadas entran:** una persona algo blanda, lejos o en movimiento también tiene que encontrarse, así que no se usa el filtro de calidad automático de Rekognition, que en la prueba descartó caras así. Se descartan solo las que no se pueden reconocer, como el público al fondo. El corte es por tamaño, porque la nitidez que da Rekognition casi no distingue entre caras pequeñas: en la prueba, las de menos de 30 px de ancho en la versión de 1920 px no se reconocían, y desde ahí sí, aunque estuvieran borrosas. Confirmado en la 1.11b: de 265 caras de 20 a 29 px, ninguna se habría unido a nadie. Esa persona no se pierde: sale nítida en otras fotos, cuando pasa frente al fotógrafo. Dos caras se unen solo si al menos una es nítida, y una borrosa entra a la persona de la nítida que se le parece: en la prueba, las caras borrosas del público y de los fotógrafos se encadenaban entre sí en una persona falsa.
 - **Dorsal ↔ cara:** cada número leído se asocia a la cara que tiene encima, en la misma vertical y a distancia de torso (el dorsal va en el pecho o la cintura). Así una foto con varias personas da a cada una su número.
 - **El dorsal de cada persona (1.11c):** el número que más se repite en sus fotos y que no aparece en otras personas.
 - **Números que no son dorsales:** un número que aparece en muchas personas distintas (el «10» salió en 59, el «2026» en 14) no identifica a nadie, y sus lecturas se descartan en esas personas. Si para una persona es su único número, se queda con él: así el competidor con el dorsal 2026 no pierde sus fotos aunque todas las camisetas digan 2026. No hace falta que el organizador liste esos números.
@@ -300,7 +300,24 @@ Cruzar la cara con el dorsal valida dos cosas a la vez y resuelve los tres casos
 - **Lo dudoso va a la revisión de la 1.11:** lo que el sistema no puede afirmar queda como `suggested` y aparece en «Con sugerencia». Lo firme queda `confirmed`. Los umbrales (similitud para unir caras, cuántas lecturas hacen firme a un dorsal, desde cuántas personas un número deja de ser dorsal) se calibran en la 1.11c con las fotos de la prueba; en ella funcionaron similitud ≥ 95% y 4 personas.
 - **Lo manual manda:** nada de esto cambia un dorsal que confirmó, descartó o puso a mano el organizador o el admin (`reviewed_by`), ni una foto marcada sin dorsal visible.
 - **La foto ya se vende antes:** la foto queda en `ready` al leer sus dorsales, como hoy. Las caras la mejoran después y pueden cambiar a quién se le muestra.
+- **Calibración de la 1.11b:** con las 820 fotos del primer punto de la prueba (2.276 caras, 1.882 desde 30 px), revisadas a ojo:
+    - Sin la regla de nitidez, las caras borrosas armaron una persona falsa de 227 caras.
+    - Rekognition da la nitidez en niveles (…20, 26, 32, 38…). Con «nítida» desde 26, una sola cara de nitidez 26 atrajo a más de 30 caras desenfocadas de personas distintas (similitud ≥ 95%).
+    - Desde 32 no hubo ninguna mezcla. Las personas más grandes, de 6 a 8 caras, son ráfagas de un mismo corredor. Las caras borrosas (nitidez 1 a 12, de cuando el corredor todavía está lejos) entraron con su persona nítida, también con gafas.
+    - Subir el corte a 35 o 40 solo pierde uniones buenas. Queda en 30.
 - **Costo:** registrar las caras y buscarlas cuesta unos USD 0,003 por foto en Rekognition (unos USD 30 para un evento de 10.000 fotos), además de la lectura de dorsales (USD 0,001).
+
+Detalles de `IndexFacesJob` (tarea 1.11b):
+
+- **Cuándo:** `DetectBibsJob` lo encola en la cola `images` al dejar la foto en `ready`. Solo trabaja fotos en `ready` sin `faces_indexed_at`, y al terminar marca `faces_indexed_at`, también si la foto no tiene caras. Mientras tanto la foto ya se vende.
+- **La colección:** una por evento, `{AWS_REKOGNITION_COLLECTION}-{APP_ENV}-event-{id}`, así local y producción no se mezclan en la misma cuenta de AWS. La crea la primera foto del evento.
+- **Qué se manda:** la versión para OCR (1920 px, sin marca de agua) como bytes, con `ExternalImageId` = id de la foto y sin el filtro de calidad de Rekognition (`QualityFilter: NONE`).
+- **Corte por tamaño:** el ancho se mide en píxeles de la versión para OCR. Las caras de menos de 30 px se borran de la colección (`DeleteFaces`) y no se guardan.
+- **Nítida:** una cara es nítida desde una nitidez de Rekognition de 30 (de 0 a 100). Se guarda en puntos básicos en `face_detections.sharpness`.
+- **Unir a personas:** cada cara se guarda y luego se busca en la colección (`SearchFaces`, similitud ≥ 95%). Cuentan las caras parecidas de otras fotos, y solo si al menos una de las dos es nítida. La cara entra a la persona de la más parecida que ya tenga una, primero entre las nítidas: una borrosa parecida a dos corredores no hace de puente entre ellos. Si ninguna tiene, se crea una persona cuando hay una cara nítida de por medio, y las parecidas que esperaban entran con ella. Una cara borrosa que no se parece a ninguna nítida se queda sin persona (`face_person_id` vacío) hasta que llegue una nítida que se le parezca. Dos personas no se fusionan: eso es el desempate de la 1.11c.
+- **A la vez:** las caras se guardan antes de buscarlas y la asignación bloquea el evento, así dos fotos de la misma persona registradas a la vez en dos workers no crean dos personas.
+- **Dorsal ↔ cara:** cada lectura con recuadro se une a la cara que tiene encima: a lo sumo 1,5 anchos de cara hacia un lado y entre la barbilla y 6 alturas de cara más abajo; entre varias, la más alineada en la vertical. Las medidas son en tamaños de la cara, para que valgan de cerca y de lejos. Se calibran en la 1.11c. Corregir un dorsal (1.11) le pasa la cara al número nuevo, como el recuadro.
+- **Reintentos:** si Rekognition no responde, se reintenta 3 veces; al agotarse, la foto se queda sin `faces_indexed_at` y el rescate la vuelve a encolar (1.10b). Un intento que falla después de registrar las caras las borra todas de la colección, también las diminutas, para no dejar caras sin registro (§6). Si ni eso alcanza (el worker muere), el intento nuevo borra las que quedaron guardadas en la tabla. Una persona que se queda sin caras se borra.
 
 **Búsqueda por selfie (1.12b):** el competidor sube una foto suya, con su autorización (§6). Puede ser una de la misma carrera, con gafas y gorra: compara mejor que una foto de otro día. Se busca en la colección del evento y se le muestran las fotos de su persona: también las que no tienen su dorsal legible.
 
@@ -373,11 +390,12 @@ photos                id, event_id, photographer_id, original_path (unique),
                       original_name, size_bytes, ocr_path,
                       preview_path, thumb_path, width, height, taken_at,
                       phash, exif (jsonb), status (enum: uploaded|processed|ready|failed|duplicate|hidden),
-                      bibs_reviewed_at nullable, bibs_reviewed_by nullable
+                      bibs_reviewed_at nullable, bibs_reviewed_by nullable, faces_indexed_at nullable
                       -- original_name: nombre del archivo en la cámara
                       -- bibs_reviewed_*: revisada sin dorsal visible (1.11)
+                      -- faces_indexed_at: ya pasó por IndexFacesJob (1.11b)
                       -- preview_path: base de las vistas previas ({preview_path}-{lado largo}.webp)
-bib_detections        id, photo_id, bib_number (string), confidence nullable,
+bib_detections        id, photo_id, face_detection_id nullable, bib_number (string), confidence nullable,
                       bbox (json) nullable, source (enum: ocr|manual|face),
                       status (enum: confirmed|suggested|rejected),
                       reviewed_by nullable, reviewed_at nullable
@@ -386,13 +404,17 @@ bib_detections        id, photo_id, bib_number (string), confidence nullable,
                       -- bbox en proporciones de la imagen (0 a 1);
                       -- reviewed_by: el organizador o el admin que lo confirmó, descartó o puso (1.11)
                       -- source face: lo puso la identificación por cara (1.11c)
+                      -- face_detection_id: la cara que tiene encima (1.11b); se vacía al borrar los datos faciales
 face_people           id, event_id, bib_number nullable                    -- 1.11b
                       -- una persona del evento: las caras que Rekognition da por iguales;
                       -- bib_number: su dorsal según la 1.11c
-face_detections       id, photo_id, face_person_id nullable, rekognition_face_id,
-                      bbox (json), sharpness                               -- 1.11b
+face_detections       id, photo_id, face_person_id nullable, rekognition_face_id (unique),
+                      bbox (json), sharpness, width_px                     -- 1.11b
                       -- sin vectores: los guarda Rekognition en la colección del evento;
                       -- se borran con la colección (§6)
+                      -- face_person_id vacío: cara borrosa que todavía no se parece a una nítida;
+                      -- bbox en proporciones de la versión para OCR; sharpness de Rekognition en
+                      -- puntos básicos; width_px: ancho en la versión para OCR (1920 px)
 face_consents         id, user_id nullable, email, event_id, consent_version,
                       ip, user_agent, consented_at, revoked_at            -- 1.12b
 
@@ -500,7 +522,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - El organizador, en sus eventos; el admin, en cualquiera.
     - Trabaja sobre las fotos no identificadas (§4.3). Mientras nadie las identifica, siguen como no identificadas: se ven y se venden sueltas en su apartado.
     - El fotógrafo no participa (§12, decisión 16).
-- [ ] 1.11b Caras del evento: `IndexFacesJob` (antes tarea 2.1)
+- [x] 1.11b Caras del evento: `IndexFacesJob` (antes tarea 2.1)
     - Colección de Rekognition por evento, `face_detections` y personas (`face_people`), con la regla de nitidez (§5.1).
     - Asociar cada dorsal leído a su cara.
     - Para todos los eventos, sin opción de apagarlo: eliminar `event_rules.face_search_enabled` con una migración nueva (§12, decisión 18).

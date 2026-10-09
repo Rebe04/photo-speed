@@ -158,7 +158,6 @@ class DemoCatalog
             'bibRange' => [1, 3500],
             'photoPrice' => 12000,
             'packagePrice' => 45000,
-            'faceSearchEnabled' => true,
         ];
     }
 
