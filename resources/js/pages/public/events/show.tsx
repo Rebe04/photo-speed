@@ -1,10 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
+import SelfieSearchController from '@/actions/App/Http/Controllers/PublicEvents/SelfieSearchController';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { Viewfinder } from '@/components/photo/viewfinder';
 import { BibSearch } from '@/components/public/bib-search';
 import { PackagePrice } from '@/components/public/package-price';
+import { SelfieSearch } from '@/components/public/selfie-search';
 import {
     formatCameraTime,
     formatDeadline,
@@ -23,7 +25,7 @@ type EventShowProps = {
 
 /**
  * Página pública del evento (EventPageController@show): el buscador por
- * dorsal es la acción principal.
+ * dorsal es la acción principal, con la búsqueda por selfie debajo.
  */
 export default function EventShow({
     event,
@@ -140,6 +142,21 @@ export default function EventShow({
                             action={events.results.url(event.slug)}
                             range={event.bibRange}
                         />
+                        {event.selfieSearch && (
+                            <>
+                                <p
+                                    aria-hidden
+                                    className="-my-2 flex items-center gap-3 text-exif text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                                >
+                                    o
+                                </p>
+                                <SelfieSearch
+                                    action={SelfieSearchController.store.url(
+                                        event.slug,
+                                    )}
+                                />
+                            </>
+                        )}
 
                         {event.salesEnded ? (
                             <p className="border-t border-border pt-4 text-sm text-muted-foreground">

@@ -40,7 +40,9 @@ import { CartToast, useCartToast } from '@/components/public/cart-toast';
 import { PackagePrice } from '@/components/public/package-price';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import { SelfieNotice } from '@/components/public/selfie-notice';
+import { PackageOffer } from '@/components/public/package-offer';
 import { SelfiePicker } from '@/components/public/selfie-picker';
+import { SelfieSearch } from '@/components/public/selfie-search';
 import { StatusNotice } from '@/components/status-notice';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -715,6 +717,13 @@ export default function Styleguide({
                             </div>
                             <div>
                                 <p className="text-exif text-muted-foreground">
+                                    Búsqueda por selfie · SelfieSearch (aquí no
+                                    busca)
+                                </p>
+                                <SelfieSearch className="mt-3 max-w-xs" />
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
                                     Texto largo · Textarea
                                 </p>
                                 <Textarea
@@ -764,8 +773,10 @@ export default function Styleguide({
                             identificar, tarea 1.12): la grilla con la hora de
                             cada foto, su botón de compra y la vista ampliada.
                             PackagePrice tacha el precio normal durante la
-                            preventa y CartToast confirma lo agregado. Aquí el
-                            carrito es solo de esta página.
+                            preventa, PackageOffer pone la oferta del paquete
+                            arriba de los resultados (por dorsal y por selfie) y
+                            CartToast confirma lo agregado. Aquí el carrito es
+                            solo de esta página.
                         </p>
                         <div className="dark mt-6 rounded-lg bg-background p-4 text-foreground">
                             <PackagePrice
@@ -775,6 +786,17 @@ export default function Styleguide({
                                     presaleEndsAt: '2026-10-04T20:00:00-05:00',
                                 }}
                                 align="start"
+                            />
+                            <PackageOffer
+                                className="mt-6"
+                                event={{
+                                    photoPrice: 12000,
+                                    packagePrice: 35000,
+                                    regularPackagePrice: 45000,
+                                    presaleEndsAt: '2026-10-04T20:00:00-05:00',
+                                }}
+                                photoCount={4}
+                                includes="donde sale tu cara"
                             />
                             <LazyMotion features={domMax}>
                                 <PhotoGrid

@@ -55,6 +55,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('face-data-erasure', fn (Request $request): Limit => Limit::perHour(10)
             ->by($request->ip())
             ->response(fn () => back()->withErrors(['selfie' => __('You tried too many times. Try again in an hour.')])));
+
+        // Cada selfie busca en la colección de un evento (1.12b).
+        RateLimiter::for('selfie-search', fn (Request $request): Limit => Limit::perHour(20)
+            ->by($request->ip())
+            ->response(fn () => back()->withErrors(['selfie' => __('You tried too many times. Try again in an hour.')])));
     }
 
     /**

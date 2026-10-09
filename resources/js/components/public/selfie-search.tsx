@@ -1,0 +1,111 @@
+import { router, usePage } from '@inertiajs/react';
+import { Camera, CircleAlert, LoaderCircle } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { SelfieNotice } from '@/components/public/selfie-notice';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+/** Términos de uso: dicen que subir el selfie es aceptar su uso (§6, 1.19). */
+const TERMS_URL = '/terminos';
+
+/**
+ * Búsqueda por selfie (docs/ESPECIFICACION.md §6, tarea 1.12b): un botón
+ * junto al buscador por dorsal, con el aviso debajo. Al elegir la foto se
+ * busca de una vez; el aviso queda a la vista antes de tocar el botón. Sin
+ * `capture`: en el celular también deja elegir una foto de la carrera, que
+ * compara mejor que una de otro día.
+ */
+export function SelfieSearch({
+    action,
+    className,
+}: {
+    /** URL de SelfieSearchController@store. Sin ella no busca (en /styleguide). */
+    action?: string;
+    className?: string;
+}) {
+    const id = useId();
+    const input = useRef<HTMLInputElement>(null);
+    const error = usePage().props.errors?.selfie ?? null;
+    const [processing, setProcessing] = useState(false);
+
+    const search = (file: File) => {
+        if (!action) {
+            return;
+        }
+
+        router.post(
+            action,
+            { selfie: file },
+            {
+                forceFormData: true,
+                // Solo al fallar: los resultados abren arriba.
+                preserveScroll: 'errors',
+                onStart: () => setProcessing(true),
+                onFinish: () => {
+                    setProcessing(false);
+
+                    // Para poder elegir la misma foto otra vez.
+                    if (input.current) {
+                        input.current.value = '';
+                    }
+                },
+            },
+        );
+    };
+
+    return (
+        <div className={cn('flex flex-col gap-3', className)}>
+            <input
+                ref={input}
+                id={id}
+                type="file"
+                name="selfie"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden
+                onChange={(event) => {
+                    const file = event.target.files?.[0];
+
+                    if (file) {
+                        search(file);
+                    }
+                }}
+            />
+            <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="h-12 bg-transparent text-base"
+                disabled={processing}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${id}-error` : `${id}-notice`}
+                onClick={() => input.current?.click()}
+            >
+                {processing ? (
+                    <LoaderCircle className="animate-spin" />
+                ) : (
+                    <Camera />
+                )}
+                {processing ? 'Buscando tus fotos…' : 'Buscar con un selfie'}
+            </Button>
+
+            {error && (
+                <p
+                    id={`${id}-error`}
+                    role="alert"
+                    className="flex items-center gap-2 text-sm text-destructive-foreground"
+                >
+                    <CircleAlert aria-hidden className="size-4 shrink-0" />
+                    {error}
+                </p>
+            )}
+            <div id={`${id}-notice`}>
+                <SelfieNotice
+                    purpose="buscar tus fotos en este evento"
+                    termsUrl={TERMS_URL}
+                />
+            </div>
+        </div>
+    );
+}
