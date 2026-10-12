@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Faces\FaceDataErasureController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LegalController;
+use App\Http\Controllers\LocalMediaDownloadController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\Orders\OrderDownloadController;
 use App\Http\Controllers\Orders\OrderPaymentController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\PublicEvents\CheckoutController;
 use App\Http\Controllers\PublicEvents\EventPageController;
 use App\Http\Controllers\PublicEvents\SelfieSearchController;
 use App\Http\Controllers\Purchases\PurchaseController;
+use App\Support\Media;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -88,6 +90,15 @@ Route::controller(LegalController::class)->name('legal.')->group(function () {
     Route::get('terminos/fotografos', 'photographers')->name('photographers');
     Route::get('terminos/organizadores', 'organizers')->name('organizers');
 });
+
+// El disco local de desarrollo no aplica la descarga de las URLs temporales
+// como Spaces (1.16): esta ruta lo hace. En producción no existe.
+if (Media::isLocal()) {
+    Route::get('media-download/{path}', LocalMediaDownloadController::class)
+        ->where('path', '.*')
+        ->middleware('signed')
+        ->name('media.download');
+}
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

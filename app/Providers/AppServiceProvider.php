@@ -5,13 +5,17 @@ namespace App\Providers;
 use App\Payments\FakeGateway;
 use App\Payments\PaymentGateway;
 use App\Payments\WompiGateway;
+use App\Support\Media;
 use Aws\Rekognition\RekognitionClient;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -62,6 +66,33 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureRateLimiting();
+        $this->configureLocalMedia();
+    }
+
+    /**
+     * El disco local de desarrollo ignora las opciones de las URLs
+     * temporales. Una descarga (`ResponseContentDisposition`, como la de
+     * Mis compras, 1.16) pasa por una ruta que la aplica, como Spaces.
+     */
+    protected function configureLocalMedia(): void
+    {
+        if (! Media::isLocal()) {
+            return;
+        }
+
+        $disk = Media::diskName();
+
+        Storage::disk($disk)->buildTemporaryUrlsUsing(function (string $path, DateTimeInterface $expiration, array $options) use ($disk): string {
+            if (isset($options['ResponseContentDisposition'])) {
+                return URL::temporarySignedRoute('media.download', $expiration, [
+                    'path' => $path,
+                    'disposition' => $options['ResponseContentDisposition'],
+                ]);
+            }
+
+            // La de Laravel: su ruta revisa la firma relativa.
+            return URL::to(URL::temporarySignedRoute("storage.{$disk}", $expiration, ['path' => $path], absolute: false));
+        });
     }
 
     protected function configureRateLimiting(): void
