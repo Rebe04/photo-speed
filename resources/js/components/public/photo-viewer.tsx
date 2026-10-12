@@ -10,7 +10,7 @@ import {
 import type { MotionValue, PanInfo } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { ShutterFlash } from '@/components/motion/shutter-transition';
 import { PhotoCredit } from '@/components/photo/photo-credit';
@@ -36,6 +36,11 @@ type PhotoViewerProps = {
     price: number;
     cartState: (photo: EventPhoto) => PhotoCartState;
     onAdd: (photo: EventPhoto) => void;
+    /**
+     * Reemplaza el botón de compra: elegir la foto en vez de comprarla (el
+     * paquete sin fotos, 1.15b).
+     */
+    action?: (photo: EventPhoto) => ReactNode;
 };
 
 type Flight = {
@@ -109,6 +114,7 @@ function ViewerDialog({
     price,
     cartState,
     onAdd,
+    action,
 }: Omit<PhotoViewerProps, 'index'> & { index: number }) {
     const reduced = useReducedMotionConfig();
     const width = useViewportWidth();
@@ -352,7 +358,9 @@ function ViewerDialog({
                                 </span>
                                 <PhotoCredit credit={photo.image.credit} />
                             </div>
-                            {state === 'available' ? (
+                            {action ? (
+                                action(photo)
+                            ) : state === 'available' ? (
                                 <Button
                                     size="lg"
                                     className="h-12 text-base"

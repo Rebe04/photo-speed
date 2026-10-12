@@ -14,16 +14,17 @@ import type { EventPhoto } from '@/types/media';
 type PhotoGridProps = {
     photos: EventPhoto[];
     /** Precio de la foto suelta, en pesos colombianos enteros. */
-    price: number;
-    cartState: (photo: EventPhoto) => PhotoCartState;
-    onAdd: (photo: EventPhoto) => void;
+    price?: number;
+    /** Sin él la grilla solo muestra las fotos (las de un paquete ya pagado). */
+    cartState?: (photo: EventPhoto) => PhotoCartState;
+    onAdd?: (photo: EventPhoto) => void;
     className?: string;
 };
 
 /**
  * Galería de fotos del competidor (resultados por dorsal y fotos no
  * identificadas): grilla con la hora de cada foto y su botón de compra, y la
- * vista ampliada al tocarla. Necesita las funciones de arrastre de Motion
+ * vista ampliada al tocarla. Sin `cartState`, solo las muestra. Necesita las funciones de arrastre de Motion
  * (`LazyMotion` con `domMax`) en la página.
  */
 export function PhotoGrid({
@@ -52,7 +53,7 @@ export function PhotoGrid({
                 )}
             >
                 {photos.map((photo, index) => {
-                    const state = cartState(photo);
+                    const state = cartState?.(photo);
 
                     return (
                         <li
@@ -95,11 +96,11 @@ export function PhotoGrid({
                                 <Button
                                     variant="outline"
                                     className="mt-2 h-11 w-full bg-transparent"
-                                    onClick={() => onAdd(photo)}
+                                    onClick={() => onAdd?.(photo)}
                                 >
                                     Agregar ·{' '}
                                     <span className="text-figure">
-                                        {formatFigure(price, 'cop')}
+                                        {formatFigure(price ?? 0, 'cop')}
                                     </span>
                                 </Button>
                             )}
@@ -125,9 +126,10 @@ export function PhotoGrid({
                 index={open}
                 onIndexChange={setOpen}
                 onClose={() => setOpen(null)}
-                price={price}
-                cartState={cartState}
-                onAdd={onAdd}
+                price={price ?? 0}
+                cartState={cartState ?? (() => 'sales-ended')}
+                onAdd={onAdd ?? (() => {})}
+                action={cartState ? undefined : () => null}
             />
         </>
     );

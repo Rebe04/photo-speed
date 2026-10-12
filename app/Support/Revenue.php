@@ -91,4 +91,15 @@ final class Revenue
 
         return ['shares' => $shares, 'residue' => $pool - array_sum($shares)];
     }
+
+    /**
+     * La devolución de un paquete sin fotos (§3.3, 1.15b): lo pagado menos
+     * la comisión de la plataforma calculada sobre lo pagado, porque el
+     * servicio se prestó. La comisión se redondea hacia abajo. La de la
+     * pasarela no se le descuenta al comprador.
+     */
+    public static function emptyPackageRefund(int $price, int $platformBps): int
+    {
+        return $price - intdiv($price * $platformBps, 10_000);
+    }
 }

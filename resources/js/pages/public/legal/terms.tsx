@@ -39,6 +39,7 @@ export default function Terms({
     operator,
     fees,
     faceDataRetentionDays,
+    emptyPackageDays,
     sessionHours,
 }: LegalPageProps) {
     const platformFee = formatBps(fees.platformBps);
@@ -232,9 +233,21 @@ export default function Terms({
                     </ol>
                     <p>
                         Cuando cierre la subida te avisamos por correo, con el
-                        plazo para hacer estos pasos y pedir la devolución. Si
-                        el plazo pasa sin que lo hagas, pierdes el derecho a la
-                        devolución.
+                        enlace a tu paquete. Tienes {emptyPackageDays} días
+                        desde el cierre de la subida para hacer estos pasos y
+                        pedir la devolución. Lo que elijas es definitivo: con
+                        eso repartimos lo que pagaste entre los fotógrafos. Si
+                        dentro del plazo aparecen fotos con tu dorsal, quedan en
+                        tu paquete y ya no hay devolución. Si el plazo pasa sin
+                        que hagas nada, pierdes el derecho a la devolución; las
+                        fotos tuyas que aparezcan después siguen entrando en tu
+                        paquete.
+                    </p>
+                    <p>
+                        Si pides la devolución, tu paquete se cancela: ya no te
+                        da acceso a ninguna foto, aunque aparezcan después. La
+                        devolución la hacemos a mano y te escribimos al correo
+                        de tu compra para coordinarla.
                     </p>
                     <p>
                         Las fotos sueltas se venden siempre a su precio normal,

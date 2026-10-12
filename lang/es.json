@@ -169,5 +169,18 @@
     "Bib :bib is not in the range of this event.": "El dorsal :bib no está en el rango de este evento.",
     "Accept the terms for organizers to send your request.": "Para enviar tu solicitud, acepta los términos para organizadores.",
     "This order can no longer be paid.": "Esta orden ya no se puede pagar.",
-    "Your payment is still being processed.": "Tu pago todavía se está procesando. Espera a que tu banco lo confirme."
+    "Your payment is still being processed.": "Tu pago todavía se está procesando. Espera a que tu banco lo confirme.",
+    "Your package for :event has no photos yet": "Tu paquete de :event todavía no tiene fotos",
+    "The photo upload for :event closed and we did not find photos with bib :bib.": "Cerró la subida de fotos de :event y no encontramos fotos con el dorsal :bib.",
+    "The photo upload for :event closed and we did not find photos of you.": "Cerró la subida de fotos de :event y no encontramos fotos tuyas.",
+    "Until :deadline you can search for yourself with a selfie, choose up to 20 unidentified photos where you appear, or ask for a refund of :amount: what you paid minus the platform fee.": "Hasta el :deadline puedes buscarte con un selfie, elegir hasta 20 fotos sin identificar en las que sales o pedir la devolución de :amount: lo que pagaste menos la comisión de la plataforma.",
+    "Find my photos": "Buscar mis fotos",
+    "After that date you lose the right to the refund.": "Después de esa fecha pierdes el derecho a la devolución.",
+    "We did not find photos for your package. Try another step.": "No encontramos fotos para tu paquete. Prueba con otro paso.",
+    "This package was already resolved or its deadline passed.": "Este paquete ya se resolvió o venció su plazo.",
+    "Your selfie search expired. Search again with your selfie.": "Tu búsqueda por selfie venció. Vuelve a buscarte con un selfie.",
+    "Some photos are no longer unidentified. Review your choice and try again.": "Algunas fotos ya no están sin identificar. Revisa tu elección e inténtalo de nuevo.",
+    "Choose at least one photo.": "Elige al menos una foto.",
+    "You can choose up to :max photos.": "Puedes elegir hasta :max fotos.",
+    "We found photos for your package, so it can no longer be refunded.": "Encontramos fotos para tu paquete, así que ya no se puede devolver."
 }

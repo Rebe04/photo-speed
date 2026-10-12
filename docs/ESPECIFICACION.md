@@ -120,6 +120,16 @@ Detalles (tarea 1.15):
     3. Si aún así no hay fotos suyas, se le devuelve lo que pagó menos la comisión de la plataforma, calculada sobre lo pagado (`precio × platform_fee_bps / 10000`), porque la plataforma prestó el servicio. La comisión de la pasarela no se le descuenta.
     - Hay un plazo para hacer estos pasos y pedir la devolución: 30 días desde el cierre de la subida (§12, decisión 15). Si pasa sin hacerlo, pierde el derecho.
     - Hasta resolverlo, el paquete queda repartido sin fotos y la parte de los fotógrafos sin asignar (1.15b).
+    - **Detalles (1.15b):**
+        - **El aviso:** al repartir un paquete sin fotos (`SettlePackage`) se le envía un correo al comprador con los pasos, el plazo y un enlace firmado a su paquete (`/paquetes/{id}`), que vence con el plazo. Quien lo abre queda con acceso al paquete en su sesión, como la orden (1.13); el comprador con sesión también entra. «Mis compras» con enlace mágico llega en la 1.16. Si el plazo ya pasó, no se envía.
+        - **El plazo** (`photospeed.empty_package_days`, 30) cuenta desde el cierre de la subida, también para un paquete pagado después.
+        - **Los pasos no van en orden,** porque el selfie nunca es obligatorio (§6). El primero que el comprador confirma resuelve el paquete y es definitivo: con eso se reparte el dinero.
+        - **Selfie:** se busca en el evento del paquete, con su registro en `face_consents`, y el resultado queda en la sesión. El comprador ve las fotos que tendría su paquete y confirma «Soy yo»: su persona queda unida al derecho, junto al dorsal que compró (en un paquete por cara sin fotos, reemplaza a su persona sin fotos), y el paquete cubre desde ahí sus caras y su dorsal, también lo que se registre después. Esa persona ya no se borra aunque se quede sin caras.
+        - **Fotos sin identificar:** elige de 1 a 20, que tienen que seguir sin identificar al confirmar. Quedan en `entitlement_photos`.
+        - **Reparto:** con las fotos que cubre el paquete al resolverlo, como al cerrar la subida: quedan en `package_snapshots` y la fila sin asignar se cambia por una por fotógrafo.
+        - **Devolución:** lo pagado menos `precio × platform_fee_bps / 10000` (redondeado hacia abajo). El libro se ajusta al pedirla: se quita la fila sin asignar, el organizador recibe una fila que resta lo suyo y la plataforma queda con su comisión menos la de la pasarela. Las partes, la pasarela y la devolución suman lo cobrado. El paquete devuelto ya no da acceso a ninguna foto, aunque aparezcan después. La devolución la hace el admin a mano (1.18).
+        - **Fotos que aparecen después:** si dentro del plazo aparecen fotos de su dorsal o de su persona (el organizador identificó una foto, la cara confirmó el dorsal), `sales:settle` lo resuelve solo y lo reparte con ellas. Ya no hay devolución: si el comprador la pide antes de que `sales:settle` pase, el paquete se resuelve con esas fotos en ese momento.
+        - **Al vencer el plazo** sin resolverlo, `sales:settle` le da la parte sin asignar a la plataforma: ningún fotógrafo aportó fotos. Lo que aparezca después sigue en el paquete, pero no cambia el reparto. Antes de cerrarlo busca fotos una última vez: las que aparecieron en los últimos minutos del plazo, después de la pasada anterior (cada 10 minutos), se reparten entre sus fotógrafos como si hubieran aparecido a tiempo. Por eso una foto que aparece hasta 10 minutos después del plazo, antes de esa pasada, también se reparte: en la duda, el dinero va a quien tomó la foto.
     - Lo mismo le pasa a un paquete por cara que se paga después de borrar las caras de su persona («borrar mis datos» mientras la orden estaba pendiente): las fotos se copian a `entitlement_photos` solo para los paquetes ya pagados. Si su persona no tiene dorsal, queda sin fotos y sigue este camino.
     - Todo esto debe quedar en los términos para compradores (1.19).
 - **Upgrade (Fase 2):** si el competidor ya compró fotos sueltas del evento, el paquete le cuesta `package_price − lo ya pagado`, con un mínimo de $0.
@@ -433,7 +443,6 @@ Para los dos:
     - **Lo que el texto toma del sistema:** la comisión de la plataforma y el tope del organizador, los precios mínimos, los días de retención de las caras y la duración de la sesión. Así no se desactualizan solos.
     - **El responsable** (nombre, documento, dirección, correo y teléfono) sale de `config('photospeed.legal')` (`PHOTOSPEED_LEGAL_*`). El que falte no se muestra; se llenan todos antes de vender (1.20).
     - **Pendiente en los textos,** hasta resolver las decisiones de la §12. Hoy los textos son neutros en estos puntos; al resolver cada una se actualiza el texto y su versión:
-        - el plazo del paquete sin fotos (decisión 15; hoy dicen que se avisa por correo al cerrar la subida);
         - si la comisión de la pasarela se descuenta antes del reparto (decisión 2; hoy lo dicen como la §3.2);
         - los días de retención del saldo y cada cuánto se paga a fotógrafos y organizadores (decisiones 3 y 5; hoy dicen «unos días» y «en la cuenta que registraste»);
         - quién recibe el dinero, los impuestos y si los precios los incluyen (decisión 4; hoy dicen que la plataforma vende las fotos «por medio de la plataforma»);
@@ -552,16 +561,21 @@ package_snapshots     order_item_id, photo_id, photographer_id, unique(order_ite
                       -- fotos del reparto, al cerrar la subida
 entitlements          id, buyer_id, buyer_email (respaldo), event_id,
                       type (enum: photo|package), photo_id nullable,
-                      bib_number nullable, face_person_id nullable, order_item_id (unique)
+                      bib_number nullable, face_person_id nullable, order_item_id (unique),
+                      resolution (enum: identified|selfie|photos|refund|expired) nullable,
+                      resolved_at nullable, refund_amount nullable
                       -- uno por ítem pagado (1.15)
+                      -- un paquete lleva dorsal, persona o los dos: el selfie une su persona a un paquete sin fotos (1.15b)
+                      -- resolution: cómo se resolvió un paquete sin fotos (§3.3, 1.15b); refund_amount: lo que se le devuelve
 entitlement_photos    entitlement_id, photo_id, unique(entitlement_id, photo_id)
-                      -- fotos de un paquete por cara, copiadas antes de borrar los datos faciales (1.11d)
+                      -- fotos de un paquete por cara, copiadas antes de borrar los datos faciales (1.11d),
+                      -- y las fotos sin identificar que eligió el comprador de un paquete sin fotos (1.15b)
 
 ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organizer|photographer),
                       beneficiary_id nullable, amount, status (enum: pending|available|paid),
                       available_at, payout_id nullable
                       -- beneficiary_id vacío: la plataforma, o la parte de los fotógrafos de un paquete sin repartir
-                      -- amount con signo: una devolución resta (1.18); payout_id llega con la 1.18
+                      -- amount con signo: una devolución resta (1.15b, 1.18); payout_id llega con la 1.18
 payouts               id, beneficiary_id, amount, method, reference,
                       status (enum: draft|paid), paid_at, created_by
 ```
@@ -571,6 +585,8 @@ payouts               id, beneficiary_id, amount, method, reference,
 - su `bib_number` tiene una `bib_detection` confirmada en X;
 - su `face_person_id` tiene una cara en X (`face_detections`), o su persona tiene dorsal y ese dorsal está confirmado en X;
 - X está en sus `entitlement_photos`. Antes de borrar los datos faciales del evento (1.11d), las fotos de cada paquete por cara se copian ahí, para que el comprador no las pierda.
+
+Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acceso a ninguna foto.
 
 ## 8. Pantallas
 
@@ -696,12 +712,13 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
     - Decisión 2 resuelta antes de empezar: la comisión de la pasarela se calcula con la tarifa del contrato y se descuenta antes del reparto.
     - Hecho: los derechos y el libro al pagar, el reparto del paquete al cerrar la subida (`sales:settle`) y la copia de las fotos de cada paquete por cara a `entitlement_photos` antes de borrar los datos faciales (§3.2, §3.3). El paquete sin fotos pasó a la 1.15b.
-- [ ] 1.15b Paquete sin fotos (§3.3)
+- [x] 1.15b Paquete sin fotos (§3.3)
     - Plazo: 30 días desde el cierre de la subida (§12, decisión 15). Tiene que vencer antes del borrado de los datos faciales (90 días), porque sin caras el selfie no encuentra a nadie.
     - Un correo al cerrar la subida al comprador de un paquete sin fotos, con los pasos y el plazo. Los términos de uso (1.19) ya lo prometen: poner el plazo en el texto y cambiar su versión.
     - El selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos: falta unir la persona que encuentre al paquete comprado y repartirlo con sus fotos.
     - Elegir hasta 20 fotos sin identificar (`entitlement_photos`) y repartirlo con ellas.
     - Pedir la devolución: lo pagado menos la comisión de la plataforma sobre lo pagado. La devolución es a mano (1.18) y su parte del libro se ajusta.
+    - Hecho: el correo con el enlace firmado, la página del paquete con los tres pasos, el reparto al resolverlo, la devolución con el ajuste del libro, la resolución sola cuando aparecen fotos y el vencimiento (§3.3, «Detalles (1.15b)»). La 1.18 muestra las devoluciones pedidas (`resolution = refund`) para hacerlas a mano.
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
     - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
@@ -712,6 +729,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
     - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).
+    - Las devoluciones de paquetes sin fotos (`entitlements.resolution = refund`, con `refund_amount`), para hacerlas a mano y marcarlas hechas (1.15b). El libro ya se ajustó al pedirlas.
 - [x] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).

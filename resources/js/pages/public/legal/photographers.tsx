@@ -279,9 +279,12 @@ export default function Photographers({
                     </div>
                     <p>
                         Si una venta se devuelve o el comprador revierte el
-                        pago, tu parte de esa venta también se devuelve. Un
-                        paquete comprado en preventa que se queda sin fotos se
-                        le devuelve al comprador y no deja ganancia (ver los{' '}
+                        pago, tu parte de esa venta también se devuelve. Si un
+                        paquete se queda sin fotos al cerrar la subida, el
+                        comprador puede buscarse con un selfie o elegir fotos
+                        sin identificar, y el paquete se reparte entre los
+                        fotógrafos de esas fotos; si no se encuentra, se le
+                        devuelve y no deja ganancia (ver los{' '}
                         <LegalLink href={`${legal.terms.url()}#preventa`}>
                             términos de uso
                         </LegalLink>

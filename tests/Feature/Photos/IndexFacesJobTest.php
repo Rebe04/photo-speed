@@ -398,6 +398,27 @@ test('a person with a face package is kept even without faces', function () {
     expect(FacePerson::query()->pluck('id')->all())->toBe([$bought->id]);
 });
 
+test('a person joined to an empty package by the selfie is kept even without faces', function () {
+    $photo = readyPhoto($this->enrollment);
+    $joined = FacePerson::factory()->for($this->enrollment->event)->create();
+    FaceDetection::factory()->for($photo)->for($joined, 'person')->create(['rekognition_face_id' => faceId(1)]);
+    $order = Order::factory()->paid()->create(['event_id' => $this->enrollment->event_id]);
+    $item = $order->items()->create(['type' => OrderItemType::Package, 'bib_number' => '612', 'price' => 45000]);
+    $item->entitlement()->create([
+        'buyer_id' => $order->buyer_id,
+        'buyer_email' => $order->buyer_email,
+        'event_id' => $order->event_id,
+        'type' => OrderItemType::Package,
+        'bib_number' => '612',
+        'face_person_id' => $joined->id,
+    ]);
+    $this->rekognition->accepts()->indexes([]);
+
+    indexFaces($photo);
+
+    expect(FacePerson::query()->pluck('id')->all())->toBe([$joined->id]);
+});
+
 test('a photo that is not ready or already has its faces is left alone', function (string $state) {
     $photo = readyPhoto($this->enrollment);
     $photo->forceFill(match ($state) {
