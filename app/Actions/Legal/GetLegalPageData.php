@@ -18,6 +18,7 @@ class GetLegalPageData
      *     operator: array{name: string|null, document: string|null, address: string|null, email: string|null, phone: string|null},
      *     fees: array{platformBps: int, maxOrganizerBps: int, minPhotoPrice: int, minPackagePrice: int},
      *     faceDataRetentionDays: int,
+     *     emptyPackageDays: int,
      *     sessionHours: int,
      * }
      */
@@ -46,6 +47,8 @@ class GetLegalPageData
                 'minPackagePrice' => PlatformSetting::minimumPrice($settings->min_package_fee, $settings->platform_fee_bps),
             ],
             'faceDataRetentionDays' => (int) config('photospeed.face_data_retention_days'),
+            // El plazo del paquete sin fotos (§3.3, 1.15b).
+            'emptyPackageDays' => (int) config('photospeed.empty_package_days'),
             // La búsqueda por selfie vive en la sesión (1.12b).
             // Hacia arriba, para no prometer menos de lo que dura.
             'sessionHours' => max(1, (int) ceil((int) config('session.lifetime') / 60)),

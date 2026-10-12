@@ -5,12 +5,15 @@ namespace App\Actions\Sales;
 use App\Enums\BeneficiaryType;
 use App\Enums\OrderItemType;
 use App\Enums\PhotoStatus;
+use App\Models\Entitlement;
 use App\Models\Event;
 use App\Models\LedgerEntry;
 use App\Models\OrderItem;
 use App\Models\Photo;
+use App\Notifications\EmptyPackageNotice;
 use App\Support\PackagePhotos;
 use App\Support\Revenue;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,8 +24,9 @@ use Illuminate\Support\Facades\DB;
  * y la fila sin asignar se cambia por una por fotógrafo. Lo que sobra del
  * redondeo es de la plataforma.
  *
- * Un paquete sin fotos queda repartido con su parte sin asignar: es el caso
- * del selfie, las fotos sin identificar o la devolución (1.15b).
+ * Un paquete sin fotos queda repartido con su parte sin asignar, y se le
+ * avisa al comprador: puede buscarse con un selfie, elegir fotos sin
+ * identificar o pedir la devolución (1.15b, ResolveEmptyPackage).
  *
  * Corre las veces que sea: un paquete ya repartido no se toca.
  */
@@ -37,52 +41,81 @@ class SettlePackage
 
     public function handle(OrderItem $item): void
     {
-        DB::transaction(function () use ($item): void {
+        $empty = DB::transaction(function () use ($item): ?Entitlement {
             $item = OrderItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
 
             if ($item->type !== OrderItemType::Package || $item->settled_at !== null || $item->entitlement === null) {
-                return;
+                return null;
             }
 
             $photos = PackagePhotos::of($item->entitlement)->get(['id', 'photographer_id']);
-
-            $item->snapshots()->createMany($photos->map(fn (Photo $photo): array => [
-                'photo_id' => $photo->id,
-                'photographer_id' => $photo->photographer_id,
-            ])->all());
-
             $item->forceFill(['settled_at' => now()])->save();
 
-            /** @var LedgerEntry|null $pool */
-            $pool = $item->ledgerEntries()
-                ->where('beneficiary_type', BeneficiaryType::Photographer)
-                ->whereNull('beneficiary_id')
-                ->first();
-
-            if ($pool === null || $photos->isEmpty()) {
-                return;
+            if ($photos->isEmpty()) {
+                return $item->entitlement;
             }
 
-            ['shares' => $shares, 'residue' => $residue] = Revenue::byPhotos($pool->amount, $photos->countBy('photographer_id')->all());
+            $this->distribute($item, $photos);
 
-            foreach ($shares as $photographerId => $amount) {
-                if ($amount > 0) {
-                    $item->ledgerEntries()->create([
-                        'beneficiary_type' => BeneficiaryType::Photographer,
-                        'beneficiary_id' => $photographerId,
-                        'amount' => $amount,
-                        'status' => $pool->status,
-                        'available_at' => $pool->available_at,
-                    ]);
-                }
-            }
-
-            if ($residue > 0) {
-                $this->addToPlatform($item, $residue, $pool);
-            }
-
-            $pool->delete();
+            return null;
         });
+
+        if ($empty !== null) {
+            $this->notifyEmpty($empty);
+        }
+    }
+
+    /**
+     * Guarda las fotos del reparto y cambia la fila sin asignar por una por
+     * fotógrafo, en proporción a las fotos que aportó cada uno. Lo que sobra
+     * del redondeo es de la plataforma. Va con el ítem bloqueado.
+     *
+     * @param  Collection<int, Photo>  $photos  con `id` y `photographer_id`
+     */
+    public function distribute(OrderItem $item, Collection $photos): void
+    {
+        $item->snapshots()->createMany($photos->map(fn (Photo $photo): array => [
+            'photo_id' => $photo->id,
+            'photographer_id' => $photo->photographer_id,
+        ])->all());
+
+        $pool = $this->pool($item);
+
+        if ($pool === null || $photos->isEmpty()) {
+            return;
+        }
+
+        ['shares' => $shares, 'residue' => $residue] = Revenue::byPhotos($pool->amount, $photos->countBy('photographer_id')->all());
+
+        foreach ($shares as $photographerId => $amount) {
+            if ($amount > 0) {
+                $item->ledgerEntries()->create([
+                    'beneficiary_type' => BeneficiaryType::Photographer,
+                    'beneficiary_id' => $photographerId,
+                    'amount' => $amount,
+                    'status' => $pool->status,
+                    'available_at' => $pool->available_at,
+                ]);
+            }
+        }
+
+        if ($residue > 0) {
+            $this->addToPlatform($item, $residue, $pool);
+        }
+
+        $pool->delete();
+    }
+
+    /**
+     * La parte de los fotógrafos que todavía no se reparte.
+     */
+    public function pool(OrderItem $item): ?LedgerEntry
+    {
+        /** @var LedgerEntry|null */
+        return $item->ledgerEntries()
+            ->where('beneficiary_type', BeneficiaryType::Photographer)
+            ->whereNull('beneficiary_id')
+            ->first();
     }
 
     /**
@@ -119,7 +152,11 @@ class SettlePackage
         return ! $processing && ! $identifying;
     }
 
-    private function addToPlatform(OrderItem $item, int $amount, LedgerEntry $pool): void
+    /**
+     * Suma a la parte de la plataforma, con la retención de la fila sin
+     * asignar de donde sale.
+     */
+    public function addToPlatform(OrderItem $item, int $amount, LedgerEntry $pool): void
     {
         $platform = $item->ledgerEntries()->where('beneficiary_type', BeneficiaryType::Platform)->first();
 
@@ -135,5 +172,18 @@ class SettlePackage
             'status' => $pool->status,
             'available_at' => $pool->available_at,
         ]);
+    }
+
+    /**
+     * Le avisa al comprador, con el plazo y el enlace a su paquete (1.15b).
+     * Si el plazo ya pasó (el paquete se pagó muy tarde), no hay qué hacer.
+     */
+    private function notifyEmpty(Entitlement $entitlement): void
+    {
+        $deadline = $entitlement->event()->with('rules')->firstOrFail()->emptyPackageDeadline();
+
+        if ($deadline !== null && $deadline->isFuture()) {
+            $entitlement->buyer->notify(new EmptyPackageNotice($entitlement));
+        }
     }
 }

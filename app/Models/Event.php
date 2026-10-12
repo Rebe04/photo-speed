@@ -231,6 +231,17 @@ class Event extends Model
     }
 
     /**
+     * Hasta cuándo el comprador de un paquete sin fotos puede buscarse con
+     * un selfie, elegir fotos sin identificar o pedir la devolución (§3.3,
+     * 1.15b): los días de `photospeed.empty_package_days` desde el cierre de
+     * la subida.
+     */
+    public function emptyPackageDeadline(): ?CarbonImmutable
+    {
+        return $this->uploadClosesAt()?->addDays((int) config('photospeed.empty_package_days'));
+    }
+
+    /**
      * Si el evento recibe fotos subidas en ese momento: publicado (o ya en
      * venta) y entre la hora de inicio y el cierre de la subida.
      */

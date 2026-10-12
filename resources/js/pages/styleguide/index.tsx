@@ -46,6 +46,7 @@ import { PhotoDropzone } from '@/components/photo-dropzone';
 import { CartToast, useCartToast } from '@/components/public/cart-toast';
 import { PackagePrice } from '@/components/public/package-price';
 import { PhotoGrid } from '@/components/public/photo-grid';
+import { PhotoPicker } from '@/components/public/photo-picker';
 import { SelfieNotice } from '@/components/public/selfie-notice';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { PackageOffer } from '@/components/public/package-offer';
@@ -241,6 +242,7 @@ export default function Styleguide({
     const [price, setPrice] = useState(12000);
     const [shutterOpen, setShutterOpen] = useState(true);
     const [inCart, setInCart] = useState<number[]>([]);
+    const [chosen, setChosen] = useState<number[]>([]);
     const [confirmation, confirm] = useCartToast();
     const replay = (key: keyof typeof run) =>
         setRun((current) => ({ ...current, [key]: current[key] + 1 }));
@@ -853,6 +855,30 @@ export default function Styleguide({
                                 <CartToast
                                     message={confirmation}
                                     className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2"
+                                />
+                            </LazyMotion>
+                        </div>
+                        <p className="mt-8 max-w-prose text-sm text-muted-foreground">
+                            PhotoPicker (paquete sin fotos, tarea 1.15b): el
+                            comprador elige fotos sin identificar en vez de
+                            comprarlas, hasta un máximo (aquí 2). PhotoGrid sin
+                            carrito solo muestra las fotos de un paquete.
+                        </p>
+                        <div className="dark mt-6 rounded-lg bg-background p-4 text-foreground">
+                            <LazyMotion features={domMax}>
+                                <PhotoPicker
+                                    photos={photos.slice(0, 4)}
+                                    selected={chosen}
+                                    max={2}
+                                    onToggle={(photo) =>
+                                        setChosen((ids) =>
+                                            ids.includes(photo.id)
+                                                ? ids.filter(
+                                                      (id) => id !== photo.id,
+                                                  )
+                                                : [...ids, photo.id],
+                                        )
+                                    }
                                 />
                             </LazyMotion>
                         </div>
