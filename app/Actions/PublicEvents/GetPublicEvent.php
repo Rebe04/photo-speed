@@ -52,6 +52,7 @@ class GetPublicEvent
         // Publicar exige las reglas (§3.1): un evento público siempre las tiene.
         $rules = $event->rules ?? abort(404);
         $presaleOpen = $event->isPresaleOpen();
+        $photoCount = $this->readyPhotos($event)->count();
 
         return [
             'slug' => $event->slug,
@@ -69,8 +70,10 @@ class GetPublicEvent
             'presaleEndsAt' => $presaleOpen ? $event->presaleEndsAt()?->toIso8601String() : null,
             'salesEndAt' => $rules->sales_end_at?->toIso8601String(),
             'salesEnded' => $event->salesEnded(),
-            'photoCount' => $this->readyPhotos($event)->count(),
+            'photoCount' => $photoCount,
             'unidentifiedCount' => Photo::query()->whereBelongsTo($event)->unidentified()->count(),
+            // Sin fotos no hay a quién encontrar, y sin caras no hay dónde buscar (§6, 1.11d).
+            'selfieSearch' => $photoCount > 0 && ! $event->facesDeleted(),
         ];
     }
 

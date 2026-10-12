@@ -24,9 +24,32 @@ export type CartItem = {
     price: number;
     /** Slug del evento: cada orden es de un solo evento (§7). */
     event: string;
+    /** Dorsal del paquete, o de la foto suelta que ese paquete incluye. */
     bib?: string;
+    /** Persona del paquete por cara (§3.3), o de la foto suelta que incluye. */
+    person?: number;
+    /**
+     * Fotos que cubre el paquete al agregarlo: salen del carrito aunque se
+     * hayan agregado desde otra página (sin identificar, otro dorsal).
+     */
+    photoIds?: number[];
     thumb?: Picture;
 };
+
+/**
+ * De quién es un paquete (§3.3): de un dorsal o, si el selfie encontró a una
+ * persona sin dorsal leído, de su cara.
+ */
+export type PackageOwner =
+    | { bib: string; person: null }
+    | { bib: null; person: number };
+
+/** Si el ítem es del paquete de ese dorsal o de esa persona, o lo incluye. */
+function ownedBy(item: CartItem, owner: PackageOwner): boolean {
+    return owner.bib !== null
+        ? item.bib === owner.bib
+        : item.person === owner.person;
+}
 
 type CartValue = {
     items: CartItem[];
@@ -43,9 +66,23 @@ type CartValue = {
     add: (item: CartItem) => boolean;
     remove: (id: string) => void;
     has: (id: string) => boolean;
-    /** true si hay un paquete del dorsal en el evento: sus fotos ya están incluidas. */
-    hasPackage: (event: string, bib: string) => boolean;
+    /** true si hay ese paquete en el evento: sus fotos ya están incluidas. */
+    hasPackage: (event: string, owner: PackageOwner) => boolean;
 };
+
+function packageOwner(item: CartItem): PackageOwner | null {
+    if (item.kind !== 'package') {
+        return null;
+    }
+
+    if (item.bib !== undefined) {
+        return { bib: item.bib, person: null };
+    }
+
+    return item.person !== undefined
+        ? { bib: null, person: item.person }
+        : null;
+}
 
 const CartContext = createContext<CartValue | null>(null);
 
@@ -100,11 +137,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
             const sameEvent = items.filter(
                 (existing) => existing.event === item.event,
             );
-            // El paquete incluye todas las fotos del dorsal: se quitan las sueltas.
-            const rest =
-                item.kind === 'package'
-                    ? sameEvent.filter((existing) => existing.bib !== item.bib)
-                    : sameEvent;
+            // El paquete incluye sus fotos: se quitan las sueltas.
+            const owner = packageOwner(item);
+            const covered = new Set(
+                (item.photoIds ?? []).map((id) => `photo-${id}`),
+            );
+            const rest = owner
+                ? sameEvent.filter(
+                      (existing) =>
+                          !ownedBy(existing, owner) &&
+                          !covered.has(existing.id),
+                  )
+                : sameEvent;
 
             persist([...rest, item]);
             setAdded((count) => count + 1);
@@ -113,12 +157,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         },
         remove: (id) => persist(items.filter((item) => item.id !== id)),
         has: (id) => items.some((item) => item.id === id),
-        hasPackage: (event, bib) =>
+        hasPackage: (event, owner) =>
             items.some(
                 (item) =>
                     item.kind === 'package' &&
                     item.event === event &&
-                    item.bib === bib,
+                    ownedBy(item, owner),
             ),
     };
 

@@ -86,6 +86,8 @@ export type PublicEvent = {
     salesEnded: boolean;
     photoCount: number;
     unidentifiedCount: number;
+    /** Se ofrece la búsqueda por selfie: hay fotos y el evento conserva sus caras (§6). */
+    selfieSearch: boolean;
 };
 
 export type Pagination = {

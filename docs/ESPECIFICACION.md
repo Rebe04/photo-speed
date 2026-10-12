@@ -212,6 +212,16 @@ Detalles de la página pública (tarea 1.12):
 - **Inicio:** los 24 eventos públicos de fecha más reciente, con enlace a su página; el contador suma las fotos listas y los eventos públicos, y «Así de rápido» toma el precio de foto más bajo.
 - **Carrito:** hasta la 1.13 vive en el navegador y es de un solo evento, porque cada orden es de un evento: agregar algo de otro evento empieza un carrito nuevo, y se avisa. El botón de pagar queda desactivado.
 
+Detalles de la búsqueda por selfie (tarea 1.12b):
+
+- **Dónde:** en la página del evento, debajo del buscador por dorsal, un botón «Buscar con un selfie» con el aviso corto y el enlace a los términos (§6). Al elegir la foto se busca de una vez. También aparece en los resultados por dorsal sin fotos (el paso del selfie del paquete sin fotos, §3.3) y en los del selfie sin resultados. Solo se ofrece si el evento tiene fotos listas y todavía conserva sus caras (sin `faces_deleted_at`).
+- **Rutas,** con cuenta o sin ella: `POST /eventos/{slug}/selfie` busca y `GET /eventos/{slug}/selfie` muestra el resultado. Sin una búsqueda en la sesión, vuelve a la página del evento.
+- **La búsqueda:** el selfie se reduce como en «borrar mis datos» y se busca solo en la colección del evento, con el umbral que une las caras de una persona (95%) y sin el filtro de calidad. Deja su registro en `face_consents` (`purpose = search`, con el evento). Si el evento todavía no tiene colección, no encuentra nada. Máximo 20 búsquedas por hora desde la misma IP.
+- **El resultado** (las personas encontradas, de la más parecida a la menos, y las caras borrosas sin persona) se guarda en la sesión, nunca en la URL: con el id de una persona en un enlace, cualquiera podría recorrerlos y ver agrupadas por cara las fotos de un desconocido. Las fotos se calculan al mostrarlo, así entran las que se registren después.
+- **Qué fotos:** las fotos en `ready` donde sale la cara de las personas encontradas o una de sus caras borrosas, también las que no tienen su dorsal legible. Si su persona tiene dorsal, también las de ese dorsal confirmado.
+- **Su persona y su paquete:** su persona es la de la coincidencia más parecida. Si tiene dorsal (`face_people.bib_number`), el paquete es el de ese dorsal; si no, el de su cara (§3.3). Las fotos que el paquete no cubre (las de otra persona que se le parece, como el mismo corredor que la cara no unió entre dos puntos, o una cara borrosa sin persona) y sus fotos donde todavía no está confirmado su dorsal, se muestran aparte, en «Más fotos donde podrías salir», y se compran sueltas. Al agregar el paquete, salen del carrito las fotos sueltas que cubre, también las que se agregaron desde otra página. Si solo encontró caras borrosas sin persona, o el paquete no cubre ninguna foto, no hay paquete.
+- **Calibración:** con 40 personas del evento de la prueba, usando de selfie un recorte de su cara (también en espejo, como lo guarda la cámara frontal), la persona más parecida fue siempre la suya y no apareció nadie más. Lo único extra fue la misma persona partida en dos y una cara borrosa suya. Falta probarlo con selfies reales de celular.
+
 ## 5. Pipeline de procesamiento de fotos
 
 Todos los pasos son Jobs encolados, idempotentes y con reintentos.
@@ -590,7 +600,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Conectar los eventos publicados al inicio (`GetHomePageData::recentEvents()` y el contador) con enlace a `/eventos/{slug}`, y eliminar `/styleguide/inicio` y su método en `DemoData`.
     - La galería aparece apenas hay resultados, también durante la preventa. Mientras la preventa esté abierta, la oferta del paquete muestra su precio de preventa (§4.3).
     - Apartado de fotos no identificadas (en `ready` sin dorsal confirmado), para revisarlas y comprarlas sueltas (§4.3).
-- [ ] 1.12b Búsqueda por selfie con autorización biométrica (antes tarea 2.2)
+- [x] 1.12b Búsqueda por selfie con autorización biométrica (antes tarea 2.2)
     - Aviso junto al botón del selfie, con enlace a los términos, y `face_consents` al subirlo, con cuenta o sin ella (§6). El selfie se procesa en memoria y no se guarda.
     - Muestra las fotos de su persona, también las que no tienen su dorsal legible (§5.1).
     - El paso del selfie del paquete sin fotos (§3.3).
@@ -599,9 +609,11 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Antes de empezar, resolver las decisiones 20 (evento que paga el organizador) y 21 (comisión mínima de la plataforma) de la §12.
     - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
     - El carrito del navegador (1.12) guarda el precio del momento en que se agregó: la orden recalcula los precios en el servidor (una preventa puede cerrar con el paquete en el carrito).
+    - El paquete por cara (1.12b) llega del carrito con el id de la persona: la orden solo lo acepta si es la persona de la búsqueda por selfie de esa sesión (`SelfieMatch`), para que nadie compre (y luego descargue) las fotos de la cara de otro. Es la primera persona de la búsqueda que todavía existe (`GetSelfieResults::person()`), no cualquiera de las parecidas. El carrito dura lo que la pestaña y la sesión vence a las 2 horas sin uso: si ya no se puede verificar, la orden lo dice con claridad y pide repetir el selfie.
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
     - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).
+    - Paquete sin fotos (§3.3): la búsqueda por selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos; falta unir la persona que encuentre al paquete comprado y el plazo para hacerlo (§12, decisión 15).
     - Antes de borrar los datos faciales (`DeleteEventFaceData` y el «borrar mis datos» de la 1.11d), copiar las fotos de cada paquete por cara a `entitlement_photos` (§7), con su test.
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
@@ -610,7 +622,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
     - Términos de uso: quien sube un selfie autoriza su uso, con cuenta o sin ella (§6). Al crear una cuenta (registro o checkout) se aceptan los términos y condiciones, y se guarda qué versión y cuándo.
-    - Publicarlos en `/terminos`: el aviso del selfie ya enlaza ahí (`SelfieNotice`, `FaceDataErasureController`). La versión que guarda `face_consents` sale de `config('photospeed.terms_version')`: cambiarla con cada versión de los términos.
+    - Publicarlos en `/terminos`: el aviso del selfie ya enlaza ahí (`SelfieNotice`, `FaceDataErasureController`, `SelfieSearch`). La versión que guarda `face_consents` sale de `config('photospeed.terms_version')`: cambiarla con cada versión de los términos.
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
     - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).

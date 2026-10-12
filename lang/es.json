@@ -142,5 +142,7 @@
     "We could not read the photo. Try another one.": "No pudimos leer la foto. Prueba con otra.",
     "We could not find a face in the photo. Upload one where your face can be seen.": "No encontramos una cara en la foto. Sube una donde se vea bien tu cara.",
     "We could not finish deleting your data. Try again in a few minutes.": "No pudimos terminar de borrar tus datos. Inténtalo de nuevo en unos minutos.",
-    "You tried too many times. Try again in an hour.": "Lo intentaste muchas veces. Inténtalo de nuevo en una hora."
+    "You tried too many times. Try again in an hour.": "Lo intentaste muchas veces. Inténtalo de nuevo en una hora.",
+    "The selfie search is no longer available for this event.": "La búsqueda por selfie ya no está disponible en este evento.",
+    "We could not search your photos. Try again in a few minutes.": "No pudimos buscar tus fotos. Inténtalo de nuevo en unos minutos."
 }

@@ -8,10 +8,9 @@ use App\Models\FaceDetection;
 use App\Models\FacePerson;
 use App\Models\Photo;
 use App\Support\FaceCollection;
-use App\Support\FaceRules;
+use App\Support\SelfieSearch;
 use Aws\Rekognition\Exception\RekognitionException;
 use Aws\Rekognition\RekognitionClient;
-use Aws\ResultInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -41,13 +40,13 @@ class EraseFaceData
      */
     public const int CONCURRENCY = 5;
 
-    /** El máximo de Rekognition: también las caras borrosas sin persona. */
-    private const int MAX_FACES = 4096;
-
     /** El máximo de FaceIds de una llamada a DeleteFaces. */
     private const int DELETE_CHUNK = 4096;
 
-    public function __construct(private RekognitionClient $rekognition) {}
+    public function __construct(
+        private RekognitionClient $rekognition,
+        private SelfieSearch $selfieSearch,
+    ) {}
 
     /**
      * @param  string  $selfie  los bytes que preparó Selfie::bytes()
@@ -66,100 +65,14 @@ class EraseFaceData
             ->whereHas('photos.faceDetections')
             ->select('id')
             ->chunkById(self::CONCURRENCY, function (Collection $events) use ($selfie, &$erased): void {
-                foreach ($this->searchAll(array_map('intval', $events->modelKeys()), $selfie) as $eventId => $faceIds) {
-                    if ($faceIds !== [] && $this->erase($eventId, $selfie)) {
+                foreach ($this->selfieSearch->searchAll(array_map('intval', $events->modelKeys()), $selfie) as $eventId => $matches) {
+                    if ($matches !== [] && $this->erase($eventId, $selfie)) {
                         $erased++;
                     }
                 }
             });
 
         return $erased;
-    }
-
-    /**
-     * Busca en las colecciones de estos eventos a la vez: las peticiones
-     * salen juntas y aquí se espera cada respuesta.
-     *
-     * @param  array<int, int>  $eventIds
-     * @return array<int, list<string>> evento => FaceIds parecidos
-     */
-    private function searchAll(array $eventIds, string $selfie): array
-    {
-        $promises = [];
-
-        foreach ($eventIds as $eventId) {
-            $promises[$eventId] = $this->rekognition->searchFacesByImageAsync($this->searchRequest($eventId, $selfie));
-        }
-
-        $found = [];
-
-        foreach ($promises as $eventId => $promise) {
-            try {
-                $found[$eventId] = $this->faceIds($promise->wait());
-            } catch (RekognitionException $exception) {
-                $found[$eventId] = $this->failedSearch($exception);
-            }
-        }
-
-        return $found;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function search(int $eventId, string $selfie): array
-    {
-        try {
-            return $this->faceIds($this->rekognition->searchFacesByImage($this->searchRequest($eventId, $selfie)));
-        } catch (RekognitionException $exception) {
-            return $this->failedSearch($exception);
-        }
-    }
-
-    /**
-     * Rekognition busca con la cara más grande del selfie.
-     *
-     * @return array<string, mixed>
-     */
-    private function searchRequest(int $eventId, string $selfie): array
-    {
-        return [
-            'CollectionId' => FaceCollection::id($eventId),
-            'Image' => ['Bytes' => $selfie],
-            'FaceMatchThreshold' => FaceRules::MATCH_SIMILARITY,
-            'MaxFaces' => self::MAX_FACES,
-            'QualityFilter' => 'NONE',
-        ];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function faceIds(ResultInterface $result): array
-    {
-        $faceIds = [];
-
-        /** @var array<string, mixed> $match */
-        foreach ($result['FaceMatches'] ?? [] as $match) {
-            $faceIds[] = (string) $match['Face']['FaceId'];
-        }
-
-        return $faceIds;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function failedSearch(RekognitionException $reason): array
-    {
-        return match ($reason->getAwsErrorCode()) {
-            // El evento todavía no registra caras, o se están borrando (1.11d).
-            'ResourceNotFoundException' => [],
-            'InvalidParameterException' => throw ValidationException::withMessages([
-                'selfie' => __('We could not find a face in the photo. Upload one where your face can be seen.'),
-            ]),
-            default => throw $reason,
-        };
     }
 
     /**
@@ -185,7 +98,7 @@ class EraseFaceData
                 return false;
             }
 
-            $matched = $this->search($eventId, $selfie);
+            $matched = array_map('strval', array_keys($this->selfieSearch->search($eventId, $selfie)));
 
             if ($matched === []) {
                 return false;

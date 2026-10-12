@@ -22,6 +22,16 @@ class Selfie
     public const int MAX_KB = 20 * 1024;
 
     /**
+     * Reglas de validación del archivo: una imagen del carrete o de la cámara.
+     *
+     * @return list<string>
+     */
+    public static function rules(): array
+    {
+        return ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_KB];
+    }
+
+    /**
      * Los bytes que se le mandan a Rekognition: JPEG, derecho según el EXIF
      * y sin metadatos, por debajo de su límite de 5 MB.
      */

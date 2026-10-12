@@ -24,7 +24,7 @@ class EraseFaceDataRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'selfie' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.Selfie::MAX_KB],
+            'selfie' => Selfie::rules(),
             'email' => ['nullable', 'string', 'email', 'max:255'],
         ];
     }

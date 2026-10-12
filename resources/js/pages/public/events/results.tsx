@@ -1,14 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
 import { LazyMotion, domMax } from 'motion/react';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import SelfieSearchController from '@/actions/App/Http/Controllers/PublicEvents/SelfieSearchController';
+import { NumberRoll } from '@/components/motion/number-roll';
 import { BibSearch } from '@/components/public/bib-search';
 import { useCart } from '@/components/public/cart';
-import { CartToast, useCartToast } from '@/components/public/cart-toast';
-import { PackagePrice } from '@/components/public/package-price';
+import { useCartToast } from '@/components/public/cart-toast';
+import { PackageBar, PackageOffer } from '@/components/public/package-offer';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import type { PhotoCartState } from '@/components/public/photo-viewer';
-import { Button } from '@/components/ui/button';
+import { SelfieSearch } from '@/components/public/selfie-search';
 import { formatCameraTime, formatDeadline } from '@/lib/format';
 import events from '@/routes/events';
 import type { EventPhoto, PublicEvent } from '@/types/media';
@@ -31,9 +32,7 @@ export default function Results({ event, bib, photos }: ResultsProps) {
     const presale = event.presaleEndsAt !== null;
     // El paquete se vende con fotos o, en preventa, antes de que existan (§3.1).
     const sellsPackage = !event.salesEnded && (photos.length > 0 || presale);
-    const packageInCart = cart.hasPackage(event.slug, bib);
-    const separately = event.photoPrice * photos.length;
-    const savings = Math.max(separately - event.packagePrice, 0);
+    const packageInCart = cart.hasPackage(event.slug, { bib, person: null });
 
     const cartState = (photo: EventPhoto): PhotoCartState => {
         if (event.salesEnded) {
@@ -74,6 +73,7 @@ export default function Results({ event, bib, photos }: ResultsProps) {
             price: event.packagePrice,
             event: event.slug,
             bib,
+            photoIds: photos.map((photo) => photo.id),
             thumb: photos[0]?.image,
         });
         confirm(
@@ -135,40 +135,12 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                 )}
 
                 {sellsPackage && (
-                    // Oferta del paquete arriba (especificación §4.3).
-                    <section className="mt-6 max-w-2xl rounded-lg border border-foreground/25 bg-card p-4">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                            <p className="font-medium">
-                                {presale
-                                    ? 'Todas tus fotos, en preventa'
-                                    : 'Todas tus fotos'}
-                            </p>
-                            <PackagePrice event={event} align="start" />
-                        </div>
-                        {photos.length > 0 && (
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                {photos.length === 1
-                                    ? 'La foto suelta costaría'
-                                    : `Las ${photos.length} fotos sueltas costarían`}{' '}
-                                <span className="text-figure">
-                                    {formatFigure(separately, 'cop')}
-                                </span>
-                                .
-                            </p>
-                        )}
-                        {savings > 0 && (
-                            <p className="mt-1 font-semibold">
-                                Ahorras:{' '}
-                                <span className="text-figure">
-                                    {formatFigure(savings, 'cop')}
-                                </span>
-                            </p>
-                        )}
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            Incluye las fotos con tu dorsal que se agreguen
-                            después.
-                        </p>
-                    </section>
+                    <PackageOffer
+                        className="mt-6"
+                        event={event}
+                        photoCount={photos.length}
+                        includes="con tu dorsal"
+                    />
                 )}
 
                 {photos.length > 0 ? (
@@ -180,11 +152,25 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                         onAdd={addPhoto}
                     />
                 ) : (
-                    <BibSearch
-                        className="mt-8 max-w-md"
-                        action={events.results.url(event.slug)}
-                        range={event.bibRange}
-                    />
+                    <div className="mt-8 flex max-w-md flex-col gap-4">
+                        <BibSearch
+                            action={events.results.url(event.slug)}
+                            range={event.bibRange}
+                        />
+                        {/* Sin fotos con su dorsal, su cara puede encontrarlas (§3.3). */}
+                        {event.selfieSearch && (
+                            <>
+                                <p className="text-sm text-muted-foreground">
+                                    ¿Tu dorsal no se leyó? Búscate por tu cara.
+                                </p>
+                                <SelfieSearch
+                                    action={SelfieSearchController.store.url(
+                                        event.slug,
+                                    )}
+                                />
+                            </>
+                        )}
+                    </div>
                 )}
 
                 {event.unidentifiedCount > 0 && (
@@ -199,44 +185,14 @@ export default function Results({ event, bib, photos }: ResultsProps) {
             </div>
 
             {sellsPackage && (
-                // Barra del paquete: siempre al alcance del pulgar.
-                <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
-                    <CartToast
-                        message={confirmation}
-                        className="absolute -top-12 left-1/2 -translate-x-1/2"
-                    />
-                    <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">
-                                {presale ? 'Paquete en preventa' : 'Paquete'}
-                                {photos.length > 0 &&
-                                    ` · ${photos.length} ${photos.length === 1 ? 'foto' : 'fotos'}`}
-                            </p>
-                            <p className="text-figure text-lg leading-tight">
-                                {formatFigure(event.packagePrice, 'cop')}
-                            </p>
-                        </div>
-                        {packageInCart ? (
-                            <Button
-                                variant="outline"
-                                size="lg"
-                                className="h-12 min-w-40 bg-transparent px-5"
-                                onClick={() => cart.setOpen(true)}
-                            >
-                                <Check className="text-success-foreground" />
-                                Ver carrito
-                            </Button>
-                        ) : (
-                            <Button
-                                size="lg"
-                                className="h-12 min-w-40 px-5 text-base"
-                                onClick={addPackage}
-                            >
-                                Agregar paquete
-                            </Button>
-                        )}
-                    </div>
-                </div>
+                <PackageBar
+                    event={event}
+                    photoCount={photos.length}
+                    inCart={packageInCart}
+                    confirmation={confirmation}
+                    onAdd={addPackage}
+                    onOpenCart={() => cart.setOpen(true)}
+                />
             )}
         </LazyMotion>
     );
