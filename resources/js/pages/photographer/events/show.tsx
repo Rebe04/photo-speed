@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Check, Circle, Upload } from 'lucide-react';
+import { Check, Circle, Trophy, Upload } from 'lucide-react';
 import EnrollmentController from '@/actions/App/Http/Controllers/Photographer/EnrollmentController';
 import PhotoUploadController from '@/actions/App/Http/Controllers/Photographer/PhotoUploadController';
 import { FeeSplit } from '@/components/fee-split';
@@ -27,7 +27,7 @@ import {
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { edit as editPayoutAccount } from '@/routes/payout-account';
-import { index, show } from '@/routes/photographer/events';
+import { index, ranking, show } from '@/routes/photographer/events';
 import { edit as editPhotographerProfile } from '@/routes/photographer-profile';
 import type { EnrollmentMode, EnrollmentStatus } from '@/types/events';
 import type { Picture } from '@/types/media';
@@ -242,16 +242,25 @@ function EnrollmentPanel({
                     Puedes tomar fotos en el evento y subirlas hasta el{' '}
                     {rules ? formatEventDate(rules.uploadDeadline) : ''}.
                 </StatusNotice>
-                <Button
-                    asChild
-                    size="lg"
-                    className="h-11 sm:justify-self-start"
-                >
-                    <Link href={PhotoUploadController.create(event.slug)}>
-                        <Upload aria-hidden />
-                        Subir fotos
-                    </Link>
-                </Button>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                    <Button asChild size="lg" className="h-11">
+                        <Link href={PhotoUploadController.create(event.slug)}>
+                            <Upload aria-hidden />
+                            Subir fotos
+                        </Link>
+                    </Button>
+                    <Button
+                        asChild
+                        size="lg"
+                        variant="outline"
+                        className="h-11"
+                    >
+                        <Link href={ranking(event.slug)}>
+                            <Trophy aria-hidden />
+                            Ranking del evento
+                        </Link>
+                    </Button>
+                </div>
                 {rules?.guidelines && <Guidelines text={rules.guidelines} />}
                 {enrollment.canWithdraw && (
                     <WithdrawDialog slug={event.slug} approved />

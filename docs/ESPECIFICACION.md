@@ -627,6 +627,16 @@ Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acces
 - Fotógrafos del evento: fotos subidas y vendidas de cada uno, y su comisión (1.17)
 - Identificación de dorsales: las fotos no identificadas de sus eventos
 
+**Detalles de los paneles de ventas (1.17)**
+
+- **Foto vendida:** una foto suelta pagada cuenta 1, y un paquete cuenta cada foto que el fotógrafo aportó a su reparto (`package_snapshots`): si aportó 10, son 10. Una foto que entra en dos paquetes cuenta dos veces. Así se cuentan el contador del panel, el resumen del mes, el ranking y las cifras del organizador.
+- **Paquetes sin repartir:** no cuentan, ni en fotos ni en dinero, hasta que se reparten al cerrar la subida (§3.3); sus páginas lo avisan mientras la subida está abierta. Un paquete devuelto no cuenta nunca.
+- **Cuándo es la venta:** cuando el fotógrafo recibe su parte, al pagarse la foto suelta o al repartirse el paquete. El mes es el de Colombia.
+- **Saldos:** lo ganado sale del libro (`ledger_entries`). Una parte se muestra disponible desde su `available_at`, aunque el cambio de estado llegue con las liquidaciones (1.18); pagado es lo que tiene estado `paid`. Las devoluciones restan.
+- **Galería del fotógrafo:** todas sus fotos vendidas, sueltas o en un paquete, una vez cada una con cuántas veces se vendió, la última vendida primero y por evento.
+- **Ranking:** lo ven los fotógrafos aprobados del evento. Salen todos los aprobados, también los que no han subido fotos (y quien tenga fotos aunque ya no esté aprobado), ordenados por fotos vendidas, luego por lo ganado y luego por fotos subidas. Las fotos subidas son las de su cupo (`event_photographers.photos_count`). Cada puesto lleva fotos subidas, vendidas y lo ganado; quien lo mira ve su nombre y los demás salen como «Fotógrafo N», con N su puesto.
+- **Organizador:** en la pestaña «Ventas» del evento ve a los mismos fotógrafos con su nombre, sus fotos subidas y vendidas, y su propia comisión (total, pendiente, disponible y pagada). No ve lo que gana cada fotógrafo, y el orden no depende de eso (fotos vendidas, luego subidas, luego el nombre).
+
 **Admin**
 
 - Organizadores y fotógrafos (verificación)
@@ -735,11 +745,12 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
     - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
     - Hecho: el enlace para entrar sin contraseña (también en el correo de compra), «Mis compras» con el estado de cada paquete, la descarga del original con la fórmula de acceso, las descargas en la orden pagada y crear contraseña sin la actual (§4.3, «Detalles de Mis compras»).
-- [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
+- [x] 1.17 Paneles de ventas del fotógrafo y del organizador
     - Nadie más que el admin ve quién compró ni sus datos (§12, decisión 22). Los términos para fotógrafos y la política de datos (1.19) ya describen estos paneles: si cambian, se cambia el texto.
     - **Fotógrafo:** cuánto ha vendido y ganado, y una galería de sus fotos vendidas con cuántas veces se vendió cada una.
     - **Ranking por evento, para sus fotógrafos:** los puestos por fotos vendidas, con fotos subidas, vendidas y lo ganado en cada puesto. El que lo mira ve su nombre en su puesto; los demás salen como «Fotógrafo 1», «Fotógrafo 2». Con pocos fotógrafos el anonimato es débil (con dos, cada uno sabe lo del otro).
     - **Organizador:** qué fotógrafos subieron fotos a su evento, cuántas subió y cuántas vendió cada uno, y su propia comisión. No ve lo que gana cada fotógrafo.
+    - Hecho: el panel del fotógrafo con datos reales (saldos, mes y últimas ventas), la galería de fotos vendidas, el ranking del evento y la pestaña «Ventas» del organizador. Se eliminó la demo `/styleguide/fotografo` (§8, «Detalles de los paneles de ventas»).
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
     - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).

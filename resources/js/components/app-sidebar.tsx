@@ -3,6 +3,7 @@ import {
     CalendarPlus,
     CalendarSearch,
     ExternalLink,
+    Images,
     Hash,
     Medal,
     Percent,
@@ -31,8 +32,8 @@ import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as verifications } from '@/routes/admin/verifications';
 import { index as organizerEvents } from '@/routes/organizer/events';
 import { index as photographerEvents } from '@/routes/photographer/events';
+import { photos as soldPhotos } from '@/routes/photographer/sales';
 import { index as purchases } from '@/routes/purchases';
-import styleguide from '@/routes/styleguide';
 import type { NavItem, RoleName } from '@/types';
 
 /**
@@ -59,6 +60,11 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                       title: 'Eventos',
                       href: photographerEvents(),
                       icon: CalendarSearch,
+                  },
+                  {
+                      title: 'Fotos vendidas',
+                      href: soldPhotos(),
+                      icon: Images,
                   },
               ]
             : []),
@@ -90,15 +96,6 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
     ];
 }
 
-// Pantallas de muestra del fotógrafo (/styleguide, solo en local).
-const demoNavItems: NavItem[] = [
-    {
-        title: 'Mis ventas',
-        href: styleguide.photographer.dashboard(),
-        icon: Wallet,
-    },
-];
-
 const footerNavItems: NavItem[] = [
     {
         title: 'Ir al sitio',
@@ -109,9 +106,7 @@ const footerNavItems: NavItem[] = [
 
 export function AppSidebar() {
     const page = usePage();
-    const isDemo = page.url.startsWith('/styleguide');
-    const items = isDemo ? demoNavItems : mainNavItems(page.props.auth.roles);
-    const home = isDemo ? styleguide.photographer.dashboard() : dashboard();
+    const items = mainNavItems(page.props.auth.roles);
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -119,7 +114,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={home} prefetch>
+                            <Link href={dashboard()} prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

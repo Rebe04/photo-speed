@@ -1,0 +1,36 @@
+/**
+ * Paneles de ventas del fotógrafo y del organizador (tarea 1.17). Una foto
+ * cuenta como vendida por cada foto suelta pagada y por cada paquete en
+ * cuyo reparto entra (App\Support\PhotoSales). Los montos van en pesos
+ * colombianos enteros.
+ */
+
+export type Thumb = { src: string; width: number; height: number };
+
+/** Una foto vendida del fotógrafo (GetPhotographerSoldPhotos). */
+export type SoldPhoto = {
+    id: number;
+    thumb: Thumb;
+    /** Nombre del evento. */
+    event: string;
+    /** Veces que se vendió: suelta o en un paquete. */
+    times: number;
+    /** ISO 8601. */
+    lastSoldAt: string;
+};
+
+/**
+ * Un fotógrafo con sus cifras en un evento. En el ranking (GetEventRanking)
+ * solo lleva nombre quien lo mira; el organizador (GetEventSales) ve los
+ * nombres pero no lo ganado.
+ */
+export type PhotographerFigures = {
+    position?: number;
+    name: string | null;
+    isViewer?: boolean;
+    uploaded: number;
+    sold: number;
+    earned?: number;
+};
+
+export type Balances = { pending: number; available: number; paid: number };

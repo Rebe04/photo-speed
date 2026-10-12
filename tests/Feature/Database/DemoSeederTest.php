@@ -16,6 +16,7 @@ use App\Models\PayoutAccount;
 use App\Models\PhotographerProfile;
 use App\Models\User;
 use App\Support\Media;
+use App\Support\PhotoSales;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Facades\Bus;
@@ -122,6 +123,9 @@ test('the published demo event has photos to identify bibs when the demo photos 
 
     expect($order->status)->toBe(OrderStatus::Paid)
         ->and($order->buyer->email)->toBe('test@example.com')
-        ->and(Entitlement::query()->count())->toBe(2)
-        ->and((int) LedgerEntry::query()->sum('amount') + $order->gateway_fee)->toBe($order->subtotal);
+        ->and(Entitlement::query()->count())->toBe(4)
+        ->and((int) LedgerEntry::query()->sum('amount') + $order->gateway_fee)->toBe($order->subtotal)
+        // Los paneles de ventas tienen datos: las dos fotos sueltas y, con la
+        // subida de la demo ya cerrada, las de los paquetes (1.17).
+        ->and(PhotoSales::query()->count())->toBeGreaterThan(2);
 });

@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { LazyMotion, MotionConfig, domMax, m } from 'motion/react';
 import {
     Calendar,
@@ -50,6 +50,8 @@ import { PhotoPicker } from '@/components/public/photo-picker';
 import { PurchasedEventCard } from '@/components/public/purchased-event-card';
 import { PurchasedPackages } from '@/components/public/purchased-packages';
 import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
+import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
+import { SoldPhotoCard } from '@/components/sales/sold-photo-card';
 import { SelfieNotice } from '@/components/public/selfie-notice';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { PackageOffer } from '@/components/public/package-offer';
@@ -68,7 +70,6 @@ import type { UploadItem } from '@/lib/photo-upload-queue';
 import { cn } from '@/lib/utils';
 import legal from '@/routes/legal';
 import organizerBibs from '@/routes/organizer/events/bibs';
-import styleguide from '@/routes/styleguide';
 import type { PayoutMethod } from '@/types';
 import type { BibReviewPhoto } from '@/types/bibs';
 import type { EventPhoto, Picture } from '@/types/media';
@@ -299,18 +300,6 @@ export default function Styleguide({
                             en esta página: los movimientos pasan a ser solo
                             fundidos.
                         </p>
-                        <nav
-                            aria-label="Pantallas de muestra"
-                            className="mt-6 flex flex-wrap gap-2"
-                        >
-                            <Button asChild variant="outline">
-                                <Link
-                                    href={styleguide.photographer.dashboard()}
-                                >
-                                    Panel del fotógrafo
-                                </Link>
-                            </Button>
-                        </nav>
                     </div>
 
                     <Section id="color" title="Color">
@@ -993,6 +982,80 @@ export default function Styleguide({
                                     },
                                     downloadUrl: '#compras',
                                 }))}
+                            />
+                        </div>
+                    </Section>
+
+                    <Section id="ventas" title="Paneles de ventas">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            Paneles del fotógrafo y del organizador (tarea
+                            1.17). SoldPhotoCard es una foto vendida, con
+                            cuántas veces se vendió, suelta o en un paquete.
+                            PhotographerFiguresList son los fotógrafos de un
+                            evento: en el ranking, con puesto y lo ganado, y
+                            solo el nombre de quien lo mira; para el
+                            organizador, con nombres y sin lo ganado.
+                        </p>
+                        <div className="mt-6 grid max-w-3xl gap-6">
+                            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4">
+                                {photos.map((photo, index) => (
+                                    <li key={photo.id}>
+                                        <SoldPhotoCard
+                                            photo={{
+                                                id: photo.id,
+                                                thumb: {
+                                                    src: photo.image.src,
+                                                    width: photo.image.width,
+                                                    height: photo.image.height,
+                                                },
+                                                event: 'Media Maratón de Medellín',
+                                                times: [3, 1, 2, 1][index] ?? 1,
+                                                lastSoldAt:
+                                                    '2026-10-05T21:14:00-05:00',
+                                            }}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                            <PhotographerFiguresList
+                                rows={[
+                                    {
+                                        position: 1,
+                                        name: null,
+                                        uploaded: 1240,
+                                        sold: 312,
+                                        earned: 2_184_000,
+                                    },
+                                    {
+                                        position: 2,
+                                        name: 'Esteban Benítez',
+                                        isViewer: true,
+                                        uploaded: 980,
+                                        sold: 204,
+                                        earned: 1_428_000,
+                                    },
+                                    {
+                                        position: 3,
+                                        name: null,
+                                        uploaded: 0,
+                                        sold: 0,
+                                        earned: 0,
+                                    },
+                                ]}
+                            />
+                            <PhotographerFiguresList
+                                rows={[
+                                    {
+                                        name: 'Laura Gómez',
+                                        uploaded: 1240,
+                                        sold: 312,
+                                    },
+                                    {
+                                        name: 'Esteban Benítez',
+                                        uploaded: 980,
+                                        sold: 204,
+                                    },
+                                ]}
                             />
                         </div>
                     </Section>

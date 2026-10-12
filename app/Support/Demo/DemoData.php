@@ -2,7 +2,6 @@
 
 namespace App\Support\Demo;
 
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -76,48 +75,6 @@ class DemoData
     }
 
     /**
-     * Cifras de ejemplo del panel del fotógrafo (pesos colombianos enteros).
-     *
-     * @return array<string, mixed>
-     */
-    public function photographerDashboard(): array
-    {
-        $sales = [];
-
-        if ($this->available()) {
-            $samples = [
-                ['mmm-612-c', 'package', 34960, '2026-10-05T21:14:00'],
-                ['mmm-1534-e', 'photo', 9370, '2026-10-05T19:02:00'],
-                ['mmm-08', 'photo', 9370, '2026-10-05T12:41:00'],
-                ['mmm-12', 'package', 34960, '2026-10-05T09:27:00'],
-                ['mmm-14', 'photo', 9370, '2026-10-04T22:55:00'],
-            ];
-
-            foreach ($samples as [$id, $type, $net, $at]) {
-                $photo = $this->photo($id);
-                $sales[] = [
-                    'id' => $id,
-                    'thumb' => $this->ownPicture($photo, 'thumb'),
-                    'bib' => $photo['bibs'][0] ?? null,
-                    'type' => $type,
-                    'net' => $net,
-                    'soldAt' => $at,
-                ];
-            }
-        }
-
-        return [
-            'period' => substr(DemoCatalog::mainEvent()['date'], 0, 7),
-            'event' => Arr::only(DemoCatalog::mainEvent(), ['slug', 'name', 'date']),
-            'balances' => ['pending' => 486_210, 'available' => 1_284_500, 'paid' => 3_920_000],
-            'month' => ['sales' => 58, 'net' => 1_284_500, 'photos' => 32],
-            'sales' => $sales,
-            // El subidor real es por evento; la demo no tiene a dónde enlazar.
-            'uploadUrl' => null,
-        ];
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function styleguide(): array
@@ -174,26 +131,6 @@ class DemoData
                 $bib(4, '575', 'confirmed', 'manual', null, null, $reviewer),
             ]),
             $photo('mmm-21k-a', 'DSC05712.JPG', '2026-10-04T06:58:30-05:00', [], true),
-        ];
-    }
-
-    /**
-     * Usuario de ejemplo para mostrar el panel del fotógrafo sin iniciar sesión.
-     *
-     * @return array<string, mixed>
-     */
-    public static function demoAuth(): array
-    {
-        return [
-            'user' => [
-                'id' => 0,
-                'name' => DemoCatalog::PHOTOGRAPHER,
-                'email' => 'esteban@photospeed.test',
-                'email_verified_at' => '2026-10-01T00:00:00Z',
-                'created_at' => '2026-10-01T00:00:00Z',
-                'updated_at' => '2026-10-01T00:00:00Z',
-            ],
-            'roles' => ['athlete', 'photographer'],
         ];
     }
 
