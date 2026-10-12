@@ -76,7 +76,7 @@ export default function Organizers({
                             el NIT ya no se cambian desde la app.
                         </li>
                         <li>
-                            Tu parte de las ventas se paga a una cuenta a tu
+                            Tu parte de las ventas la recibes en una cuenta a tu
                             nombre, aunque la organización tenga NIT.
                         </li>
                     </ul>
@@ -91,11 +91,12 @@ export default function Organizers({
                             para usarla.
                         </li>
                         <li>
-                            Tú fijas los precios, desde{' '}
-                            {formatCop(fees.minPhotoPrice)} por foto y{' '}
-                            {formatCop(fees.minPackagePrice)} por paquete, y las
-                            demás reglas: preventa, cupo de fotógrafos, fechas y
-                            rango de dorsales.
+                            Tú fijas los precios, sobre un mínimo que fija
+                            PhotoSpeed (hoy {formatCop(fees.minPhotoPrice)} por
+                            foto y {formatCop(fees.minPackagePrice)} por paquete
+                            en los eventos nuevos), y las demás reglas:
+                            preventa, cupo de fotógrafos, fechas y rango de
+                            dorsales.
                         </li>
                         <li>
                             Un evento publicado no se despublica ni se borra,
@@ -133,8 +134,9 @@ export default function Organizers({
                             sale.
                         </li>
                         <li>
-                            Que esos datos se procesen en servidores fuera de
-                            Colombia (Amazon Web Services, en Estados Unidos).
+                            Que esos datos se procesen y se guarden en
+                            servidores fuera de Colombia, en Estados Unidos
+                            (Amazon Web Services y DigitalOcean).
                         </li>
                     </ol>
                     <p>Además:</p>
@@ -171,7 +173,9 @@ export default function Organizers({
                             política de tratamiento de datos
                         </LegalLink>
                         : las caras se borran a los {faceDataRetentionDays} días
-                        del fin de ventas y nunca guardamos recortes de caras.
+                        del fin de ventas, o del cierre de la subida si el
+                        evento no tiene fin de ventas, y nunca guardamos
+                        recortes de caras.
                     </p>
                 </LegalSection>
 
@@ -186,18 +190,21 @@ export default function Organizers({
                         jurídico.
                     </p>
                     <blockquote className="rounded-lg border border-border bg-card p-4 text-sm text-foreground">
-                        Autorizo a [nombre del organizador] y a PhotoSpeed, la
-                        plataforma que vende las fotos de [nombre del evento],
-                        para que me fotografíen durante el evento, publiquen las
-                        fotos con marca de agua en la página del evento para
-                        venderlas y traten mi imagen y los rasgos de mi cara, un
-                        dato biométrico, junto con mi número de dorsal, solo
-                        para identificar las fotos en las que salgo. Sé que no
-                        estoy obligado a autorizar el tratamiento de mis datos
-                        sensibles; que las caras se procesan en servidores de
-                        Amazon Web Services en Estados Unidos y se borran a los{' '}
-                        {faceDataRetentionDays} días del fin de ventas; que
-                        puedo borrar mi cara antes en {appUrl}
+                        Autorizo a los fotógrafos de [nombre del evento] para
+                        que me fotografíen durante el evento, y a [nombre del
+                        organizador] y a PhotoSpeed, la plataforma que vende las
+                        fotos, para que publiquen las fotos con marca de agua en
+                        la página del evento para venderlas y traten mi imagen y
+                        los rasgos de mi cara, un dato biométrico, junto con mi
+                        número de dorsal, solo para identificar las fotos en las
+                        que salgo. Sé que no estoy obligado a autorizar el
+                        tratamiento de mis datos sensibles; que las fotos y las
+                        caras se procesan en servidores en Estados Unidos
+                        (Amazon Web Services y DigitalOcean); que las caras se
+                        borran a los {faceDataRetentionDays} días del fin de
+                        ventas del evento, o del cierre de la subida de fotos si
+                        no tiene fin de ventas; que puedo borrar mi cara antes
+                        en {appUrl}
                         {faceDataErasure.show.url()} y seguir encontrando mis
                         fotos por el dorsal, y que puedo conocer la política de
                         tratamiento de datos de PhotoSpeed en {appUrl}
@@ -243,8 +250,8 @@ export default function Organizers({
                             las compartas y no las uses para otro fin.
                         </li>
                         <li>
-                            Cada cambio queda registrado con quién lo hizo y
-                            cuándo.
+                            El último cambio de cada dorsal queda registrado con
+                            quién lo hizo y cuándo.
                         </li>
                     </ul>
                 </LegalSection>
@@ -260,8 +267,8 @@ export default function Organizers({
                         <li>
                             Tu saldo queda pendiente unos días después de cada
                             pago, para cubrir devoluciones y reversiones, y
-                            luego te lo pagamos de forma periódica a tu cuenta
-                            registrada, como a los fotógrafos.
+                            luego lo recibes en tu cuenta registrada, como los
+                            fotógrafos.
                         </li>
                         <li>
                             Eres responsable de tus impuestos. Si la ley nos

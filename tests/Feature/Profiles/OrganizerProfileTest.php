@@ -162,8 +162,26 @@ test('the request is not sent without accepting the terms for organizers', funct
         ->patch(route('organizer-profile.update'), organizerForm(['terms' => null]))
         ->assertSessionHasErrors(['terms' => 'Para enviar tu solicitud, acepta los términos para organizadores.']);
 
+    expect($user->fresh()->organizerProfile?->status->value)->toBe($status === 'new' ? null : $status);
     Notification::assertNothingSent();
 })->with(['new', 'pending', 'rejected']);
+
+test('sending the request again accepts the current terms again', function (string $status) {
+    $this->travelTo(now()->setDate(2026, 10, 20)->setTime(9, 30));
+    $profile = OrganizerProfile::factory()->create([
+        'status' => $status,
+        'terms_version' => '2026-01-01',
+        'terms_accepted_at' => '2026-01-01 08:00:00',
+    ]);
+
+    $this->actingAs($profile->user)
+        ->patch(route('organizer-profile.update'), organizerForm())
+        ->assertSessionHasNoErrors();
+
+    expect($profile->fresh())
+        ->terms_version->toBe(config('photospeed.terms_version'))
+        ->terms_accepted_at->toDateTimeString()->toBe('2026-10-20 09:30:00');
+})->with(['pending', 'rejected']);
 
 test('an approved organizer saves the profile without accepting the terms again', function () {
     $profile = OrganizerProfile::factory()->approved()->create([

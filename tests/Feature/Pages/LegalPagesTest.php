@@ -79,3 +79,14 @@ test('the data controller shows only what is configured', function () {
             'phone' => null,
         ]));
 });
+
+test('the session length is rounded up to whole hours', function (int $minutes, int $hours) {
+    config(['session.lifetime' => $minutes]);
+
+    $this->get(route('legal.terms'))
+        ->assertInertia(fn (Assert $page) => $page->where('sessionHours', $hours));
+})->with([
+    '30 minutes' => [30, 1],
+    '90 minutes' => [90, 2],
+    '2 hours' => [120, 2],
+]);

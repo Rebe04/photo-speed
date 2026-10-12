@@ -22,10 +22,10 @@ const sections = [
 ];
 
 /** Ejemplo del reparto de un paquete (§3.2), con las comisiones de hoy. */
-function packageExample(platformBps: number) {
+function packageExample(platformBps: number, maxOrganizerBps: number) {
     const price = 45000;
     const gatewayFee = 1300;
-    const organizerBps = 500;
+    const organizerBps = Math.min(500, maxOrganizerBps);
     const net = price - gatewayFee;
     const organizer = Math.floor((net * organizerBps) / 10000);
     const photographers =
@@ -56,7 +56,7 @@ export default function Photographers({
     operator,
     fees,
 }: LegalPageProps) {
-    const example = packageExample(fees.platformBps);
+    const example = packageExample(fees.platformBps, fees.maxOrganizerBps);
 
     return (
         <>
@@ -163,7 +163,9 @@ export default function Photographers({
                         <li>
                             Las versiones públicas no llevan la ubicación GPS de
                             la cámara. Los originales son privados: solo los
-                            descarga quien los compró.
+                            descarga quien los compró, tal como los subiste, con
+                            los datos de la cámara (también la ubicación, si tu
+                            cámara la guarda).
                         </li>
                         <li>
                             Si subes dos veces la misma foto, descartamos la
@@ -183,9 +185,9 @@ export default function Photographers({
                             Nos das una licencia no exclusiva, por internet y
                             mientras tus fotos estén en la plataforma, para
                             mostrarlas con marca de agua en la página del
-                            evento, venderlas a tu nombre y entregarle el
-                            original a quien la compra. Puedes vender tus fotos
-                            también en otros lugares.
+                            evento, venderlas y entregarle el original a quien
+                            la compra. Puedes vender tus fotos también en otros
+                            lugares.
                         </li>
                         <li>
                             Quien compra una foto recibe una licencia personal y
@@ -193,11 +195,6 @@ export default function Photographers({
                             compartirla. No la puede usar con fines comerciales
                             sin tu autorización. Una vez vendida, esa licencia
                             no se revoca.
-                        </li>
-                        <li>
-                            Podemos mostrar algunas de tus fotos, con tu
-                            crédito, para promocionar el evento y la plataforma.
-                            Si nos pides retirar una, la retiramos.
                         </li>
                     </ul>
                 </LegalSection>
@@ -292,9 +289,9 @@ export default function Photographers({
                             reversiones. Luego queda disponible.
                         </li>
                         <li>
-                            Pagamos tu saldo disponible de forma periódica, por
-                            transferencia o Nequi, a tu cuenta registrada. Cada
-                            pago queda registrado con su referencia.
+                            Recibes tu saldo disponible en la cuenta que
+                            registraste, a tu nombre. Cada pago queda registrado
+                            con su referencia.
                         </li>
                         <li>
                             Eres responsable de tus impuestos y de declarar lo

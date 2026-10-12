@@ -47,7 +47,8 @@ class GetLegalPageData
             ],
             'faceDataRetentionDays' => (int) config('photospeed.face_data_retention_days'),
             // La búsqueda por selfie vive en la sesión (1.12b).
-            'sessionHours' => max(1, intdiv((int) config('session.lifetime'), 60)),
+            // Hacia arriba, para no prometer menos de lo que dura.
+            'sessionHours' => max(1, (int) ceil((int) config('session.lifetime') / 60)),
         ];
     }
 

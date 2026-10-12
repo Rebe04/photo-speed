@@ -1,5 +1,8 @@
 import { Head } from '@inertiajs/react';
-import { ContactEmail } from '@/components/legal/legal-contact';
+import {
+    ContactEmail,
+    OperatorDetails,
+} from '@/components/legal/legal-contact';
 import {
     LegalDocument,
     LegalLink,
@@ -90,12 +93,6 @@ export default function Terms({
                             </LegalLink>
                             .
                         </li>
-                        <li>
-                            Para crear una cuenta y comprar tienes que ser mayor
-                            de edad. Si eres menor, pídele a tu mamá, tu papá o
-                            tu acudiente que compre por ti y que sea quien suba
-                            tu selfie.
-                        </li>
                     </ul>
                 </LegalSection>
 
@@ -113,8 +110,8 @@ export default function Terms({
                         </li>
                         <li>
                             PhotoSpeed no toma las fotos: sus autores son los
-                            fotógrafos. Nosotros las mostramos, las vendemos a
-                            su nombre y te las entregamos.
+                            fotógrafos. Nosotros las mostramos, las vendemos por
+                            medio de la plataforma y te las entregamos.
                         </li>
                         <li>
                             Para encontrar tus fotos leemos los dorsales y
@@ -146,9 +143,9 @@ export default function Terms({
                             correo y a tu cuenta.
                         </li>
                         <li>
-                            Puedes eliminar tu cuenta desde Ajustes. Si tiene
-                            compras o fotos subidas, escríbenos: las compras y
-                            las fotos se conservan para quienes las pagaron.
+                            Para eliminar tu cuenta, ve a Ajustes. Si tiene
+                            compras, o no tiene contraseña, escríbenos y te
+                            ayudamos.
                         </li>
                     </ul>
                 </LegalSection>
@@ -157,9 +154,10 @@ export default function Terms({
                     <ul>
                         <li>
                             Los precios están en pesos colombianos. Los fija el
-                            organizador de cada evento, con un mínimo de{' '}
-                            {formatCop(fees.minPhotoPrice)} por foto y{' '}
-                            {formatCop(fees.minPackagePrice)} por paquete.
+                            organizador de cada evento, sobre un mínimo que fija
+                            PhotoSpeed (hoy {formatCop(fees.minPhotoPrice)} por
+                            foto y {formatCop(fees.minPackagePrice)} por paquete
+                            en los eventos nuevos).
                         </li>
                         <li>
                             <strong>Foto suelta:</strong> la foto que elegiste.
@@ -209,9 +207,9 @@ export default function Terms({
                     <p>
                         Algunos eventos venden el paquete en preventa, más
                         barato, antes de que haya fotos. Ese precio tiene un
-                        riesgo: puede que ningún fotógrafo te capture. Por eso,
-                        si al cerrar la subida de fotos del evento tu paquete no
-                        tiene ninguna foto, te ayudamos así:
+                        riesgo: puede que ningún fotógrafo te capture. Si al
+                        cerrar la subida de fotos del evento tu paquete no tiene
+                        ninguna foto, en preventa o no, te ayudamos así:
                     </p>
                     <ol>
                         <li>
@@ -225,10 +223,11 @@ export default function Terms({
                         </li>
                         <li>
                             Si tampoco hay fotos tuyas, te devolvemos lo que
-                            pagaste menos la comisión de PhotoSpeed, que es el{' '}
-                            {platformFee} de lo que pagaste, porque el servicio
-                            sí se prestó. La comisión de la pasarela de pagos no
-                            se te descuenta.
+                            pagaste menos la comisión de PhotoSpeed de ese
+                            evento, calculada sobre lo que pagaste (hoy el{' '}
+                            {platformFee} en los eventos nuevos), porque el
+                            servicio sí se prestó. La comisión de la pasarela de
+                            pagos no se te descuenta.
                         </li>
                     </ol>
                     <p>
@@ -238,9 +237,8 @@ export default function Terms({
                         devolución.
                     </p>
                     <p>
-                        Un paquete que compras con fotos a la vista, o por tu
-                        cara, siempre tiene fotos. Las fotos sueltas se venden
-                        siempre a su precio normal, también durante la preventa.
+                        Las fotos sueltas se venden siempre a su precio normal,
+                        también durante la preventa.
                     </p>
                 </LegalSection>
 
@@ -271,8 +269,9 @@ export default function Terms({
                         </li>
                         <li>
                             Si lo que descargas no corresponde a la vista previa
-                            o el archivo está dañado, escríbenos y lo arreglamos
-                            o te devolvemos lo que pagaste por esa foto.
+                            o el archivo está dañado, escríbenos: te entregamos
+                            el archivo correcto y, si no es posible, te
+                            devolvemos lo que pagaste por esa foto.
                         </li>
                         <li>
                             El paquete sin fotos tiene su propia devolución (ver{' '}
@@ -342,19 +341,19 @@ export default function Terms({
                             No estás obligado a autorizarlo.
                         </li>
                         <li>
-                            <strong>No lo guardamos:</strong> el selfie se
-                            procesa en memoria y se descarta. Solo guardamos el
-                            resultado (qué fotos encontramos) en tu sesión, que
-                            vence a las {sessionHours}{' '}
+                            <strong>No lo guardamos:</strong> el selfie se usa
+                            solo mientras procesamos tu búsqueda y luego se
+                            descarta. Guardamos el resultado (qué fotos
+                            encontramos) en tu sesión, que vence a las{' '}
+                            {sessionHours}{' '}
                             {sessionHours === 1 ? 'hora' : 'horas'} sin uso, y
                             el registro de tu autorización: la versión de estos
-                            términos, la fecha, tu dirección IP, tu navegador y
-                            tu correo, si nos lo diste.
+                            términos, la fecha, el evento, tu dirección IP, tu
+                            navegador y tu cuenta o el correo que nos diste.
                         </li>
                         <li>
-                            <strong>Solo tu cara:</strong> sube un selfie tuyo,
-                            o el de un menor de edad a tu cargo. No subas la
-                            cara de otra persona.
+                            <strong>Solo tu cara:</strong> sube un selfie tuyo.
+                            No subas la cara de otra persona.
                         </li>
                         <li>
                             <strong>Las caras del evento</strong> se borran a
@@ -442,6 +441,8 @@ export default function Terms({
                 </LegalSection>
 
                 <LegalSection id="contacto" title="Ley aplicable y contacto">
+                    <p>Quién opera PhotoSpeed:</p>
+                    <OperatorDetails operator={operator} />
                     <ul>
                         <li>Estos términos se rigen por la ley colombiana.</li>
                         <li>

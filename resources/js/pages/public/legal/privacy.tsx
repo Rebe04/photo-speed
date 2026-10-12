@@ -204,10 +204,10 @@ export default function Privacy({
                             Estados Unidos.
                         </li>
                         <li>
-                            <strong>No lo guardamos:</strong> se procesa en
-                            memoria y se descarta. Guardamos solo el resultado
-                            de la búsqueda en tu sesión, que vence a las{' '}
-                            {sessionHours}{' '}
+                            <strong>No lo guardamos:</strong> se usa solo
+                            mientras procesamos tu solicitud y luego se
+                            descarta. Guardamos solo el resultado de la búsqueda
+                            en tu sesión, que vence a las {sessionHours}{' '}
                             {sessionHours === 1 ? 'hora' : 'horas'} sin uso.
                         </li>
                         <li>
@@ -218,8 +218,8 @@ export default function Privacy({
                                 términos de uso
                             </LegalLink>
                             . De cada selfie guardamos la prueba: la versión del
-                            texto, la fecha, tu dirección IP, tu navegador y tu
-                            correo, si nos lo diste.
+                            texto, la fecha, el evento, tu dirección IP, tu
+                            navegador y tu cuenta o el correo que nos diste.
                         </li>
                     </ul>
                 </LegalSection>
@@ -236,15 +236,11 @@ export default function Privacy({
                             buscar tus fotos por tu dorsal ni comprarlas.
                         </li>
                         <li>
-                            Las fotos de menores de edad se tratan con la
-                            autorización de sus padres o acudientes, que el
-                            organizador obtiene al inscribirlos, y solo para
-                            identificar sus fotos, respetando su interés
-                            superior.
-                        </li>
-                        <li>
-                            El selfie de un menor lo sube su mamá, su papá o su
-                            acudiente.
+                            Las fotos y las caras de los menores de edad se
+                            tratan con la autorización de sus padres o
+                            acudientes, que el organizador obtiene al
+                            inscribirlos, respetando su interés superior. Su
+                            cara se usa solo para identificar sus fotos.
                         </li>
                     </ul>
                 </LegalSection>
@@ -280,10 +276,9 @@ export default function Privacy({
                         las garantías que exige la ley colombiana.
                     </p>
                     <p>
-                        Dentro de la plataforma, el organizador y los fotógrafos
-                        de un evento ven sus ventas, sin tus datos de pago. El
-                        organizador y nuestro equipo ven las fotos sin marca de
-                        agua para identificar los dorsales.
+                        Dentro de la plataforma, el organizador y nuestro equipo
+                        ven las fotos sin marca de agua para identificar los
+                        dorsales.
                     </p>
                     <p>
                         Solo entregamos datos a una autoridad cuando la ley lo

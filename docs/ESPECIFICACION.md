@@ -423,8 +423,19 @@ Para los dos:
     - **Una sola versión** para los cuatro: `config('photospeed.terms_version')`, la fecha desde la que rigen. Es la que guardan `face_consents`, `users` y `organizer_profiles`. Cualquier cambio de los textos la cambia.
     - **Lo que el texto toma del sistema:** la comisión de la plataforma y el tope del organizador, los precios mínimos, los días de retención de las caras y la duración de la sesión. Así no se desactualizan solos.
     - **El responsable** (nombre, documento, dirección, correo y teléfono) sale de `config('photospeed.legal')` (`PHOTOSPEED_LEGAL_*`). El que falte no se muestra; se llenan todos antes de vender (1.20).
-    - **Pendiente en los textos,** hasta resolver las decisiones de la §12: el plazo del paquete sin fotos (decisión 15; hoy dicen que se avisa por correo al cerrar la subida), los días de retención del saldo y el calendario de las liquidaciones (decisiones 3 y 5; hoy dicen «unos días» y «de forma periódica»), quién recibe el dinero y los impuestos (decisión 4), la pasarela (decisión 3) y el nombre de la plataforma (decisión 8). Al resolver cada una se actualiza el texto y su versión.
-    - **Antes de vender,** un abogado revisa los cuatro textos (§12, decisión 17).
+    - **Pendiente en los textos,** hasta resolver las decisiones de la §12. Hoy los textos son neutros en estos puntos; al resolver cada una se actualiza el texto y su versión:
+        - el plazo del paquete sin fotos (decisión 15; hoy dicen que se avisa por correo al cerrar la subida);
+        - si la comisión de la pasarela se descuenta antes del reparto (decisión 2; hoy lo dicen como la §3.2);
+        - los días de retención del saldo y cómo y cuándo se paga a fotógrafos y organizadores (decisiones 3 y 5; hoy dicen «unos días» y «en la cuenta que registraste»);
+        - quién recibe el dinero, los impuestos y si los precios los incluyen (decisión 4; hoy dicen que la plataforma vende las fotos «por medio de la plataforma»);
+        - el nombre de la plataforma (decisión 8).
+    - **Reglas que trajeron los textos** (anotadas para las tareas que las implementan):
+        - si lo que se descarga no corresponde a la vista previa o el archivo está dañado, se entrega el archivo correcto o se devuelve lo pagado por esa foto (garantía de la Ley 1480);
+        - si una venta se devuelve o el comprador revierte el pago, la parte del fotógrafo y del organizador también se devuelve (1.15 y 1.18);
+        - un cambio de los textos que afecte a los usuarios se avisa por correo antes de que rija (para la política de datos lo exige la ley). Falta el proceso: a quién se avisa y con cuánta anticipación.
+    - **Antes de vender** (§12, decisión 22):
+        - un abogado revisa los cuatro textos (decisión 17);
+        - se activa en AWS la exclusión de los servicios de IA («AI services opt-out policy» de AWS Organizations), para que Rekognition no guarde ni use los selfies ni las caras: los textos dicen que el selfie no se guarda (1.20).
 
 ## 7. Modelo de datos
 
@@ -666,6 +677,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Hecho: las cuatro páginas, la aceptación en el registro y en la solicitud de organizador, y los enlaces del pie (§6, «Páginas legales»). Lo que sigue pendiente en los textos está anotado ahí.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
     - Llenar los datos del responsable de los datos (`PHOTOSPEED_LEGAL_*`) y pasar los textos legales por la revisión del abogado antes de vender (§6, «Páginas legales»).
+    - Activar en la cuenta de AWS la exclusión de los servicios de IA (AWS Organizations, «AI services opt-out policy») para Rekognition: los textos legales dicen que el selfie no se guarda.
     - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).
     - Medir cuánto tarda el pipeline por foto con fotos reales (los fotógrafos exportan a unos 3.000 px de lado largo, 3–5 MB) y dejar listo cómo sumar workers de imágenes para un evento grande. Un evento con 30 fotógrafos puede pasar de 150.000 fotos; se estima ~1 s de procesador por foto y Rekognition no debería ser el límite. La meta es que el procesamiento vaya al ritmo de las subidas, con cada foto lista minutos después de subirla.
     - Medir «borrar mis datos» (1.11d) con muchos eventos con caras: hace una búsqueda por colección dentro del request, 5 a la vez (`EraseFaceData::CONCURRENCY`). Ajustarlo al límite de peticiones por segundo de Rekognition y al tiempo máximo del request.
@@ -740,3 +752,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Costos fijos:** unos $2.000.000 al mes. Servidores y servicios (Forge, droplet, base de datos, Spaces, correo y monitoreo) son unos USD 100–150; el resto son contador, asesoría jurídica y soporte. Se cubren con unos 450 paquetes al mes con la comisión mínima, o menos con precios más altos.
     - **La pasarela cobra aparte,** antes del reparto (§3.2). Con Mercado Pago (3,29% + $800 + IVA, a confirmar) una orden de $10.000 paga unos $1.340, el 13%. Por debajo de ese precio el cargo fijo se come la venta.
     - **Riesgo:** un evento con muchas fotos por corredor cuesta más de lo que vende. Por ejemplo, 30 fotógrafos con 150.000 fotos para 5.000 corredores cuestan unos $4.500.000: hacen falta entre 650 y 1.000 paquetes, entre el 13% y el 20% de los corredores. Si pasa, se limita con el máximo de fotos por fotógrafo o se cobra el procesamiento al organizador, y se decide con los datos reales de la 1.20.
+22. Textos legales (1.19), antes de vender:
+    - **Caras de quien no autoriza:** la autorización del reconocimiento facial es facultativa (es un dato sensible, Decreto 1074 de 2015), pero hoy se procesan las caras de todos los participantes y quien no autoriza solo puede borrar la suya después, con un selfie. Opciones: que el organizador marque los dorsales que no autorizaron, para no procesar sus caras, o lo que diga el abogado.
+    - **Selfie sin casilla:** subirlo es aceptar (§6). El abogado confirma si basta para un dato sensible o si se agrega una casilla junto al botón.
+    - **Menores con cuenta:** ¿un menor puede crear cuenta, comprar y subir su selfie, o lo hace su madre, padre o acudiente? Hoy los textos no lo dicen y el registro no lo pregunta.
+    - **Uso promocional de las fotos:** ¿la plataforma puede mostrar fotos de los fotógrafos, con su crédito, para promocionar el evento y la plataforma (como el inicio)? Si sí, va en los términos para fotógrafos, en la autorización de los participantes y en la política de datos. Hoy no lo dicen.
+    - **Qué ven el organizador y los fotógrafos de cada venta** (1.17): ¿el nombre o el correo del comprador? La política de datos tiene que decirlo.
