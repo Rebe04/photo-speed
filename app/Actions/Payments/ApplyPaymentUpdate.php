@@ -8,6 +8,7 @@ use App\Events\OrderPaid;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Payments\PaymentUpdate;
+use App\Support\Revenue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -20,7 +21,8 @@ use Illuminate\Support\Facades\Log;
  * - Un intento aprobado ya no cambia. Uno rechazado sí puede aprobarse: lo
  *   que manda es que la pasarela cobró.
  * - La orden queda pagada solo si se cobró lo que vale, en pesos. También si
- *   ya había vencido: el dinero ya se cobró.
+ *   ya había vencido: el dinero ya se cobró. Su comisión de la pasarela se
+ *   calcula con la tarifa del contrato, porque Wompi no la informa (1.15).
  * - Un segundo pago aprobado de una orden ya pagada se deja anotado para
  *   devolverlo a mano (1.18). La página de la orden lo dice y no deja pagar
  *   otra vez.
@@ -111,6 +113,7 @@ class ApplyPaymentUpdate
             'paid_at' => now(),
             'gateway' => $gateway,
             'gateway_reference' => $update->transactionId,
+            'gateway_fee' => Revenue::gatewayFee($order->subtotal),
         ])->save();
 
         OrderPaid::dispatch($order);

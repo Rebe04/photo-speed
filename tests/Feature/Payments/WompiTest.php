@@ -189,13 +189,14 @@ test('a transaction of another payment in the return is ignored', function () {
 
 test('while the bank approves, the order page asks at most every few seconds', function () {
     $payment = wompiPayment(['transaction_id' => 'tx-1']);
-    Http::fake(['*' => Http::response(['data' => wompiTransaction($payment, 'PENDING', ['id' => 'tx-1'])])]);
+    // Solo Wompi: con el servidor de Vite corriendo, Inertia también pide su SSR.
+    Http::fake(['sandbox.wompi.co/*' => Http::response(['data' => wompiTransaction($payment, 'PENDING', ['id' => 'tx-1'])])]);
     $buyer = $payment->order->buyer;
 
     $this->actingAs($buyer)->get(route('orders.show', $payment->order));
     $this->actingAs($buyer)->get(route('orders.show', $payment->order));
 
-    Http::assertSentCount(1);
+    expect(Http::recorded(fn (ClientRequest $request): bool => str_contains($request->url(), 'sandbox.wompi.co')))->toHaveCount(1);
 });
 
 test('reconciling finds the payment whose event was lost', function () {

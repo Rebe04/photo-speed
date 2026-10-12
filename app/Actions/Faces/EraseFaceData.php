@@ -2,6 +2,7 @@
 
 namespace App\Actions\Faces;
 
+use App\Actions\Sales\CopyFacePackagePhotos;
 use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\FaceDetection;
@@ -22,7 +23,9 @@ use Illuminate\Validation\ValidationException;
  * caras y borra las de su persona, de la colección y de `face_detections`.
  *
  * Se conservan sus dorsales y el de su persona: sus fotos se siguen
- * encontrando por dorsal. La identificación por cara (1.11c) ya no toca lo
+ * encontrando por dorsal. Las fotos de los paquetes por cara de sus
+ * personas se copian antes a su derecho (`entitlement_photos`), para que
+ * quien los compró no las pierda. La identificación por cara (1.11c) ya no toca lo
  * que decidió con sus caras (`face_erased_at`, `faces_erased_at`): sin ellas,
  * la vuelta siguiente borraría los dorsales que puso la cara y devolvería al
  * estado del OCR las lecturas que corrigió (el «867» de su «1867» se le
@@ -46,6 +49,7 @@ class EraseFaceData
     public function __construct(
         private RekognitionClient $rekognition,
         private SelfieSearch $selfieSearch,
+        private CopyFacePackagePhotos $copyFacePackagePhotos,
     ) {}
 
     /**
@@ -114,6 +118,7 @@ class EraseFaceData
             // También las que encontró sin fila: un intento de IndexFacesJob que se cayó.
             $faceIds = array_values(array_unique([...$matched, ...$faces->clone()->pluck('rekognition_face_id')->all()]));
 
+            $this->copyFacePackagePhotos->handle($people->clone());
             $this->keepBibs($faces);
             FacePerson::query()->whereIn('id', $people->clone())->update(['faces_erased_at' => now()]);
             // Los dorsales unidos a estas caras se quedan sin cara (nullOnDelete).

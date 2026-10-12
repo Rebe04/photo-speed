@@ -2,6 +2,7 @@
 
 namespace App\Actions\Faces;
 
+use App\Actions\Sales\CopyFacePackagePhotos;
 use App\Models\Event;
 use App\Models\FaceDetection;
 use App\Models\Photo;
@@ -20,7 +21,8 @@ use Aws\Rekognition\RekognitionClient;
  * 1. La marca `events.faces_deleted_at`: desde ahí el evento no registra
  *    caras ni identifica dorsales por cara, que sin caras borraría los
  *    dorsales de origen `face`.
- * 2. Las filas.
+ * 2. Las fotos de cada paquete por cara, copiadas a su derecho
+ *    (`entitlement_photos`), y después las filas.
  * 3. La colección, al final, y la marca `face_collection_deleted_at`. Un
  *    `IndexFacesJob` que ya había pasado su revisión puede registrar caras
  *    mientras tanto: si las guardó antes del paso 3, sus vectores se van con
@@ -30,11 +32,16 @@ use Aws\Rekognition\RekognitionClient;
  */
 class DeleteEventFaceData
 {
-    public function __construct(private RekognitionClient $rekognition) {}
+    public function __construct(
+        private RekognitionClient $rekognition,
+        private CopyFacePackagePhotos $copyFacePackagePhotos,
+    ) {}
 
     public function handle(Event $event): void
     {
         Event::query()->whereKey($event->id)->whereNull('faces_deleted_at')->toBase()->update(['faces_deleted_at' => now()]);
+
+        $this->copyFacePackagePhotos->forEvent($event->id);
 
         // Los dorsales unidos a estas caras se quedan sin cara (nullOnDelete).
         FaceDetection::query()

@@ -130,6 +130,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Comisión de la pasarela y retención de los saldos
+    |--------------------------------------------------------------------------
+    |
+    | Wompi no informa su comisión en la transacción, así que se calcula con
+    | la tarifa del contrato: un porcentaje del total (en puntos básicos) más
+    | un fijo por orden, y el IVA sobre los dos (§12, decisión 2). Se
+    | descuenta antes del reparto (§3.2). Con la pasarela de prueba se usa la
+    | misma, para que el libro se vea como en producción.
+    |
+    | La parte de cada uno queda pendiente `balance_hold_days` después del
+    | pago, para cubrir devoluciones y contracargos (§3.4).
+    |
+    */
+
+    'gateway_fee' => [
+        'rate_bps' => 265,
+        'fixed' => 700,
+        'vat_bps' => 1900,
+    ],
+
+    'balance_hold_days' => 8,
+
+    /*
+    |--------------------------------------------------------------------------
     | Bancos para liquidaciones por transferencia
     |--------------------------------------------------------------------------
     |

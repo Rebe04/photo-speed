@@ -87,7 +87,7 @@ Detalles (tarea 1.5):
 
 ```
 precio_venta
- − comisión_pasarela   (real, la reporta la pasarela)
+ − comisión_pasarela   (la tarifa del contrato, §12 decisión 2)
  = neto
  − plataforma  = neto × platform_fee_bps / 10000
  − organizador = neto × organizer_fee_bps / 10000
@@ -96,8 +96,13 @@ precio_venta
 
 - **Foto individual:** el resto va al fotógrafo dueño de la foto.
 - **Paquete:** el resto se reparte entre los fotógrafos en proporción al número de fotos que cada uno aportó al paquete. Cuentan todas las fotos de ese dorsal subidas antes de la fecha límite de subida, sin importar si se subieron antes o después de la compra (§3.3).
-- **Redondeo:** se trabaja en enteros. El residuo del redondeo va a la plataforma, para que la suma cuadre exacta.
-- Cada parte genera una fila en `ledger_entries`.
+- **Redondeo:** se trabaja en enteros. El organizador y cada fotógrafo se redondean hacia abajo y el residuo va a la plataforma, para que la suma cuadre exacta.
+- Cada parte genera una fila en `ledger_entries` (un organizador con 0% no tiene fila).
+
+Detalles (tarea 1.15):
+
+- **La comisión de la pasarela:** Wompi no la informa en la transacción, así que se calcula con la tarifa del contrato al pagarse la orden (`orders.gateway_fee`): 2,65% del total más $700, y el IVA sobre los dos, al peso más cercano (`photospeed.gateway_fee`). Es por orden: se reparte entre sus ítems según su precio y lo que sobra del redondeo va al ítem más caro. La pasarela de prueba usa la misma tarifa.
+- **Al pagarse la orden** (`OrderPaid`, en la cola): cada ítem recibe su derecho de descarga (`entitlements`) y sus partes en el libro, con las comisiones del evento al registrar la venta, segundos después del pago: quedan fijas aunque el organizador cambie la suya después. Si el job se pierde, `sales:settle` lo hace (cada 10 minutos).
 
 **Ejemplo** (valores ilustrativos): paquete de $45.000. La pasarela cobra $1.300, así que el neto es $43.700. Plataforma 12% = $5.244, organizador 8% = $3.496, quedan $34.960 para fotógrafos. El fotógrafo A aportó 6 fotos y el B aportó 2: A recibe $26.220 y B recibe $8.740.
 
@@ -106,18 +111,22 @@ precio_venta
 - Un paquete es un derecho de acceso: (evento + dorsal + comprador). Da acceso a todas las fotos asociadas a ese dorsal.
 - **Paquete por cara (§12, decisión 19):** si el selfie encuentra a una persona cuyo dorsal nunca se leyó, puede llevarse el paquete completo de su persona: (evento + persona + comprador), con todas las fotos donde sale su cara. Si su persona tiene dorsal, el paquete es el de ese dorsal, como siempre. Si después aparece su dorsal, el paquete incluye también las fotos de ese dorsal. Su reparto entre fotógrafos sigue la misma regla (§3.2).
 - Las fotos asociadas después de la compra (por corrección manual o por la cara, 1.11c) también quedan incluidas, sin costo extra.
-- **El reparto entre fotógrafos se calcula al cerrar la subida** (`upload_deadline`), con todas las fotos de ese dorsal que existan en ese momento, sin importar la hora de compra ni la hora de subida. Si el paquete se compra después del cierre de la subida, se calcula al confirmar el pago. Así, todo fotógrafo que aporte fotos gana del paquete. Hasta entonces, la parte de los fotógrafos queda pendiente de asignar.
+- **El reparto entre fotógrafos se calcula al cerrar la subida** (`upload_deadline`), con todas las fotos de ese dorsal que existan en ese momento, sin importar la hora de compra ni la hora de subida. Si el paquete se compra después del cierre de la subida, se calcula al confirmar el pago. Así, todo fotógrafo que aporte fotos gana del paquete. Hasta entonces, la parte de los fotógrafos queda pendiente de asignar (una fila sin beneficiario).
+    - **Cuándo (1.15):** `sales:settle` (cada 10 minutos) reparte los paquetes de los eventos con la subida cerrada cuando ya no tienen fotos a medio procesar (en `uploaded` o `processed`, listas sin sus caras registradas, o la identificación por cara pendiente), para que una foto subida justo antes del cierre no quede fuera. A las 24 horas del cierre reparte de todas formas.
+    - **Qué fotos:** las que cubre el paquete con la fórmula de acceso (§7), listas. Quedan en `package_snapshots` y la fila sin asignar se cambia por una por fotógrafo, con la misma fecha de disponibilidad. Las que se sumen después siguen en el paquete, pero no cambian el reparto.
 - **Paquete sin fotos** (típico de la preventa, que es más barata porque tiene ese riesgo). Si al cerrar la subida el dorsal no tiene ninguna foto:
     1. Se le pide al comprador un selfie para buscarlo por reconocimiento facial (con su consentimiento, §6; tarea 1.12b).
     2. Si aún no aparece, puede revisar las fotos no identificadas del evento (§4.3) y elegir hasta 20 en las que sale. Esas fotos quedan en su paquete y su reparto va a los fotógrafos que las tomaron.
     3. Si aún así no hay fotos suyas, se le devuelve lo que pagó menos la comisión de la plataforma, calculada sobre lo pagado (`precio × platform_fee_bps / 10000`), porque la plataforma prestó el servicio. La comisión de la pasarela no se le descuenta.
-    - Hay un plazo para hacer estos pasos y pedir la devolución; si pasa sin hacerlo, pierde el derecho (el plazo está por definir, §12, decisión 15).
+    - Hay un plazo para hacer estos pasos y pedir la devolución: 30 días desde el cierre de la subida (§12, decisión 15). Si pasa sin hacerlo, pierde el derecho.
+    - Hasta resolverlo, el paquete queda repartido sin fotos y la parte de los fotógrafos sin asignar (1.15b).
+    - Lo mismo le pasa a un paquete por cara que se paga después de borrar las caras de su persona («borrar mis datos» mientras la orden estaba pendiente): las fotos se copian a `entitlement_photos` solo para los paquetes ya pagados. Si su persona no tiene dorsal, queda sin fotos y sigue este camino.
     - Todo esto debe quedar en los términos para compradores (1.19).
 - **Upgrade (Fase 2):** si el competidor ya compró fotos sueltas del evento, el paquete le cuesta `package_price − lo ya pagado`, con un mínimo de $0.
 
 ### 3.4 Liquidaciones
 
-- El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N es configurable; el default es 8 días.
+- El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N es configurable (`photospeed.balance_hold_days`); el default es 8 días. Cada fila del libro guarda desde cuándo está disponible (`available_at`); el cambio de estado va con las liquidaciones (1.18).
 - Todo se cobra en la cuenta de la plataforma (§12, decisión 3) y el admin les paga a fotógrafos y organizadores con lo que dice el libro contable (1.15). Cada semana (los martes) o cada mes, por definir. Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
 - **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
 
@@ -535,18 +544,24 @@ payments              id, order_id, gateway, reference unique, transaction_id,
                       amount, method, payload, expires_at, checked_at
                       -- cada intento de pago (1.14); unique(gateway, transaction_id)
 order_items           id, order_id, type (enum: photo|package),
-                      photo_id nullable, bib_number nullable, face_person_id nullable, price
+                      photo_id nullable, bib_number nullable, face_person_id nullable, price,
+                      settled_at nullable
                       -- paquete por dorsal (bib_number) o por cara (face_person_id), §3.3
-package_snapshots     order_item_id, photo_id, photographer_id   -- fotos del reparto, al cerrar la subida
+                      -- settled_at: cuándo se repartió el paquete entre sus fotógrafos (1.15)
+package_snapshots     order_item_id, photo_id, photographer_id, unique(order_item_id, photo_id)
+                      -- fotos del reparto, al cerrar la subida
 entitlements          id, buyer_id, buyer_email (respaldo), event_id,
                       type (enum: photo|package), photo_id nullable,
-                      bib_number nullable, face_person_id nullable, order_item_id
+                      bib_number nullable, face_person_id nullable, order_item_id (unique)
+                      -- uno por ítem pagado (1.15)
 entitlement_photos    entitlement_id, photo_id, unique(entitlement_id, photo_id)
                       -- fotos de un paquete por cara, copiadas antes de borrar los datos faciales (1.11d)
 
 ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organizer|photographer),
                       beneficiary_id nullable, amount, status (enum: pending|available|paid),
                       available_at, payout_id nullable
+                      -- beneficiary_id vacío: la plataforma, o la parte de los fotógrafos de un paquete sin repartir
+                      -- amount con signo: una devolución resta (1.18); payout_id llega con la 1.18
 payouts               id, beneficiary_id, amount, method, reference,
                       status (enum: draft|paid), paid_at, created_by
 ```
@@ -610,7 +625,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 - **Vencimiento:** una orden sin pagar vence a las 24 horas (`order_expiry_hours`, `orders:expire` cada hora). Si después se aprueba un pago, igual queda pagada: el dinero ya se cobró. Por eso una orden vencida conserva la persona de su paquete por cara (sin datos faciales, 1.11b).
 - **Conciliación:** `payments:reconcile` (cada 10 minutos) le pregunta a Wompi por los intentos pendientes de hace más de 5 minutos y hasta 7 días, por si un aviso se perdió. Un intento que nunca llegó a Wompi se cierra (`expired`) una hora después de vencer su página, ya consultado.
 - **Doble clic en «Confirmar orden»:** las confirmaciones de una misma sesión van de a una (bloqueo de sesión de la ruta), y la segunda lleva a la orden que creó la primera.
-- **La comisión de la pasarela** (`orders.gateway_fee`): Wompi no la informa en la transacción. Queda vacía hasta resolver la decisión 2 en la 1.15.
+- **La comisión de la pasarela** (`orders.gateway_fee`): Wompi no la informa en la transacción, así que se calcula con la tarifa del contrato al pagarse la orden y se descuenta antes del reparto (§3.2, decisión 2).
 
 ## 10. Infraestructura
 
@@ -678,11 +693,15 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.14 Integración con la pasarela: checkout y webhook idempotente
     - Decisión 3 resuelta antes de empezar: todo se cobra en la plataforma, con Wompi. Las órdenes sin pagar vencen a las 24 horas.
     - Hecho: el pago desde la página de la orden, el aviso firmado, la consulta al volver y la conciliación, el vencimiento y el doble clic (§9). En local, la pasarela de prueba.
-- [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
-    - Escuchar `OrderPaid` (1.14). Resolver antes la decisión 2: Wompi no informa su comisión en la transacción (`orders.gateway_fee` llega vacía), así que si se descuenta antes del reparto hay que calcularla con la tarifa del contrato.
-    - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).
-    - Paquete sin fotos (§3.3): la búsqueda por selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos; falta unir la persona que encuentre al paquete comprado y el plazo para hacerlo (§12, decisión 15). Los términos de uso (1.19) prometen un correo al cerrar la subida con ese plazo: poner el plazo en el texto y cambiar su versión.
-    - Antes de borrar los datos faciales (`DeleteEventFaceData` y el «borrar mis datos» de la 1.11d), copiar las fotos de cada paquete por cara a `entitlement_photos` (§7), con su test.
+- [x] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
+    - Decisión 2 resuelta antes de empezar: la comisión de la pasarela se calcula con la tarifa del contrato y se descuenta antes del reparto.
+    - Hecho: los derechos y el libro al pagar, el reparto del paquete al cerrar la subida (`sales:settle`) y la copia de las fotos de cada paquete por cara a `entitlement_photos` antes de borrar los datos faciales (§3.2, §3.3). El paquete sin fotos pasó a la 1.15b.
+- [ ] 1.15b Paquete sin fotos (§3.3)
+    - Plazo: 30 días desde el cierre de la subida (§12, decisión 15). Tiene que vencer antes del borrado de los datos faciales (90 días), porque sin caras el selfie no encuentra a nadie.
+    - Un correo al cerrar la subida al comprador de un paquete sin fotos, con los pasos y el plazo. Los términos de uso (1.19) ya lo prometen: poner el plazo en el texto y cambiar su versión.
+    - El selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos: falta unir la persona que encuentre al paquete comprado y repartirlo con sus fotos.
+    - Elegir hasta 20 fotos sin identificar (`entitlement_photos`) y repartirlo con ellas.
+    - Pedir la devolución: lo pagado menos la comisión de la plataforma sobre lo pagado. La devolución es a mano (1.18) y su parte del libro se ajusta.
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
     - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
@@ -748,7 +767,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 ## 12. Decisiones pendientes
 
 1. ~~Porcentaje de la plataforma y tope de comisión del organizador.~~ **Resuelta:** valores iniciales de 15% para la plataforma y 8% de tope para el organizador, editables por el admin (§3.1). El fotógrafo recibe al menos el 77% del neto.
-2. Si la comisión de la pasarela se descuenta antes del reparto (como está escrito en 3.2) o la absorbe la plataforma.
+2. ~~Si la comisión de la pasarela se descuenta antes del reparto o la absorbe la plataforma.~~ **Resuelta (§3.2):** se descuenta antes del reparto, como dicen los términos para fotógrafos y organizadores. Si la absorbiera la plataforma, una foto de $10.000 al 15% le dejaría unos $350 después de la pasarela, sin cubrir Rekognition ni el almacenamiento. Wompi no la informa, así que se calcula con la tarifa del contrato: 2,65% + $700 + IVA por transacción.
 3. ~~Pasarela del MVP y cómo llega el dinero a los fotógrafos.~~ **Resuelta (§3.4 y §9):** Wompi, y todo se cobra en la cuenta de la plataforma; el admin les paga a fotógrafos y organizadores con lo que dice el libro contable. Falta decidir si se liquida cada semana o cada mes (con la decisión 5), y validar con el contador el dinero de terceros (decisión 4).
 4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
 5. Días de retención antes de que el saldo quede disponible.
@@ -765,7 +784,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 12. ~~Reparto de un paquete comprado en preventa.~~ **Resuelta (§3.2 y §3.3):** el reparto es proporcional a las fotos que aportó cada fotógrafo y se calcula al cerrar la subida, para todo paquete, sin importar la hora de compra ni de subida. Un paquete sin fotos pasa por el selfie (1.12b), luego hasta 20 fotos no identificadas y, si no hay, devolución de lo pagado menos la comisión de la plataforma sobre lo pagado.
 13. ~~Retirar a un fotógrafo que ya subió fotos.~~ **Resuelta:** no pasa. La subida abre a la hora de inicio del evento y las inscripciones cierran a más tardar el día antes (§4.2).
 14. ~~Cuándo se ven las fotos y empieza la venta normal.~~ **Resuelta:** las fotos se ven y se venden sueltas apenas algún fotógrafo las sube y la búsqueda tiene resultados, también durante la preventa. El precio de preventa es solo para el paquete (§4.3).
-15. Plazo del comprador de un paquete sin fotos para subir el selfie, revisar las fotos no identificadas y pedir la devolución (§3.3). Si pasa sin hacerlo, pierde el derecho. Se resuelve antes de la 1.15.
+15. ~~Plazo del comprador de un paquete sin fotos para subir el selfie, revisar las fotos no identificadas y pedir la devolución.~~ **Resuelta (§3.3):** 30 días desde el cierre de la subida. Si pasa sin hacerlo, pierde el derecho. Se implementa en la 1.15b.
 16. ~~Quién identifica los dorsales que el OCR no leyó o solo sugirió.~~ **Resuelta:** el organizador en sus eventos y el admin en cualquiera, no el fotógrafo, que solo se ocupa de subir y cobrar. Mientras nadie las identifica, las fotos siguen como no identificadas (§4.3) y se venden sueltas en su apartado.
 17. ~~Base legal para procesar las caras de todos los participantes de un evento.~~ **Resuelta (§6):** el organizador informa y obtiene la autorización en la inscripción de la carrera, también la de los padres o acudientes de los menores, y responde por ello según los términos para organizadores (1.19). La plataforma se compromete a cuidar la información. El texto se revisa con asesoría jurídica.
 18. ~~¿El reconocimiento facial se puede apagar por evento?~~ **Resuelta (§3.1):** no. Todos los eventos lo usan; el organizador recoge la autorización. Se elimina `face_search_enabled`. El selfie lo autoriza quien lo sube, según los términos de uso, con cuenta o sin ella (§6).
