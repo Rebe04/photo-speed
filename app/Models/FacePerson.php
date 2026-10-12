@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  * @property-read Event $event
  * @property-read Collection<int, FaceDetection> $faceDetections
+ * @property-read Collection<int, OrderItem> $orderItems
  */
 class FacePerson extends Model
 {
@@ -44,6 +45,17 @@ class FacePerson extends Model
     public function faceDetections(): HasMany
     {
         return $this->hasMany(FaceDetection::class);
+    }
+
+    /**
+     * Paquetes por cara de esta persona (§3.3). Una persona con paquetes no
+     * se borra aunque se quede sin caras (IndexFacesJob).
+     *
+     * @return HasMany<OrderItem, $this>
+     */
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
     }
 
     /**

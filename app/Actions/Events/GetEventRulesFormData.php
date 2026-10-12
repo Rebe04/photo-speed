@@ -49,6 +49,7 @@ class GetEventRulesFormData
                 'maxOrganizerFeeBps' => $event->organizerFeeCapBps(),
                 // Publicado, la comisión de la plataforma ya no sigue a la global.
                 'platformFeeLocked' => ! $event->isDraft(),
+                'minimumPrices' => $event->minimumPrices(),
             ],
             'watermarkDefault' => (string) config('app.name'),
             // El cupo de fotógrafos no baja de los ya aprobados.

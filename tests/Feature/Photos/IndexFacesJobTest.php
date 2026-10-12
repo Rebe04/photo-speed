@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Faces\AssignFacesToPeople;
+use App\Enums\OrderItemType;
 use App\Enums\PhotoStatus;
 use App\Jobs\IdentifyBibsByFaceJob;
 use App\Jobs\IndexFacesJob;
@@ -9,6 +10,7 @@ use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\FaceDetection;
 use App\Models\FacePerson;
+use App\Models\Order;
 use App\Models\Photo;
 use App\Support\FaceCollection;
 use App\Support\FaceRules;
@@ -381,6 +383,19 @@ test('a person left without faces by a retry is deleted', function () {
     indexFaces($photo);
 
     expect(FacePerson::query()->pluck('id')->all())->toBe([$shared->id]);
+});
+
+test('a person with a face package is kept even without faces', function () {
+    $photo = readyPhoto($this->enrollment);
+    $bought = FacePerson::factory()->for($this->enrollment->event)->create();
+    FaceDetection::factory()->for($photo)->for($bought, 'person')->create(['rekognition_face_id' => faceId(1)]);
+    $order = Order::factory()->create(['event_id' => $this->enrollment->event_id]);
+    $order->items()->create(['type' => OrderItemType::Package, 'face_person_id' => $bought->id, 'price' => 45000]);
+    $this->rekognition->accepts()->indexes([]);
+
+    indexFaces($photo);
+
+    expect(FacePerson::query()->pluck('id')->all())->toBe([$bought->id]);
 });
 
 test('a photo that is not ready or already has its faces is left alone', function (string $state) {

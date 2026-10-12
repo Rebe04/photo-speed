@@ -52,6 +52,7 @@ export default function Results({ event, bib, photos }: ResultsProps) {
         const replaced = cart.add({
             id: `photo-${photo.id}`,
             kind: 'photo',
+            photo: photo.id,
             label: `Foto · dorsal ${bib}${time ? ` · ${time}` : ''}`,
             price: event.photoPrice,
             event: event.slug,

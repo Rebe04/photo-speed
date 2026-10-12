@@ -44,6 +44,7 @@ export type EditableEvent = {
         | 'cover'
         | 'cover_credit'
         | 'rules'
+        | 'prices'
     )[];
     can: { publish: boolean; delete: boolean };
 };
@@ -82,6 +83,8 @@ export type EventFees = {
     maxOrganizerFeeBps: number;
     /** Publicado, la comisión de la plataforma ya quedó fija. */
     platformFeeLocked: boolean;
+    /** Precios mínimos del evento (§3.1, Event::minimumPrices()). */
+    minimumPrices: { photo: number; package: number };
 };
 
 /** Estado de la inscripción de un fotógrafo (App\Enums\EnrollmentStatus). */

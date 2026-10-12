@@ -12,8 +12,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Comisión de la plataforma y tope de la comisión del organizador
- * (docs/ESPECIFICACION.md §3.1 y §8).
+ * Comisión de la plataforma, tope de la comisión del organizador y
+ * comisión mínima por foto y por paquete (docs/ESPECIFICACION.md §3.1 y §8).
  */
 class PlatformSettingsController extends Controller
 {
@@ -27,6 +27,8 @@ class PlatformSettingsController extends Controller
             'settings' => [
                 'platformFeeBps' => $settings->platform_fee_bps,
                 'maxOrganizerFeeBps' => $settings->max_organizer_fee_bps,
+                'minPhotoFee' => $settings->min_photo_fee,
+                'minPackageFee' => $settings->min_package_fee,
             ],
         ]);
     }

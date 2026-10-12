@@ -3,15 +3,20 @@ import { useState } from 'react';
 import PlatformSettingsController from '@/actions/App/Http/Controllers/Admin/PlatformSettingsController';
 import { FeeSplit } from '@/components/fee-split';
 import InputError from '@/components/input-error';
+import { MoneyInput } from '@/components/money-input';
 import { PercentInput } from '@/components/percent-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { formatCop } from '@/lib/format';
+import { minimumPrice } from '@/lib/pricing';
 import { edit } from '@/routes/admin/settings';
 
 type SettingsProps = {
     settings: {
         platformFeeBps: number;
         maxOrganizerFeeBps: number;
+        minPhotoFee: number;
+        minPackageFee: number;
     };
 };
 
@@ -27,6 +32,12 @@ export default function Settings({ settings }: SettingsProps) {
     );
     const [maxOrganizerFeeBps, setMaxOrganizerFeeBps] = useState<number | null>(
         settings.maxOrganizerFeeBps,
+    );
+    const [minPhotoFee, setMinPhotoFee] = useState<number | null>(
+        settings.minPhotoFee,
+    );
+    const [minPackageFee, setMinPackageFee] = useState<number | null>(
+        settings.minPackageFee,
     );
     const platform = Math.min(platformFeeBps ?? 0, 10000);
     const organizer = Math.min(maxOrganizerFeeBps ?? 0, 10000 - platform);
@@ -115,6 +126,44 @@ export default function Settings({ settings }: SettingsProps) {
                                 </div>
                             </div>
 
+                            <fieldset className="grid gap-4">
+                                <legend className="mb-1 font-display text-lg font-bold font-stretch-semi-expanded">
+                                    Comisión mínima
+                                </legend>
+                                <p className="text-sm text-muted-foreground">
+                                    Lo mínimo que deja a la plataforma cada
+                                    venta, en pesos. De ella sale el precio
+                                    mínimo de cada evento, con su comisión de la
+                                    plataforma.
+                                </p>
+                                <div className="grid gap-6 sm:grid-cols-2">
+                                    <MinimumFeeField
+                                        name="min_photo_fee"
+                                        label="Por foto"
+                                        defaultValue={settings.minPhotoFee}
+                                        onValueChange={setMinPhotoFee}
+                                        minimum={minimumPrice(
+                                            minPhotoFee ?? 0,
+                                            platform,
+                                        )}
+                                        what="la foto"
+                                        error={errors.min_photo_fee}
+                                    />
+                                    <MinimumFeeField
+                                        name="min_package_fee"
+                                        label="Por paquete"
+                                        defaultValue={settings.minPackageFee}
+                                        onValueChange={setMinPackageFee}
+                                        minimum={minimumPrice(
+                                            minPackageFee ?? 0,
+                                            platform,
+                                        )}
+                                        what="el paquete, también en preventa,"
+                                        error={errors.min_package_fee}
+                                    />
+                                </div>
+                            </fieldset>
+
                             <section className="grid gap-3 rounded-lg border bg-card p-4">
                                 <h2 className="text-sm font-medium">
                                     El peor caso para el fotógrafo
@@ -140,6 +189,46 @@ export default function Settings({ settings }: SettingsProps) {
                 </Form>
             </div>
         </>
+    );
+}
+
+function MinimumFeeField({
+    name,
+    label,
+    defaultValue,
+    onValueChange,
+    minimum,
+    what,
+    error,
+}: {
+    name: string;
+    label: string;
+    defaultValue: number;
+    onValueChange: (value: number | null) => void;
+    /** Precio mínimo que resulta con la comisión de la plataforma. */
+    minimum: number;
+    what: string;
+    error?: string;
+}) {
+    return (
+        <div className="grid content-start gap-2">
+            <Label htmlFor={name}>{label}</Label>
+            <MoneyInput
+                id={name}
+                name={name}
+                defaultValue={defaultValue}
+                onValueChange={onValueChange}
+                required
+                aria-describedby={`${name}-hint`}
+                aria-invalid={error ? true : undefined}
+                className="h-11 sm:h-9"
+            />
+            <p id={`${name}-hint`} className="text-sm text-muted-foreground">
+                En un evento nuevo, {what} cuesta al menos{' '}
+                <span className="text-figure">{formatCop(minimum)}</span>.
+            </p>
+            <InputError message={error} />
+        </div>
     );
 }
 
