@@ -103,8 +103,7 @@ class EventPolicy
     }
 
     /**
-     * Ranking del evento (1.17): sus fotógrafos aprobados, y quien tenga
-     * fotos en él aunque ya no lo esté.
+     * Ranking del evento (1.17): sus fotógrafos aprobados.
      */
     public function viewRanking(User $user, Event $event): Response
     {
@@ -112,14 +111,12 @@ class EventPolicy
             return Response::denyAsNotFound();
         }
 
-        $listed = $user->hasRole(Role::Photographer) && $event->enrollments()
+        $approved = $user->hasRole(Role::Photographer) && $event->enrollments()
             ->where('user_id', $user->id)
-            ->where(fn ($enrollments) => $enrollments
-                ->where('status', EnrollmentStatus::Approved)
-                ->orWhere('photos_count', '>', 0))
+            ->where('status', EnrollmentStatus::Approved)
             ->exists();
 
-        return $listed ? Response::allow() : Response::deny();
+        return $approved ? Response::allow() : Response::deny();
     }
 
     /**

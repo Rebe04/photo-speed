@@ -16,6 +16,10 @@ use Illuminate\Support\Collection;
  * sus fotógrafos: fotos subidas, vendidas y lo ganado en cada puesto. Quien
  * lo mira ve su nombre en su puesto; los demás salen como «Fotógrafo N»,
  * con N su puesto, y sin nada que los identifique.
+ *
+ * El organizador que además fotografía su evento no ve lo ganado por los
+ * demás: con la pestaña «Ventas» (GetEventSales), que sí lleva nombres,
+ * sabría lo que gana cada uno (§12, decisión 22).
  */
 class GetEventRanking
 {
@@ -24,7 +28,8 @@ class GetEventRanking
      */
     public function handle(Event $event, User $viewer): array
     {
-        $ranking = $this->rows($event);
+        $isOrganizer = $event->organizer_id === $viewer->id;
+        $ranking = $this->rows($event, byEarnings: ! $isOrganizer);
 
         return [
             'event' => [
@@ -32,14 +37,14 @@ class GetEventRanking
                 'name' => $event->name,
                 'date' => $event->event_date->toDateString(),
             ],
-            'uploadClosesAt' => $event->uploadClosesAt()?->toIso8601String(),
+            'packagesPending' => PhotoSales::packagesPending($event->id),
             'ranking' => $ranking->values()->map(fn (array $row, int $index): array => [
                 'position' => $index + 1,
                 'name' => $row['user_id'] === $viewer->id ? $row['name'] : null,
                 'isViewer' => $row['user_id'] === $viewer->id,
                 'uploaded' => $row['uploaded'],
                 'sold' => $row['sold'],
-                'earned' => $row['earned'],
+                'earned' => $isOrganizer && $row['user_id'] !== $viewer->id ? null : $row['earned'],
             ])->all(),
         ];
     }
@@ -47,11 +52,11 @@ class GetEventRanking
     /**
      * Los fotógrafos aprobados, también los que no han subido fotos, y los
      * que tengan fotos aunque ya no estén aprobados, de más a menos fotos
-     * vendidas. Desempata lo ganado y luego lo subido.
+     * vendidas. Desempata lo ganado, si se puede ver, y luego lo subido.
      *
      * @return Collection<int, array{user_id: int, name: string, uploaded: int, sold: int, earned: int}>
      */
-    public function rows(Event $event): Collection
+    public function rows(Event $event, bool $byEarnings = true): Collection
     {
         $sold = PhotoSales::query()
             ->where('event_id', $event->id)
@@ -79,11 +84,11 @@ class GetEventRanking
                 'sold' => (int) ($sold[$enrollment->user_id] ?? 0),
                 'earned' => (int) ($earned[$enrollment->user_id] ?? 0),
             ])
-            ->sortBy([
+            ->sortBy(array_values(array_filter([
                 ['sold', 'desc'],
-                ['earned', 'desc'],
+                $byEarnings ? ['earned', 'desc'] : null,
                 ['uploaded', 'desc'],
-            ])
+            ])))
             ->values();
     }
 }

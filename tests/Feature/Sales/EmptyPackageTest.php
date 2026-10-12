@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Packages\RefundEmptyPackage;
 use App\Actions\Packages\SettleEmptyPackages;
 use App\Actions\Sales\RecordSale;
 use App\Actions\Sales\SettlePackage;
@@ -368,6 +369,26 @@ test('the refund is what was paid minus the platform fee, and the ledger keeps o
             ->where('package.state', 'refund')
             ->where('package.refundAmount', 34000));
 });
+
+test('the refund adjustment frees up with the part it cancels, or now if that part is already free', function (int $daysLater, bool $withHeldPart) {
+    $entitlement = emptyPackage($this->event);
+    $organizerPart = LedgerEntry::query()->where('order_item_id', $entitlement->order_item_id)->where('beneficiary_type', 'organizer')->sole();
+    $this->travel($daysLater)->days();
+
+    app(RefundEmptyPackage::class)->handle($entitlement);
+
+    $adjustment = LedgerEntry::query()->where('order_item_id', $entitlement->order_item_id)->where('beneficiary_type', 'organizer')->whereKeyNot($organizerPart->id)->sole();
+
+    // Retenida, se liberan juntas y el saldo disponible no queda negativo (1.17).
+    expect($adjustment->amount)->toBe(-$organizerPart->amount)
+        ->and($withHeldPart
+            ? $adjustment->available_at->equalTo($organizerPart->available_at)
+            : $adjustment->available_at->between($organizerPart->available_at, now()))->toBeTrue();
+})->with([
+    'within the hold' => [1, true],
+    // La retención es de 8 días (photospeed.balance_hold_days).
+    'after the hold' => [9, false],
+]);
 
 test('a refunded package gives no access to the photos of its bib that appear later', function () {
     $entitlement = emptyPackage($this->event);

@@ -6,7 +6,6 @@ import { EventTabs } from '@/components/event-tabs';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
 import { StatusNotice } from '@/components/status-notice';
-import { formatDeadline } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { edit, index } from '@/routes/organizer/events';
 import { index as salesIndex } from '@/routes/organizer/events/sales';
@@ -15,8 +14,8 @@ import type { Balances, PhotographerFigures } from '@/types/sales';
 
 type EventSalesProps = {
     event: { id: number; name: string; status: EventStatus };
-    /** ISO 8601; null sin reglas. */
-    uploadClosesAt: string | null;
+    /** Hay paquetes pagados que todavía no se reparten entre sus fotógrafos. */
+    packagesPending: boolean;
     /** Con nombre, sin lo que gana cada uno (§12, decisión 22). */
     photographers: PhotographerFigures[];
     totals: { uploaded: number; sold: number };
@@ -31,14 +30,11 @@ type EventSalesProps = {
  */
 export default function EventSales({
     event,
-    uploadClosesAt,
+    packagesPending,
     photographers,
     totals,
     commission,
 }: EventSalesProps) {
-    const uploadOpen =
-        uploadClosesAt !== null && new Date(uploadClosesAt) > new Date();
-
     return (
         <>
             <Head title={`Ventas · ${event.name}`} />
@@ -104,15 +100,15 @@ export default function EventSales({
                         )}
                     </div>
 
-                    {uploadOpen && uploadClosesAt && (
+                    {packagesPending && (
                         <StatusNotice
                             tone="warning"
                             title="Los paquetes aún no cuentan"
                         >
-                            Los paquetes vendidos se reparten entre los
-                            fotógrafos al cerrar la subida, el{' '}
-                            {formatDeadline(uploadClosesAt)}. Hasta entonces las
-                            fotos vendidas son solo las sueltas.
+                            Hay paquetes vendidos que todavía no se reparten
+                            entre los fotógrafos: se reparten al cerrar la
+                            subida. Hasta entonces sus fotos no cuentan como
+                            vendidas.
                         </StatusNotice>
                     )}
 

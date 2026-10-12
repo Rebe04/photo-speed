@@ -3,14 +3,14 @@ import { Trophy } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
 import { StatusNotice } from '@/components/status-notice';
-import { formatDeadline, formatShortDate } from '@/lib/format';
+import { formatShortDate } from '@/lib/format';
 import { index, ranking, show } from '@/routes/photographer/events';
 import type { PhotographerFigures } from '@/types/sales';
 
 type RankingPageProps = {
     event: { slug: string; name: string; date: string };
-    /** ISO 8601; null sin reglas. */
-    uploadClosesAt: string | null;
+    /** Hay paquetes pagados que todavía no se reparten entre sus fotógrafos. */
+    packagesPending: boolean;
     ranking: PhotographerFigures[];
 };
 
@@ -21,12 +21,9 @@ type RankingPageProps = {
  */
 export default function EventRanking({
     event,
-    uploadClosesAt,
+    packagesPending,
     ranking: rows,
 }: RankingPageProps) {
-    const uploadOpen =
-        uploadClosesAt !== null && new Date(uploadClosesAt) > new Date();
-
     return (
         <>
             <Head title={`Ranking · ${event.name}`} />
@@ -49,14 +46,14 @@ export default function EventRanking({
                     igual, sin tu nombre.
                 </p>
 
-                {uploadOpen && uploadClosesAt && (
+                {packagesPending && (
                     <StatusNotice
                         tone="warning"
                         title="Los paquetes aún no cuentan"
                     >
-                        Los paquetes vendidos se reparten al cerrar la subida,
-                        el {formatDeadline(uploadClosesAt)}. Hasta entonces el
-                        ranking cuenta solo las fotos sueltas.
+                        Hay paquetes vendidos que todavía no se reparten entre
+                        los fotógrafos: se reparten al cerrar la subida. Hasta
+                        entonces sus fotos no cuentan como vendidas.
                     </StatusNotice>
                 )}
 

@@ -17,8 +17,6 @@ export function PhotographerFiguresList({
     rows,
     className,
 }: PhotographerFiguresListProps) {
-    const withEarned = rows.some((row) => row.earned !== undefined);
-
     return (
         <ol className={cn('divide-y rounded-lg border bg-card', className)}>
             {rows.map((row, index) => {
@@ -64,7 +62,7 @@ export function PhotographerFiguresList({
                                     {row.sold === 1 ? 'vendida' : 'vendidas'}
                                 </span>
                             </p>
-                            {withEarned && row.earned !== undefined && (
+                            {typeof row.earned === 'number' && (
                                 <p className="text-figure text-sm text-muted-foreground">
                                     {formatFigure(row.earned, 'cop')}
                                 </p>
