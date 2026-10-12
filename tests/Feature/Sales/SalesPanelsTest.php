@@ -1,10 +1,12 @@
 <?php
 
+use App\Actions\Packages\RefundEmptyPackage;
 use App\Actions\Sales\RecordSale;
 use App\Actions\Sales\SettlePackage;
 use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\OrderItemType;
+use App\Enums\OrderStatus;
 use App\Enums\Role;
 use App\Models\BibDetection;
 use App\Models\Event;
@@ -16,6 +18,7 @@ use App\Models\Photo;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -24,6 +27,9 @@ use Inertia\Testing\AssertableInertia as Assert;
  * cuyo reparto entra; un paquete sin repartir no cuenta todavía. Nadie más
  * que el admin ve quién compró (§12, decisión 22).
  */
+
+// El correo del paquete sin fotos no hace falta aquí.
+beforeEach(fn () => Notification::fake());
 
 function panelEvent(): Event
 {
@@ -128,7 +134,8 @@ test('the photographer dashboard counts every photo of a package and the money o
             ->has('sales', 2)
             ->where('sales.0.id', $package->id)
             ->where('sales.0.type', 'package')
-            ->where('sales.0.bib', '612')
+            // El dorsal del paquete identificaría a quien compró (§12, decisión 22).
+            ->missing('sales.0.bib')
             ->where('sales.0.photos', 3)
             ->where('sales.0.net', (int) $package->ledgerEntries()->where('beneficiary_id', $ana->user_id)->sum('amount'))
             ->where('sales.1.id', $photo->id)
@@ -339,6 +346,7 @@ test('only the photographers of the event see its ranking', function (Closure $v
     'not enrolled' => [fn (Event $event) => EventPhotographer::factory()->create()->photographer, 403],
     'pending' => [fn (Event $event) => EventPhotographer::factory()->for($event)->pending()->create()->photographer, 403],
     'rejected' => [fn (Event $event) => EventPhotographer::factory()->for($event)->rejected()->create()->photographer, 403],
+    'rejected with photos' => [fn (Event $event) => EventPhotographer::factory()->for($event)->rejected()->create(['photos_count' => 3])->photographer, 403],
     'organizer' => [fn (Event $event) => $event->organizer, 403],
 ]);
 
@@ -360,17 +368,13 @@ test('the organizer sees uploads and sales of each photographer and their own co
     panelPhotos($beto, 3, '612');
     $buyer = User::factory()->create(['email' => 'comprador@example.com']);
     panelSale($event, [$anaPhotos->first()], $buyer);
-    $order = panelSale($event, ['612'], $buyer);
-    panelSettle($order);
-
-    // Una devolución le resta al organizador (1.15b).
-    $refund = $order->items()->sole()->ledgerEntries()->forceCreate([
-        'beneficiary_type' => BeneficiaryType::Organizer,
-        'beneficiary_id' => $event->organizer_id,
-        'amount' => -500,
-        'status' => LedgerEntryStatus::Pending,
-        'available_at' => now(),
-    ]);
+    $package = panelSale($event, ['612'], $buyer);
+    // Un paquete que queda sin fotos y se devuelve: le resta al organizador (1.15b).
+    $empty = panelSale($event, ['999'], $buyer);
+    $event->rules->forceFill(['upload_deadline' => now()->subHour()])->save();
+    panelSettle($package);
+    panelSettle($empty);
+    app(RefundEmptyPackage::class)->handle($empty->items()->sole()->entitlement);
     $commission = (int) LedgerEntry::query()->where('beneficiary_type', BeneficiaryType::Organizer)->sum('amount');
 
     $response = $this->actingAs($event->organizer)
@@ -386,9 +390,11 @@ test('the organizer sees uploads and sales of each photographer and their own co
                 ['name' => 'Caro', 'uploaded' => 0, 'sold' => 0],
             ])
             ->where('totals', ['uploaded' => 5, 'sold' => 4])
+            ->where('packagesPending', false)
+            // La devolución se libera con la parte que cancela: nada queda disponible en negativo.
             ->where('commission', [
-                'pending' => $commission - $refund->amount,
-                'available' => $refund->amount,
+                'pending' => $commission,
+                'available' => 0,
                 'paid' => 0,
                 'total' => $commission,
             ]));
@@ -431,4 +437,101 @@ test('the photographer pages never show who bought', function () {
             ->assertDontSee('compradora@example.com')
             ->assertDontSee('Compradora Privada');
     }
+});
+
+test('an organizer who photographs their own event does not see what the others earn in its ranking', function () {
+    $event = panelEvent();
+    $event->organizer->assignRole(Role::Photographer);
+    $own = EventPhotographer::factory()->for($event)->by($event->organizer)->create();
+    $beto = panelPhotographer($event, 'Beto');
+    $caro = panelPhotographer($event, 'Caro');
+    panelSale($event, [panelPhotos($own, 1)->first()]);
+    // Beto y Caro venden lo mismo: lo ganado no puede decidir su orden.
+    panelSale($event, [panelPhotos($caro, 1)->first()]);
+    panelSale($event, [panelPhotos($beto, 1)->first()]);
+
+    $this->actingAs($event->organizer)
+        ->get(route('photographer.events.ranking', $event))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ranking', fn (Collection $rows) => $rows->every(fn (array $row): bool => $row['isViewer'] ? $row['earned'] === panelEarned($event->organizer) : $row['earned'] === null)));
+});
+
+test('a photo in two packages counts twice in the ranking and for the organizer', function () {
+    $event = panelEvent();
+    $ana = panelPhotographer($event, 'Ana');
+    $photo = panelPhotos($ana, 1, '612')->first();
+    BibDetection::factory()->for($photo)->create(['bib_number' => '700']);
+    panelSettle(panelSale($event, ['612', '700']));
+
+    $this->actingAs($ana->photographer)
+        ->get(route('photographer.events.ranking', $event))
+        ->assertInertia(fn (Assert $page) => $page->where('ranking.0.sold', 2));
+
+    $this->actingAs($event->organizer)
+        ->get(route('organizer.events.sales.index', $event))
+        ->assertInertia(fn (Assert $page) => $page->where('photographers.0.sold', 2));
+});
+
+test('the pages warn while there are packages not split yet', function () {
+    $event = panelEvent();
+    $ana = panelPhotographer($event, 'Ana');
+    panelPhotos($ana, 1, '612');
+    $order = panelSale($event, ['612']);
+
+    $pending = fn (string $url, User $user): bool => $this->actingAs($user)->get($url)->inertiaProps('packagesPending');
+
+    expect($pending(route('photographer.events.ranking', $event), $ana->photographer))->toBeTrue()
+        ->and($pending(route('organizer.events.sales.index', $event), $event->organizer))->toBeTrue();
+
+    panelSettle($order);
+
+    expect($pending(route('photographer.events.ranking', $event), $ana->photographer))->toBeFalse()
+        ->and($pending(route('organizer.events.sales.index', $event), $event->organizer))->toBeFalse();
+});
+
+test('an order that is no longer paid does not count', function () {
+    $event = panelEvent();
+    $ana = panelPhotographer($event, 'Ana');
+    $order = panelSale($event, [panelPhotos($ana, 1)->first()]);
+    $order->forceFill(['status' => OrderStatus::Refunded])->save();
+
+    $this->actingAs($ana->photographer)
+        ->get(route('photographer.sales.photos'))
+        ->assertInertia(fn (Assert $page) => $page->where('photos', [])->where('totals.sales', 0));
+});
+
+test('the dashboard links the uploader of another event whose upload is open', function () {
+    $past = panelEvent();
+    $current = panelEvent();
+    $photographer = User::factory()->create()->assignRole([Role::Athlete, Role::Photographer]);
+    $inPast = EventPhotographer::factory()->for($past)->by($photographer)->create();
+    EventPhotographer::factory()->for($current)->by($photographer)->create();
+    panelSale($past, [panelPhotos($inPast, 1)->first()]);
+    $this->travelTo($current->uploadOpensAt()->addHour());
+    $past->rules->forceFill(['upload_deadline' => now()->subDay()])->save();
+
+    $this->actingAs($photographer)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('event.slug', $past->slug)
+            ->where('uploadUrl', route('photographer.events.photos.create', $current)));
+});
+
+test('the sold photos gallery pages through every sold photo', function () {
+    $event = panelEvent();
+    $ana = panelPhotographer($event, 'Ana');
+    panelPhotos($ana, 25, '612');
+    panelSettle(panelSale($event, ['612']));
+
+    $this->actingAs($ana->photographer)
+        ->get(route('photographer.sales.photos'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('photos', 24)
+            ->where('pagination.total', 25)
+            ->where('pagination.lastPage', 2));
+
+    $this->actingAs($ana->photographer)
+        ->get(route('photographer.sales.photos', ['page' => 2]))
+        ->assertInertia(fn (Assert $page) => $page->has('photos', 1));
 });

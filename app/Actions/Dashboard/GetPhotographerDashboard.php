@@ -6,7 +6,6 @@ use App\Enums\BeneficiaryType;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
 use App\Models\Event;
-use App\Models\OrderItem;
 use App\Models\Photo;
 use App\Models\User;
 use App\Support\PhotoSales;
@@ -17,7 +16,8 @@ use stdClass;
 /**
  * Props del panel del fotógrafo (resources/js/pages/photographer/dashboard.tsx,
  * tarea 1.17): su saldo, lo del mes y las últimas ventas de su evento más
- * reciente. Nada del comprador (§12, decisión 22).
+ * reciente. Nada del comprador (§12, decisión 22), tampoco el dorsal del
+ * paquete, que lo identificaría.
  */
 class GetPhotographerDashboard
 {
@@ -54,9 +54,7 @@ class GetPhotographerDashboard
             'balances' => PhotoSales::balances(PhotoSales::ledger(BeneficiaryType::Photographer, $photographer->id)),
             'month' => $this->month($photographer, $monthStart),
             'sales' => $event === null ? [] : $this->recentSales($photographer, $event),
-            'uploadUrl' => $approved && $event->acceptsUploadsAt()
-                ? route('photographer.events.photos.create', $event)
-                : null,
+            'uploadUrl' => $this->uploadUrl($photographer, $event, $approved),
             'rankingUrl' => $approved ? route('photographer.events.ranking', $event) : null,
         ];
     }
@@ -83,6 +81,31 @@ class GetPhotographerDashboard
                 ->where('status', EnrollmentStatus::Approved))
             ->orderByDesc('event_date')
             ->first();
+    }
+
+    /**
+     * El subidor del evento donde puede subir fotos ahora: el del panel si
+     * su subida está abierta, o si no el de otro evento donde está aprobado
+     * y la subida está abierta (el que cierra primero).
+     */
+    private function uploadUrl(User $photographer, ?Event $event, bool $approved): ?string
+    {
+        if ($event !== null && $approved && $event->acceptsUploadsAt()) {
+            return route('photographer.events.photos.create', $event);
+        }
+
+        $open = Event::query()
+            ->whereIn('status', [EventStatus::Published, EventStatus::Selling])
+            ->whereHas('enrollments', fn ($enrollments) => $enrollments
+                ->where('user_id', $photographer->id)
+                ->where('status', EnrollmentStatus::Approved))
+            ->with('rules')
+            ->get()
+            ->filter(fn (Event $candidate): bool => $candidate->acceptsUploadsAt())
+            ->sortBy(fn (Event $candidate) => $candidate->uploadClosesAt())
+            ->first();
+
+        return $open === null ? null : route('photographer.events.photos.create', $open);
     }
 
     /**
@@ -131,13 +154,11 @@ class GetPhotographerDashboard
             ->groupBy('ledger_entries.order_item_id')
             ->selectRaw('ledger_entries.order_item_id, sum(ledger_entries.amount) as amount')
             ->pluck('amount', 'order_item_id');
-        $bibs = OrderItem::query()->whereKey($itemIds)->pluck('bib_number', 'id');
         $photos = Photo::query()->whereKey($sales->pluck('photo_id')->all())->get()->keyBy('id');
 
         return array_values($sales->map(fn (stdClass $sale): array => [
             'id' => (int) $sale->order_item_id,
             'thumb' => PhotoThumb::of($photos[$sale->photo_id]),
-            'bib' => $bibs[$sale->order_item_id] ?? null,
             'type' => $sale->type,
             'photos' => (int) $sale->photos,
             'net' => (int) ($net[$sale->order_item_id] ?? 0),

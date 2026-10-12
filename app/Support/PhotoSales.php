@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\OrderItemType;
+use App\Enums\OrderStatus;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * paquete en cuyo reparto entra (`package_snapshots`): si el fotógrafo
  * aportó 10 fotos a un paquete, son 10 fotos vendidas. Un paquete sin
  * repartir todavía no tiene fotos, así que no cuenta hasta el cierre de la
- * subida (§3.3), y un paquete devuelto no cuenta nunca.
+ * subida (§3.3), y un paquete devuelto no cuenta nunca, como ninguna orden
+ * que ya no esté pagada.
  *
  * La venta es del momento en que el fotógrafo recibe su parte: el pago de
  * una foto suelta o el reparto de un paquete.
@@ -31,8 +33,10 @@ final class PhotoSales
     {
         // Una foto suelta pagada tiene su derecho desde que se registra la venta (RecordSale).
         $photos = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->join('entitlements', 'entitlements.order_item_id', '=', 'order_items.id')
             ->join('photos', 'photos.id', '=', 'order_items.photo_id')
+            ->where('orders.status', OrderStatus::Paid->value)
             ->where('order_items.type', OrderItemType::Photo->value)
             ->select([
                 'photos.photographer_id',
@@ -46,6 +50,8 @@ final class PhotoSales
         $packages = DB::table('package_snapshots')
             ->join('photos', 'photos.id', '=', 'package_snapshots.photo_id')
             ->join('order_items', 'order_items.id', '=', 'package_snapshots.order_item_id')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.status', OrderStatus::Paid->value)
             ->select([
                 'package_snapshots.photographer_id',
                 'package_snapshots.photo_id',
@@ -56,6 +62,22 @@ final class PhotoSales
             ]);
 
         return DB::query()->fromSub($photos->unionAll($packages), 'sales');
+    }
+
+    /**
+     * Si el evento tiene paquetes pagados que todavía no se reparten entre
+     * sus fotógrafos: hasta entonces no cuentan en sus cifras (§3.3).
+     */
+    public static function packagesPending(int $eventId): bool
+    {
+        return DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('entitlements', 'entitlements.order_item_id', '=', 'order_items.id')
+            ->where('orders.event_id', $eventId)
+            ->where('orders.status', OrderStatus::Paid->value)
+            ->where('order_items.type', OrderItemType::Package->value)
+            ->whereNull('order_items.settled_at')
+            ->exists();
     }
 
     /**

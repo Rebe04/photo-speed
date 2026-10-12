@@ -27,8 +27,6 @@ type Sale = {
     id: number;
     /** La primera de sus fotos en la venta. */
     thumb: Thumb;
-    /** Dorsal del paquete; null en una foto suelta o un paquete por selfie. */
-    bib: string | null;
     type: 'photo' | 'package';
     /** Sus fotos en la venta: 1 en una foto suelta. */
     photos: number;
@@ -48,7 +46,7 @@ type DashboardProps = {
     /** Las fotos de un paquete cuentan una por una. */
     month: { sales: number; net: number; photos: number };
     sales: Sale[];
-    /** Subidor del evento, mientras la subida esté abierta. */
+    /** Subidor de un evento suyo con la subida abierta: el del panel, o el que cierra primero. */
     uploadUrl: string | null;
     /** Ranking del evento, si está aprobado en él. */
     rankingUrl: string | null;
@@ -276,14 +274,6 @@ function RecentSales({
                                     {sale.type === 'package'
                                         ? 'Paquete'
                                         : 'Foto suelta'}
-                                    {sale.bib && (
-                                        <>
-                                            {' · dorsal '}
-                                            <span className="text-figure">
-                                                {sale.bib}
-                                            </span>
-                                        </>
-                                    )}
                                     {sale.type === 'package' && (
                                         <>
                                             {' · '}

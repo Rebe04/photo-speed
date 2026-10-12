@@ -30,7 +30,8 @@ export type PhotographerFigures = {
     isViewer?: boolean;
     uploaded: number;
     sold: number;
-    earned?: number;
+    /** null: el organizador que también fotografía su evento no ve lo ganado por los demás. */
+    earned?: number | null;
 };
 
 export type Balances = { pending: number; available: number; paid: number };

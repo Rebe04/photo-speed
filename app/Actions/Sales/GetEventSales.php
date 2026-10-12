@@ -5,6 +5,7 @@ namespace App\Actions\Sales;
 use App\Enums\BeneficiaryType;
 use App\Models\Event;
 use App\Support\PhotoSales;
+use Illuminate\Support\Str;
 
 /**
  * Ventas del evento para su organizador (resources/js/pages/organizer/events/sales.tsx,
@@ -21,11 +22,11 @@ class GetEventSales
      */
     public function handle(Event $event): array
     {
-        $photographers = $this->ranking->rows($event)
+        $photographers = $this->ranking->rows($event, byEarnings: false)
             ->sortBy([
                 ['sold', 'desc'],
                 ['uploaded', 'desc'],
-                ['name', 'asc'],
+                fn (array $a, array $b): int => strcmp(Str::lower(Str::ascii($a['name'])), Str::lower(Str::ascii($b['name']))),
             ])
             ->map(fn (array $row): array => [
                 'name' => $row['name'],
@@ -44,7 +45,7 @@ class GetEventSales
                 'name' => $event->name,
                 'status' => $event->status->value,
             ],
-            'uploadClosesAt' => $event->uploadClosesAt()?->toIso8601String(),
+            'packagesPending' => PhotoSales::packagesPending($event->id),
             'photographers' => $photographers->all(),
             'totals' => [
                 'uploaded' => $photographers->sum('uploaded'),
