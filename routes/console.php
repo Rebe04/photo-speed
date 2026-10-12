@@ -19,3 +19,6 @@ Schedule::command('faces:delete-expired')->dailyAt('03:00')->withoutOverlapping(
 // Pagos cuyo aviso de la pasarela no llegó, y órdenes sin pagar (docs/ESPECIFICACION.md §9).
 Schedule::command('payments:reconcile')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('orders:expire')->hourly()->withoutOverlapping()->onOneServer();
+
+// Paquetes por repartir al cerrar la subida, y ventas que no se registraron (docs/ESPECIFICACION.md §3.3).
+Schedule::command('sales:settle')->everyTenMinutes()->withoutOverlapping()->onOneServer();

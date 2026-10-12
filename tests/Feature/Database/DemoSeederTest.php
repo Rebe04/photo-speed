@@ -1,12 +1,16 @@
 <?php
 
 use App\Enums\EventStatus;
+use App\Enums\OrderStatus;
 use App\Enums\OrganizerProfileStatus;
 use App\Enums\PayoutMethod;
 use App\Enums\PhotoStatus;
 use App\Enums\Role;
 use App\Jobs\ProcessPhotoJob;
+use App\Models\Entitlement;
 use App\Models\Event;
+use App\Models\LedgerEntry;
+use App\Models\Order;
 use App\Models\OrganizerProfile;
 use App\Models\PayoutAccount;
 use App\Models\PhotographerProfile;
@@ -112,4 +116,12 @@ test('the published demo event has photos to identify bibs when the demo photos 
         ->and($main->photos()->pendingBibReview()->count())->toBeGreaterThan(0)
         ->and($main->photos()->unidentified()->count())->toBeLessThan($main->photos()->count())
         ->and($main->enrollments()->sole()->photos_count)->toBe($main->photos()->count());
+
+    // La compra del atleta, una sola vez aunque se siembre de nuevo.
+    $order = Order::query()->sole();
+
+    expect($order->status)->toBe(OrderStatus::Paid)
+        ->and($order->buyer->email)->toBe('test@example.com')
+        ->and(Entitlement::query()->count())->toBe(2)
+        ->and((int) LedgerEntry::query()->sum('amount') + $order->gateway_fee)->toBe($order->subtotal);
 });

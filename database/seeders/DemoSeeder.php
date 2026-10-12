@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Actions\Sales\RecordSale;
 use App\Enums\BibDetectionSource;
 use App\Enums\BibDetectionStatus;
 use App\Enums\CoverStatus;
@@ -9,6 +10,8 @@ use App\Enums\DocumentType;
 use App\Enums\EnrollmentMode;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
+use App\Enums\OrderItemType;
+use App\Enums\OrderStatus;
 use App\Enums\OrganizerProfileStatus;
 use App\Enums\PayoutMethod;
 use App\Enums\PhotoStatus;
@@ -17,6 +20,7 @@ use App\Jobs\ProcessEventCover;
 use App\Jobs\ProcessPhotoJob;
 use App\Models\Event;
 use App\Models\EventPhotographer;
+use App\Models\Order;
 use App\Models\Photo;
 use App\Models\PlatformSetting;
 use App\Models\Sport;
@@ -25,6 +29,8 @@ use App\Support\Demo\DemoCatalog;
 use App\Support\EventCover;
 use App\Support\EventPhoto;
 use App\Support\Media;
+use App\Support\Revenue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -40,8 +46,8 @@ use Throwable;
  * admin, y dos eventos del organizador: uno publicado con sus reglas y el
  * fotógrafo verificado inscrito, y un borrador sin ellas. El publicado
  * tiene fotos de la demo con dorsales confirmados, sugeridos y sin leer,
- * para la identificación de dorsales (1.11). Se amplía a medida que existan las
- * tablas: órdenes (1.13) y ventas (1.15). Las pantallas de /styleguide no lo
+ * para la identificación de dorsales (1.11), y una compra pagada del atleta con
+ * sus derechos y su reparto (1.15). Las pantallas de /styleguide no lo
  * necesitan: leen el manifiesto de public/demo (php artisan demo:build).
  */
 class DemoSeeder extends Seeder
@@ -107,16 +113,17 @@ class DemoSeeder extends Seeder
         $this->organizer($users['organizador@example.com'], 'Club Corredores del Valle', '900123456-8', OrganizerProfileStatus::Approved);
         $this->organizer($users['solicitud@example.com'], 'Liga de Ciclismo de Antioquia', '800197268-4', OrganizerProfileStatus::Pending);
 
-        $this->events($users['organizador@example.com'], $users['fotografo@example.com']);
+        $this->events($users['organizador@example.com'], $users['fotografo@example.com'], $users['test@example.com']);
     }
 
     /**
      * Un evento publicado con la portada de la demo, con el fotógrafo
-     * verificado inscrito, y un borrador. Si no está la foto original (php
-     * artisan demo:build) o el disco de medios no responde, el primero queda
-     * en borrador: sin portada no se publica ni recibe fotógrafos.
+     * verificado inscrito y una compra del atleta, y un borrador. Si no está
+     * la foto original (php artisan demo:build) o el disco de medios no
+     * responde, el primero queda en borrador: sin portada no se publica ni
+     * recibe fotógrafos.
      */
-    private function events(User $organizer, User $photographer): void
+    private function events(User $organizer, User $photographer, User $buyer): void
     {
         $main = DemoCatalog::mainEvent();
 
@@ -153,6 +160,7 @@ class DemoSeeder extends Seeder
 
         if (! $published->isDraft()) {
             $this->photos($published, $photographer);
+            $this->sale($published, $buyer);
         }
 
         $this->event($organizer, 'clasica-ciclistica-del-llano-2026', [
@@ -272,6 +280,45 @@ class DemoSeeder extends Seeder
         if ($event->status === EventStatus::Published && $event->photos()->where('status', PhotoStatus::Ready)->exists()) {
             $event->forceFill(['status' => EventStatus::Selling])->save();
         }
+    }
+
+    /**
+     * Una compra pagada del atleta, con la pasarela de prueba: la foto
+     * suelta del 1534 y el paquete del 612, con sus derechos y su reparto
+     * (1.15). El paquete queda sin repartir hasta que cierre la subida.
+     */
+    private function sale(Event $event, User $buyer): void
+    {
+        $photo = $event->photos()
+            ->where('status', PhotoStatus::Ready)
+            ->whereHas('bibDetections', fn (Builder $detections) => $detections->where('bib_number', '1534')->where('status', BibDetectionStatus::Confirmed))
+            ->first();
+
+        if ($photo === null || Order::query()->whereBelongsTo($event)->where('buyer_id', $buyer->id)->exists()) {
+            return;
+        }
+
+        $items = [
+            ['type' => OrderItemType::Photo, 'photo_id' => $photo->id, 'price' => $event->rules->photo_price],
+            ['type' => OrderItemType::Package, 'bib_number' => '612', 'price' => $event->rules->package_price],
+        ];
+        $subtotal = array_sum(array_column($items, 'price'));
+
+        $order = (new Order)->forceFill([
+            'buyer_id' => $buyer->id,
+            'buyer_email' => $buyer->email,
+            'event_id' => $event->id,
+            'status' => OrderStatus::Paid,
+            'subtotal' => $subtotal,
+            'gateway' => 'fake',
+            'gateway_reference' => 'demo-'.Str::uuid(),
+            'gateway_fee' => Revenue::gatewayFee($subtotal),
+            'paid_at' => now(),
+        ]);
+        $order->save();
+        $order->items()->createMany($items);
+
+        app(RecordSale::class)->handle($order);
     }
 
     /**

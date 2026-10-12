@@ -2,18 +2,22 @@
 
 use App\Actions\Faces\EraseFaceData;
 use App\Actions\Faces\IdentifyBibsByFace;
+use App\Actions\Sales\RecordSale;
 use App\Enums\BibDetectionSource;
 use App\Enums\BibDetectionStatus;
 use App\Enums\FaceConsentPurpose;
+use App\Enums\OrderItemType;
 use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\FaceConsent;
 use App\Models\FaceDetection;
 use App\Models\FacePerson;
+use App\Models\Order;
 use App\Models\Photo;
 use App\Models\User;
 use App\Support\FaceCollection;
+use App\Support\PackagePhotos;
 use Aws\Rekognition\Exception\RekognitionException;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
@@ -109,6 +113,32 @@ test('it erases every face of the person in each event and keeps their bibs', fu
         ->and($read->photo->bibDetections()->sole()->face_erased_at)->not->toBeNull()
         ->and($someoneElse->photo->bibDetections()->sole()->face_detection_id)->toBe($someoneElse->id)
         ->and($someoneElse->photo->bibDetections()->sole()->face_erased_at)->toBeNull();
+});
+
+test('the photos of a package by face of the person are kept for its buyer', function () {
+    $enrollment = erasureEnrollment();
+    $event = $enrollment->event;
+    $person = FacePerson::factory()->for($event)->create();
+    $faces = [erasureFace($enrollment, $person), erasureFace($enrollment, $person)];
+    $someoneElse = FacePerson::factory()->for($event)->create();
+    erasureFace($enrollment, $someoneElse);
+    $orders = collect([$person, $someoneElse])->map(function (FacePerson $bought) use ($event): Order {
+        $order = Order::factory()->for($event)->paid()->create();
+        $order->items()->create(['type' => OrderItemType::Package, 'face_person_id' => $bought->id, 'price' => 45000]);
+        app(RecordSale::class)->handle($order);
+
+        return $order;
+    });
+    $matches = [$faces[0]->rekognition_face_id => 99.1];
+    $this->rekognition->finds($matches)->finds($matches)->accepts();
+
+    $this->post(route('face-data-erasure.store'), ['selfie' => selfie()])->assertSessionHasNoErrors();
+
+    $entitlement = $orders[0]->items()->sole()->entitlement;
+
+    expect($person->faceDetections()->exists())->toBeFalse()
+        ->and(PackagePhotos::of($entitlement)->pluck('id')->all())->toEqualCanonicalizing(array_map(fn (FaceDetection $face): int => $face->photo_id, $faces))
+        ->and($orders[1]->items()->sole()->entitlement->photos()->exists())->toBeFalse();
 });
 
 test('the identification by face keeps everything it decided with the erased faces', function () {

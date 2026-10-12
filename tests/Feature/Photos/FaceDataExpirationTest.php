@@ -2,8 +2,10 @@
 
 use App\Actions\Faces\DeleteEventFaceData;
 use App\Actions\Faces\IdentifyBibsByFace;
+use App\Actions\Sales\RecordSale;
 use App\Enums\BibDetectionSource;
 use App\Enums\BibDetectionStatus;
+use App\Enums\OrderItemType;
 use App\Enums\PhotoStatus;
 use App\Jobs\IdentifyBibsByFaceJob;
 use App\Jobs\IndexFacesJob;
@@ -13,8 +15,10 @@ use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\FaceDetection;
 use App\Models\FacePerson;
+use App\Models\Order;
 use App\Models\Photo;
 use App\Support\FaceCollection;
+use App\Support\PackagePhotos;
 use Aws\Rekognition\Exception\RekognitionException;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\QueryExecuted;
@@ -89,6 +93,26 @@ test('it deletes the collection and the faces of the event and keeps the people 
         ->and($given->bib_number)->toBe('1867')
         ->and($given->source)->toBe(BibDetectionSource::Face)
         ->and($given->status)->toBe(BibDetectionStatus::Confirmed);
+});
+
+test('before deleting the faces it copies the photos of each package by face to its right', function () {
+    $enrollment = eventWithSalesEnded(90);
+    $event = $enrollment->event;
+    $person = FacePerson::factory()->for($event)->create();
+    $faces = [faceOfPersonIn($enrollment, $person), faceOfPersonIn($enrollment, $person)];
+    $someoneElse = faceOfPersonIn($enrollment, FacePerson::factory()->for($event)->create());
+    $order = Order::factory()->for($event)->paid()->create();
+    $order->items()->create(['type' => OrderItemType::Package, 'face_person_id' => $person->id, 'price' => 45000]);
+    app(RecordSale::class)->handle($order);
+    $entitlement = $order->items()->sole()->entitlement;
+    $this->rekognition->accepts();
+
+    deleteFaceData($event);
+
+    expect(FaceDetection::query()->exists())->toBeFalse()
+        ->and($entitlement->photos()->pluck('photos.id')->all())->toEqualCanonicalizing(array_map(fn (FaceDetection $face): int => $face->photo_id, $faces))
+        ->and(PackagePhotos::of($entitlement)->pluck('id')->all())->toEqualCanonicalizing(array_map(fn (FaceDetection $face): int => $face->photo_id, $faces))
+        ->and($entitlement->photos()->whereKey($someoneElse->photo_id)->exists())->toBeFalse();
 });
 
 test('an event that never saved faces has no collection to delete', function () {
