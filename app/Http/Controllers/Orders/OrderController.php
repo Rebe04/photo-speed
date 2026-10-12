@@ -16,7 +16,8 @@ use Inertia\Response;
 /**
  * La página de una orden (1.13): lo que se compró y su estado. Al volver de
  * la pasarela, y mientras el banco aprueba un pago, le pregunta a la pasarela
- * (1.14): así no depende solo de su aviso.
+ * (1.14): así no depende solo de su aviso. Ya pagada, deja descargar sus
+ * fotos (1.16).
  */
 class OrderController extends Controller
 {
@@ -29,7 +30,7 @@ class OrderController extends Controller
 
         $this->sync($request, $order, $sync);
 
-        return Inertia::render('public/orders/show', $data->handle($order));
+        return Inertia::render('public/orders/show', $data->handle($order, $request->user()));
     }
 
     /**

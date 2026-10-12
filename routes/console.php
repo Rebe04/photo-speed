@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\LoginLinkUse;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -22,3 +23,6 @@ Schedule::command('orders:expire')->hourly()->withoutOverlapping()->onOneServer(
 
 // Paquetes por repartir al cerrar la subida, y ventas que no se registraron (docs/ESPECIFICACION.md §3.3).
 Schedule::command('sales:settle')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+
+// Los enlaces para entrar sin contraseña ya vencidos (1.16).
+Schedule::command('model:prune', ['--model' => [LoginLinkUse::class]])->daily()->onOneServer();

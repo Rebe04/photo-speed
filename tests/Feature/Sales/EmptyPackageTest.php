@@ -127,7 +127,7 @@ test('a package with photos sends no email', function () {
     $entitlement = emptyPackage($this->event);
 
     expect($entitlement->isAwaitingPhotos())->toBeFalse();
-    Notification::assertNothingSent();
+    Notification::assertNotSentTo($entitlement->buyer, EmptyPackageNotice::class);
 });
 
 test('a package paid after its deadline sends no email', function () {
@@ -138,7 +138,7 @@ test('a package paid after its deadline sends no email', function () {
     app(RecordSale::class)->handle($order);
 
     expect($item->fresh()->settled_at)->not->toBeNull();
-    Notification::assertNothingSent();
+    Notification::assertNotSentTo($order->buyer, EmptyPackageNotice::class);
 });
 
 test('the email link opens the package in this browser without the signature in the url', function () {

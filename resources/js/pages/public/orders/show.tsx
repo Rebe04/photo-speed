@@ -3,16 +3,29 @@ import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import OrderPaymentController from '@/actions/App/Http/Controllers/Orders/OrderPaymentController';
 import { OrderLines } from '@/components/public/order-lines';
+import { PurchasedPackages } from '@/components/public/purchased-packages';
+import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { formatCop, formatDateTime } from '@/lib/format';
 import events from '@/routes/events';
+import { show as purchasedEvent } from '@/routes/purchases';
 import type { PublicEvent } from '@/types/media';
 import type { Order } from '@/types/orders';
+import type { Purchase } from '@/types/purchases';
+
+/** Lo que se descarga de la orden pagada (GetOrder, tarea 1.16). */
+type OrderPurchase = Purchase & {
+    /** Sus derechos ya se crearon: llegan de la cola segundos después del pago. */
+    ready: boolean;
+    /** Quien la mira tiene la sesión de la cuenta que compró. */
+    isBuyer: boolean;
+};
 
 type OrderPageProps = {
     event: PublicEvent;
     order: Order;
+    purchase: OrderPurchase | null;
 };
 
 /** Cada cuánto se pregunta, mientras el banco aprueba el pago. */
@@ -25,24 +38,26 @@ const REFUSED = ['declined', 'voided', 'error'];
  * La orden (OrderController@show, tareas 1.13 y 1.14): lo que se compró,
  * con el precio que quedó fijo al crearla, y su pago. «Pagar» lleva a la
  * página de la pasarela, que vuelve aquí. Mientras el banco aprueba (un PSE,
- * un Nequi), la página se actualiza sola.
+ * un Nequi), la página se actualiza sola. Ya pagada, deja descargar sus
+ * fotos (1.16); mientras se preparan, también se actualiza sola.
  */
-export default function OrderPage({ event, order }: OrderPageProps) {
+export default function OrderPage({ event, order, purchase }: OrderPageProps) {
+    const preparing = purchase !== null && !purchase.ready;
     const { start, stop } = usePoll(
         POLL_MS,
-        { only: ['order'] },
+        { only: ['order', 'purchase'] },
         { autoStart: false },
     );
 
     useEffect(() => {
-        if (order.paymentInProgress) {
+        if (order.paymentInProgress || preparing) {
             start();
         } else {
             stop();
         }
 
         return stop;
-    }, [order.paymentInProgress, start, stop]);
+    }, [order.paymentInProgress, preparing, start, stop]);
 
     return (
         <>
@@ -66,7 +81,28 @@ export default function OrderPage({ event, order }: OrderPageProps) {
                     </h1>
                 </header>
 
-                <OrderStatusNotice order={order} />
+                <OrderStatusNotice order={order} purchase={purchase} />
+
+                {purchase?.ready && (
+                    <>
+                        <PurchasedPackages packages={purchase.packages} />
+                        {purchase.photos.length > 0 && (
+                            <PurchasedPhotoGrid photos={purchase.photos} />
+                        )}
+                        {purchase.isBuyer && (
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="lg"
+                                className="h-12 bg-transparent text-base"
+                            >
+                                <Link href={purchasedEvent(event.slug)}>
+                                    Ver en Mis compras
+                                </Link>
+                            </Button>
+                        )}
+                    </>
+                )}
 
                 <OrderLines lines={order.lines} total={order.subtotal} />
 
@@ -128,13 +164,39 @@ export default function OrderPage({ event, order }: OrderPageProps) {
 /**
  * El estado de la orden y de su pago, con lo que puede hacer el comprador.
  */
-function OrderStatusNotice({ order }: { order: Order }) {
+function OrderStatusNotice({
+    order,
+    purchase,
+}: {
+    order: Order;
+    purchase: OrderPurchase | null;
+}) {
     const email = <span className="text-foreground">{order.buyerEmail}</span>;
 
     if (order.status === 'paid') {
+        if (!purchase?.ready) {
+            return (
+                <StatusNotice tone="warning" title="Preparando tus fotos">
+                    Recibimos tu pago. En unos segundos tus fotos aparecen aquí
+                    para descargar: esta página se actualiza sola.
+                </StatusNotice>
+            );
+        }
+
         return (
             <StatusNotice tone="success" title="Pagada">
-                Recibimos tu pago. Tus fotos llegan a {email}.
+                {purchase.isBuyer ? (
+                    <>
+                        Recibimos tu pago. Descarga tus fotos aquí, sin marca de
+                        agua. Siempre las tienes en Mis compras.
+                    </>
+                ) : (
+                    <>
+                        Recibimos tu pago. Descarga tus fotos aquí, sin marca de
+                        agua. Te enviamos a {email} un enlace para volver a
+                        ellas cuando quieras, en Mis compras.
+                    </>
+                )}
             </StatusNotice>
         );
     }

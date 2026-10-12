@@ -169,6 +169,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Enlaces para entrar sin contraseña
+    |--------------------------------------------------------------------------
+    |
+    | Las cuentas creadas en el checkout no tienen contraseña: entran a «Mis
+    | compras» con un enlace al correo (1.16). Cada enlace sirve una vez. El
+    | que se pide en /entrar-con-correo vence en `login_link_minutes`; el del
+    | correo de compra, en `purchase_link_days`.
+    |
+    | Las descargas son URLs temporales del original que vencen en
+    | `download_minutes`.
+    |
+    */
+
+    'login_link_minutes' => 30,
+
+    'purchase_link_days' => 7,
+
+    'download_minutes' => 5,
+
+    /*
+    |--------------------------------------------------------------------------
     | Bancos para liquidaciones por transferencia
     |--------------------------------------------------------------------------
     |

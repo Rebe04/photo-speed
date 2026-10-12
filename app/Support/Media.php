@@ -21,4 +21,12 @@ class Media
     {
         return (string) config('photospeed.media_disk');
     }
+
+    /**
+     * Si es el disco local de desarrollo y no Spaces.
+     */
+    public static function isLocal(): bool
+    {
+        return config('filesystems.disks.'.self::diskName().'.driver') === 'local';
+    }
 }

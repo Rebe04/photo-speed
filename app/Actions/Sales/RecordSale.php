@@ -8,6 +8,7 @@ use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Notifications\PurchaseReady;
 use App\Support\Revenue;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * - Paquete: el resto queda sin asignar hasta que se reparte entre sus
  *   fotógrafos al cerrar la subida (SettlePackage). Si ya cerró, se reparte
  *   de una vez.
+ * - Al comprador le llega el correo con el enlace a sus fotos (1.16).
  *
  * Corre las veces que sea: un ítem que ya tiene su derecho no se toca.
  */
@@ -46,8 +48,9 @@ class RecordSale
             $fees = Revenue::allocateFee($order->items->pluck('price', 'id')->all(), $order->gateway_fee ?? Revenue::gatewayFee($order->subtotal));
             $availableAt = ($order->paid_at ?? now())->addDays((int) config('photospeed.balance_hold_days'));
             $packages = [];
+            $new = $order->items->whereNull('entitlement');
 
-            foreach ($order->items->whereNull('entitlement') as $item) {
+            foreach ($new as $item) {
                 $item->entitlement()->create([
                     'buyer_id' => $order->buyer_id,
                     'buyer_email' => $order->buyer_email,
@@ -68,6 +71,12 @@ class RecordSale
                 if (! $photo) {
                     $packages[] = $item;
                 }
+            }
+
+            // El correo con el enlace a sus fotos, una vez por orden: sale
+            // al confirmarse la transacción que creó sus derechos (1.16).
+            if ($new->isNotEmpty()) {
+                $order->buyer->notify(new PurchaseReady($order));
             }
 
             return $packages;

@@ -38,6 +38,8 @@ class SecurityController extends Controller
                     ->all()
                 : [],
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            // Las cuentas creadas en el checkout no tienen (1.16).
+            'hasPassword' => $request->user()->password !== null,
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {
@@ -55,11 +57,13 @@ class SecurityController extends Controller
      */
     public function update(PasswordUpdateRequest $request): RedirectResponse
     {
+        $created = $request->user()->password === null;
+
         $request->user()->update([
             'password' => $request->password,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $created ? __('Password created.') : __('Password updated.')]);
 
         return back();
     }

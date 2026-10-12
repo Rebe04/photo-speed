@@ -47,6 +47,9 @@ import { CartToast, useCartToast } from '@/components/public/cart-toast';
 import { PackagePrice } from '@/components/public/package-price';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import { PhotoPicker } from '@/components/public/photo-picker';
+import { PurchasedEventCard } from '@/components/public/purchased-event-card';
+import { PurchasedPackages } from '@/components/public/purchased-packages';
+import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
 import { SelfieNotice } from '@/components/public/selfie-notice';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { PackageOffer } from '@/components/public/package-offer';
@@ -932,6 +935,64 @@ export default function Styleguide({
                                 total={
                                     12000 * Math.min(photos.length, 2) + 35000
                                 }
+                            />
+                        </div>
+                    </Section>
+
+                    <Section id="compras" title="Mis compras">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            Mis compras y la orden pagada (tarea 1.16).
+                            PurchasedEventCard es un evento con compras, y avisa
+                            si un paquete sin fotos espera al comprador.
+                            PurchasedPackages dice cómo va cada paquete.
+                            PurchasedPhotoGrid muestra las miniaturas sin marca
+                            de agua, con el botón que descarga el original.
+                        </p>
+                        <div className="dark mt-6 flex max-w-3xl flex-col gap-6 rounded-lg bg-background p-4 text-foreground">
+                            <PurchasedEventCard
+                                event={{
+                                    slug: 'media-maraton-de-medellin',
+                                    name: 'Media Maratón de Medellín',
+                                    sport: 'Running',
+                                    date: '2026-10-04',
+                                    city: 'Medellín',
+                                    cover: hero ?? null,
+                                    photoCount: photos.length,
+                                    packageCount: 1,
+                                    needsAction: true,
+                                    url: '#compras',
+                                }}
+                            />
+                            <PurchasedPackages
+                                packages={(
+                                    [
+                                        'collecting',
+                                        'complete',
+                                        'empty',
+                                        'refunded',
+                                        'expired',
+                                    ] as const
+                                ).map((state, index) => ({
+                                    id: index + 1,
+                                    bib: index === 2 ? null : '612',
+                                    state,
+                                    photoCount: state === 'empty' ? 0 : 12,
+                                    uploadClosesAt: '2099-10-10T23:59:59-05:00',
+                                    refundAmount: 34000,
+                                    url: state === 'empty' ? '#compras' : null,
+                                }))}
+                            />
+                            <PurchasedPhotoGrid
+                                photos={photos.map((photo) => ({
+                                    id: photo.id,
+                                    takenAt: photo.exif.takenAt,
+                                    thumb: {
+                                        src: photo.image.src,
+                                        width: photo.image.width,
+                                        height: photo.image.height,
+                                    },
+                                    downloadUrl: '#compras',
+                                }))}
                             />
                         </div>
                     </Section>

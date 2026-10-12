@@ -18,7 +18,8 @@ class PasswordUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'current_password' => $this->currentPasswordRules(),
+            // Quien no tiene contraseña (cuentas del checkout, 1.16) la crea sin la actual.
+            'current_password' => $this->user()?->password === null ? ['prohibited'] : $this->currentPasswordRules(),
             'password' => $this->passwordRules(),
         ];
     }

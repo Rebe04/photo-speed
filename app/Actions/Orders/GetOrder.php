@@ -3,26 +3,32 @@
 namespace App\Actions\Orders;
 
 use App\Actions\PublicEvents\GetPublicEvent;
+use App\Actions\Purchases\GetPurchase;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Photo;
+use App\Models\User;
 use App\Support\OrderLine;
 
 /**
  * La página de la orden (1.13, resources/js/pages/public/orders/show.tsx):
  * lo que se compró, con el precio que quedó fijo al crearla, y su pago
  * (1.14): si se puede pagar, si el banco lo está aprobando y cómo terminó el
- * último intento.
+ * último intento. Ya pagada, sus fotos para descargar (1.16).
  */
 class GetOrder
 {
-    public function __construct(private readonly GetPublicEvent $publicEvent) {}
+    public function __construct(
+        private readonly GetPublicEvent $publicEvent,
+        private readonly GetPurchase $purchase,
+    ) {}
 
     /**
-     * @return array{event: array<string, mixed>, order: array<string, mixed>}
+     * @return array{event: array<string, mixed>, order: array<string, mixed>, purchase: array<string, mixed>|null}
      */
-    public function handle(Order $order): array
+    public function handle(Order $order, ?User $viewer): array
     {
         $order->load(['event', 'items.photo.photographer.photographerProfile', 'latestPayment']);
         $payment = $order->latestPayment;
@@ -49,6 +55,30 @@ class GetOrder
                 ],
                 'lines' => array_values($order->items->map(fn (OrderItem $item): array => OrderLine::fromItem($item, $order->event))->all()),
             ],
+            'purchase' => $this->purchase($order, $viewer),
+        ];
+    }
+
+    /**
+     * Lo que se puede descargar de la orden pagada. Sus derechos llegan de
+     * la cola segundos después del pago (RecordSale): mientras tanto, la
+     * página espera (`ready` falso).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function purchase(Order $order, ?User $viewer): ?array
+    {
+        if ($order->status !== OrderStatus::Paid) {
+            return null;
+        }
+
+        $entitlements = $order->entitlements()->get();
+
+        return [
+            'ready' => $entitlements->count() === $order->items->count(),
+            // Con la sesión de su cuenta, todas sus compras están en «Mis compras».
+            'isBuyer' => $viewer?->id === $order->buyer_id,
+            ...$this->purchase->handle($entitlements, fn (Photo $photo): string => route('orders.download', [$order, $photo])),
         ];
     }
 }

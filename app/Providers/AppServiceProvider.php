@@ -5,14 +5,19 @@ namespace App\Providers;
 use App\Payments\FakeGateway;
 use App\Payments\PaymentGateway;
 use App\Payments\WompiGateway;
+use App\Support\Media;
 use Aws\Rekognition\RekognitionClient;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use RuntimeException;
 
@@ -61,6 +66,33 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureRateLimiting();
+        $this->configureLocalMedia();
+    }
+
+    /**
+     * El disco local de desarrollo ignora las opciones de las URLs
+     * temporales. Una descarga (`ResponseContentDisposition`, como la de
+     * Mis compras, 1.16) pasa por una ruta que la aplica, como Spaces.
+     */
+    protected function configureLocalMedia(): void
+    {
+        if (! Media::isLocal()) {
+            return;
+        }
+
+        $disk = Media::diskName();
+
+        Storage::disk($disk)->buildTemporaryUrlsUsing(function (string $path, DateTimeInterface $expiration, array $options) use ($disk): string {
+            if (isset($options['ResponseContentDisposition'])) {
+                return URL::temporarySignedRoute('media.download', $expiration, [
+                    'path' => $path,
+                    'disposition' => $options['ResponseContentDisposition'],
+                ]);
+            }
+
+            // La de Laravel: su ruta revisa la firma relativa.
+            return URL::to(URL::temporarySignedRoute("storage.{$disk}", $expiration, ['path' => $path], absolute: false));
+        });
     }
 
     protected function configureRateLimiting(): void
@@ -86,6 +118,16 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('checkout', fn (Request $request): Limit => Limit::perHour(10)
             ->by($request->user() !== null ? 'user:'.$request->user()->id : 'ip:'.$request->ip())
             ->response(fn () => back()->withErrors(['cart' => __('You tried too many times. Try again in an hour.')])));
+
+        // Cada pedido envía un correo (1.16): pocos por correo, para no
+        // llenarle la bandeja a nadie, y un tope por IP.
+        RateLimiter::for('login-link', fn (Request $request): array => array_map(
+            fn (Limit $limit): Limit => $limit->response(fn () => back()->withErrors(['email' => __('You tried too many times. Try again in an hour.')])),
+            [
+                Limit::perHour(5)->by('email:'.Str::lower(trim($request->string('email')->toString()))),
+                Limit::perHour(20)->by('ip:'.$request->ip()),
+            ],
+        ));
     }
 
     /**

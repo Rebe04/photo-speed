@@ -28,7 +28,7 @@ test('photographers see their sales dashboard with real figures', function () {
             ->where('uploadUrl', null));
 });
 
-test('other roles see the empty state of their panel', function (array $roles, string $panel) {
+test('admins see the empty state of their panel', function (array $roles, string $panel) {
     $user = User::factory()->create()->assignRole($roles);
 
     $this->actingAs($user)
@@ -38,7 +38,6 @@ test('other roles see the empty state of their panel', function (array $roles, s
             ->component('dashboard')
             ->where('panel', $panel));
 })->with([
-    'athlete' => [[Role::Athlete], 'athlete'],
     'admin' => [[Role::Admin], 'admin'],
     'admin who also organizes' => [[Role::Admin, Role::Organizer], 'admin'],
 ]);
@@ -51,9 +50,11 @@ test('organizers land on their events', function () {
         ->assertRedirect(route('organizer.events.index'));
 });
 
-test('users without a role see the athlete panel', function () {
-    $this->actingAs(User::factory()->create())
+test('athletes and users without a role land on their purchases', function (array $roles) {
+    $this->actingAs(User::factory()->create()->assignRole($roles))
         ->get(route('dashboard'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('panel', 'athlete'));
-});
+        ->assertRedirect(route('purchases.index'));
+})->with([
+    'athlete' => [[Role::Athlete]],
+    'no role' => [[]],
+]);

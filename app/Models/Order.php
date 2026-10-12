@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -33,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Event $event
  * @property-read Collection<int, OrderItem> $items
  * @property-read Collection<int, Payment> $payments
+ * @property-read Collection<int, Entitlement> $entitlements
  * @property-read Payment|null $latestPayment
  */
 #[Fillable(['buyer_id', 'buyer_email', 'event_id', 'status', 'subtotal'])]
@@ -63,6 +65,16 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * Los derechos de descarga de sus ítems, cuando se pagó (1.15).
+     *
+     * @return HasManyThrough<Entitlement, OrderItem, $this>
+     */
+    public function entitlements(): HasManyThrough
+    {
+        return $this->hasManyThrough(Entitlement::class, OrderItem::class);
     }
 
     /**

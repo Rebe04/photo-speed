@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { m, useInView, useReducedMotionConfig } from 'motion/react';
 import { Calendar, Camera, Search, ShoppingBag } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -134,6 +134,8 @@ function EventCard({ event }: { event: EventSummary }) {
 
 /** Buscador de eventos y eventos recientes de varios deportes. */
 export function EventsSection({ events }: { events: EventSummary[] }) {
+    // «Soy fotógrafo» lleva al registro: con sesión no tiene a dónde ir (§2.1).
+    const isGuest = !usePage().props.auth.user;
     const [query, setQuery] = useState('');
     const [sport, setSport] = useState('Todos');
 
@@ -163,19 +165,21 @@ export function EventsSection({ events }: { events: EventSummary[] }) {
                     title="Todavía no hay eventos publicados"
                     description="Cuando una carrera, una ruta o un partido publique sus fotos, lo vas a encontrar aquí y vas a poder buscarte con tu número de dorsal."
                     actions={
-                        <Button
-                            asChild
-                            variant="outline"
-                            className="h-11 bg-transparent"
-                        >
-                            <Link
-                                href={register({
-                                    query: { como: 'fotografo' },
-                                })}
+                        isGuest && (
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 bg-transparent"
                             >
-                                Soy fotógrafo
-                            </Link>
-                        </Button>
+                                <Link
+                                    href={register({
+                                        query: { como: 'fotografo' },
+                                    })}
+                                >
+                                    Soy fotógrafo
+                                </Link>
+                            </Button>
+                        )
                     }
                     className="mt-8"
                 />
@@ -412,8 +416,15 @@ export function MomentsSection({ moments }: { moments: Picture[] }) {
     );
 }
 
-/** Llamado para fotógrafos. */
+/**
+ * Llamado para fotógrafos. Lleva al registro como fotógrafo, así que solo se
+ * muestra sin sesión: una cuenta no se vuelve de fotógrafo después (§2.1).
+ */
 export function PhotographerCta() {
+    if (usePage().props.auth.user) {
+        return null;
+    }
+
     return (
         <section className="border-t border-border">
             <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:px-10 lg:py-20">

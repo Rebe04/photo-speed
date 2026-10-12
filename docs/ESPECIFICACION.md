@@ -121,7 +121,7 @@ Detalles (tarea 1.15):
     - Hay un plazo para hacer estos pasos y pedir la devolución: 30 días desde el cierre de la subida (§12, decisión 15). Si pasa sin hacerlo, pierde el derecho.
     - Hasta resolverlo, el paquete queda repartido sin fotos y la parte de los fotógrafos sin asignar (1.15b).
     - **Detalles (1.15b):**
-        - **El aviso:** al repartir un paquete sin fotos (`SettlePackage`) se le envía un correo al comprador con los pasos, el plazo y un enlace firmado a su paquete (`/paquetes/{id}`), que vence con el plazo. Quien lo abre queda con acceso al paquete en su sesión, como la orden (1.13); el comprador con sesión también entra. «Mis compras» con enlace mágico llega en la 1.16. Si el plazo ya pasó, no se envía.
+        - **El aviso:** al repartir un paquete sin fotos (`SettlePackage`) se le envía un correo al comprador con los pasos, el plazo y un enlace firmado a su paquete (`/paquetes/{id}`), que vence con el plazo. Quien lo abre queda con acceso al paquete en su sesión, como la orden (1.13); el comprador con sesión también entra, y desde «Mis compras» (1.16). Si el plazo ya pasó, no se envía.
         - **El plazo** (`photospeed.empty_package_days`, 30) cuenta desde el cierre de la subida, también para un paquete pagado después.
         - **Los pasos no van en orden,** porque el selfie nunca es obligatorio (§6). El primero que el comprador confirma resuelve el paquete y es definitivo: con eso se reparte el dinero.
         - **Selfie:** se busca en el evento del paquete, con su registro en `face_consents`, y el resultado queda en la sesión. El comprador ve las fotos que tendría su paquete y confirma «Soy yo»: su persona queda unida al derecho, junto al dorsal que compró (en un paquete por cara sin fotos, reemplaza a su persona sin fotos), y el paquete cubre desde ahí sus caras y su dorsal, también lo que se registre después. Esa persona ya no se borra aunque se quede sin caras.
@@ -260,6 +260,16 @@ Detalles del carrito y la orden (tarea 1.13):
 - **La orden** es de un solo evento, nace `pending` y no se crea después del fin de ventas. Su página la ve la cuenta que compró o, sin sesión, quien la creó en ese navegador; para los demás no existe. Muestra lo comprado, el total y el estado, y el pago (§9, 1.14).
 - **Límite:** 10 confirmaciones por hora: sin sesión, desde la misma IP, porque cada una puede crear una cuenta con cualquier correo; con sesión, por cuenta, para no frenar a los demás compradores de la misma red.
 - **Cuentas con compras:** no se borran desde la app (Ajustes → eliminar cuenta), tampoco las de fotógrafos con fotos: las órdenes y las fotos se conservan (§12, decisión 10).
+
+Detalles de «Mis compras» (tarea 1.16):
+
+- **Entrar sin contraseña:** `/entrar-con-correo` pide el correo y envía un enlace. La página responde lo mismo, y tarda lo mismo, exista o no la cuenta (la búsqueda y el envío van en la cola), y acepta 5 pedidos por hora por correo y 20 por IP. Sirve para todas las cuentas: una con doble factor pasa después por el paso del código. («Olvidé mi contraseña» ya da la cuenta a quien controla el correo, así que el enlace no agrega riesgo.)
+- **El enlace** (`LoginLink`) va firmado, con el hash del correo (deja de servir si la cuenta cambia de correo), y sirve una sola vez: los usados quedan en `login_link_uses`, en la base y no en la caché, hasta que vencen (`model:prune`). Todo lo que se revisa sale de la URL firmada, nunca del cuerpo del POST, y la cuenta se busca después de revisar la firma. Abrirlo muestra un botón «Entrar», y es el botón el que inicia sesión: los antivirus del correo abren los enlaces y no deben gastarlos. Al entrar, el correo queda verificado. El que se pide vence en 30 minutos (`login_link_minutes`); el del correo de compra, en 7 días (`purchase_link_days`). Gastado o vencido, la página ofrece pedir otro.
+- **El correo de compra** (paso 5): sale una vez por orden, cuando la cola crea sus derechos (`RecordSale`). El botón entra a las fotos del evento en «Mis compras». Si compró un paquete y la subida no ha cerrado, dice que siguen llegando fotos hasta el cierre.
+- **`/mis-compras`:** los eventos donde la cuenta compró, del más reciente al más antiguo, con cuántas fotos puede descargar y un aviso si un paquete sin fotos la espera. `/mis-compras/{slug}` muestra cómo va cada paquete (le siguen llegando fotos, completo, sin fotos con el enlace a su página, devuelto o vencido) y todas sus fotos con «Descargar». Solo cuentan las órdenes pagadas. El panel del competidor (`/dashboard`) lleva aquí, y «Mis compras» está en el menú de todos los roles. El encabezado público tiene, con sesión, el menú de la cuenta (Mis compras, Mi panel si vende, organiza o administra, Ajustes y Cerrar sesión): es la salida del competidor, que no pasa por el panel. «Vende tus fotos» solo se muestra sin sesión, porque lleva al registro y el rol de fotógrafo se elige al registrarse (§2.1).
+- **Las miniaturas** son el thumb sin marca de agua. **La descarga** pasa por el servidor, que aplica la fórmula de acceso (§7, `PhotoAccess`; a los demás les responde que no existe) y redirige a una URL temporal del original, de 5 minutos (`download_minutes`), que se baja como `{slug}-{id}.jpg`. Una foto suelta pagada se descarga siempre; un paquete, solo sus fotos listas (`ready`). Una a una: descargar todas en un ZIP queda para después.
+- **La orden pagada** muestra sus fotos para descargar en el navegador que la creó, también sin sesión: solo lo que se pagó en ella. Mientras la cola crea sus derechos, dice «Preparando tus fotos» y se actualiza sola. En esa página nunca se inicia sesión: el correo pudo darlo cualquiera.
+- **Contraseña:** quien no tiene la crea en Ajustes → Seguridad, sin la actual y sin confirmar contraseña para entrar a la página. La verificación en dos pasos y las llaves de acceso aparecen cuando ya la tiene. El nombre provisional se cambia en Ajustes → Perfil.
 
 ## 5. Pipeline de procesamiento de fotos
 
@@ -578,6 +588,9 @@ ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organi
                       -- amount con signo: una devolución resta (1.15b, 1.18); payout_id llega con la 1.18
 payouts               id, beneficiary_id, amount, method, reference,
                       status (enum: draft|paid), paid_at, created_by
+
+login_link_uses       nonce_hash (pk), user_id, expires_at
+                      -- enlaces para entrar sin contraseña ya usados (1.16); se borran al vencer
 ```
 
 **Fórmula de acceso:** un comprador puede descargar la foto X si existe un entitlement `photo` con `photo_id = X`, o un entitlement `package` en el mismo evento que cumple una de estas:
@@ -719,8 +732,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Elegir hasta 20 fotos sin identificar (`entitlement_photos`) y repartirlo con ellas.
     - Pedir la devolución: lo pagado menos la comisión de la plataforma sobre lo pagado. La devolución es a mano (1.18) y su parte del libro se ajusta.
     - Hecho: el correo con el enlace firmado, la página del paquete con los tres pasos, el reparto al resolverlo, la devolución con el ajuste del libro, la resolución sola cuando aparecen fotos y el vencimiento (§3.3, «Detalles (1.15b)»). La 1.18 muestra las devoluciones pedidas (`resolution = refund`) para hacerlas a mano.
-- [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
+- [x] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
     - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
+    - Hecho: el enlace para entrar sin contraseña (también en el correo de compra), «Mis compras» con el estado de cada paquete, la descarga del original con la fórmula de acceso, las descargas en la orden pagada y crear contraseña sin la actual (§4.3, «Detalles de Mis compras»).
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
     - Nadie más que el admin ve quién compró ni sus datos (§12, decisión 22). Los términos para fotógrafos y la política de datos (1.19) ya describen estos paneles: si cambian, se cambia el texto.
     - **Fotógrafo:** cuánto ha vendido y ganado, y una galería de sus fotos vendidas con cuántas veces se vendió cada una.
@@ -773,6 +787,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Registro de cambios (auditoría): cada acción del superadmin guarda quién la hizo, cuándo, sobre qué, los valores antes y después y el motivo, para que no sea arbitraria. El registro no se puede editar ni borrar desde la app.
     - Las métricas de las colas (Horizon) pasan a su panel. Hoy `/horizon` lo ve el rol `admin` (`HorizonServiceProvider`).
     - Antes de implementarla se resuelve la §12, decisión 10.
+- [ ] 2.11 Descargar todas las fotos de un evento en un ZIP desde «Mis compras» (1.16), armado en la cola
 
 ### Fase 3
 

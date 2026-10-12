@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { LogOut, Settings } from 'lucide-react';
+import type { ReactNode } from 'react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -14,9 +15,11 @@ import type { User } from '@/types';
 
 type Props = {
     user: User;
+    /** Enlaces antes de Ajustes, como los del encabezado público. */
+    links?: ReactNode;
 };
 
-export function UserMenuContent({ user }: Props) {
+export function UserMenuContent({ user, links }: Props) {
     const cleanup = useMobileNavigation();
 
     const handleLogout = () => {
@@ -33,6 +36,7 @@ export function UserMenuContent({ user }: Props) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+                {links}
                 <DropdownMenuItem asChild>
                     <Link
                         className="block w-full cursor-pointer"

@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { LogoSymbol } from '@/components/brand/logo';
 import { register } from '@/routes';
 import faceDataErasure from '@/routes/face-data-erasure';
@@ -6,6 +6,9 @@ import legal from '@/routes/legal';
 
 /** Pie público: marca y enlaces. */
 export function SiteFooter() {
+    // «Vende tus fotos» lleva al registro: con sesión no tiene a dónde ir (§2.1).
+    const user = usePage().props.auth.user;
+
     return (
         <footer className="border-t border-border">
             <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-10">
@@ -17,12 +20,14 @@ export function SiteFooter() {
                     </p>
                 </div>
                 <div className="flex flex-col gap-2 text-sm sm:items-end">
-                    <Link
-                        href={register({ query: { como: 'fotografo' } })}
-                        className="text-foreground/85 hover:text-foreground"
-                    >
-                        Vende tus fotos
-                    </Link>
+                    {!user && (
+                        <Link
+                            href={register({ query: { como: 'fotografo' } })}
+                            className="text-foreground/85 hover:text-foreground"
+                        >
+                            Vende tus fotos
+                        </Link>
+                    )}
                     <Link
                         href={faceDataErasure.show()}
                         className="text-foreground/85 hover:text-foreground"

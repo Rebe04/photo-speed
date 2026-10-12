@@ -1,14 +1,17 @@
 import { Head, Link } from '@inertiajs/react';
-import { Images, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
-import { dashboard, home } from '@/routes';
+import { dashboard } from '@/routes';
 import { index as verifications } from '@/routes/admin/verifications';
 
-/** El organizador no tiene panel aquí: /dashboard lo lleva a sus eventos. */
-type Panel = 'athlete' | 'admin';
+/**
+ * Solo el admin tiene panel aquí: /dashboard lleva al organizador a sus
+ * eventos y al competidor a sus compras (1.16).
+ */
+type Panel = 'admin';
 
 type DashboardProps = {
     /** Panel que corresponde al rol principal del usuario (DashboardController). */
@@ -24,20 +27,6 @@ const panels: Record<
         actions: ReactNode;
     }
 > = {
-    athlete: {
-        title: 'Mis fotos',
-        icon: Images,
-        empty: {
-            title: 'Todavía no tienes fotos',
-            description:
-                'Cuando compres fotos de un evento, aquí vas a poder verlas y descargarlas sin marca de agua.',
-        },
-        actions: (
-            <Button asChild className="h-11">
-                <Link href={`${home.url()}#eventos`}>Buscar mis fotos</Link>
-            </Button>
-        ),
-    },
     admin: {
         title: 'Administración',
         icon: ShieldCheck,
@@ -55,8 +44,8 @@ const panels: Record<
 };
 
 /**
- * Panel de quien no es fotógrafo. Cada rol ve qué va a encontrar aquí y su
- * siguiente paso; las secciones llegan con sus tareas (1.16, 1.18).
+ * Panel del admin: qué va a encontrar aquí y su siguiente paso. Las
+ * secciones llegan con su tarea (1.18).
  */
 export default function Dashboard({ panel }: DashboardProps) {
     const { title, icon, empty, actions } = panels[panel];

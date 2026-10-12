@@ -79,7 +79,8 @@ return [
         // las prefirmadas de Spaces. Solo para desarrollo.
         'media_local' => [
             'driver' => 'local',
-            'root' => storage_path('app/media'),
+            // Los tests usan otra carpeta (phpunit.xml): nunca tocan los archivos de desarrollo.
+            'root' => storage_path((string) env('PHOTOSPEED_MEDIA_LOCAL_DIR', 'app/media')),
             'url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/media',
             'serve' => true,
             'visibility' => 'public',
