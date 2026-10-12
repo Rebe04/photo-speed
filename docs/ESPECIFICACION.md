@@ -600,11 +600,12 @@ payouts               id, beneficiary_id, amount, method, reference,
 - **La verdad del pago la da la pasarela,** nunca el navegador: por su aviso firmado (`POST /webhooks/pagos`, sin CSRF) o consultada desde el servidor. Cada actualización se aplica las veces que llegue sin cambiar nada (`ApplyPaymentUpdate`).
 - **Cada intento es un `payment`,** con su referencia única (la pasarela no deja repetirla): si un PSE falla, el comprador vuelve a pagar con otra. Cobra el `subtotal` de la orden, sin recalcular precios.
 - **Pagar** (`POST /ordenes/{id}/pagar`, 20 por hora por cuenta o IP) lleva al Web Checkout de Wompi, firmado con el secreto de integridad y abierto 30 minutos (`checkout_minutes`). Wompi vuelve a la página de la orden con `?id=` de su transacción.
-- **La página de la orden** le pregunta a Wompi por la transacción con que volvió el comprador, solo si es de su intento, y cada 3 segundos como máximo mientras el banco aprueba (un PSE, un Nequi). Mientras tanto se actualiza sola y no deja pagar otra vez.
+- **La página de la orden** le pregunta a Wompi por el último intento pendiente, cada 3 segundos como máximo: por la transacción con que volvió el comprador, solo si es de su intento, o por la referencia si volvió sin ella (el botón atrás, otra pestaña). Mientras el banco aprueba (un PSE, un Nequi) se actualiza sola y no deja pagar otra vez. «Pagar» también pregunta antes de abrir otro intento, para no cobrar dos veces.
 - **Reglas:**
     - la orden queda pagada solo si se cobró su total exacto, en pesos (centavos × 100); si no, se registra para devolverlo a mano;
     - un intento aprobado ya no cambia; uno rechazado sí puede aprobarse, porque lo que manda es que se cobró;
-    - un pago aprobado de una orden ya pagada (dos pestañas) se registra para devolverlo a mano; la 1.18 los muestra;
+    - un pago aprobado de una orden ya pagada (dos pestañas) se registra para devolverlo a mano; la 1.18 los muestra. Una orden con un pago aprobado que no la pagó ya no deja pagar y le dice al comprador que lo revisamos;
+    - un PENDING que llega después del resultado de su transacción no cambia nada;
     - al pagarse, la orden dispara `OrderPaid`, del que salen los derechos y el reparto (1.15).
 - **Vencimiento:** una orden sin pagar vence a las 24 horas (`order_expiry_hours`, `orders:expire` cada hora). Si después se aprueba un pago, igual queda pagada: el dinero ya se cobró. Por eso una orden vencida conserva la persona de su paquete por cara (sin datos faciales, 1.11b).
 - **Conciliación:** `payments:reconcile` (cada 10 minutos) le pregunta a Wompi por los intentos pendientes de hace más de 5 minutos y hasta 7 días, por si un aviso se perdió. Un intento que nunca llegó a Wompi se cierra (`expired`) una hora después de vencer su página, ya consultado.

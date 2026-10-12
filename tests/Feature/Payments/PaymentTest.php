@@ -307,3 +307,29 @@ test('reconciling runs every ten minutes and expiring every hour, on one server'
     ['payments:reconcile', '*/10 * * * *'],
     ['orders:expire', '0 * * * *'],
 ]);
+
+test('a charge that did not pay the order stops paying again', function () {
+    $order = Order::factory()->create();
+    $payment = Payment::factory()->for($order)->create();
+    applyUpdate(gatewaySays($payment, PaymentStatus::Approved, 100));
+
+    $this->actingAs($order->buyer)
+        ->get(route('orders.show', $order))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('order.status', 'pending')
+            ->where('order.chargedUnpaid', true)
+            ->where('order.canPay', false));
+
+    $this->actingAs($order->buyer)
+        ->post(route('orders.pay', $order))
+        ->assertSessionHasErrors(['payment' => __('This order can no longer be paid.')]);
+});
+
+test('an attempt for another amount than the order total does not pay it', function () {
+    $order = Order::factory()->create(['subtotal' => 45000]);
+    $payment = Payment::factory()->for($order)->create(['amount' => 30000]);
+
+    applyUpdate(gatewaySays($payment, PaymentStatus::Approved));
+
+    expect($order->refresh()->status)->toBe(OrderStatus::Pending);
+});

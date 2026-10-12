@@ -51,6 +51,8 @@ export type Order = {
     expiresAt: string;
     /** Pendiente, sin vencer y sin un pago en proceso. */
     canPay: boolean;
+    /** Se cobró un pago que no pagó la orden: no se paga otra vez. */
+    chargedUnpaid: boolean;
     /** El banco está aprobando un pago: la página se actualiza sola. */
     paymentInProgress: boolean;
     /** El último intento de pago y su medio (NEQUI, PSE, CARD...). */

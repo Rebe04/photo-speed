@@ -139,6 +139,15 @@ function OrderStatusNotice({ order }: { order: Order }) {
         );
     }
 
+    if (order.chargedUnpaid) {
+        return (
+            <StatusNotice tone="warning" title="Revisamos tu pago">
+                Recibimos un pago que no coincide con esta orden. No pagues otra
+                vez: te escribimos a {email} para resolverlo.
+            </StatusNotice>
+        );
+    }
+
     if (order.paymentInProgress) {
         return (
             <StatusNotice tone="warning" title="Estamos confirmando tu pago">

@@ -22,7 +22,10 @@ use Illuminate\Support\Facades\Log;
  * - La orden queda pagada solo si se cobró lo que vale, en pesos. También si
  *   ya había vencido: el dinero ya se cobró.
  * - Un segundo pago aprobado de una orden ya pagada se deja anotado para
- *   devolverlo a mano (1.18).
+ *   devolverlo a mano (1.18). La página de la orden lo dice y no deja pagar
+ *   otra vez.
+ * - Un PENDING que llega después del resultado de su transacción no cambia
+ *   nada.
  */
 class ApplyPaymentUpdate
 {
@@ -57,6 +60,15 @@ class ApplyPaymentUpdate
                 return $payment;
             }
 
+            // Un PENDING viejo de la misma transacción, que llega después de su
+            // rechazo, no la vuelve a poner en proceso.
+            if ($update->status === PaymentStatus::Pending && $update->transactionId === $payment->transaction_id
+                && $payment->status !== PaymentStatus::Pending) {
+                $payment->save();
+
+                return $payment;
+            }
+
             $payment->fill([
                 'transaction_id' => $update->transactionId,
                 'status' => $update->status,
@@ -74,7 +86,7 @@ class ApplyPaymentUpdate
 
     private function pay(Order $order, Payment $payment, string $gateway, PaymentUpdate $update): void
     {
-        if ($update->currency !== 'COP' || $update->amountInCents !== $payment->amount * 100) {
+        if ($update->currency !== 'COP' || $update->amountInCents !== $payment->amount * 100 || $payment->amount !== $order->subtotal) {
             Log::critical('The gateway charged an amount that is not the order total: refund it by hand.', [
                 'order' => $order->id,
                 'payment' => $payment->id,

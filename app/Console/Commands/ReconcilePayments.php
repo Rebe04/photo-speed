@@ -9,6 +9,7 @@ use App\Payments\PaymentGateway;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Throwable;
 
 #[Signature('payments:reconcile')]
 #[Description('Pregunta a la pasarela por los pagos que siguen pendientes, por si su aviso se perdió')]
@@ -33,10 +34,14 @@ class ReconcilePayments extends Command
             ->where('gateway', $gateway->name())
             ->where('status', PaymentStatus::Pending)
             ->whereBetween('created_at', [now()->subDays(self::FOR_DAYS), now()->subMinutes(self::AFTER_MINUTES)])
-            ->orderBy('id')
-            ->each(function (Payment $payment) use ($sync, &$synced): void {
-                if ($sync->handle($payment)->status !== PaymentStatus::Pending) {
-                    $synced++;
+            // Por id: resolver un pago lo saca de la consulta.
+            ->eachById(function (Payment $payment) use ($sync, &$synced): void {
+                try {
+                    if ($sync->handle($payment)->status !== PaymentStatus::Pending) {
+                        $synced++;
+                    }
+                } catch (Throwable $exception) {
+                    report($exception);
                 }
             });
 

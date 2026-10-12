@@ -11,6 +11,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 
 /*
  * Wompi (§9, tarea 1.14): la firma de su Web Checkout, sus avisos firmados
@@ -229,4 +230,42 @@ test('production keys use the production API', function () {
     Http::fake(['production.wompi.co/v1/transactions/tx-1' => Http::response(['data' => wompiTransaction($payment, overrides: ['id' => 'tx-1'])])]);
 
     expect(app(PaymentGateway::class)->findTransaction($payment)?->transactionId)->toBe('tx-1');
+});
+
+test('back without the transaction id, the order page asks Wompi by the reference', function () {
+    $payment = wompiPayment();
+    Http::fake(['sandbox.wompi.co/v1/transactions?reference=*' => Http::response(['data' => [
+        wompiTransaction($payment, 'PENDING', ['id' => 'tx-nequi']),
+    ]])]);
+
+    $this->actingAs($payment->order->buyer)
+        ->get(route('orders.show', $payment->order))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('order.paymentInProgress', true)
+            ->where('order.canPay', false));
+
+    expect($payment->refresh()->transaction_id)->toBe('tx-nequi');
+});
+
+test('paying again first asks Wompi whether the last attempt is already being paid', function () {
+    $payment = wompiPayment();
+    Http::fake(['sandbox.wompi.co/v1/transactions?reference=*' => Http::response(['data' => [
+        wompiTransaction($payment, 'PENDING', ['id' => 'tx-pse']),
+    ]])]);
+
+    $this->actingAs($payment->order->buyer)
+        ->post(route('orders.pay', $payment->order))
+        ->assertSessionHasErrors(['payment' => __('Your payment is still being processed.')]);
+
+    expect(Payment::query()->count())->toBe(1);
+});
+
+test('an old pending event after the decline of its transaction changes nothing', function () {
+    $payment = wompiPayment();
+
+    sendWompiEvent(wompiEvent(wompiTransaction($payment, 'DECLINED')))->assertOk();
+    sendWompiEvent(wompiEvent(wompiTransaction($payment, 'PENDING')))->assertOk();
+
+    expect($payment->refresh()->status)->toBe(PaymentStatus::Declined)
+        ->and($payment->isInProgress())->toBeFalse();
 });

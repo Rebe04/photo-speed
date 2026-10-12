@@ -34,7 +34,9 @@ class OrderController extends Controller
 
     /**
      * La pasarela agrega `?id=` con su transacción al volver. Solo cuenta si
-     * es de este intento: la consulta va del servidor a la pasarela.
+     * es de este intento: la consulta va del servidor a la pasarela. Sin él
+     * (el botón atrás, otra pestaña) se pregunta por la referencia del
+     * intento: puede que el comprador ya esté pagando.
      */
     private function sync(Request $request, Order $order, SyncPayment $sync): void
     {
@@ -43,7 +45,6 @@ class OrderController extends Controller
 
         if ($payment === null || $payment->status !== PaymentStatus::Pending
             || ! in_array($order->status, [OrderStatus::Pending, OrderStatus::Expired], true)
-            || ($transactionId === null && $payment->transaction_id === null)
             || $payment->checked_at?->isAfter(now()->subSeconds(self::SYNC_EVERY_SECONDS))) {
             return;
         }

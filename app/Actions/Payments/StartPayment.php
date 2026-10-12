@@ -16,7 +16,10 @@ use Illuminate\Validation\ValidationException;
  */
 class StartPayment
 {
-    public function __construct(private readonly PaymentGateway $gateway) {}
+    public function __construct(
+        private readonly PaymentGateway $gateway,
+        private readonly SyncPayment $sync,
+    ) {}
 
     /**
      * @throws ValidationException si la orden ya no se puede pagar, o si hay
@@ -24,10 +27,19 @@ class StartPayment
      */
     public function handle(Order $order): string
     {
+        // El último intento puede estar en la pasarela sin que lo sepamos
+        // todavía (volvió sin `?id=`): se pregunta antes de abrir otro, fuera
+        // de la transacción, porque es una llamada a la pasarela.
+        $last = $order->latestPayment()->first();
+
+        if ($last?->status === PaymentStatus::Pending && $last->transaction_id === null) {
+            $this->sync->handle($last);
+        }
+
         $payment = DB::transaction(function () use ($order) {
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if (! $order->canBePaid()) {
+            if (! $order->canBePaid() || $order->payments()->where('status', PaymentStatus::Approved)->exists()) {
                 throw ValidationException::withMessages(['payment' => __('This order can no longer be paid.')]);
             }
 
