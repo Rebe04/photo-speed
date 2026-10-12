@@ -5,6 +5,7 @@ use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Enums\PhotoStatus;
 use App\Enums\Role;
+use App\Http\Controllers\PublicEvents\CheckoutController;
 use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\EventPhotographer;
@@ -16,6 +17,7 @@ use App\Models\Photo;
 use App\Models\User;
 use App\Policies\OrderPolicy;
 use App\Support\SelfieMatch;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -454,15 +456,29 @@ test('without a cart the summary goes back to the event', function () {
         ->assertSessionHasErrors(['cart' => 'Tu carrito está vacío.']);
 });
 
-test('a second confirmation of the same cart does not create another order', function () {
+test('a second confirmation of the same cart goes to the order the first one created', function () {
     photoWithBib($this->enrollment, '7');
     $summary = checkout($this->event, [bibPackageItem('7')]);
     $payload = ['email' => 'ana@example.com', 'terms' => '1', 'quote' => quote($summary)];
 
     $this->post(route('events.checkout.confirm', $this->event), $payload)->assertSessionHasNoErrors();
+    $order = Order::query()->sole();
+
+    $this->post(route('events.checkout.confirm', $this->event), $payload)
+        ->assertRedirect(route('orders.show', $order))
+        ->assertSessionHasNoErrors();
+
+    // Pasado el doble clic, sin carrito vuelve al evento.
+    $this->travel(CheckoutController::DOUBLE_CLICK_MINUTES + 1)->minutes();
     $this->post(route('events.checkout.confirm', $this->event), $payload)->assertSessionHasErrors('cart');
 
     expect(Order::query()->count())->toBe(1);
+});
+
+test('confirmations of the same session wait for each other', function () {
+    $route = collect(Route::getRoutes()->getRoutes())->first(fn ($route): bool => $route->getName() === 'events.checkout.confirm');
+
+    expect($route->locksFor())->toBe(10)->and($route->waitsFor())->toBe(10);
 });
 
 test('what was removed between the summary and the confirmation is shown with its reason', function () {

@@ -15,3 +15,7 @@ Schedule::command('photos:requeue-stuck')->everyTenMinutes()->withoutOverlapping
 
 // Datos faciales de los eventos que cumplieron su plazo (docs/ESPECIFICACION.md §6).
 Schedule::command('faces:delete-expired')->dailyAt('03:00')->withoutOverlapping()->onOneServer();
+
+// Pagos cuyo aviso de la pasarela no llegó, y órdenes sin pagar (docs/ESPECIFICACION.md §9).
+Schedule::command('payments:reconcile')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('orders:expire')->hourly()->withoutOverlapping()->onOneServer();

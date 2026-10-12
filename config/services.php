@@ -35,6 +35,15 @@ return [
         'collection_id' => env('AWS_REKOGNITION_COLLECTION', 'photo-speed'),
     ],
 
+    // Pasarela de pagos (§9, tarea 1.14). Las llaves de prueba (pub_test_...)
+    // usan el sandbox de Wompi; las de producción (pub_prod_...), producción.
+    'wompi' => [
+        'public_key' => env('WOMPI_PUBLIC_KEY'),
+        'private_key' => env('WOMPI_PRIVATE_KEY'),
+        'events_secret' => env('WOMPI_EVENTS_SECRET'),
+        'integrity_secret' => env('WOMPI_INTEGRITY_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

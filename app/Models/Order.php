@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Una orden de compra, de un solo evento (docs/ESPECIFICACION.md §7). Los
@@ -31,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read User $buyer
  * @property-read Event $event
  * @property-read Collection<int, OrderItem> $items
+ * @property-read Collection<int, Payment> $payments
+ * @property-read Payment|null $latestPayment
  */
 #[Fillable(['buyer_id', 'buyer_email', 'event_id', 'status', 'subtotal'])]
 class Order extends Model
@@ -60,6 +63,40 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * Los intentos de pagarla (1.14).
+     *
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * @return HasOne<Payment, $this>
+     */
+    public function latestPayment(): HasOne
+    {
+        return $this->hasOne(Payment::class)->latestOfMany();
+    }
+
+    /**
+     * Sin pagar, vence a las `photospeed.order_expiry_hours` de creada.
+     */
+    public function expiresAt(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->created_at)->addHours((int) config('photospeed.order_expiry_hours'));
+    }
+
+    /**
+     * Se puede empezar a pagar: pendiente y sin vencer.
+     */
+    public function canBePaid(): bool
+    {
+        return $this->status === OrderStatus::Pending && $this->expiresAt()->isFuture();
     }
 
     /**

@@ -109,6 +109,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Pasarela de pagos
+    |--------------------------------------------------------------------------
+    |
+    | `wompi` cobra de verdad, con las llaves de services.wompi (§9, tarea
+    | 1.14). `fake` es solo para local y los tests: una página de la app
+    | aprueba o rechaza el pago, sin credenciales. En producción no arranca.
+    |
+    | Una orden sin pagar vence a las `order_expiry_hours` de creada, y cada
+    | intento se puede empezar en la página de la pasarela hasta
+    | `checkout_minutes` después de pulsar «Pagar».
+    |
+    */
+
+    'payment_gateway' => env('PHOTOSPEED_PAYMENT_GATEWAY', 'wompi'),
+
+    'order_expiry_hours' => 24,
+
+    'checkout_minutes' => 30,
+
+    /*
+    |--------------------------------------------------------------------------
     | Bancos para liquidaciones por transferencia
     |--------------------------------------------------------------------------
     |
