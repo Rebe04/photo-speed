@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\Notification;
  * - Pendiente: se corrigen los datos sin volver a avisar.
  * - Aprobada: solo cambia el nombre de la organización. El NIT queda fijo,
  *   como el documento (User::identityIsLocked()).
+ *
+ * Mientras no esté aprobada, cada envío guarda la versión de los términos
+ * para organizadores que aceptó (OrganizerProfileUpdateRequest).
  */
 class SubmitOrganizerProfile
 {
@@ -48,6 +51,9 @@ class SubmitOrganizerProfile
             $profile->nit = $data['nit'];
             $profile->status = OrganizerProfileStatus::Pending;
             $profile->rejection_reason = null;
+            // Cada envío acepta los términos para organizadores vigentes (1.19).
+            $profile->terms_version = (string) config('photospeed.terms_version');
+            $profile->terms_accepted_at = now();
             $profile->save();
 
             if ($isNewSubmission) {

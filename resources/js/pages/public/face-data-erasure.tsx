@@ -10,16 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type FaceDataErasureProps = {
-    termsUrl: string;
-};
-
 /**
  * «Borrar mis datos» (docs/ESPECIFICACION.md §6, tarea 1.11d), con cuenta o
  * sin ella. La respuesta es siempre la misma: cualquiera puede subir la foto
  * de otra persona, y decir dónde la encontramos revelaría a qué carreras fue.
  */
-export default function FaceDataErasure({ termsUrl }: FaceDataErasureProps) {
+export default function FaceDataErasure() {
     const erased = usePage().flash.faceDataErased === true;
     // Al terminar, el selfie elegido se descarta también de la pantalla.
     const [attempt, setAttempt] = useState(0);
@@ -131,10 +127,7 @@ export default function FaceDataErasure({ termsUrl }: FaceDataErasureProps) {
                                         ? 'Buscando tu cara…'
                                         : 'Borrar mis datos'}
                                 </Button>
-                                <SelfieNotice
-                                    purpose="buscar tu cara y borrarla"
-                                    termsUrl={termsUrl}
-                                />
+                                <SelfieNotice purpose="buscar tu cara y borrarla" />
                             </div>
                         </>
                     )}

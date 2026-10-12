@@ -2,6 +2,7 @@ import { Form, Head } from '@inertiajs/react';
 import AccountTypePicker from '@/components/account-type-picker';
 import type { AccountType } from '@/components/account-type-picker';
 import InputError from '@/components/input-error';
+import { TermsCheckbox, TermsLink } from '@/components/legal/terms-checkbox';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
+import legal from '@/routes/legal';
 import { store } from '@/routes/register';
 
 type Props = {
@@ -95,6 +97,22 @@ export default function Register({ passwordRules, defaultAccountType }: Props) {
                                     message={errors.password_confirmation}
                                 />
                             </div>
+
+                            <TermsCheckbox error={errors.terms}>
+                                Acepto los{' '}
+                                <TermsLink href={legal.terms.url()}>
+                                    términos de uso
+                                </TermsLink>{' '}
+                                y la{' '}
+                                <TermsLink href={legal.privacy.url()}>
+                                    política de tratamiento de datos
+                                </TermsLink>
+                                . Si vendo fotos, también los{' '}
+                                <TermsLink href={legal.photographers.url()}>
+                                    términos para fotógrafos
+                                </TermsLink>
+                                .
+                            </TermsCheckbox>
 
                             <Button
                                 type="submit"

@@ -3,20 +3,18 @@ import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import CheckoutController from '@/actions/App/Http/Controllers/PublicEvents/CheckoutController';
 import InputError from '@/components/input-error';
+import { TermsCheckbox, TermsLink } from '@/components/legal/terms-checkbox';
 import { useCart } from '@/components/public/cart';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDeadline } from '@/lib/format';
 import events from '@/routes/events';
+import legal from '@/routes/legal';
 import type { PublicEvent } from '@/types/media';
 import type { OrderLine, RemovedLine } from '@/types/orders';
-
-/** Términos para compradores (1.19). */
-const TERMS_URL = '/terminos';
 
 type CheckoutProps = {
     event: PublicEvent;
@@ -173,51 +171,23 @@ export default function Checkout({
                                                 />
                                             </div>
 
-                                            <div className="grid gap-2">
-                                                <div className="flex items-start gap-3">
-                                                    <Checkbox
-                                                        id="terms"
-                                                        name="terms"
-                                                        value="1"
-                                                        required
-                                                        aria-invalid={
-                                                            errors.terms
-                                                                ? true
-                                                                : undefined
-                                                        }
-                                                        aria-describedby={
-                                                            errors.terms
-                                                                ? 'terms-error'
-                                                                : undefined
-                                                        }
-                                                        className="mt-0.5 size-5"
-                                                    />
-                                                    <Label
-                                                        htmlFor="terms"
-                                                        className="leading-snug font-normal"
-                                                    >
-                                                        <span>
-                                                            Acepto los{' '}
-                                                            <a
-                                                                href={TERMS_URL}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                className="underline underline-offset-4"
-                                                            >
-                                                                términos y
-                                                                condiciones
-                                                            </a>
-                                                            . Si no tienes
-                                                            cuenta, creamos una
-                                                            con tu correo.
-                                                        </span>
-                                                    </Label>
-                                                </div>
-                                                <InputError
-                                                    id="terms-error"
-                                                    message={errors.terms}
-                                                />
-                                            </div>
+                                            <TermsCheckbox error={errors.terms}>
+                                                Acepto los{' '}
+                                                <TermsLink
+                                                    href={legal.terms.url()}
+                                                >
+                                                    términos de uso
+                                                </TermsLink>{' '}
+                                                y la{' '}
+                                                <TermsLink
+                                                    href={legal.privacy.url()}
+                                                >
+                                                    política de tratamiento de
+                                                    datos
+                                                </TermsLink>
+                                                . Si no tienes cuenta, creamos
+                                                una con tu correo.
+                                            </TermsCheckbox>
                                         </>
                                     )}
 

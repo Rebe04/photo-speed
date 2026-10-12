@@ -17,6 +17,7 @@ function registrationData(array $overrides = []): array
         'password' => 'password',
         'password_confirmation' => 'password',
         'account_type' => 'athlete',
+        'terms' => '1',
         ...$overrides,
     ];
 }
@@ -86,3 +87,25 @@ test('the account type error is shown in spanish', function () {
             'account_type' => 'El valor seleccionado en tipo de cuenta no es válido.',
         ]);
 });
+
+test('registering accepts the current terms and keeps their version', function () {
+    $this->travelTo(now()->setDate(2026, 10, 20)->setTime(9, 30));
+
+    $this->post(route('register.store'), registrationData());
+
+    $user = User::where('email', 'test@example.com')->firstOrFail();
+
+    expect($user->terms_version)->toBe(config('photospeed.terms_version'))
+        ->and($user->terms_accepted_at->toDateTimeString())->toBe('2026-10-20 09:30:00');
+});
+
+test('users cannot register without accepting the terms', function (?string $terms) {
+    $this->post(route('register.store'), registrationData(['terms' => $terms]))
+        ->assertSessionHasErrors(['terms' => 'Acepta los términos para continuar.']);
+
+    $this->assertGuest();
+    expect(User::count())->toBe(0);
+})->with([
+    'missing' => null,
+    'not accepted' => '0',
+]);

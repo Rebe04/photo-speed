@@ -75,15 +75,37 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Versión de los términos de uso
+    | Versión de los documentos legales
     |--------------------------------------------------------------------------
     |
-    | La que queda en `face_consents` con cada selfie (§6). La 1.19 publica
-    | los términos en /terminos y la cambia con cada versión.
+    | Una sola versión para los cuatro documentos de /terminos, /privacidad,
+    | /terminos/fotografos y /terminos/organizadores (§6, tarea 1.19): es la
+    | fecha desde la que rigen. Queda en `face_consents` con cada selfie, en
+    | `users` al crear la cuenta y en `organizer_profiles` al pedir el rol.
+    | Cámbiela con cualquier cambio de los textos.
     |
     */
 
-    'terms_version' => '2026-10-09',
+    'terms_version' => '2026-10-12',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Responsable del tratamiento de datos
+    |--------------------------------------------------------------------------
+    |
+    | Quién opera la plataforma, como lo exige la política de tratamiento de
+    | datos (Ley 1581 de 2012). Se muestra en las páginas legales. Antes de
+    | vender se llenan todos (tarea 1.20); el que falte no se muestra.
+    |
+    */
+
+    'legal' => [
+        'name' => env('PHOTOSPEED_LEGAL_NAME'),
+        'document' => env('PHOTOSPEED_LEGAL_DOCUMENT'),
+        'address' => env('PHOTOSPEED_LEGAL_ADDRESS'),
+        'email' => env('PHOTOSPEED_LEGAL_EMAIL'),
+        'phone' => env('PHOTOSPEED_LEGAL_PHONE'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

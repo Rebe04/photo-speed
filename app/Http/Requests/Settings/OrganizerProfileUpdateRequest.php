@@ -35,12 +35,25 @@ class OrganizerProfileUpdateRequest extends FormRequest
     {
         /** @var User $user */
         $user = $this->user();
+        $approved = (bool) $user->organizerProfile?->isApproved();
 
         return [
             'organization_name' => ['required', 'string', 'max:120'],
             // Después de aprobado, el NIT queda fijo (SubmitOrganizerProfile).
-            'nit' => [Rule::excludeIf((bool) $user->organizerProfile?->isApproved()), 'nullable', 'string', new Nit],
+            'nit' => [Rule::excludeIf($approved), 'nullable', 'string', new Nit],
+            // Los términos para organizadores se aceptan al pedir el rol (1.19).
+            'terms' => $approved ? ['exclude'] : ['accepted'],
             ...$this->identityRules($user),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'terms.accepted' => __('Accept the terms for organizers to send your request.'),
         ];
     }
 

@@ -3,6 +3,7 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Faces\FaceDataErasureController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\PublicEvents\CheckoutController;
 use App\Http\Controllers\PublicEvents\EventPageController;
@@ -38,6 +39,14 @@ Route::get('ordenes/{order}', [OrderController::class, 'show'])->name('orders.sh
 Route::controller(FaceDataErasureController::class)->prefix('borrar-mis-datos')->name('face-data-erasure.')->group(function () {
     Route::get('/', 'show')->name('show');
     Route::post('/', 'store')->middleware('throttle:face-data-erasure')->name('store');
+});
+
+// Páginas legales (§6, 1.19): públicas, con cuenta o sin ella.
+Route::controller(LegalController::class)->name('legal.')->group(function () {
+    Route::get('terminos', 'terms')->name('terms');
+    Route::get('privacidad', 'privacy')->name('privacy');
+    Route::get('terminos/fotografos', 'photographers')->name('photographers');
+    Route::get('terminos/organizadores', 'organizers')->name('organizers');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

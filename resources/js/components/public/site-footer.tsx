@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { LogoSymbol } from '@/components/brand/logo';
 import { register } from '@/routes';
 import faceDataErasure from '@/routes/face-data-erasure';
+import legal from '@/routes/legal';
 
 /** Pie público: marca y enlaces. */
 export function SiteFooter() {
@@ -27,6 +28,18 @@ export function SiteFooter() {
                         className="text-foreground/85 hover:text-foreground"
                     >
                         Borrar mis datos
+                    </Link>
+                    <Link
+                        href={legal.terms()}
+                        className="text-foreground/85 hover:text-foreground"
+                    >
+                        Términos de uso
+                    </Link>
+                    <Link
+                        href={legal.privacy()}
+                        className="text-foreground/85 hover:text-foreground"
+                    >
+                        Tratamiento de datos
                     </Link>
                 </div>
             </div>
