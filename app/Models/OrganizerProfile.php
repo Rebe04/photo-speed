@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property OrganizerProfileStatus $status
  * @property string|null $rejection_reason
  * @property CarbonImmutable|null $verified_at
+ * @property string|null $terms_version la de los términos para organizadores que aceptó al pedir el rol
+ * @property CarbonImmutable|null $terms_accepted_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User $user
@@ -64,6 +66,7 @@ class OrganizerProfile extends Model
         return [
             'status' => OrganizerProfileStatus::class,
             'verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 }

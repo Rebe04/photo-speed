@@ -19,7 +19,9 @@ class CreateNewUser implements CreatesNewUsers
      * Validate and create a newly registered user.
      *
      * Every user is an athlete; those who sign up as photographers also get
-     * the photographer role. Organizers are never self-assigned.
+     * the photographer role. Organizers are never self-assigned. Signing up
+     * accepts the current terms (and, for photographers, the terms for
+     * photographers), and the user keeps which version (§2.1, task 1.19).
      *
      * @param  array<string, string>  $input
      */
@@ -29,6 +31,9 @@ class CreateNewUser implements CreatesNewUsers
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
             'account_type' => ['required', Rule::enum(Role::class)->only(Role::selfAssignable())],
+            'terms' => ['accepted'],
+        ], [
+            'terms.accepted' => __('Accept the terms to continue.'),
         ])->validate();
 
         $accountType = Role::from($input['account_type']);
@@ -39,6 +44,11 @@ class CreateNewUser implements CreatesNewUsers
                 'email' => $input['email'],
                 'password' => $input['password'],
             ]);
+
+            $user->forceFill([
+                'terms_version' => (string) config('photospeed.terms_version'),
+                'terms_accepted_at' => now(),
+            ])->save();
 
             $user->assignRole(array_unique([Role::Athlete, $accountType], SORT_REGULAR));
 

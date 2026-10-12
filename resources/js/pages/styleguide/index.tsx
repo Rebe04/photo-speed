@@ -31,6 +31,13 @@ import { PhotoBibCard } from '@/components/bib-review';
 import { EventTabs } from '@/components/event-tabs';
 import { FeeSplit } from '@/components/fee-split';
 import { IdentityFields } from '@/components/identity-fields';
+import { OperatorDetails } from '@/components/legal/legal-contact';
+import {
+    LegalDocument,
+    LegalLink,
+    LegalSection,
+} from '@/components/legal/legal-document';
+import { TermsCheckbox, TermsLink } from '@/components/legal/terms-checkbox';
 import { MoneyInput } from '@/components/money-input';
 import { PayoutAccountSummary } from '@/components/payout-account-summary';
 import { PayoutMethodPicker } from '@/components/payout-method-picker';
@@ -55,6 +62,7 @@ import { UploadFileRow } from '@/components/upload-file-row';
 import { duration, ease, pulse, spring } from '@/lib/motion';
 import type { UploadItem } from '@/lib/photo-upload-queue';
 import { cn } from '@/lib/utils';
+import legal from '@/routes/legal';
 import organizerBibs from '@/routes/organizer/events/bibs';
 import styleguide from '@/routes/styleguide';
 import type { PayoutMethod } from '@/types';
@@ -710,10 +718,7 @@ export default function Styleguide({
                                 </p>
                                 <div className="mt-3 flex max-w-xs flex-col gap-3">
                                     <SelfiePicker />
-                                    <SelfieNotice
-                                        purpose="buscar tu cara y borrarla"
-                                        termsUrl="/terminos"
-                                    />
+                                    <SelfieNotice purpose="buscar tu cara y borrarla" />
                                 </div>
                             </div>
                             <div>
@@ -722,6 +727,37 @@ export default function Styleguide({
                                     busca)
                                 </p>
                                 <SelfieSearch className="mt-3 max-w-xs" />
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Aceptar los documentos legales ·
+                                    TermsCheckbox, TermsLink
+                                </p>
+                                <div className="mt-3 flex max-w-sm flex-col gap-4">
+                                    <TermsCheckbox id="styleguide-terms">
+                                        Acepto los{' '}
+                                        <TermsLink href={legal.terms.url()}>
+                                            términos de uso
+                                        </TermsLink>{' '}
+                                        y la{' '}
+                                        <TermsLink href={legal.privacy.url()}>
+                                            política de tratamiento de datos
+                                        </TermsLink>
+                                        .
+                                    </TermsCheckbox>
+                                    <TermsCheckbox
+                                        id="styleguide-terms-error"
+                                        error="Acepta los términos para continuar."
+                                    >
+                                        Acepto los{' '}
+                                        <TermsLink
+                                            href={legal.organizers.url()}
+                                        >
+                                            términos para organizadores
+                                        </TermsLink>
+                                        .
+                                    </TermsCheckbox>
+                                </div>
                             </div>
                             <div>
                                 <p className="text-exif text-muted-foreground">
@@ -871,6 +907,73 @@ export default function Styleguide({
                                     12000 * Math.min(photos.length, 2) + 35000
                                 }
                             />
+                        </div>
+                    </Section>
+
+                    <Section id="legal" title="Documentos legales">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            LegalDocument y LegalSection (tarea 1.19): el menú
+                            entre los cuatro documentos, la fecha desde la que
+                            rigen, el índice y las secciones con su ancla.
+                            OperatorDetails muestra los datos del responsable
+                            que estén configurados.
+                        </p>
+                        <div className="dark mt-6 rounded-lg bg-background text-foreground">
+                            <LegalDocument
+                                current="terms"
+                                title="Términos de uso"
+                                version="2026-10-12"
+                                intro={
+                                    <p>
+                                        Estas son las reglas para usar
+                                        PhotoSpeed.
+                                    </p>
+                                }
+                                sections={[
+                                    {
+                                        id: 'styleguide-compras',
+                                        title: 'Compras y precios',
+                                    },
+                                    {
+                                        id: 'styleguide-responsable',
+                                        title: 'Responsable',
+                                    },
+                                ]}
+                            >
+                                <LegalSection
+                                    id="styleguide-compras"
+                                    title="Compras y precios"
+                                >
+                                    <ul>
+                                        <li>
+                                            <strong>Foto suelta:</strong> la
+                                            foto que elegiste.
+                                        </li>
+                                        <li>
+                                            <strong>Paquete:</strong> todas tus
+                                            fotos del evento, también las que{' '}
+                                            <LegalLink href="#styleguide-responsable">
+                                                lleguen después
+                                            </LegalLink>
+                                            .
+                                        </li>
+                                    </ul>
+                                </LegalSection>
+                                <LegalSection
+                                    id="styleguide-responsable"
+                                    title="Responsable"
+                                >
+                                    <OperatorDetails
+                                        operator={{
+                                            name: 'Nombre del responsable',
+                                            document: 'NIT 900.000.000-0',
+                                            address: null,
+                                            email: 'datos@ejemplo.com',
+                                            phone: null,
+                                        }}
+                                    />
+                                </LegalSection>
+                            </LegalDocument>
                         </div>
                     </Section>
 

@@ -5,9 +5,6 @@ import { SelfieNotice } from '@/components/public/selfie-notice';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-/** Términos de uso: dicen que subir el selfie es aceptar su uso (§6, 1.19). */
-const TERMS_URL = '/terminos';
-
 /**
  * Búsqueda por selfie (docs/ESPECIFICACION.md §6, tarea 1.12b): un botón
  * junto al buscador por dorsal, con el aviso debajo. Al elegir la foto se
@@ -101,10 +98,7 @@ export function SelfieSearch({
                 </p>
             )}
             <div id={`${id}-notice`}>
-                <SelfieNotice
-                    purpose="buscar tus fotos en este evento"
-                    termsUrl={TERMS_URL}
-                />
+                <SelfieNotice purpose="buscar tus fotos en este evento" />
             </div>
         </div>
     );

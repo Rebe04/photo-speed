@@ -26,9 +26,7 @@ class FaceDataErasureController extends Controller
 {
     public function show(): Response
     {
-        return Inertia::render('public/face-data-erasure', [
-            'termsUrl' => '/terminos',
-        ]);
+        return Inertia::render('public/face-data-erasure');
     }
 
     public function store(EraseFaceDataRequest $request, RecordFaceConsent $consent, EraseFaceData $erase): RedirectResponse

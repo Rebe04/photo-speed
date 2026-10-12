@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
+import { selfieTermsUrl } from '@/lib/legal';
 import { cn } from '@/lib/utils';
 
 /**
@@ -8,12 +9,13 @@ import { cn } from '@/lib/utils';
  */
 export function SelfieNotice({
     purpose,
-    termsUrl,
+    termsUrl = selfieTermsUrl(),
     className,
 }: {
     /** Para qué se usa, después de «lo usemos para». */
     purpose: string;
-    termsUrl: string;
+    /** Por defecto, el apartado del selfie en los términos de uso (1.19). */
+    termsUrl?: string;
     className?: string;
 }) {
     return (

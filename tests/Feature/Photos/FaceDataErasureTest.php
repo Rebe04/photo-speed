@@ -54,12 +54,10 @@ beforeEach(function () {
     $this->rekognition = FakeRekognition::bind();
 });
 
-test('anyone can open the page, with the notice linking to the terms', function () {
+test('anyone can open the page', function () {
     $this->get(route('face-data-erasure.show'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('public/face-data-erasure')
-            ->where('termsUrl', '/terminos'));
+        ->assertInertia(fn (Assert $page) => $page->component('public/face-data-erasure'));
 });
 
 test('it erases every face of the person in each event and keeps their bibs', function () {

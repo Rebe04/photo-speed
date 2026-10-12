@@ -28,13 +28,13 @@ Un mismo usuario puede tener varios roles.
 - La opción se puede preseleccionar con un parámetro en la URL (`/register?como=fotografo`), para los enlaces de "Vende tus fotos".
 - El rol `organizer` nunca se asigna al registrarse. Se pide desde Ajustes → «Organizar eventos» y el admin lo aprueba (ver 2.2).
 - Al registrarse solo se asigna el rol. El perfil, la verificación y los datos de pago del fotógrafo se completan después (ver 2.2).
-- Crear una cuenta, al registrarse o en el checkout, exige aceptar los términos y condiciones, que incluyen el uso del selfie (§6, tarea 1.19).
+- Crear una cuenta, al registrarse o en el checkout, exige aceptar los términos de uso, que incluyen el uso del selfie, y la política de tratamiento de datos (§6, tarea 1.19). Se guarda qué versión y cuándo (`users.terms_version`, `terms_accepted_at`). Quien se registra como fotógrafo acepta también los términos para fotógrafos (la casilla es la misma).
 - Los compradores no necesitan registrarse antes de comprar: el checkout crea o vincula su cuenta por correo (ver §12, decisión 7). Por eso `users.password` es nullable.
 
 ### 2.2 Perfiles, verificación y datos de pago
 
 - **Identidad:** el fotógrafo y el organizador registran celular y documento (CC, CE, PPT o pasaporte) en su perfil. Se guardan en `users`.
-- **Solicitud de organizador:** cualquier usuario la envía con el nombre de la organización, el NIT (opcional, con dígito de verificación) y su identidad. Queda `pending` y se avisa por correo a los admins. El admin la aprueba (se asigna el rol `organizer`) o la rechaza con un motivo que le llega al usuario, quien puede corregirla y enviarla de nuevo.
+- **Solicitud de organizador:** cualquier usuario la envía con el nombre de la organización, el NIT (opcional, con dígito de verificación) y su identidad, y acepta los términos para organizadores (1.19): cada envío, mientras no esté aprobada, guarda la versión y la fecha (`organizer_profiles.terms_version`, `terms_accepted_at`). Queda `pending` y se avisa por correo a los admins. El admin la aprueba (se asigna el rol `organizer`) o la rechaza con un motivo que le llega al usuario, quien puede corregirla y enviarla de nuevo.
 - **Verificación del fotógrafo:** el admin lo verifica en Admin → Verificaciones cuando tiene perfil, documento y cuenta de pago registrados, y le llega un correo. Solo los fotógrafos verificados se inscriben a eventos (1.6). Qué más impide no estar verificado se decide en la 1.18 (liquidaciones).
 - **Nadie revisa su propia solicitud ni se verifica a sí mismo,** tampoco un admin.
 - **Identidad fija:** una vez verificado el fotógrafo o aprobado el organizador, el documento y el NIT ya no se pueden cambiar desde la app. Para cambiarlos hay que escribir a soporte.
@@ -415,7 +415,16 @@ Para los dos:
     - El selfie se procesa en el request, en memoria (no se puede guardar ni encolar), y deja su registro en `face_consents`. El correo es opcional. Busca en 5 colecciones a la vez. Máximo 10 intentos por hora desde la misma IP: cada uno busca en todas las colecciones.
     - **Orden:** en cada evento donde la encuentra, bloquea el evento (como al unir caras a personas, 1.11b) y vuelve a buscar, para incluir una foto suya que se estaba registrando. Después marca sus dorsales y su persona, borra las filas y al final las caras de la colección, dentro de la misma transacción: si Rekognition falla, no se borra nada de ese evento y el titular lo intenta de nuevo. Lo borrado en otros eventos queda borrado.
     - Las fotos que se registren después vuelven a registrar su cara: para reconocerlo habría que guardar su cara. La página le dice que repita el borrado.
-- Habrá una página pública con la política de tratamiento de datos, los términos para fotógrafos (licencia de venta de sus fotos) y los términos para organizadores (1.19).
+- **Páginas legales (1.19):** públicas, con cuenta o sin ella, enlazadas desde el pie y desde cada casilla de aceptación:
+    - `/terminos`: términos de uso. Cuentas, compras, la preventa y la devolución del paquete sin fotos (§3.3), la licencia del comprador y el selfie (apartado `#selfie`, al que enlaza el aviso junto al botón).
+    - `/privacidad`: política de tratamiento de datos (Ley 1581 de 2012 y Decreto 1074 de 2015). Los dos tratamientos de rostros, el selfie, los encargados fuera de Colombia (AWS, DigitalOcean, la pasarela y el correo), los derechos del titular con sus plazos (consultas en 10 días hábiles y reclamos en 15), la conservación, la seguridad y las cookies.
+    - `/terminos/fotografos`: verificación, inscripción, la licencia no exclusiva de venta de sus fotos, el reparto (§3.2) y las liquidaciones.
+    - `/terminos/organizadores`: la autorización de los participantes y de los padres o acudientes de los menores, con un texto sugerido para la inscripción de la carrera, y su comisión.
+    - **Una sola versión** para los cuatro: `config('photospeed.terms_version')`, la fecha desde la que rigen. Es la que guardan `face_consents`, `users` y `organizer_profiles`. Cualquier cambio de los textos la cambia.
+    - **Lo que el texto toma del sistema:** la comisión de la plataforma y el tope del organizador, los precios mínimos, los días de retención de las caras y la duración de la sesión. Así no se desactualizan solos.
+    - **El responsable** (nombre, documento, dirección, correo y teléfono) sale de `config('photospeed.legal')` (`PHOTOSPEED_LEGAL_*`). El que falte no se muestra; se llenan todos antes de vender (1.20).
+    - **Pendiente en los textos,** hasta resolver las decisiones de la §12: el plazo del paquete sin fotos (decisión 15; hoy dicen que se avisa por correo al cerrar la subida), los días de retención del saldo y el calendario de las liquidaciones (decisiones 3 y 5; hoy dicen «unos días» y «de forma periódica»), quién recibe el dinero y los impuestos (decisión 4), la pasarela (decisión 3) y el nombre de la plataforma (decisión 8). Al resolver cada una se actualiza el texto y su versión.
+    - **Antes de vender,** un abogado revisa los cuatro textos (§12, decisión 17).
 
 ## 7. Modelo de datos
 
@@ -426,11 +435,13 @@ users                 id, name, email, password nullable, phone nullable,
                       document_type (enum: cc|ce|ppt|passport) nullable, document_number nullable,
                       terms_version nullable, terms_accepted_at nullable, ...
                       -- password nullable: cuentas creadas en el checkout con solo el correo
-                      -- terms_*: la versión de los términos que aceptó al crear la cuenta (1.13; el registro, desde la 1.19)
+                      -- terms_*: la versión de los términos que aceptó al crear la cuenta (checkout y registro, §6)
 photographer_profiles user_id (unique), display_name, bio, instagram, city, verified_at
 organizer_profiles    user_id (unique), organization_name, nit nullable,
-                      status (enum: pending|approved|rejected), rejection_reason, verified_at
+                      status (enum: pending|approved|rejected), rejection_reason, verified_at,
+                      terms_version nullable, terms_accepted_at nullable
                       -- es también la solicitud del rol organizer (ver 2.2)
+                      -- terms_*: los términos para organizadores que aceptó al enviarla (1.19)
 payout_accounts       user_id (unique), method (enum: bank_transfer|nequi),
                       details (encrypted json: destino + titular copiado del usuario)
                       -- una por usuario, para todos sus roles
@@ -640,19 +651,21 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Dos confirmaciones al mismo tiempo en la misma sesión podrían crear dos órdenes pendientes con el mismo carrito: evitarlo antes de cobrar.
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
     - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).
-    - Paquete sin fotos (§3.3): la búsqueda por selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos; falta unir la persona que encuentre al paquete comprado y el plazo para hacerlo (§12, decisión 15).
+    - Paquete sin fotos (§3.3): la búsqueda por selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos; falta unir la persona que encuentre al paquete comprado y el plazo para hacerlo (§12, decisión 15). Los términos de uso (1.19) prometen un correo al cerrar la subida con ese plazo: poner el plazo en el texto y cambiar su versión.
     - Antes de borrar los datos faciales (`DeleteEventFaceData` y el «borrar mis datos» de la 1.11d), copiar las fotos de cada paquete por cara a `entitlement_photos` (§7), con su test.
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
     - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
-- [ ] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
+- [x] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
     - Términos de uso: quien sube un selfie autoriza su uso, con cuenta o sin ella (§6). Al crear una cuenta (registro o checkout) se aceptan los términos y condiciones, y se guarda qué versión y cuándo (`users.terms_version` y `terms_accepted_at`). El checkout ya lo guarda (1.13); falta el registro. El resumen de pago (`pages/public/checkout/show.tsx`) también enlaza a `/terminos`.
     - Publicarlos en `/terminos`: el aviso del selfie ya enlaza ahí (`SelfieNotice`, `FaceDataErasureController`, `SelfieSearch`). La versión que guarda `face_consents` sale de `config('photospeed.terms_version')`: cambiarla con cada versión de los términos.
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
+    - Hecho: las cuatro páginas, la aceptación en el registro y en la solicitud de organizador, y los enlaces del pie (§6, «Páginas legales»). Lo que sigue pendiente en los textos está anotado ahí.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
+    - Llenar los datos del responsable de los datos (`PHOTOSPEED_LEGAL_*`) y pasar los textos legales por la revisión del abogado antes de vender (§6, «Páginas legales»).
     - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).
     - Medir cuánto tarda el pipeline por foto con fotos reales (los fotógrafos exportan a unos 3.000 px de lado largo, 3–5 MB) y dejar listo cómo sumar workers de imágenes para un evento grande. Un evento con 30 fotógrafos puede pasar de 150.000 fotos; se estima ~1 s de procesador por foto y Rekognition no debería ser el límite. La meta es que el procesamiento vaya al ritmo de las subidas, con cada foto lista minutos después de subirla.
     - Medir «borrar mis datos» (1.11d) con muchos eventos con caras: hace una búsqueda por colección dentro del request, 5 a la vez (`EraseFaceData::CONCURRENCY`). Ajustarlo al límite de peticiones por segundo de Rekognition y al tiempo máximo del request.

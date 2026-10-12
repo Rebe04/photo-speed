@@ -4,10 +4,12 @@ import OrganizerProfileController from '@/actions/App/Http/Controllers/Settings/
 import Heading from '@/components/heading';
 import { IdentityFields } from '@/components/identity-fields';
 import InputError from '@/components/input-error';
+import { TermsCheckbox, TermsLink } from '@/components/legal/terms-checkbox';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import legal from '@/routes/legal';
 import { edit } from '@/routes/organizer-profile';
 import { edit as editPayoutAccount } from '@/routes/payout-account';
 import type { Identity, OrganizerProfileStatus } from '@/types';
@@ -182,6 +184,18 @@ export default function OrganizerProfile({
                                 identity={identity}
                                 errors={errors}
                             />
+
+                            {!approved && (
+                                <TermsCheckbox error={errors.terms}>
+                                    Acepto los{' '}
+                                    <TermsLink href={legal.organizers.url()}>
+                                        términos para organizadores
+                                    </TermsLink>
+                                    : informo a los participantes de mis eventos
+                                    y obtengo su autorización para las fotos y
+                                    el reconocimiento facial.
+                                </TermsCheckbox>
+                            )}
 
                             <Button
                                 disabled={processing}
