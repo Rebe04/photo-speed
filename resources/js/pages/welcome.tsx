@@ -54,7 +54,12 @@ export default function Welcome({
                             size="lg"
                             className="h-12 px-6 text-base"
                         >
-                            <Link href={dashboard()}>Ir a mi panel</Link>
+                            {/* El panel del competidor son sus compras (1.16). */}
+                            <Link href={dashboard()}>
+                                {auth.roles.some((role) => role !== 'athlete')
+                                    ? 'Ir a mi panel'
+                                    : 'Ver mis compras'}
+                            </Link>
                         </Button>
                     ) : (
                         <>
