@@ -10,9 +10,10 @@ use Illuminate\Support\Facades\Storage;
  * URLs temporales: la descarga de Mis compras (1.16) pasa por una ruta que
  * aplica `Content-Disposition: attachment`, como Spaces.
  *
- * Los tests usan el disco local (phpunit.xml). La ruta y las URLs se
- * configuran al arrancar con ese disco, así que los archivos van a su
- * carpeta real y cada test borra el suyo.
+ * Los tests usan el disco local (phpunit.xml), en su propia carpeta
+ * (`storage/framework/testing/media`). La ruta y las URLs se configuran al
+ * arrancar con ese disco, así que el disco no se reemplaza con
+ * Storage::fake(): cada test borra su archivo.
  */
 
 /**
@@ -31,7 +32,8 @@ function withLocalOriginal(Closure $test): void
 }
 
 test('a local download comes as an attachment', function () {
-    expect(Media::isLocal())->toBeTrue();
+    expect(Media::isLocal())->toBeTrue()
+        ->and(config('filesystems.disks.media_local.root'))->toBe(storage_path('framework/testing/media'));
 
     withLocalOriginal(function (Photo $photo) {
         $this->get(app(DownloadPhoto::class)->handle($photo))

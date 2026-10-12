@@ -25,6 +25,7 @@
         <env name="CACHE_STORE" value="array"/>
         <env name="PHOTOSPEED_PAYMENT_GATEWAY" value="fake"/>
         <env name="PHOTOSPEED_MEDIA_DISK" value="media_local"/>
+        <env name="PHOTOSPEED_MEDIA_LOCAL_DIR" value="framework/testing/media"/>
         <env name="DB_CONNECTION" value="pgsql"/>
         <env name="DB_DATABASE" value="photo_speed_testing"/>
         <env name="DB_URL" value=""/>
