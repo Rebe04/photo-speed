@@ -2,17 +2,28 @@
 
 namespace App\Actions\Dashboard;
 
+use App\Enums\BeneficiaryType;
+use App\Enums\EnrollmentStatus;
+use App\Enums\EventStatus;
+use App\Models\Event;
+use App\Models\OrderItem;
+use App\Models\Photo;
 use App\Models\User;
+use App\Support\PhotoSales;
+use App\Support\PhotoThumb;
+use Carbon\CarbonImmutable;
+use stdClass;
 
 /**
- * Props del panel del fotógrafo (resources/js/pages/photographer/dashboard.tsx).
- *
- * Las cifras son reales: hoy están en cero porque todavía no existen las
- * ventas ni el libro contable. Se conectan con `ledger_entries` en las tareas
- * 1.15 y 1.17, y la subida de fotos con la tarea 1.8.
+ * Props del panel del fotógrafo (resources/js/pages/photographer/dashboard.tsx,
+ * tarea 1.17): su saldo, lo del mes y las últimas ventas de su evento más
+ * reciente. Nada del comprador (§12, decisión 22).
  */
 class GetPhotographerDashboard
 {
+    /** Ventas de la lista de las últimas. */
+    public const int RECENT_SALES = 8;
+
     /**
      * @return array{
      *     period: string,
@@ -21,17 +32,116 @@ class GetPhotographerDashboard
      *     month: array{sales: int, net: int, photos: int},
      *     sales: list<array<string, mixed>>,
      *     uploadUrl: string|null,
+     *     rankingUrl: string|null,
      * }
      */
     public function handle(User $photographer): array
     {
+        $monthStart = now()->startOfMonth();
+        $event = $this->event($photographer);
+        $approved = $event !== null && $event->enrollments()
+            ->where('user_id', $photographer->id)
+            ->where('status', EnrollmentStatus::Approved)
+            ->exists();
+
         return [
-            'period' => now()->format('Y-m'),
-            'event' => null,
-            'balances' => ['pending' => 0, 'available' => 0, 'paid' => 0],
-            'month' => ['sales' => 0, 'net' => 0, 'photos' => 0],
-            'sales' => [],
-            'uploadUrl' => null,
+            'period' => $monthStart->format('Y-m'),
+            'event' => $event === null ? null : [
+                'slug' => $event->slug,
+                'name' => $event->name,
+                'date' => $event->event_date->toDateString(),
+            ],
+            'balances' => PhotoSales::balances(PhotoSales::ledger(BeneficiaryType::Photographer, $photographer->id)),
+            'month' => $this->month($photographer, $monthStart),
+            'sales' => $event === null ? [] : $this->recentSales($photographer, $event),
+            'uploadUrl' => $approved && $event->acceptsUploadsAt()
+                ? route('photographer.events.photos.create', $event)
+                : null,
+            'rankingUrl' => $approved ? route('photographer.events.ranking', $event) : null,
         ];
+    }
+
+    /**
+     * El evento de su última venta o, si todavía no vende, el más reciente
+     * en el que está aprobado.
+     */
+    private function event(User $photographer): ?Event
+    {
+        $eventId = PhotoSales::query()
+            ->where('photographer_id', $photographer->id)
+            ->orderByDesc('sold_at')
+            ->value('event_id');
+
+        if ($eventId !== null) {
+            return Event::query()->whereKey($eventId)->first();
+        }
+
+        return Event::query()
+            ->where('status', '!=', EventStatus::Draft)
+            ->whereHas('enrollments', fn ($enrollments) => $enrollments
+                ->where('user_id', $photographer->id)
+                ->where('status', EnrollmentStatus::Approved))
+            ->orderByDesc('event_date')
+            ->first();
+    }
+
+    /**
+     * @return array{sales: int, net: int, photos: int}
+     */
+    private function month(User $photographer, CarbonImmutable $start): array
+    {
+        $sold = PhotoSales::query()
+            ->where('photographer_id', $photographer->id)
+            ->where('sold_at', '>=', $start)
+            ->selectRaw('count(*) as photos, count(distinct order_item_id) as sales')
+            ->first();
+
+        $net = PhotoSales::ledger(BeneficiaryType::Photographer, $photographer->id)
+            ->where('ledger_entries.created_at', '>=', $start)
+            ->sum('ledger_entries.amount');
+
+        return [
+            'sales' => (int) ($sold->sales ?? 0),
+            'net' => (int) $net,
+            'photos' => (int) ($sold->photos ?? 0),
+        ];
+    }
+
+    /**
+     * Las últimas ventas del evento: cada foto suelta y cada paquete al que
+     * aportó fotos, con lo que recibió por ellos.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function recentSales(User $photographer, Event $event): array
+    {
+        $sales = PhotoSales::query()
+            ->where('photographer_id', $photographer->id)
+            ->where('event_id', $event->id)
+            ->groupBy('order_item_id', 'type')
+            ->selectRaw('order_item_id, type, count(*) as photos, min(photo_id) as photo_id, max(sold_at) as sold_at')
+            ->orderByDesc('sold_at')
+            ->orderByDesc('order_item_id')
+            ->limit(self::RECENT_SALES)
+            ->get();
+
+        $itemIds = $sales->pluck('order_item_id')->all();
+        $net = PhotoSales::ledger(BeneficiaryType::Photographer, $photographer->id)
+            ->whereIn('ledger_entries.order_item_id', $itemIds)
+            ->groupBy('ledger_entries.order_item_id')
+            ->selectRaw('ledger_entries.order_item_id, sum(ledger_entries.amount) as amount')
+            ->pluck('amount', 'order_item_id');
+        $bibs = OrderItem::query()->whereKey($itemIds)->pluck('bib_number', 'id');
+        $photos = Photo::query()->whereKey($sales->pluck('photo_id')->all())->get()->keyBy('id');
+
+        return array_values($sales->map(fn (stdClass $sale): array => [
+            'id' => (int) $sale->order_item_id,
+            'thumb' => PhotoThumb::of($photos[$sale->photo_id]),
+            'bib' => $bibs[$sale->order_item_id] ?? null,
+            'type' => $sale->type,
+            'photos' => (int) $sale->photos,
+            'net' => (int) ($net[$sale->order_item_id] ?? 0),
+            'soldAt' => CarbonImmutable::parse($sale->sold_at)->toIso8601String(),
+        ])->all());
     }
 }

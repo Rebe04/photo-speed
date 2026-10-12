@@ -15,7 +15,6 @@ test('the styleguide is not found outside the local environment', function (stri
     $this->get($uri)->assertNotFound();
 })->with([
     '/styleguide',
-    '/styleguide/fotografo',
 ]);
 
 test('the styleguide pages render in the local environment', function (string $uri, string $component, string $prop) {
@@ -28,14 +27,16 @@ test('the styleguide pages render in the local environment', function (string $u
             ->has($prop));
 })->with([
     ['/styleguide', 'styleguide/index', 'demo'],
-    ['/styleguide/fotografo', 'photographer/dashboard', 'balances'],
 ]);
 
-test('the uploader demo was replaced by the real uploader', function () {
+test('the photographer demos were replaced by the real panel and uploader', function (string $uri) {
     asLocal();
 
-    $this->get('/styleguide/fotografo/subir')->assertNotFound();
-});
+    $this->get($uri)->assertNotFound();
+})->with([
+    '/styleguide/fotografo',
+    '/styleguide/fotografo/subir',
+]);
 
 test('the home and event demos were replaced by the real pages', function (string $uri) {
     asLocal();
@@ -46,15 +47,6 @@ test('the home and event demos were replaced by the real pages', function (strin
     '/styleguide/eventos/media-maraton-del-meta-2026',
     '/styleguide/eventos/media-maraton-del-meta-2026/resultados?dorsal=612',
 ]);
-
-test('the photographer demo shows a sample user without signing in', function () {
-    asLocal();
-
-    $this->get('/styleguide/fotografo')
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('auth.user.name', 'Esteban Benítez')
-            ->where('auth.roles', ['athlete', 'photographer']));
-});
 
 test('the demo build command refuses to run outside the local environment', function () {
     $this->artisan('demo:build')

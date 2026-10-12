@@ -47,7 +47,7 @@ use Throwable;
  * fotógrafo verificado inscrito, y un borrador sin ellas. El publicado
  * tiene fotos de la demo con dorsales confirmados, sugeridos y sin leer,
  * para la identificación de dorsales (1.11), y una compra pagada del atleta con
- * sus derechos y su reparto (1.15). Las pantallas de /styleguide no lo
+ * sus derechos y su reparto (1.15), que llena los paneles de ventas (1.17). Las pantallas de /styleguide no lo
  * necesitan: leen el manifiesto de public/demo (php artisan demo:build).
  */
 class DemoSeeder extends Seeder
@@ -283,24 +283,28 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * Una compra pagada del atleta, con la pasarela de prueba: la foto
-     * suelta del 1534 y el paquete del 612, con sus derechos y su reparto
-     * (1.15). El paquete queda sin repartir hasta que cierre la subida.
+     * Una compra pagada del atleta, con la pasarela de prueba: las fotos
+     * sueltas del 1534 y del 617, y los paquetes del 612 y del 1534, con sus
+     * derechos y su reparto (1.15). Los paquetes se reparten al registrarse
+     * si la subida ya cerró. Así los paneles de ventas tienen datos (1.17):
+     * la foto del 1534 se vende dos veces, suelta y en su paquete.
      */
     private function sale(Event $event, User $buyer): void
     {
-        $photo = $event->photos()
+        $photo = fn (string $bib): ?Photo => $event->photos()
             ->where('status', PhotoStatus::Ready)
-            ->whereHas('bibDetections', fn (Builder $detections) => $detections->where('bib_number', '1534')->where('status', BibDetectionStatus::Confirmed))
+            ->whereHas('bibDetections', fn (Builder $detections) => $detections->where('bib_number', $bib)->where('status', BibDetectionStatus::Confirmed))
             ->first();
+        $photos = array_filter([$photo('1534'), $photo('617')]);
 
-        if ($photo === null || Order::query()->whereBelongsTo($event)->where('buyer_id', $buyer->id)->exists()) {
+        if ($photos === [] || Order::query()->whereBelongsTo($event)->where('buyer_id', $buyer->id)->exists()) {
             return;
         }
 
         $items = [
-            ['type' => OrderItemType::Photo, 'photo_id' => $photo->id, 'price' => $event->rules->photo_price],
+            ...array_map(fn (Photo $photo): array => ['type' => OrderItemType::Photo, 'photo_id' => $photo->id, 'price' => $event->rules->photo_price], array_values($photos)),
             ['type' => OrderItemType::Package, 'bib_number' => '612', 'price' => $event->rules->package_price],
+            ['type' => OrderItemType::Package, 'bib_number' => '1534', 'price' => $event->rules->package_price],
         ];
         $subtotal = array_sum(array_column($items, 'price'));
 
