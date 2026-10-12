@@ -263,8 +263,8 @@ Detalles del carrito y la orden (tarea 1.13):
 
 Detalles de «Mis compras» (tarea 1.16):
 
-- **Entrar sin contraseña:** `/entrar-con-correo` pide el correo y envía un enlace. La página responde lo mismo exista o no la cuenta, y acepta 5 pedidos por hora por correo y 20 por IP. Sirve para todas las cuentas: una con doble factor pasa después por el paso del código. («Olvidé mi contraseña» ya da la cuenta a quien controla el correo, así que el enlace no agrega riesgo.)
-- **El enlace** (`LoginLink`) va firmado, con el hash del correo (deja de servir si la cuenta cambia de correo), y sirve una sola vez. Abrirlo muestra un botón «Entrar», y es el botón el que inicia sesión: los antivirus del correo abren los enlaces y no deben gastarlos. Al entrar, el correo queda verificado. El que se pide vence en 30 minutos (`login_link_minutes`); el del correo de compra, en 7 días (`purchase_link_days`). Gastado o vencido, la página ofrece pedir otro.
+- **Entrar sin contraseña:** `/entrar-con-correo` pide el correo y envía un enlace. La página responde lo mismo, y tarda lo mismo, exista o no la cuenta (la búsqueda y el envío van en la cola), y acepta 5 pedidos por hora por correo y 20 por IP. Sirve para todas las cuentas: una con doble factor pasa después por el paso del código. («Olvidé mi contraseña» ya da la cuenta a quien controla el correo, así que el enlace no agrega riesgo.)
+- **El enlace** (`LoginLink`) va firmado, con el hash del correo (deja de servir si la cuenta cambia de correo), y sirve una sola vez: los usados quedan en `login_link_uses`, en la base y no en la caché, hasta que vencen (`model:prune`). Todo lo que se revisa sale de la URL firmada, nunca del cuerpo del POST, y la cuenta se busca después de revisar la firma. Abrirlo muestra un botón «Entrar», y es el botón el que inicia sesión: los antivirus del correo abren los enlaces y no deben gastarlos. Al entrar, el correo queda verificado. El que se pide vence en 30 minutos (`login_link_minutes`); el del correo de compra, en 7 días (`purchase_link_days`). Gastado o vencido, la página ofrece pedir otro.
 - **El correo de compra** (paso 5): sale una vez por orden, cuando la cola crea sus derechos (`RecordSale`). El botón entra a las fotos del evento en «Mis compras». Si compró un paquete y la subida no ha cerrado, dice que siguen llegando fotos hasta el cierre.
 - **`/mis-compras`:** los eventos donde la cuenta compró, del más reciente al más antiguo, con cuántas fotos puede descargar y un aviso si un paquete sin fotos la espera. `/mis-compras/{slug}` muestra cómo va cada paquete (le siguen llegando fotos, completo, sin fotos con el enlace a su página, devuelto o vencido) y todas sus fotos con «Descargar». Solo cuentan las órdenes pagadas. El panel del competidor (`/dashboard`) lleva aquí, y «Mis compras» está en el menú de todos los roles.
 - **Las miniaturas** son el thumb sin marca de agua. **La descarga** pasa por el servidor, que aplica la fórmula de acceso (§7, `PhotoAccess`; a los demás les responde que no existe) y redirige a una URL temporal del original, de 5 minutos (`download_minutes`), que se baja como `{slug}-{id}.jpg`. Una foto suelta pagada se descarga siempre; un paquete, solo sus fotos listas (`ready`). Una a una: descargar todas en un ZIP queda para después.
@@ -588,6 +588,9 @@ ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organi
                       -- amount con signo: una devolución resta (1.15b, 1.18); payout_id llega con la 1.18
 payouts               id, beneficiary_id, amount, method, reference,
                       status (enum: draft|paid), paid_at, created_by
+
+login_link_uses       nonce_hash (pk), user_id, expires_at
+                      -- enlaces para entrar sin contraseña ya usados (1.16); se borran al vencer
 ```
 
 **Fórmula de acceso:** un comprador puede descargar la foto X si existe un entitlement `photo` con `photo_id = X`, o un entitlement `package` en el mismo evento que cumple una de estas:

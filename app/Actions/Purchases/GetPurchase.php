@@ -2,6 +2,7 @@
 
 namespace App\Actions\Purchases;
 
+use App\Actions\Packages\ResolveEmptyPackage;
 use App\Enums\OrderItemType;
 use App\Enums\PackageResolution;
 use App\Models\Entitlement;
@@ -58,8 +59,9 @@ class GetPurchase
     {
         $state = match (true) {
             $package->resolution === PackageResolution::Refund => 'refunded',
-            $package->resolution === PackageResolution::Expired => 'expired',
-            $package->isAwaitingPhotos() => 'empty',
+            ResolveEmptyPackage::open($package) => 'empty',
+            // Pasó el plazo, aunque `sales:settle` todavía no lo cierre.
+            $package->resolution === PackageResolution::Expired, $package->isAwaitingPhotos() => 'expired',
             $package->orderItem->settled_at === null => 'collecting',
             default => 'complete',
         };

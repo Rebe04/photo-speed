@@ -47,11 +47,11 @@ Route::get('ordenes/{order}', [OrderController::class, 'show'])->name('orders.sh
 Route::post('ordenes/{order}/pagar', OrderPaymentController::class)->middleware('throttle:payment')->name('orders.pay');
 Route::get('ordenes/{order}/fotos/{photo}/descargar', OrderDownloadController::class)->name('orders.download');
 
-// Entrar sin contraseña (1.16): se pide el enlace sin sesión; el enlace se
-// abre con sesión o sin ella (puede ser de otra cuenta).
+// Entrar sin contraseña (1.16), con sesión o sin ella: el enlace puede ser
+// de otra cuenta. La cuenta se busca después de revisar la firma.
 Route::controller(LoginLinkController::class)->prefix('entrar-con-correo')->name('login-link.')->group(function () {
-    Route::get('/', 'create')->middleware('guest')->name('create');
-    Route::post('/', 'store')->middleware(['guest', 'throttle:login-link'])->name('store');
+    Route::get('/', 'create')->name('create');
+    Route::post('/', 'store')->middleware('throttle:login-link')->name('store');
     Route::get('{user}', 'show')->name('show');
     Route::post('{user}', 'login')->name('login');
 });

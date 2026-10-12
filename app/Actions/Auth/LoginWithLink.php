@@ -4,15 +4,14 @@ namespace App\Actions\Auth;
 
 use App\Models\User;
 use App\Support\LoginLink;
-use Carbon\CarbonInterface;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
 
 /**
- * Entra con el enlace del correo (§4.3, tarea 1.16), que ya viene validado:
- * firmado, sin vencer y del correo actual de la cuenta. Lo gasta, y como
- * llegó al correo, lo da por verificado.
+ * Entra con el enlace del correo (§4.3, tarea 1.16), que ya viene revisado
+ * (LoginLink::inspect): firmado, sin vencer y del correo actual de la
+ * cuenta. Lo gasta, y como llegó al correo, lo da por verificado.
  *
  * Una cuenta con doble factor no entra todavía: queda en el paso del código,
  * como al entrar con contraseña. El enlace no lo salta.
@@ -22,9 +21,9 @@ class LoginWithLink
     /**
      * @return bool falso si el enlace ya se había usado
      */
-    public function handle(User $user, string $nonce, CarbonInterface $expiresAt, string $intended): bool
+    public function handle(Request $request, User $user): bool
     {
-        if (! LoginLink::consume($nonce, $expiresAt)) {
+        if (! LoginLink::consume($request, $user)) {
             return false;
         }
 
@@ -32,19 +31,20 @@ class LoginWithLink
             event(new Verified($user));
         }
 
-        Session::put('url.intended', $intended);
+        $session = $request->session();
+        $session->put('url.intended', LoginLink::destination($request));
 
         if ($user->hasEnabledTwoFactorAuthentication()) {
             // El paso del código es solo para quien no tiene sesión.
             Auth::guard('web')->logout();
             // Lo que espera el paso del código de Fortify (TwoFactorLoginRequest).
-            Session::put(['login.id' => $user->getKey(), 'login.remember' => false]);
+            $session->put(['login.id' => $user->getKey(), 'login.remember' => false]);
 
             return true;
         }
 
         Auth::guard('web')->login($user);
-        Session::regenerate();
+        $session->regenerate();
 
         return true;
     }

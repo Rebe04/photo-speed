@@ -264,6 +264,18 @@ test('the access formula decides what a package downloads', function (Closure $s
         FaceDetection::factory()->for($photo)->for($person, 'person')->create();
         purchaseOrder($test->buyer, $test->event, [$person]);
     }, true],
+    'its person has a bib confirmed in the photo' => [function ($test, Photo $photo) {
+        BibDetection::factory()->for($photo)->create(['bib_number' => '612']);
+        purchaseOrder($test->buyer, $test->event, [FacePerson::factory()->for($test->event)->create(['bib_number' => '612'])]);
+    }, true],
+    'the same bib in another event' => [function ($test, Photo $photo) {
+        BibDetection::factory()->for($photo)->create(['bib_number' => '612']);
+        purchaseOrder($test->buyer, Event::factory()->published()->create(), ['612']);
+    }, false],
+    'a single photo hidden after the sale' => [function ($test, Photo $photo) {
+        purchaseOrder($test->buyer, $test->event, [$photo]);
+        $photo->forceFill(['status' => 'hidden'])->save();
+    }, true],
     'the photo was copied to the package' => [function ($test, Photo $photo) {
         purchaseOrder($test->buyer, $test->event, ['612']);
         Entitlement::query()->where('buyer_id', $test->buyer->id)->sole()->photos()->attach($photo);
@@ -281,6 +293,20 @@ test('the access formula decides what a package downloads', function (Closure $s
     }, false],
     'nobody bought it' => [fn () => null, false],
 ]);
+
+test('a package left without photos past its deadline shows as expired, not as waiting', function () {
+    purchaseOrder($this->buyer, $this->event, ['700']);
+    $this->event->rules->forceFill(['upload_deadline' => now()->subHour()])->save();
+    app(SettlePackage::class)->handle(Entitlement::query()->sole()->orderItem);
+
+    $this->travel((int) config('photospeed.empty_package_days') + 1)->days();
+
+    expect(purchasedEvent($this->buyer, $this->event)['needsAction'])->toBeFalse();
+    $this->get(route('purchases.show', $this->event->slug))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('packages.0.state', 'expired')
+            ->where('packages.0.url', null));
+});
 
 test('a package does not download a photo that is not ready', function () {
     $photo = purchasePhoto($this->photographer, '612');
@@ -326,6 +352,16 @@ test('the order downloads are only for who can see the order', function () {
     $this->get(route('orders.download', [$order, $photo]))->assertNotFound();
     $this->actingAs(User::factory()->create())->get(route('orders.download', [$order, $photo]))->assertNotFound();
     $this->actingAs($this->buyer)->get(route('orders.download', [$order, $photo]))->assertRedirect();
+});
+
+test('a refunded order has nothing to download from its page', function () {
+    $photo = purchasePhoto($this->photographer);
+    $order = purchaseOrder($this->buyer, $this->event, [$photo]);
+    $order->forceFill(['status' => OrderStatus::Refunded])->save();
+
+    $this->withSession([OrderPolicy::SESSION_KEY => [$order->id]])
+        ->get(route('orders.download', [$order, $photo]))
+        ->assertNotFound();
 });
 
 test('the paid order waits while its photos are prepared', function () {

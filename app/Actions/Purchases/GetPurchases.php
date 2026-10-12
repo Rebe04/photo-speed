@@ -2,6 +2,7 @@
 
 namespace App\Actions\Purchases;
 
+use App\Actions\Packages\ResolveEmptyPackage;
 use App\Enums\OrderItemType;
 use App\Models\Entitlement;
 use App\Models\Event;
@@ -53,7 +54,7 @@ class GetPurchases
             'photoCount' => PhotoAccess::of($rights)->count(),
             'packageCount' => $packages->count(),
             // Un paquete sin fotos que el comprador todavía puede resolver (1.15b).
-            'needsAction' => $packages->contains(fn (Entitlement $package): bool => $package->isAwaitingPhotos()),
+            'needsAction' => $packages->contains(fn (Entitlement $package): bool => ResolveEmptyPackage::open($package)),
             'url' => route('purchases.show', $event->slug),
         ];
     }

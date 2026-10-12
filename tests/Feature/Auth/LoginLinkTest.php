@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Notifications\LoginLinkNotice;
 use App\Support\LoginLink;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event as Events;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -34,14 +35,15 @@ function requestLoginLink(User $user, ?string $email = null): string
     return $url;
 }
 
-test('the page to ask for a link is for guests', function () {
+test('anyone can open the page to ask for a link', function () {
     $this->get(route('login-link.create'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('auth/login-link'));
 
+    // También con otra cuenta abierta: el enlace puede ser para otra.
     $this->actingAs(User::factory()->create())
         ->get(route('login-link.create'))
-        ->assertRedirect();
+        ->assertOk();
 });
 
 test('asking for a link says the same whether or not the account exists', function () {
@@ -148,6 +150,62 @@ test('a link stops working when the account changes its email', function () {
 
     $this->post($url);
     $this->assertGuest();
+
+    // El hash del correo nuevo en el cuerpo no cuenta: no está firmado.
+    $this->post($url, ['hash' => sha1('nuevo@example.com')]);
+    $this->assertGuest();
+});
+
+test('a used link cannot be reused with another nonce in the body', function () {
+    $user = User::factory()->withoutPassword()->create();
+    $url = requestLoginLink($user);
+
+    $this->post($url)->assertRedirect(route('purchases.index'));
+    auth()->logout();
+
+    $this->post($url, ['nonce' => 'otro-nonce', 'expires' => now()->addYear()->getTimestamp(), 'evento' => 'otro'])
+        ->assertRedirect($url);
+    $this->assertGuest();
+});
+
+test('a used link stays used when the cache is cleared', function () {
+    $user = User::factory()->withoutPassword()->create();
+    $url = requestLoginLink($user);
+
+    $this->post($url);
+    auth()->logout();
+    Cache::flush();
+
+    $this->post($url);
+    $this->assertGuest();
+});
+
+test('a link to an account that does not exist looks like any broken link', function (string $id) {
+    $user = User::factory()->withoutPassword()->create();
+    $url = str_replace("/entrar-con-correo/{$user->id}?", "/entrar-con-correo/{$id}?", requestLoginLink($user));
+
+    $this->get($url)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('state', 'invalid'));
+})->with(['missing id' => '999999', 'not a number' => 'abc']);
+
+test('the event of a purchase link cannot be changed', function () {
+    $user = User::factory()->withoutPassword()->create();
+    $event = Event::factory()->published()->create();
+    $url = str_replace("evento={$event->slug}", 'evento=otro-evento', LoginLink::purchase($user, $event));
+
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('state', 'invalid'));
+});
+
+test('the purchase link expires after its days', function () {
+    $user = User::factory()->withoutPassword()->create();
+    $url = LoginLink::purchase($user, Event::factory()->published()->create());
+
+    $this->travel((int) config('photospeed.purchase_link_days'))->days();
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('state', 'ready'));
+
+    $this->travel(1)->minutes();
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('state', 'invalid'));
 });
 
 test('an account with two factor authentication still asks for the code', function () {
@@ -157,8 +215,11 @@ test('an account with two factor authentication still asks for the code', functi
     $this->post($url)->assertRedirect(route('two-factor.login'));
 
     $this->assertGuest();
-    expect(session('login.id'))->toBe($user->id)
-        ->and(session('url.intended'))->toBe(route('purchases.index'));
+    expect(session('login.id'))->toBe($user->id);
+
+    $this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1'])
+        ->assertRedirect(route('purchases.index'));
+    $this->assertAuthenticatedAs($user);
 });
 
 test('the purchase link goes to the photos of the event', function () {

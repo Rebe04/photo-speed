@@ -3,15 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\Auth\LoginWithLink;
-use App\Actions\Auth\SendLoginLink;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginLinkRequest;
-use App\Models\User;
+use App\Jobs\SendLoginLinkJob;
 use App\Support\LoginLink;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,73 +27,39 @@ class LoginLinkController extends Controller
         ]);
     }
 
-    public function store(LoginLinkRequest $request, SendLoginLink $send): RedirectResponse
+    public function store(LoginLinkRequest $request): RedirectResponse
     {
-        $send->handle($request->string('email')->toString());
+        SendLoginLinkJob::dispatch($request->string('email')->toString());
 
         // Lo mismo exista o no la cuenta.
         return back()->with('status', __('If there is an account with that email, we sent it a link to sign in.'));
     }
 
-    public function show(Request $request, User $user): Response|RedirectResponse
+    public function show(Request $request): Response|RedirectResponse
     {
-        $state = $this->state($request, $user);
+        ['state' => $state, 'user' => $user] = LoginLink::inspect($request);
 
-        if ($state === 'ready' && $request->user()?->is($user)) {
-            return redirect($this->destination($request));
+        if ($state === 'ready' && $user !== null && $request->user()?->is($user)) {
+            return redirect(LoginLink::destination($request));
         }
 
         return Inertia::render('auth/login-link-confirm', [
             'state' => $state,
-            'email' => $state === 'ready' ? $user->email : null,
-            'action' => $this->link($request),
+            'email' => $state === 'ready' ? $user?->email : null,
+            'action' => LoginLink::url($request),
         ]);
     }
 
-    public function login(Request $request, User $user, LoginWithLink $login): RedirectResponse
+    public function login(Request $request, LoginWithLink $login): RedirectResponse
     {
-        if ($this->state($request, $user) !== 'ready'
-            || ! $login->handle($user, $request->string('nonce')->toString(), $this->expiresAt($request), $this->destination($request))) {
-            return redirect($this->link($request));
+        ['state' => $state, 'user' => $user] = LoginLink::inspect($request);
+
+        if ($state !== 'ready' || $user === null || ! $login->handle($request, $user)) {
+            return redirect(LoginLink::url($request));
         }
 
         return $user->hasEnabledTwoFactorAuthentication()
             ? to_route('two-factor.login')
-            : redirect()->intended($this->destination($request));
-    }
-
-    /**
-     * @return 'ready'|'used'|'invalid'
-     */
-    private function state(Request $request, User $user): string
-    {
-        if (! URL::hasCorrectSignature($request) || ! URL::signatureHasNotExpired($request)
-            || ! hash_equals(LoginLink::hash($user), $request->string('hash')->toString())
-            || ! $request->filled('nonce')) {
-            return 'invalid';
-        }
-
-        return LoginLink::isUsed($request->string('nonce')->toString()) ? 'used' : 'ready';
-    }
-
-    /**
-     * El enlace tal como llegó: la firma se valida sobre la URL con sus
-     * parámetros en ese orden.
-     */
-    private function link(Request $request): string
-    {
-        return $request->url().'?'.$request->server->getString('QUERY_STRING');
-    }
-
-    private function expiresAt(Request $request): CarbonImmutable
-    {
-        return CarbonImmutable::createFromTimestamp($request->integer('expires'), config('app.timezone'));
-    }
-
-    private function destination(Request $request): string
-    {
-        $event = $request->string('evento')->toString();
-
-        return $event !== '' ? route('purchases.show', $event) : route('purchases.index');
+            : redirect()->intended(LoginLink::destination($request));
     }
 }
