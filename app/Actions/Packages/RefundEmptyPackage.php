@@ -8,6 +8,7 @@ use App\Enums\LedgerEntryStatus;
 use App\Enums\PackageResolution;
 use App\Models\Entitlement;
 use App\Models\OrderItem;
+use App\Support\PackagePhotos;
 use App\Support\Revenue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,21 +28,35 @@ use Illuminate\Validation\ValidationException;
  */
 class RefundEmptyPackage
 {
-    public function __construct(private readonly SettlePackage $settle) {}
+    public function __construct(
+        private readonly SettlePackage $settle,
+        private readonly ResolveEmptyPackage $resolve,
+    ) {}
 
     /**
      * @return int lo que se le devuelve
      *
-     * @throws ValidationException si ya se resolvió o pasó el plazo
+     * @throws ValidationException si ya se resolvió, pasó el plazo o ya tiene fotos
      */
     public function handle(Entitlement $entitlement): int
     {
+        // Si aparecieron fotos suyas y sales:settle todavía no pasó, se
+        // resuelve con ellas: ya no hay devolución (§3.3).
+        if ($this->resolve->handle($entitlement, PackageResolution::Identified)) {
+            throw self::photosFound();
+        }
+
         return DB::transaction(function () use ($entitlement): int {
             $item = OrderItem::query()->whereKey($entitlement->order_item_id)->lockForUpdate()->firstOrFail();
             $entitlement = $item->entitlement()->with('event.rules')->firstOrFail();
 
             if (! ResolveEmptyPackage::open($entitlement)) {
                 throw ResolveEmptyPackage::closed();
+            }
+
+            // Fotos que llegaron entre la revisión de arriba y el bloqueo: las reparte sales:settle.
+            if (PackagePhotos::of($entitlement)->exists()) {
+                throw self::photosFound();
             }
 
             $refund = Revenue::emptyPackageRefund($item->price, $entitlement->event->platformFeeBps());
@@ -65,6 +80,13 @@ class RefundEmptyPackage
 
             return $refund;
         });
+    }
+
+    private static function photosFound(): ValidationException
+    {
+        return ValidationException::withMessages([
+            'package' => __('We found photos for your package, so it can no longer be refunded.'),
+        ]);
     }
 
     /**

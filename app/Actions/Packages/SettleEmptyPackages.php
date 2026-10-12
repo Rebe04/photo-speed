@@ -61,6 +61,8 @@ class SettleEmptyPackages
             $item = OrderItem::query()->whereKey($entitlement->order_item_id)->lockForUpdate()->firstOrFail();
             $entitlement = $item->entitlement()->with('event.rules')->firstOrFail();
 
+            // Unas fotos que aparecieron en los últimos minutos del plazo, antes
+            // de que esto corriera (cada 10 minutos), ya no cambian el reparto.
             if (! $entitlement->isAwaitingPhotos() || ! $entitlement->event->emptyPackageDeadline()?->isPast()) {
                 return false;
             }

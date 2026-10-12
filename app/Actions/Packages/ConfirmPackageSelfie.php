@@ -30,6 +30,8 @@ class ConfirmPackageSelfie
             ]);
         }
 
+        // Un paquete por cara que quedó sin fotos (borró sus caras antes de
+        // pagar, §3.3) cambia su persona sin fotos por la que encontró el selfie.
         $this->resolve->handle($entitlement, PackageResolution::Selfie, function (Entitlement $locked) use ($person): void {
             $locked->forceFill(['face_person_id' => $person->id])->save();
         });

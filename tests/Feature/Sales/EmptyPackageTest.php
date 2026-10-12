@@ -486,3 +486,60 @@ test('order items only reach the empty package flow once settled', function () {
         ->and($item->entitlement()->sole()->isAwaitingPhotos())->toBeFalse()
         ->and(Entitlement::query()->awaitingPhotos()->count())->toBe(0);
 });
+
+test('a refund asked for after photos of the package appeared resolves it with them instead', function () {
+    $entitlement = emptyPackage($this->event);
+    openEmptyPackage($entitlement);
+    // El organizador identificó una foto y sales:settle todavía no pasa.
+    BibDetection::factory()->for(emptyPackagePhoto($this->photographerA))->create(['bib_number' => '612']);
+
+    $this->post(route('packages.refund', $entitlement))->assertSessionHasErrors('package');
+
+    $entitlement->refresh();
+
+    expect($entitlement->resolution)->toBe(PackageResolution::Identified)
+        ->and($entitlement->refund_amount)->toBeNull()
+        ->and(emptyPackageLedger($entitlement))->toBe([
+            "organizer:{$this->event->organizer_id}" => 1950,
+            "photographer:{$this->photographerA->user_id}" => 31200,
+            'platform:' => 5850,
+        ]);
+});
+
+test('the refund adds up when the organizer takes nothing', function () {
+    $event = Event::factory()->published(['platform_fee_bps' => 1500, 'organizer_fee_bps' => 0])->create();
+    $entitlement = emptyPackage($event);
+    openEmptyPackage($entitlement);
+
+    $this->post(route('packages.refund', $entitlement))->assertSessionHasNoErrors();
+
+    expect($entitlement->refresh()->refund_amount)->toBe(34000)
+        ->and(emptyPackageLedger($entitlement))->toBe(['platform:' => 5000]);
+});
+
+test('the selfie gives a face package left without photos the person it found', function () {
+    $rekognition = FakeRekognition::bind();
+    $erased = FacePerson::factory()->for($this->event)->create(['faces_erased_at' => now()]);
+    $order = Order::factory()->for($this->event)->paid()->create(['subtotal' => 40000]);
+    $order->forceFill(['gateway_fee' => 1000])->save();
+    $item = $order->items()->create(['type' => OrderItemType::Package, 'face_person_id' => $erased->id, 'price' => 40000]);
+    app(RecordSale::class)->handle($order);
+    $this->event->rules->forceFill(['upload_deadline' => now()->subHour()])->save();
+    app(SettlePackage::class)->handle($item);
+    $entitlement = $item->entitlement()->sole();
+
+    $found = FacePerson::factory()->for($this->event)->create();
+    $face = FaceDetection::factory()->for(emptyPackagePhoto($this->photographerB))->create(['face_person_id' => $found->id]);
+    openEmptyPackage($entitlement);
+
+    $rekognition->finds([$face->rekognition_face_id => 99.0]);
+    $this->post(route('packages.selfie.store', $entitlement), ['selfie' => UploadedFile::fake()->image('selfie.jpg', 800, 1000)]);
+    $this->post(route('packages.selfie.confirm', $entitlement))->assertSessionHasNoErrors();
+
+    $entitlement->refresh();
+
+    expect($entitlement->resolution)->toBe(PackageResolution::Selfie)
+        ->and($entitlement->face_person_id)->toBe($found->id)
+        ->and($entitlement->bib_number)->toBeNull()
+        ->and(emptyPackageLedger($entitlement))->toHaveKey("photographer:{$this->photographerB->user_id}", 31200);
+});

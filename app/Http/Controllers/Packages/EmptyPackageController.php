@@ -25,7 +25,8 @@ class EmptyPackageController extends Controller
     {
         // El enlace del correo deja el paquete en la sesión y sigue sin la firma en la URL.
         if ($request->hasValidSignature()) {
-            $request->session()->push(EntitlementPolicy::SESSION_KEY, $entitlement->id);
+            $opened = (array) $request->session()->get(EntitlementPolicy::SESSION_KEY, []);
+            $request->session()->put(EntitlementPolicy::SESSION_KEY, array_values(array_unique([...$opened, $entitlement->id])));
 
             return to_route('packages.show', $entitlement);
         }
