@@ -24,7 +24,21 @@ export type RemovedLine = Pick<OrderLine, 'id' | 'type' | 'bib' | 'person'> & {
 };
 
 /** Estado de la orden (App\Enums\OrderStatus). */
-export type OrderStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+export type OrderStatus =
+    | 'pending'
+    | 'paid'
+    | 'failed'
+    | 'refunded'
+    | 'expired';
+
+/** Estado de un intento de pago (App\Enums\PaymentStatus). */
+export type PaymentStatus =
+    | 'pending'
+    | 'approved'
+    | 'declined'
+    | 'voided'
+    | 'error'
+    | 'expired';
 
 export type Order = {
     id: number;
@@ -33,5 +47,15 @@ export type Order = {
     buyerEmail: string;
     /** ISO 8601. */
     createdAt: string;
+    /** ISO 8601: sin pagar, vence entonces. */
+    expiresAt: string;
+    /** Pendiente, sin vencer y sin un pago en proceso. */
+    canPay: boolean;
+    /** Se cobró un pago que no pagó la orden: no se paga otra vez. */
+    chargedUnpaid: boolean;
+    /** El banco está aprobando un pago: la página se actualiza sola. */
+    paymentInProgress: boolean;
+    /** El último intento de pago y su medio (NEQUI, PSE, CARD...). */
+    lastPayment: { status: PaymentStatus; method: string | null } | null;
     lines: OrderLine[];
 };

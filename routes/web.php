@@ -5,6 +5,9 @@ use App\Http\Controllers\Faces\FaceDataErasureController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\Orders\OrderController;
+use App\Http\Controllers\Orders\OrderPaymentController;
+use App\Http\Controllers\Payments\FakeCheckoutController;
+use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\PublicEvents\CheckoutController;
 use App\Http\Controllers\PublicEvents\EventPageController;
 use App\Http\Controllers\PublicEvents\SelfieSearchController;
@@ -29,11 +32,21 @@ Route::controller(SelfieSearchController::class)->prefix('eventos/{event:slug}/s
 Route::controller(CheckoutController::class)->prefix('eventos/{event:slug}')->name('events.')->group(function () {
     Route::post('carrito', 'store')->name('cart.store');
     Route::get('pagar', 'show')->name('checkout.show');
-    Route::post('pagar', 'confirm')->middleware('throttle:checkout')->name('checkout.confirm');
+    // Una sesión confirma de a una: la segunda confirmación lee la sesión que guardó la primera.
+    Route::post('pagar', 'confirm')->middleware('throttle:checkout')->block(10, 10)->name('checkout.confirm');
 });
 
 // La orden: la ve su comprador o quien la creó en este navegador (1.13).
 Route::get('ordenes/{order}', [OrderController::class, 'show'])->name('orders.show');
+Route::post('ordenes/{order}/pagar', OrderPaymentController::class)->middleware('throttle:payment')->name('orders.pay');
+
+// Pagos (§9, 1.14): el aviso de la pasarela, sin CSRF (bootstrap/app.php), y
+// la página de la pasarela de prueba, que solo responde con la pasarela `fake`.
+Route::post('webhooks/pagos', PaymentWebhookController::class)->name('payments.webhook');
+Route::controller(FakeCheckoutController::class)->prefix('pagos/prueba/{reference}')->name('payments.fake.')->group(function () {
+    Route::get('/', 'show')->name('show');
+    Route::post('/', 'store')->name('store');
+});
 
 // «Borrar mis datos» (§6, 1.11d): público, con cuenta o sin ella.
 Route::controller(FaceDataErasureController::class)->prefix('borrar-mis-datos')->name('face-data-erasure.')->group(function () {

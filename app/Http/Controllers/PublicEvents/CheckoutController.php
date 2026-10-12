@@ -5,10 +5,12 @@ namespace App\Http\Controllers\PublicEvents;
 use App\Actions\Orders\CreateOrder;
 use App\Actions\Orders\PriceCart;
 use App\Actions\PublicEvents\GetPublicEvent;
+use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PublicEvents\CartRequest;
 use App\Http\Requests\PublicEvents\CheckoutRequest;
 use App\Models\Event;
+use App\Models\Order;
 use App\Policies\OrderPolicy;
 use App\Support\CartLine;
 use App\Support\OrderLine;
@@ -27,6 +29,9 @@ use Inertia\Response;
  */
 class CheckoutController extends Controller
 {
+    /** Minutos en los que una segunda confirmación lleva a la orden recién creada. */
+    public const int DOUBLE_CLICK_MINUTES = 5;
+
     /**
      * «Ir a pagar»: el carrito del navegador pasa a la sesión.
      */
@@ -66,8 +71,15 @@ class CheckoutController extends Controller
     {
         $items = $this->items($request, $event);
 
-        // La sesión venció o la orden ya se creó: el carrito del navegador se conserva.
         if ($items === []) {
+            // Un doble clic: la primera confirmación ya creó la orden.
+            $created = $this->recentOrder($request, $event);
+
+            if ($created !== null) {
+                return to_route('orders.show', $created);
+            }
+
+            // La sesión venció: el carrito del navegador se conserva.
             return to_route('events.show', $event)->withErrors(['cart' => __('Your cart is empty.')]);
         }
 
@@ -86,6 +98,26 @@ class CheckoutController extends Controller
         $request->session()->push(OrderPolicy::SESSION_KEY, $order->id);
 
         return to_route('orders.show', $order);
+    }
+
+    /**
+     * La orden que esta sesión acaba de crear en el evento, si sigue pendiente.
+     */
+    private function recentOrder(Request $request, Event $event): ?Order
+    {
+        $created = (array) $request->session()->get(OrderPolicy::SESSION_KEY, []);
+        $last = end($created);
+
+        if (! is_int($last)) {
+            return null;
+        }
+
+        return Order::query()
+            ->whereKey($last)
+            ->where('event_id', $event->id)
+            ->where('status', OrderStatus::Pending)
+            ->where('created_at', '>=', now()->subMinutes(self::DOUBLE_CLICK_MINUTES))
+            ->first();
     }
 
     /**

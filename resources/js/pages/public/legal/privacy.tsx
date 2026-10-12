@@ -282,8 +282,8 @@ export default function Privacy({
                             fotos.
                         </li>
                         <li>
-                            <strong>La pasarela de pagos</strong>: procesa los
-                            pagos.
+                            <strong>Wompi</strong> (Bancolombia), en Colombia:
+                            procesa los pagos.
                         </li>
                         <li>
                             <strong>El proveedor de correo</strong>: envía los

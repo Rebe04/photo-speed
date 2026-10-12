@@ -118,7 +118,7 @@ precio_venta
 ### 3.4 Liquidaciones
 
 - El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N es configurable; el default es 8 días.
-- El admin ejecuta las liquidaciones cada semana (los martes) o cada mes, por definir (§12, decisión 3). Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
+- Todo se cobra en la cuenta de la plataforma (§12, decisión 3) y el admin les paga a fotógrafos y organizadores con lo que dice el libro contable (1.15). Cada semana (los martes) o cada mes, por definir. Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
 - **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
 
 ## 4. Flujos principales
@@ -236,9 +236,9 @@ Detalles del carrito y la orden (tarea 1.13):
     - la foto suelta que un paquete del mismo carrito ya incluye, con la fórmula de acceso (§7);
     - el paquete por cara que no se puede verificar (abajo).
     - El carrito del navegador se ajusta al resumen: pierde lo quitado y toma los precios de hoy.
-- **Paquete por cara:** se vende solo a la persona de la búsqueda por selfie de la sesión (`SelfieMatch`): la primera persona de la búsqueda que todavía existe, no cualquiera de las parecidas. Si la búsqueda venció, o es de otra persona, se quita y se pide repetir el selfie. Si esa persona ya tiene dorsal, se vende el paquete del dorsal. Una persona que está en una orden no se borra aunque se quede sin caras (1.11b): solo queda su id y su dorsal, sin datos faciales. Hoy cuenta también una orden pendiente; se revisa con el vencimiento de las órdenes sin pagar (1.14).
+- **Paquete por cara:** se vende solo a la persona de la búsqueda por selfie de la sesión (`SelfieMatch`): la primera persona de la búsqueda que todavía existe, no cualquiera de las parecidas. Si la búsqueda venció, o es de otra persona, se quita y se pide repetir el selfie. Si esa persona ya tiene dorsal, se vende el paquete del dorsal. Una persona que está en una orden no se borra aunque se quede sin caras (1.11b): solo queda su id y su dorsal, sin datos faciales. Cuenta también una orden pendiente o vencida, porque todavía se puede pagar (§9).
 - **Comprador (§12, decisión 7):** con sesión compra su cuenta. Sin sesión da su correo y acepta los términos: si el correo ya tiene cuenta, la orden queda en ella, sin iniciar sesión ni decir que existía; si no, se crea una cuenta sin contraseña, con el rol `athlete`, el nombre provisional de la parte del correo antes de la @ y la versión de los términos que aceptó (`users.terms_version`, `terms_accepted_at`).
-- **La orden** es de un solo evento, nace `pending` y no se crea después del fin de ventas. Su página la ve la cuenta que compró o, sin sesión, quien la creó en ese navegador; para los demás no existe. Muestra lo comprado, el total y el estado. El botón de pagar se conecta en la 1.14.
+- **La orden** es de un solo evento, nace `pending` y no se crea después del fin de ventas. Su página la ve la cuenta que compró o, sin sesión, quien la creó en ese navegador; para los demás no existe. Muestra lo comprado, el total y el estado, y el pago (§9, 1.14).
 - **Límite:** 10 confirmaciones por hora: sin sesión, desde la misma IP, porque cada una puede crear una cuenta con cualquier correo; con sesión, por cuenta, para no frenar a los demás compradores de la misma red.
 - **Cuentas con compras:** no se borran desde la app (Ajustes → eliminar cuenta), tampoco las de fotógrafos con fotos: las órdenes y las fotos se conservan (§12, decisión 10).
 
@@ -426,7 +426,7 @@ Para los dos:
     - **Pendiente en los textos,** hasta resolver las decisiones de la §12. Hoy los textos son neutros en estos puntos; al resolver cada una se actualiza el texto y su versión:
         - el plazo del paquete sin fotos (decisión 15; hoy dicen que se avisa por correo al cerrar la subida);
         - si la comisión de la pasarela se descuenta antes del reparto (decisión 2; hoy lo dicen como la §3.2);
-        - los días de retención del saldo y cómo y cuándo se paga a fotógrafos y organizadores (decisiones 3 y 5; hoy dicen «unos días» y «en la cuenta que registraste»);
+        - los días de retención del saldo y cada cuánto se paga a fotógrafos y organizadores (decisiones 3 y 5; hoy dicen «unos días» y «en la cuenta que registraste»);
         - quién recibe el dinero, los impuestos y si los precios los incluyen (decisión 4; hoy dicen que la plataforma vende las fotos «por medio de la plataforma»);
         - el nombre de la plataforma (decisión 8).
     - **Reglas que trajeron los textos** (anotadas para las tareas que las implementan):
@@ -528,8 +528,12 @@ face_consents         id, user_id nullable, email nullable, event_id nullable,
                       -- consent_version: config('photospeed.terms_version')
 
 orders                id, buyer_id, buyer_email (respaldo), event_id,
-                      status (enum: pending|paid|failed|refunded),
+                      status (enum: pending|paid|failed|refunded|expired),
                       subtotal, gateway, gateway_reference, gateway_fee, paid_at
+payments              id, order_id, gateway, reference unique, transaction_id,
+                      status (enum: pending|approved|declined|voided|error|expired),
+                      amount, method, payload, expires_at, checked_at
+                      -- cada intento de pago (1.14); unique(gateway, transaction_id)
 order_items           id, order_id, type (enum: photo|package),
                       photo_id nullable, bib_number nullable, face_person_id nullable, price
                       -- paquete por dorsal (bib_number) o por cara (face_person_id), §3.3
@@ -591,10 +595,22 @@ payouts               id, beneficiary_id, amount, method, reference,
 
 ## 9. Pagos
 
-- **MVP:** una sola pasarela, por definir con la forma de pagarles a los fotógrafos (§12, decisión 3).
-- La integración va detrás de una interfaz `PaymentGateway` (`createCheckout`, `handleWebhook`, `refund`), para poder cambiar o agregar pasarelas.
-- El webhook es la única fuente de verdad del pago. Se verifica la firma y se procesa de forma idempotente por `gateway_reference`.
-- Los métodos de pago a priorizar son PSE, Nequi y tarjeta.
+- **MVP:** Wompi (Bancolombia), con Nequi, PSE, tarjeta y botón Bancolombia. Todo se cobra en la cuenta de la plataforma (§12, decisión 3). En local y en los tests, la pasarela de prueba (`PHOTOSPEED_PAYMENT_GATEWAY=fake`) aprueba o rechaza el pago en una página de la app, sin credenciales; en producción no arranca.
+- La integración va detrás de una interfaz `PaymentGateway` (`createCheckout`, `handleWebhook`, `findTransaction`), para poder cambiar o agregar pasarelas. La devolución (`refund`) se agrega cuando haga falta: en Wompi, PSE y Nequi se devuelven a mano.
+- **La verdad del pago la da la pasarela,** nunca el navegador: por su aviso firmado (`POST /webhooks/pagos`, sin CSRF) o consultada desde el servidor. Cada actualización se aplica las veces que llegue sin cambiar nada (`ApplyPaymentUpdate`).
+- **Cada intento es un `payment`,** con su referencia única (la pasarela no deja repetirla): si un PSE falla, el comprador vuelve a pagar con otra. Cobra el `subtotal` de la orden, sin recalcular precios.
+- **Pagar** (`POST /ordenes/{id}/pagar`, 20 por hora por cuenta o IP) lleva al Web Checkout de Wompi, firmado con el secreto de integridad y abierto 30 minutos (`checkout_minutes`). Wompi vuelve a la página de la orden con `?id=` de su transacción.
+- **La página de la orden** le pregunta a Wompi por el último intento pendiente, cada 3 segundos como máximo: por la transacción con que volvió el comprador, solo si es de su intento, o por la referencia si volvió sin ella (el botón atrás, otra pestaña). Mientras el banco aprueba (un PSE, un Nequi) se actualiza sola y no deja pagar otra vez. «Pagar» también pregunta antes de abrir otro intento, para no cobrar dos veces.
+- **Reglas:**
+    - la orden queda pagada solo si se cobró su total exacto, en pesos (centavos × 100); si no, se registra para devolverlo a mano;
+    - un intento aprobado ya no cambia; uno rechazado sí puede aprobarse, porque lo que manda es que se cobró;
+    - un pago aprobado de una orden ya pagada (dos pestañas) se registra para devolverlo a mano; la 1.18 los muestra. Una orden con un pago aprobado que no la pagó ya no deja pagar y le dice al comprador que lo revisamos;
+    - un PENDING que llega después del resultado de su transacción no cambia nada;
+    - al pagarse, la orden dispara `OrderPaid`, del que salen los derechos y el reparto (1.15).
+- **Vencimiento:** una orden sin pagar vence a las 24 horas (`order_expiry_hours`, `orders:expire` cada hora). Si después se aprueba un pago, igual queda pagada: el dinero ya se cobró. Por eso una orden vencida conserva la persona de su paquete por cara (sin datos faciales, 1.11b).
+- **Conciliación:** `payments:reconcile` (cada 10 minutos) le pregunta a Wompi por los intentos pendientes de hace más de 5 minutos y hasta 7 días, por si un aviso se perdió. Un intento que nunca llegó a Wompi se cierra (`expired`) una hora después de vencer su página, ya consultado.
+- **Doble clic en «Confirmar orden»:** las confirmaciones de una misma sesión van de a una (bloqueo de sesión de la ruta), y la segunda lleva a la orden que creó la primera.
+- **La comisión de la pasarela** (`orders.gateway_fee`): Wompi no la informa en la transacción. Queda vacía hasta resolver la decisión 2 en la 1.15.
 
 ## 10. Infraestructura
 
@@ -659,12 +675,11 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
     - El carrito del navegador (1.12) guarda el precio del momento en que se agregó: la orden recalcula los precios en el servidor (una preventa puede cerrar con el paquete en el carrito).
     - El paquete por cara (1.12b) llega del carrito con el id de la persona: la orden solo lo acepta si es la persona de la búsqueda por selfie de esa sesión (`SelfieMatch`), para que nadie compre (y luego descargue) las fotos de la cara de otro. Es la primera persona de la búsqueda que todavía existe (`GetSelfieResults::person()`), no cualquiera de las parecidas. El carrito dura lo que la pestaña y la sesión vence a las 2 horas sin uso: si ya no se puede verificar, la orden lo dice con claridad y pide repetir el selfie.
-- [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
-    - Antes de empezar, resolver la §12, decisión 3: cobrar todo en la plataforma y liquidar cada semana o cada mes, o que Mercado Pago divida cada pago.
-    - El pago empieza en la página de la orden (`/ordenes/{id}`, 1.13), que hoy tiene el botón de pagar desactivado. Cobra el `subtotal` de la orden, sin recalcular precios.
-    - Una orden `pending` que nunca se paga se queda así: definir si vence y cuándo. Mientras exista, conserva la persona de su paquete por cara (`IndexFacesJob`).
-    - Dos confirmaciones al mismo tiempo en la misma sesión podrían crear dos órdenes pendientes con el mismo carrito: evitarlo antes de cobrar.
+- [x] 1.14 Integración con la pasarela: checkout y webhook idempotente
+    - Decisión 3 resuelta antes de empezar: todo se cobra en la plataforma, con Wompi. Las órdenes sin pagar vencen a las 24 horas.
+    - Hecho: el pago desde la página de la orden, el aviso firmado, la consulta al volver y la conciliación, el vencimiento y el doble clic (§9). En local, la pasarela de prueba.
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
+    - Escuchar `OrderPaid` (1.14). Resolver antes la decisión 2: Wompi no informa su comisión en la transacción (`orders.gateway_fee` llega vacía), así que si se descuenta antes del reparto hay que calcularla con la tarifa del contrato.
     - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).
     - Paquete sin fotos (§3.3): la búsqueda por selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos; falta unir la persona que encuentre al paquete comprado y el plazo para hacerlo (§12, decisión 15). Los términos de uso (1.19) prometen un correo al cerrar la subida con ese plazo: poner el plazo en el texto y cambiar su versión.
     - Antes de borrar los datos faciales (`DeleteEventFaceData` y el «borrar mis datos» de la 1.11d), copiar las fotos de cada paquete por cara a `entitlement_photos` (§7), con su test.
@@ -677,6 +692,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Organizador:** qué fotógrafos subieron fotos a su evento, cuántas subió y cuántas vendió cada uno, y su propia comisión. No ve lo que gana cada fotógrafo.
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
+    - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).
 - [x] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
@@ -685,6 +701,8 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
     - Hecho: las cuatro páginas, la aceptación en el registro y en la solicitud de organizador, y los enlaces del pie (§6, «Páginas legales»). Lo que sigue pendiente en los textos está anotado ahí.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
+    - Wompi: abrir la cuenta de comercio, poner las llaves de producción (`WOMPI_*`, `PHOTOSPEED_PAYMENT_GATEWAY=wompi`) y registrar en su dashboard la URL de eventos `{APP_URL}/webhooks/pagos`, una por ambiente. Confirmar la tarifa del contrato. Probar un pago real con Nequi, PSE y tarjeta, y su devolución a mano.
+    - El scheduler corre `payments:reconcile` y `orders:expire` (§9). Avisar los `critical` del log de pagos (monitoreo).
     - Llenar los datos del responsable de los datos (`PHOTOSPEED_LEGAL_*`) y pasar los textos legales por la revisión del abogado antes de vender (§6, «Páginas legales»).
     - Activar en la cuenta de AWS la exclusión de los servicios de IA (AWS Organizations, «AI services opt-out policy») para Rekognition: los textos legales dicen que el selfie no se guarda.
     - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).
@@ -731,10 +749,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 
 1. ~~Porcentaje de la plataforma y tope de comisión del organizador.~~ **Resuelta:** valores iniciales de 15% para la plataforma y 8% de tope para el organizador, editables por el admin (§3.1). El fotógrafo recibe al menos el 77% del neto.
 2. Si la comisión de la pasarela se descuenta antes del reparto (como está escrito en 3.2) o la absorbe la plataforma.
-3. Pasarela del MVP y cómo llega el dinero a los fotógrafos. Se decide antes de la 1.14; hay dos opciones:
-    - **Cobrar todo en la cuenta de la plataforma y liquidar cada semana (los martes) o cada mes.** Es lo que ya describe la §3.4. El reparto no ocurre en tiempo real: el libro contable (1.15) lleva lo que se le debe a cada uno y el admin paga. A cambio, la plataforma recibe dinero de terceros (decisión 4, validar con el contador).
-    - **Que Mercado Pago divida cada pago (marketplace).** La plataforma no recibe el dinero de los fotógrafos. Hay que confirmar si cada pago solo se acredita a un vendedor: un paquete se reparte entre varios fotógrafos y el organizador, y ese reparto se calcula al cerrar la subida (§3.3), no al pagar.
-    - El reparto en `ledger_entries` (1.15) sirve para las dos opciones.
+3. ~~Pasarela del MVP y cómo llega el dinero a los fotógrafos.~~ **Resuelta (§3.4 y §9):** Wompi, y todo se cobra en la cuenta de la plataforma; el admin les paga a fotógrafos y organizadores con lo que dice el libro contable. Falta decidir si se liquida cada semana o cada mes (con la decisión 5), y validar con el contador el dinero de terceros (decisión 4).
 4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
 5. Días de retención antes de que el saldo quede disponible.
 6. Cuánto tiempo se guardan los originales después del evento.

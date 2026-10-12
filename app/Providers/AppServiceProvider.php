@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Payments\FakeGateway;
+use App\Payments\PaymentGateway;
+use App\Payments\WompiGateway;
 use Aws\Rekognition\RekognitionClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -11,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,6 +42,16 @@ class AppServiceProvider extends ServiceProvider
 
             return new RekognitionClient($options);
         });
+
+        // La pasarela de pagos (§9, 1.14). La de prueba aprueba cualquier pago:
+        // en producción no arranca.
+        $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => match (config('photospeed.payment_gateway')) {
+            'wompi' => new WompiGateway(config('services.wompi')),
+            'fake' => $this->app->isProduction()
+                ? throw new RuntimeException('The fake payment gateway cannot run in production.')
+                : new FakeGateway,
+            default => throw new RuntimeException('Unknown payment gateway.'),
+        });
     }
 
     /**
@@ -64,6 +78,11 @@ class AppServiceProvider extends ServiceProvider
         // Cada orden sin sesión puede crear una cuenta con cualquier correo
         // (1.13). Con sesión cuenta por cuenta, para no frenar a los demás
         // compradores de la misma red.
+        // Cada «Pagar» crea un intento en la pasarela (1.14).
+        RateLimiter::for('payment', fn (Request $request): Limit => Limit::perHour(20)
+            ->by($request->user() !== null ? 'user:'.$request->user()->id : 'ip:'.$request->ip())
+            ->response(fn () => back()->withErrors(['payment' => __('You tried too many times. Try again in an hour.')])));
+
         RateLimiter::for('checkout', fn (Request $request): Limit => Limit::perHour(10)
             ->by($request->user() !== null ? 'user:'.$request->user()->id : 'ip:'.$request->ip())
             ->response(fn () => back()->withErrors(['cart' => __('You tried too many times. Try again in an hour.')])));

@@ -167,5 +167,7 @@
     "minimum fee per photo": "comisión mínima por foto",
     "minimum fee per package": "comisión mínima por paquete",
     "Bib :bib is not in the range of this event.": "El dorsal :bib no está en el rango de este evento.",
-    "Accept the terms for organizers to send your request.": "Para enviar tu solicitud, acepta los términos para organizadores."
+    "Accept the terms for organizers to send your request.": "Para enviar tu solicitud, acepta los términos para organizadores.",
+    "This order can no longer be paid.": "Esta orden ya no se puede pagar.",
+    "Your payment is still being processed.": "Tu pago todavía se está procesando. Espera a que tu banco lo confirme."
 }
