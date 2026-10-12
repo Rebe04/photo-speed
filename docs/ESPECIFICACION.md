@@ -118,7 +118,7 @@ precio_venta
 ### 3.4 Liquidaciones
 
 - El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N es configurable; el default es 8 días.
-- El admin ejecuta las liquidaciones semanalmente. Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
+- El admin ejecuta las liquidaciones cada semana (los martes) o cada mes, por definir (§12, decisión 3). Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
 - **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
 
 ## 4. Flujos principales
@@ -565,7 +565,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 
 ## 9. Pagos
 
-- **MVP:** una sola pasarela. La inclinación es Mercado Pago, pero no está fija (§12, decisión 3).
+- **MVP:** una sola pasarela, por definir con la forma de pagarles a los fotógrafos (§12, decisión 3).
 - La integración va detrás de una interfaz `PaymentGateway` (`createCheckout`, `handleWebhook`, `refund`), para poder cambiar o agregar pasarelas.
 - El webhook es la única fuente de verdad del pago. Se verifica la firma y se procesa de forma idempotente por `gateway_reference`.
 - Los métodos de pago a priorizar son PSE, Nequi y tarjeta.
@@ -634,7 +634,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - El carrito del navegador (1.12) guarda el precio del momento en que se agregó: la orden recalcula los precios en el servidor (una preventa puede cerrar con el paquete en el carrito).
     - El paquete por cara (1.12b) llega del carrito con el id de la persona: la orden solo lo acepta si es la persona de la búsqueda por selfie de esa sesión (`SelfieMatch`), para que nadie compre (y luego descargue) las fotos de la cara de otro. Es la primera persona de la búsqueda que todavía existe (`GetSelfieResults::person()`), no cualquiera de las parecidas. El carrito dura lo que la pestaña y la sesión vence a las 2 horas sin uso: si ya no se puede verificar, la orden lo dice con claridad y pide repetir el selfie.
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
-    - Antes de empezar, confirmar la pasarela (§12, decisión 3): Mercado Pago es la inclinación, pero falta ver si su modelo de marketplace sirve para el reparto de un paquete.
+    - Antes de empezar, resolver la §12, decisión 3: cobrar todo en la plataforma y liquidar cada semana o cada mes, o que Mercado Pago divida cada pago.
     - El pago empieza en la página de la orden (`/ordenes/{id}`, 1.13), que hoy tiene el botón de pagar desactivado. Cobra el `subtotal` de la orden, sin recalcular precios.
     - Una orden `pending` que nunca se paga se queda así: definir si vence y cuándo. Mientras exista, conserva la persona de su paquete por cara (`IndexFacesJob`).
     - Dos confirmaciones al mismo tiempo en la misma sesión podrían crear dos órdenes pendientes con el mismo carrito: evitarlo antes de cobrar.
@@ -697,7 +697,10 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 
 1. ~~Porcentaje de la plataforma y tope de comisión del organizador.~~ **Resuelta:** valores iniciales de 15% para la plataforma y 8% de tope para el organizador, editables por el admin (§3.1). El fotógrafo recibe al menos el 77% del neto.
 2. Si la comisión de la pasarela se descuenta antes del reparto (como está escrito en 3.2) o la absorbe la plataforma.
-3. Pasarela del MVP: Wompi o Mercado Pago. **Inclinación: Mercado Pago,** para que la plataforma no reciba en su cuenta el dinero de los fotógrafos (decisión 4). No está fija: antes de la 1.14 se revisa si su modelo de marketplace sirve. Hay que confirmar si cada pago se acredita a un solo vendedor: un paquete se reparte entre varios fotógrafos y el organizador, y ese reparto se calcula al cerrar la subida (§3.3), no al pagar.
+3. Pasarela del MVP y cómo llega el dinero a los fotógrafos. Se decide antes de la 1.14; hay dos opciones:
+    - **Cobrar todo en la cuenta de la plataforma y liquidar cada semana (los martes) o cada mes.** Es lo que ya describe la §3.4. El reparto no ocurre en tiempo real: el libro contable (1.15) lleva lo que se le debe a cada uno y el admin paga. A cambio, la plataforma recibe dinero de terceros (decisión 4, validar con el contador).
+    - **Que Mercado Pago divida cada pago (marketplace).** La plataforma no recibe el dinero de los fotógrafos. Hay que confirmar si cada pago solo se acredita a un vendedor: un paquete se reparte entre varios fotógrafos y el organizador, y ese reparto se calcula al cerrar la subida (§3.3), no al pagar.
+    - El reparto en `ledger_entries` (1.15) sirve para las dos opciones.
 4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
 5. Días de retención antes de que el saldo quede disponible.
 6. Cuánto tiempo se guardan los originales después del evento.
