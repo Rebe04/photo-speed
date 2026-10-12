@@ -3,12 +3,13 @@ import { edit } from '@/routes/organizer/events';
 import { index as bibs } from '@/routes/organizer/events/bibs';
 import { index as photographers } from '@/routes/organizer/events/photographers';
 import { edit as editRules } from '@/routes/organizer/events/rules';
+import { index as sales } from '@/routes/organizer/events/sales';
 import { cn } from '@/lib/utils';
 import type { EventStatus } from '@/types/events';
 
 type EventTabsProps = {
     eventId: number;
-    current: 'details' | 'rules' | 'photographers' | 'bibs';
+    current: 'details' | 'rules' | 'photographers' | 'bibs' | 'sales';
     status: EventStatus;
     /** Marca la pestaña de reglas mientras falten para publicar. */
     rulesMissing?: boolean;
@@ -17,7 +18,7 @@ type EventTabsProps = {
 /**
  * Secciones de un evento en edición: sus datos (con la portada y el botón
  * de publicar), sus reglas, los fotógrafos inscritos y, desde que se
- * publica, la identificación de dorsales de sus fotos.
+ * publica, la identificación de dorsales de sus fotos y sus ventas.
  */
 export function EventTabs({
     eventId,
@@ -35,7 +36,10 @@ export function EventTabs({
         },
         ...(status === 'draft'
             ? []
-            : [{ key: 'bibs', label: 'Dorsales', href: bibs(eventId) }]),
+            : [
+                  { key: 'bibs', label: 'Dorsales', href: bibs(eventId) },
+                  { key: 'sales', label: 'Ventas', href: sales(eventId) },
+              ]),
     ] as const;
 
     return (

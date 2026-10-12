@@ -101,4 +101,33 @@ class EventPolicy
             ? Response::allow()
             : Response::deny(__('Only photographers approved in this event can upload photos.'));
     }
+
+    /**
+     * Ranking del evento (1.17): sus fotógrafos aprobados.
+     */
+    public function viewRanking(User $user, Event $event): Response
+    {
+        if ($event->isDraft()) {
+            return Response::denyAsNotFound();
+        }
+
+        $approved = $user->hasRole(Role::Photographer) && $event->enrollments()
+            ->where('user_id', $user->id)
+            ->where('status', EnrollmentStatus::Approved)
+            ->exists();
+
+        return $approved ? Response::allow() : Response::deny();
+    }
+
+    /**
+     * Ventas del evento (1.17): solo su organizador. Un borrador no vende.
+     */
+    public function viewSales(User $user, Event $event): Response
+    {
+        if (! $this->update($user, $event)) {
+            return Response::deny();
+        }
+
+        return $event->isDraft() ? Response::denyAsNotFound() : Response::allow();
+    }
 }

@@ -1,8 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
-import { Camera, CircleCheck, Clock, Upload, Wallet } from 'lucide-react';
+import {
+    Camera,
+    CircleCheck,
+    Clock,
+    Images,
+    Trophy,
+    Upload,
+    Wallet,
+} from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
-import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { Button } from '@/components/ui/button';
 import {
     formatCameraTime,
@@ -11,38 +18,47 @@ import {
 } from '@/lib/format';
 import { dashboard } from '@/routes';
 import { index as photographerEvents } from '@/routes/photographer/events';
+import { photos as soldPhotos } from '@/routes/photographer/sales';
 import { edit as editProfile } from '@/routes/profile';
-import type { Picture } from '@/types/media';
+import type { Balances, Thumb } from '@/types/sales';
 
+/** Una foto suelta o un paquete al que aportó fotos (GetPhotographerDashboard). */
 type Sale = {
-    id: string;
-    thumb: Picture;
-    bib: string | null;
+    id: number;
+    /** La primera de sus fotos en la venta. */
+    thumb: Thumb;
     type: 'photo' | 'package';
+    /** Sus fotos en la venta: 1 en una foto suelta. */
+    photos: number;
     /** Lo que recibe el fotógrafo, en pesos enteros. */
     net: number;
+    /** ISO 8601: el pago de la foto o el reparto del paquete. */
     soldAt: string;
 };
 
 type DashboardProps = {
     /** Mes del resumen, AAAA-MM. */
     period: string;
-    /** Evento de las últimas ventas; null si todavía no participa en ninguno. */
+    /** Evento de su última venta o, sin ventas, el más reciente donde está aprobado. */
     event: { slug: string; name: string; date: string } | null;
     /** Pesos colombianos enteros. */
-    balances: { pending: number; available: number; paid: number };
+    balances: Balances;
+    /** Las fotos de un paquete cuentan una por una. */
     month: { sales: number; net: number; photos: number };
     sales: Sale[];
-    /** Subidor del evento del panel (photographer.events.photos.create); se conecta en la 1.17. */
+    /** Subidor de un evento suyo con la subida abierta: el del panel, o el que cierra primero. */
     uploadUrl: string | null;
+    /** Ranking del evento, si está aprobado en él. */
+    rankingUrl: string | null;
 };
 
 /**
  * Panel del fotógrafo: herramienta de trabajo. El movimiento es sobrio: solo
  * las cifras ruedan al cargar (docs/BRAND.md §9.4).
  *
- * La ruta real (DashboardController) y la de muestra (/styleguide/fotografo)
- * usan esta misma página; solo cambian las props.
+ * Las cifras salen del libro contable y de las ventas de sus fotos
+ * (GetPhotographerDashboard, tarea 1.17). Un paquete cuenta desde que se
+ * reparte, al cerrar la subida.
  */
 export default function PhotographerDashboard({
     period,
@@ -51,6 +67,7 @@ export default function PhotographerDashboard({
     month,
     sales,
     uploadUrl,
+    rankingUrl,
 }: DashboardProps) {
     // Los textos no prometen plazos: los días de retención y el día de
     // liquidación aún no están definidos (especificación, sección 12).
@@ -65,7 +82,7 @@ export default function PhotographerDashboard({
             label: 'Pendiente',
             value: balances.pending,
             icon: Clock,
-            hint: 'Ventas recientes que aún no se liberan.',
+            hint: 'Ventas recientes que se liberan en unos días.',
         },
         {
             label: 'Pagado',
@@ -189,6 +206,28 @@ export default function PhotographerDashboard({
                 </section>
 
                 {event !== null && <RecentSales event={event} sales={sales} />}
+
+                {event !== null && (
+                    <nav
+                        aria-label="Más de tus ventas"
+                        className="flex flex-col gap-2 sm:flex-row"
+                    >
+                        <Button asChild variant="outline" className="h-11">
+                            <Link href={soldPhotos()}>
+                                <Images />
+                                Fotos vendidas
+                            </Link>
+                        </Button>
+                        {rankingUrl && (
+                            <Button asChild variant="outline" className="h-11">
+                                <Link href={rankingUrl}>
+                                    <Trophy />
+                                    Ranking del evento
+                                </Link>
+                            </Button>
+                        )}
+                    </nav>
+                )}
             </div>
         </>
     );
@@ -211,7 +250,8 @@ function RecentSales({
             </header>
             {sales.length === 0 ? (
                 <p className="p-4 text-sm text-muted-foreground">
-                    Todavía no tienes ventas en este evento.
+                    Todavía no tienes ventas en este evento. Los paquetes
+                    cuentan cuando se reparten, al cerrar la subida.
                 </p>
             ) : (
                 <ul className="divide-y">
@@ -220,22 +260,29 @@ function RecentSales({
                             key={sale.id}
                             className="flex items-center gap-3 p-3 sm:px-4"
                         >
-                            <ResponsiveImage
-                                picture={sale.thumb}
-                                sizes="40px"
-                                className="aspect-[2/3] w-10 shrink-0 rounded-sm object-cover"
+                            <img
+                                src={sale.thumb.src}
+                                width={sale.thumb.width}
+                                height={sale.thumb.height}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="aspect-[2/3] w-10 shrink-0 rounded-sm bg-muted object-cover"
                             />
                             <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm">
                                     {sale.type === 'package'
                                         ? 'Paquete'
                                         : 'Foto suelta'}
-                                    {sale.bib && (
+                                    {sale.type === 'package' && (
                                         <>
-                                            {' · dorsal '}
+                                            {' · '}
                                             <span className="text-figure">
-                                                {sale.bib}
+                                                {sale.photos}
                                             </span>
+                                            {sale.photos === 1
+                                                ? ' foto tuya'
+                                                : ' fotos tuyas'}
                                         </>
                                     )}
                                 </p>

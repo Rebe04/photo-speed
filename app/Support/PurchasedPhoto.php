@@ -17,19 +17,10 @@ final class PurchasedPhoto
      */
     public static function present(Photo $photo, string $downloadUrl): array
     {
-        $width = max(1, (int) $photo->width);
-        $height = max(1, (int) $photo->height);
-        // El thumb se reduce por su lado corto, nunca se agranda.
-        $scale = min(1, EventPhoto::THUMB_SIZE / min($width, $height));
-
         return [
             'id' => $photo->id,
             'takenAt' => $photo->exif['takenAt'] ?? null,
-            'thumb' => [
-                'src' => Media::disk()->url((string) $photo->thumb_path),
-                'width' => (int) round($width * $scale),
-                'height' => (int) round($height * $scale),
-            ],
+            'thumb' => PhotoThumb::of($photo),
             'downloadUrl' => $downloadUrl,
         ];
     }

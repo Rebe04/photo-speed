@@ -6,6 +6,7 @@ use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\EventCoverController;
 use App\Http\Controllers\Organizer\EventPhotographerController;
 use App\Http\Controllers\Organizer\EventRulesController;
+use App\Http\Controllers\Organizer\EventSalesController;
 use Illuminate\Support\Facades\Route;
 
 // El rol cierra la sección; que cada evento sea del organizador lo revisa EventPolicy.
@@ -31,6 +32,8 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
         Route::post('events/{event}/photographers/{enrollment}/reject', [EventPhotographerController::class, 'reject'])
             ->scopeBindings()
             ->name('events.photographers.reject');
+
+        Route::get('events/{event}/sales', [EventSalesController::class, 'index'])->name('events.sales.index');
 
         // Identificación de dorsales (1.11). Las mismas acciones están en routes/admin.php.
         Route::get('events/{event}/bibs', [EventBibController::class, 'index'])->name('events.bibs.index');

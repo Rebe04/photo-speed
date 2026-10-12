@@ -7,9 +7,11 @@ use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\PackageResolution;
 use App\Models\Entitlement;
+use App\Models\LedgerEntry;
 use App\Models\OrderItem;
 use App\Support\PackagePhotos;
 use App\Support\Revenue;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -68,9 +70,10 @@ class RefundEmptyPackage
 
             $entries->where('beneficiary_type', BeneficiaryType::Organizer)
                 ->groupBy('beneficiary_id')
-                ->each(fn ($parts, $organizerId) => $this->record($item, BeneficiaryType::Organizer, (int) $organizerId, -(int) $parts->sum('amount')));
+                ->each(fn ($parts, $organizerId) => $this->record($item, BeneficiaryType::Organizer, (int) $organizerId, -(int) $parts->sum('amount'), $parts));
 
-            $this->record($item, BeneficiaryType::Platform, null, $platform - (int) $entries->where('beneficiary_type', BeneficiaryType::Platform)->sum('amount'));
+            $platformParts = $entries->where('beneficiary_type', BeneficiaryType::Platform);
+            $this->record($item, BeneficiaryType::Platform, null, $platform - (int) $platformParts->sum('amount'), $platformParts);
 
             $entitlement->forceFill([
                 'resolution' => PackageResolution::Refund,
@@ -91,20 +94,26 @@ class RefundEmptyPackage
 
     /**
      * Un ajuste, si cambia algo. Rige desde ya: si la parte ya se liquidó,
-     * se descuenta de la siguiente liquidación (1.18).
+     * se descuenta de la siguiente liquidación (1.18). Si la parte que ajusta
+     * todavía no está disponible, el ajuste lo está a la vez que ella, para
+     * que el saldo disponible no quede negativo mientras tanto (1.17).
+     *
+     * @param  Collection<int, LedgerEntry>  $adjusted
      */
-    private function record(OrderItem $item, BeneficiaryType $type, ?int $beneficiaryId, int $amount): void
+    private function record(OrderItem $item, BeneficiaryType $type, ?int $beneficiaryId, int $amount, Collection $adjusted): void
     {
         if ($amount === 0) {
             return;
         }
+
+        $availableAt = $adjusted->max('available_at');
 
         $item->ledgerEntries()->create([
             'beneficiary_type' => $type,
             'beneficiary_id' => $beneficiaryId,
             'amount' => $amount,
             'status' => LedgerEntryStatus::Pending,
-            'available_at' => now(),
+            'available_at' => $availableAt !== null && $availableAt->isFuture() ? $availableAt : now(),
         ]);
     }
 }
