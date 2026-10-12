@@ -13,15 +13,35 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property int $platform_fee_bps
  * @property int $max_organizer_fee_bps
+ * @property int $min_photo_fee
+ * @property int $min_package_fee
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['platform_fee_bps', 'max_organizer_fee_bps'])]
+#[Fillable(['platform_fee_bps', 'max_organizer_fee_bps', 'min_photo_fee', 'min_package_fee'])]
 class PlatformSetting extends Model
 {
+    /** El precio mínimo nunca baja de aquí, aunque la comisión mínima sea 0. */
+    public const int MIN_PRICE = 1000;
+
     public static function current(): self
     {
         return self::query()->oldest('id')->firstOrFail();
+    }
+
+    /**
+     * Precio con el que la comisión de la plataforma alcanza la comisión
+     * mínima (§12, decisión 21), redondeado hacia arriba a la centena.
+     */
+    public static function minimumPrice(int $minimumFee, int $platformFeeBps): int
+    {
+        if ($minimumFee <= 0 || $platformFeeBps <= 0) {
+            return self::MIN_PRICE;
+        }
+
+        $price = intdiv($minimumFee * 10000 + $platformFeeBps - 1, $platformFeeBps);
+
+        return max(self::MIN_PRICE, intdiv($price + 99, 100) * 100);
     }
 
     /**
@@ -32,6 +52,8 @@ class PlatformSetting extends Model
         return [
             'platform_fee_bps' => 'integer',
             'max_organizer_fee_bps' => 'integer',
+            'min_photo_fee' => 'integer',
+            'min_package_fee' => 'integer',
         ];
     }
 }

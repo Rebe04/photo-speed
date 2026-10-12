@@ -60,6 +60,13 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('selfie-search', fn (Request $request): Limit => Limit::perHour(20)
             ->by($request->ip())
             ->response(fn () => back()->withErrors(['selfie' => __('You tried too many times. Try again in an hour.')])));
+
+        // Cada orden sin sesión puede crear una cuenta con cualquier correo
+        // (1.13). Con sesión cuenta por cuenta, para no frenar a los demás
+        // compradores de la misma red.
+        RateLimiter::for('checkout', fn (Request $request): Limit => Limit::perHour(10)
+            ->by($request->user() !== null ? 'user:'.$request->user()->id : 'ip:'.$request->ip())
+            ->response(fn () => back()->withErrors(['cart' => __('You tried too many times. Try again in an hour.')])));
     }
 
     /**

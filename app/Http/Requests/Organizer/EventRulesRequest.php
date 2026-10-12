@@ -4,6 +4,7 @@ namespace App\Http\Requests\Organizer;
 
 use App\Enums\EnrollmentMode;
 use App\Models\Event;
+use App\Support\Money;
 use App\Support\Percent;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -18,8 +19,6 @@ use Illuminate\Validation\Validator;
  */
 class EventRulesRequest extends FormRequest
 {
-    public const int MIN_PRICE = 1000;
-
     public const int MAX_PRICE = 5_000_000;
 
     public const int MAX_GUIDELINES = 5000;
@@ -28,6 +27,9 @@ class EventRulesRequest extends FormRequest
     public const string DATETIME_FORMAT = 'Y-m-d\TH:i';
 
     private ?int $approvedPhotographers = null;
+
+    /** @var array{photo: int, package: int}|null */
+    private ?array $minimumPrices = null;
 
     public function authorize(): bool
     {
@@ -50,18 +52,18 @@ class EventRulesRequest extends FormRequest
      */
     public function rules(): array
     {
-        $price = ['integer', 'min:'.self::MIN_PRICE, 'max:'.self::MAX_PRICE];
+        $price = fn (string $field): array => ['integer', 'min:'.$this->minimumPrice($field), 'max:'.self::MAX_PRICE];
         $eventDate = $this->event()->event_date->toDateString();
 
         return [
-            'photo_price' => ['required', ...$price],
-            'package_price' => ['required', ...$price, Rule::when(
+            'photo_price' => ['required', ...$price('photo_price')],
+            'package_price' => ['required', ...$price('package_price'), Rule::when(
                 is_numeric($this->input('photo_price')),
                 'gt:photo_price',
             )],
             // Preventa del paquete, opcional: más barata que el paquete, pero
             // no menos que una foto suelta.
-            'presale_package_price' => ['nullable', ...$price, Rule::when(
+            'presale_package_price' => ['nullable', ...$price('presale_package_price'), Rule::when(
                 is_numeric($this->input('package_price')),
                 'lt:package_price',
             ), Rule::when(
@@ -99,6 +101,9 @@ class EventRulesRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'photo_price.min' => __('A single photo must cost at least :price.', ['price' => Money::format($this->minimumPrice('photo_price'))]),
+            'package_price.min' => __('The package must cost at least :price.', ['price' => Money::format($this->minimumPrice('package_price'))]),
+            'presale_package_price.min' => __('The presale price must be at least :price.', ['price' => Money::format($this->minimumPrice('presale_package_price'))]),
             'package_price.gt' => __('The package must cost more than a single photo.'),
             'presale_package_price.lt' => __('The presale price must be lower than the package price.'),
             'presale_package_price.gte' => __('The presale price cannot be lower than a single photo.'),
@@ -192,6 +197,21 @@ class EventRulesRequest extends FormRequest
         return $this->filled($key)
             ? CarbonImmutable::createFromFormat(self::DATETIME_FORMAT, $this->string($key)->toString(), config('app.timezone'))?->startOfMinute()
             : null;
+    }
+
+    /**
+     * El precio mínimo del evento (§3.1). Un evento publicado conserva el
+     * precio que tenía aunque el admin suba el mínimo, pero no lo baja más.
+     *
+     * @param  string  $field  photo_price, package_price o presale_package_price
+     */
+    private function minimumPrice(string $field): int
+    {
+        $this->minimumPrices ??= $this->event()->minimumPrices();
+        $minimum = $field === 'photo_price' ? $this->minimumPrices['photo'] : $this->minimumPrices['package'];
+        $current = $this->event()->isDraft() ? null : $this->event()->rules?->{$field};
+
+        return is_int($current) ? min($minimum, $current) : $minimum;
     }
 
     private function approvedPhotographers(): int

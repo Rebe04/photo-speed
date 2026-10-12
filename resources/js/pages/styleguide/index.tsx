@@ -40,6 +40,7 @@ import { CartToast, useCartToast } from '@/components/public/cart-toast';
 import { PackagePrice } from '@/components/public/package-price';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import { SelfieNotice } from '@/components/public/selfie-notice';
+import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { PackageOffer } from '@/components/public/package-offer';
 import { SelfiePicker } from '@/components/public/selfie-picker';
 import { SelfieSearch } from '@/components/public/selfie-search';
@@ -818,6 +819,58 @@ export default function Styleguide({
                                     className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2"
                                 />
                             </LazyMotion>
+                        </div>
+                    </Section>
+
+                    <Section id="orden" title="Resumen de la orden">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            OrderLines (resumen de pago y página de la orden,
+                            tarea 1.13): los ítems con los precios del servidor
+                            y el total. RemovedLines dice qué se quitó del
+                            carrito al revisarlo y por qué.
+                        </p>
+                        <div className="dark mt-6 flex max-w-lg flex-col gap-6 rounded-lg bg-background p-4 text-foreground">
+                            <RemovedLines
+                                removed={[
+                                    {
+                                        id: 'photo-1',
+                                        type: 'photo',
+                                        bib: null,
+                                        person: null,
+                                        reason: 'Ya viene en tu paquete.',
+                                    },
+                                    {
+                                        id: 'package-person-3',
+                                        type: 'package',
+                                        bib: null,
+                                        person: 3,
+                                        reason: 'Tu búsqueda por selfie venció. Vuelve a buscarte con un selfie para comprar este paquete.',
+                                    },
+                                ]}
+                            />
+                            <OrderLines
+                                lines={[
+                                    ...photos.slice(0, 2).map((photo) => ({
+                                        id: `photo-${photo.id}`,
+                                        type: 'photo' as const,
+                                        price: 12000,
+                                        photo,
+                                        bib: null,
+                                        person: null,
+                                    })),
+                                    {
+                                        id: 'package-612',
+                                        type: 'package',
+                                        price: 35000,
+                                        photo: null,
+                                        bib: '612',
+                                        person: null,
+                                    },
+                                ]}
+                                total={
+                                    12000 * Math.min(photos.length, 2) + 35000
+                                }
+                            />
                         </div>
                     </Section>
 

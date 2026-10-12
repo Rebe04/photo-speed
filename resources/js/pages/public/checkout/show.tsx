@@ -1,0 +1,243 @@
+import { Form, Head, Link } from '@inertiajs/react';
+import { ArrowLeft, LoaderCircle } from 'lucide-react';
+import { useEffect } from 'react';
+import CheckoutController from '@/actions/App/Http/Controllers/PublicEvents/CheckoutController';
+import InputError from '@/components/input-error';
+import { useCart } from '@/components/public/cart';
+import { OrderLines, RemovedLines } from '@/components/public/order-lines';
+import { StatusNotice } from '@/components/status-notice';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { formatDeadline } from '@/lib/format';
+import events from '@/routes/events';
+import type { PublicEvent } from '@/types/media';
+import type { OrderLine, RemovedLine } from '@/types/orders';
+
+/** Términos para compradores (1.19). */
+const TERMS_URL = '/terminos';
+
+type CheckoutProps = {
+    event: PublicEvent;
+    /** Lo que se va a comprar, con los precios del servidor. */
+    lines: OrderLine[];
+    removed: RemovedLine[];
+    total: number;
+    /** El resumen que se confirma (PricedCart::quote()). */
+    quote: string;
+    /** El correo de la cuenta con sesión; null sin sesión. */
+    buyerEmail: string | null;
+};
+
+/**
+ * Resumen antes de crear la orden (CheckoutController@show, tarea 1.13):
+ * los precios los pone el servidor, y lo que ya no se vende sale del
+ * carrito con su motivo. Sin sesión se compra con el correo, y la cuenta se
+ * crea o se vincula al confirmar (§2.1).
+ */
+export default function Checkout({
+    event,
+    lines,
+    removed,
+    total,
+    quote,
+    buyerEmail,
+}: CheckoutProps) {
+    const cart = useCart();
+    const { reconcile } = cart;
+
+    // El carrito del navegador sigue al resumen: sin lo quitado y con los
+    // precios de hoy. Se repite cuando el carrito guardado termina de cargar.
+    useEffect(() => {
+        reconcile(
+            removed.map((line) => line.id),
+            Object.fromEntries(lines.map((line) => [line.id, line.price])),
+        );
+    }, [cart.items, reconcile, removed, lines]);
+
+    const hasPackage = lines.some((line) => line.type === 'package');
+
+    return (
+        <>
+            <Head title={`Tu orden · ${event.name}`} />
+
+            <div className="mx-auto flex max-w-lg flex-col gap-6 px-4 pt-6 pb-16 lg:pt-10">
+                <Link
+                    href={events.show(event.slug)}
+                    className="inline-flex h-11 items-center gap-2 self-start text-sm text-muted-foreground hover:text-foreground"
+                >
+                    <ArrowLeft aria-hidden className="size-4" />
+                    {event.name}
+                </Link>
+
+                <header className="flex flex-col gap-2">
+                    <p className="text-exif text-muted-foreground">Resumen</p>
+                    <h1 className="font-display text-5xl leading-none font-extrabold uppercase font-stretch-semi-expanded">
+                        Tu orden
+                    </h1>
+                </header>
+
+                <RemovedLines removed={removed} />
+
+                {event.salesEnded ? (
+                    <StatusNotice tone="warning" title="Las ventas cerraron">
+                        Las ventas de este evento cerraron
+                        {event.salesEndAt &&
+                            ` el ${formatDeadline(event.salesEndAt)}`}
+                        . Todavía puedes ver las fotos.
+                    </StatusNotice>
+                ) : lines.length === 0 ? (
+                    <StatusNotice tone="warning" title="Tu carrito quedó vacío">
+                        Vuelve al evento para buscar tus fotos.
+                    </StatusNotice>
+                ) : (
+                    <>
+                        <OrderLines lines={lines} total={total} />
+
+                        {hasPackage && event.presaleEndsAt && (
+                            <p className="text-sm text-muted-foreground">
+                                El paquete va con el precio de preventa, que
+                                dura hasta el{' '}
+                                {formatDeadline(event.presaleEndsAt)}.
+                            </p>
+                        )}
+
+                        <Form
+                            {...CheckoutController.confirm.form(event.slug)}
+                            options={{ preserveScroll: true }}
+                            onSuccess={() => cart.clear()}
+                            className="flex flex-col gap-6 rounded-lg border border-border bg-card p-5"
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <input
+                                        type="hidden"
+                                        name="quote"
+                                        value={quote}
+                                    />
+
+                                    {(errors.quote || errors.cart) && (
+                                        <StatusNotice
+                                            tone="warning"
+                                            title="Revisa tu orden"
+                                        >
+                                            {errors.quote ?? errors.cart}
+                                        </StatusNotice>
+                                    )}
+
+                                    {buyerEmail ? (
+                                        <p className="text-sm text-muted-foreground">
+                                            Compras con tu cuenta{' '}
+                                            <span className="text-foreground">
+                                                {buyerEmail}
+                                            </span>
+                                            .
+                                        </p>
+                                    ) : (
+                                        <>
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="email">
+                                                    Correo
+                                                </Label>
+                                                <Input
+                                                    id="email"
+                                                    type="email"
+                                                    name="email"
+                                                    autoComplete="email"
+                                                    inputMode="email"
+                                                    required
+                                                    aria-describedby={
+                                                        errors.email
+                                                            ? 'email-hint email-error'
+                                                            : 'email-hint'
+                                                    }
+                                                    aria-invalid={
+                                                        errors.email
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    className="h-11"
+                                                />
+                                                <p
+                                                    id="email-hint"
+                                                    className="text-sm text-muted-foreground"
+                                                >
+                                                    Ahí te llegan tus fotos. Con
+                                                    él entras a Mis compras, sin
+                                                    contraseña.
+                                                </p>
+                                                <InputError
+                                                    id="email-error"
+                                                    message={errors.email}
+                                                />
+                                            </div>
+
+                                            <div className="grid gap-2">
+                                                <div className="flex items-start gap-3">
+                                                    <Checkbox
+                                                        id="terms"
+                                                        name="terms"
+                                                        value="1"
+                                                        required
+                                                        aria-invalid={
+                                                            errors.terms
+                                                                ? true
+                                                                : undefined
+                                                        }
+                                                        aria-describedby={
+                                                            errors.terms
+                                                                ? 'terms-error'
+                                                                : undefined
+                                                        }
+                                                        className="mt-0.5 size-5"
+                                                    />
+                                                    <Label
+                                                        htmlFor="terms"
+                                                        className="leading-snug font-normal"
+                                                    >
+                                                        <span>
+                                                            Acepto los{' '}
+                                                            <a
+                                                                href={TERMS_URL}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="underline underline-offset-4"
+                                                            >
+                                                                términos y
+                                                                condiciones
+                                                            </a>
+                                                            . Si no tienes
+                                                            cuenta, creamos una
+                                                            con tu correo.
+                                                        </span>
+                                                    </Label>
+                                                </div>
+                                                <InputError
+                                                    id="terms-error"
+                                                    message={errors.terms}
+                                                />
+                                            </div>
+                                        </>
+                                    )}
+
+                                    <Button
+                                        type="submit"
+                                        size="lg"
+                                        className="h-12 text-base"
+                                        disabled={processing}
+                                    >
+                                        {processing && (
+                                            <LoaderCircle className="animate-spin" />
+                                        )}
+                                        Confirmar orden
+                                    </Button>
+                                </>
+                            )}
+                        </Form>
+                    </>
+                )}
+            </div>
+        </>
+    );
+}

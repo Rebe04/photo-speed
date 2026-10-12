@@ -7,12 +7,13 @@ use App\Models\PlatformSetting;
 /**
  * Cambia las comisiones globales. Aplica a los borradores y a los eventos
  * nuevos: los publicados conservan la comisión de la plataforma que
- * quedó fija al publicar y la del organizador que ya tenían.
+ * quedó fija al publicar, la del organizador que ya tenían y sus precios,
+ * aunque queden por debajo del precio mínimo nuevo (§3.1).
  */
 class UpdatePlatformSettings
 {
     /**
-     * @param  array{platform_fee_bps: int, max_organizer_fee_bps: int}  $data
+     * @param  array{platform_fee_bps: int, max_organizer_fee_bps: int, min_photo_fee: int, min_package_fee: int}  $data
      */
     public function handle(array $data): PlatformSetting
     {

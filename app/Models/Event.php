@@ -301,6 +301,24 @@ class Event extends Model
     }
 
     /**
+     * Precios mínimos del evento (§3.1, §12 decisión 21): los que hacen que
+     * la comisión de la plataforma del evento alcance la comisión mínima que
+     * fija el admin. El de paquete vale también para la preventa.
+     *
+     * @return array{photo: int, package: int}
+     */
+    public function minimumPrices(): array
+    {
+        $settings = PlatformSetting::current();
+        $feeBps = $this->platformFeeBps();
+
+        return [
+            'photo' => PlatformSetting::minimumPrice($settings->min_photo_fee, $feeBps),
+            'package' => PlatformSetting::minimumPrice($settings->min_package_fee, $feeBps),
+        ];
+    }
+
+    /**
      * Tope de la comisión del organizador. Un evento publicado conserva la
      * que ya tenía aunque el admin baje el tope después.
      */
@@ -331,16 +349,31 @@ class Event extends Model
      * queda que existan, más la portada con su crédito. La hora de inicio
      * falta solo en los eventos creados antes de pedirla.
      *
-     * @return list<'start_time'|'cover'|'cover_credit'|'rules'>
+     * Los precios se revisan otra vez porque el admin pudo subir el mínimo
+     * después de guardarlos (§3.1).
+     *
+     * @return list<'start_time'|'cover'|'cover_credit'|'rules'|'prices'>
      */
     public function missingForPublication(): array
     {
+        $rules = $this->rules()->first();
+
         return array_values(array_filter([
             $this->start_time !== null ? null : 'start_time',
             $this->hasCover() ? null : 'cover',
             filled($this->cover_credit) ? null : 'cover_credit',
-            $this->rules()->exists() ? null : 'rules',
+            $rules !== null ? null : 'rules',
+            $rules === null || $this->meetsMinimumPrices($rules) ? null : 'prices',
         ]));
+    }
+
+    private function meetsMinimumPrices(EventRule $rules): bool
+    {
+        $minimum = $this->minimumPrices();
+
+        return $rules->photo_price >= $minimum['photo']
+            && $rules->package_price >= $minimum['package']
+            && ($rules->presale_package_price === null || $rules->presale_package_price >= $minimum['package']);
     }
 
     /**

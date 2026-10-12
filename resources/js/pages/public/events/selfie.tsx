@@ -77,6 +77,7 @@ export default function SelfieResults({
             cart.add({
                 id: `photo-${photo.id}`,
                 kind: 'photo',
+                photo: photo.id,
                 label: `Foto${covered && owner?.bib ? ` · dorsal ${owner.bib}` : ''}${time ? ` · ${time}` : ''}`,
                 price: event.photoPrice,
                 event: event.slug,

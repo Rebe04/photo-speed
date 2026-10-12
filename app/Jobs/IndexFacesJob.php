@@ -179,7 +179,8 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
 
         $people = $photo->faceDetections()->whereNotNull('face_person_id')->pluck('face_person_id');
         $photo->faceDetections()->delete();
-        FacePerson::query()->whereIn('id', $people)->whereDoesntHave('faceDetections')->delete();
+        // Una persona con paquetes por cara se conserva sin caras: la orden la nombra (1.13).
+        FacePerson::query()->whereIn('id', $people)->whereDoesntHave('faceDetections')->whereDoesntHave('orderItems')->delete();
     }
 
     /**

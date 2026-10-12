@@ -26,14 +26,18 @@ type EditEventProps = {
     sports: SportOption[];
 };
 
-// La hora de inicio solo falta en eventos creados antes de pedirla: se
-// muestra únicamente si falta.
+// La hora de inicio solo falta en eventos creados antes de pedirla, y los
+// precios bajo el mínimo solo si el admin lo subió después de guardarlos:
+// se muestran únicamente si faltan.
 const requirements = [
     { key: 'start_time', label: 'Hora de inicio guardada' },
     { key: 'cover', label: 'Portada subida y procesada' },
     { key: 'cover_credit', label: 'Crédito de la portada guardado' },
     { key: 'rules', label: 'Reglas configuradas' },
+    { key: 'prices', label: 'Precios desde el mínimo de la plataforma' },
 ] as const;
+
+const shownOnlyIfMissing = new Set(['start_time', 'prices']);
 
 /**
  * Editar un evento (EventController@edit). En borrador, la acción
@@ -150,7 +154,7 @@ function PublishPanel({ event }: { event: EditableEvent }) {
                 {requirements
                     .filter(
                         ({ key }) =>
-                            key !== 'start_time' ||
+                            !shownOnlyIfMissing.has(key) ||
                             event.missingForPublication.includes(key),
                     )
                     .map(({ key, label }) => {

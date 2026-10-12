@@ -1,7 +1,9 @@
+import { router } from '@inertiajs/react';
 import { m, useReducedMotionConfig } from 'motion/react';
-import { ShoppingBag, Trash2 } from 'lucide-react';
+import { LoaderCircle, ShoppingBag, Trash2 } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import CheckoutController from '@/actions/App/Http/Controllers/PublicEvents/CheckoutController';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { Button } from '@/components/ui/button';
@@ -24,6 +26,8 @@ export type CartItem = {
     price: number;
     /** Slug del evento: cada orden es de un solo evento (§7). */
     event: string;
+    /** Id de la foto suelta. */
+    photo?: number;
     /** Dorsal del paquete, o de la foto suelta que ese paquete incluye. */
     bib?: string;
     /** Persona del paquete por cara (§3.3), o de la foto suelta que incluye. */
@@ -68,6 +72,13 @@ type CartValue = {
     has: (id: string) => boolean;
     /** true si hay ese paquete en el evento: sus fotos ya están incluidas. */
     hasPackage: (event: string, owner: PackageOwner) => boolean;
+    /** Vacía el carrito: la orden ya se creó. */
+    clear: () => void;
+    /**
+     * Ajusta el carrito al resumen del servidor (1.13): quita lo que ya no
+     * se vende o sobra y pone los precios de hoy.
+     */
+    reconcile: (removed: string[], prices: Record<string, number>) => void;
 };
 
 function packageOwner(item: CartItem): PackageOwner | null {
@@ -100,7 +111,8 @@ function readStoredItems(): CartItem[] {
 
 /**
  * Carrito del cliente: se guarda en sessionStorage para sobrevivir a la
- * navegación. La orden y el pago se conectan en las tareas 1.13 y 1.14.
+ * navegación. «Ir a pagar» lo envía al servidor, que lo valida y le pone
+ * los precios (CheckoutController, 1.13). El pago se conecta en la 1.14.
  */
 export function CartProvider({ children }: { children: ReactNode }) {
     const [items, setItems] = useState<CartItem[]>([]);
@@ -164,6 +176,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
                     item.event === event &&
                     ownedBy(item, owner),
             ),
+        clear: () => persist([]),
+        reconcile: (removed, prices) => {
+            const next = items
+                .filter((item) => !removed.includes(item.id))
+                .map((item) =>
+                    prices[item.id] !== undefined
+                        ? { ...item, price: prices[item.id] }
+                        : item,
+                );
+
+            if (
+                next.length !== items.length ||
+                next.some((item, index) => item.price !== items[index].price)
+            ) {
+                persist(next);
+            }
+        },
     };
 
     return (
@@ -214,8 +243,45 @@ export function CartButton() {
     );
 }
 
+/**
+ * Lo que el servidor necesita de cada ítem (CartRequest): qué es, no su
+ * precio, que se calcula allá.
+ */
+function checkoutItems(items: CartItem[]) {
+    return items.map((item) =>
+        item.kind === 'photo'
+            ? { id: item.id, type: 'photo', photo: item.photo ?? null }
+            : {
+                  id: item.id,
+                  type: 'package',
+                  bib: item.bib ?? null,
+                  person: item.person ?? null,
+              },
+    );
+}
+
 function CartSheet() {
     const { items, total, open, setOpen, remove } = useCart();
+    const [processing, setProcessing] = useState(false);
+
+    // El carrito es de un solo evento (§7).
+    const checkout = () => {
+        const event = items[0]?.event;
+
+        if (!event) {
+            return;
+        }
+
+        router.post(
+            CheckoutController.store.url(event),
+            { items: checkoutItems(items) },
+            {
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+                onSuccess: () => setOpen(false),
+            },
+        );
+    };
 
     return (
         <Sheet open={open} onOpenChange={setOpen}>
@@ -272,12 +338,16 @@ function CartSheet() {
                             className="text-xl"
                         />
                     </p>
-                    <Button className="h-12" disabled={items.length === 0}>
+                    <Button
+                        className="h-12 text-base"
+                        disabled={items.length === 0 || processing}
+                        onClick={checkout}
+                    >
+                        {processing && (
+                            <LoaderCircle className="animate-spin" />
+                        )}
                         Ir a pagar
                     </Button>
-                    <p className="text-xs text-muted-foreground">
-                        Muy pronto podrás pagar aquí.
-                    </p>
                 </SheetFooter>
             </SheetContent>
         </Sheet>

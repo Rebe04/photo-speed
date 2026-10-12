@@ -40,7 +40,10 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read PayoutAccount|null $payoutAccount
  * @property-read Collection<int, Event> $events
  * @property-read Collection<int, EventPhotographer> $enrollments
+ * @property string|null $terms_version la de los términos que aceptó al crear la cuenta (§2.1)
+ * @property Carbon|null $terms_accepted_at
  * @property-read Collection<int, Photo> $photos
+ * @property-read Collection<int, Order> $orders
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'document_type', 'document_number'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'phone', 'document_type', 'document_number'])]
@@ -104,6 +107,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Órdenes que compró (1.13).
+     *
+     * @return HasMany<Order, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'buyer_id');
+    }
+
+    /**
      * Solo los fotógrafos verificados por el admin se inscriben a eventos
      * (docs/ESPECIFICACION.md §2.2).
      */
@@ -140,6 +153,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'document_type' => DocumentType::class,
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 }

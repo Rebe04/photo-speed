@@ -3,6 +3,8 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Faces\FaceDataErasureController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Orders\OrderController;
+use App\Http\Controllers\PublicEvents\CheckoutController;
 use App\Http\Controllers\PublicEvents\EventPageController;
 use App\Http\Controllers\PublicEvents\SelfieSearchController;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +23,16 @@ Route::controller(SelfieSearchController::class)->prefix('eventos/{event:slug}/s
     Route::get('/', 'show')->name('show');
     Route::post('/', 'store')->middleware('throttle:selfie-search')->name('store');
 });
+
+// Del carrito a la orden (§4.3, 1.13): con cuenta o sin ella.
+Route::controller(CheckoutController::class)->prefix('eventos/{event:slug}')->name('events.')->group(function () {
+    Route::post('carrito', 'store')->name('cart.store');
+    Route::get('pagar', 'show')->name('checkout.show');
+    Route::post('pagar', 'confirm')->middleware('throttle:checkout')->name('checkout.confirm');
+});
+
+// La orden: la ve su comprador o quien la creó en este navegador (1.13).
+Route::get('ordenes/{order}', [OrderController::class, 'show'])->name('orders.show');
 
 // «Borrar mis datos» (§6, 1.11d): público, con cuenta o sin ella.
 Route::controller(FaceDataErasureController::class)->prefix('borrar-mis-datos')->name('face-data-erasure.')->group(function () {

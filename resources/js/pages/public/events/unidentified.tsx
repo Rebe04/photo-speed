@@ -45,6 +45,7 @@ export default function Unidentified({
         const replaced = cart.add({
             id: `photo-${photo.id}`,
             kind: 'photo',
+            photo: photo.id,
             label: `Foto sin identificar${time ? ` · ${time}` : ''}`,
             price: event.photoPrice,
             event: event.slug,

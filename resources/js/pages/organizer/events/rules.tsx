@@ -15,7 +15,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { formatBps, formatDateTime, formatEventDate } from '@/lib/format';
+import {
+    formatBps,
+    formatCop,
+    formatDateTime,
+    formatEventDate,
+} from '@/lib/format';
 import { edit, index } from '@/routes/organizer/events';
 import { edit as editRules } from '@/routes/organizer/events/rules';
 import type {
@@ -132,6 +137,7 @@ export default function EventRulesPage({
                                     <Field
                                         id="photo_price"
                                         label="Foto suelta"
+                                        hint={`Desde ${formatCop(fees.minimumPrices.photo)}.`}
                                         error={errors.photo_price}
                                     >
                                         <MoneyInput
@@ -140,6 +146,7 @@ export default function EventRulesPage({
                                             defaultValue={rules?.photoPrice}
                                             required
                                             placeholder="12.000"
+                                            aria-describedby="photo_price-hint"
                                             aria-invalid={
                                                 errors.photo_price
                                                     ? true
@@ -151,6 +158,7 @@ export default function EventRulesPage({
                                     <Field
                                         id="package_price"
                                         label="Paquete"
+                                        hint={`Desde ${formatCop(fees.minimumPrices.package)}.`}
                                         error={errors.package_price}
                                     >
                                         <MoneyInput
@@ -160,6 +168,7 @@ export default function EventRulesPage({
                                             onValueChange={setPackagePrice}
                                             required
                                             placeholder="45.000"
+                                            aria-describedby="package_price-hint"
                                             aria-invalid={
                                                 errors.package_price
                                                     ? true
@@ -178,7 +187,7 @@ export default function EventRulesPage({
                                 <Field
                                     id="presale_package_price"
                                     label="Precio de preventa"
-                                    hint="Menor que el paquete y no menos que una foto suelta. Vacío: sin preventa."
+                                    hint={`Menor que el paquete, desde ${formatCop(fees.minimumPrices.package)} y no menos que una foto suelta. Vacío: sin preventa.`}
                                     error={errors.presale_package_price}
                                 >
                                     <MoneyInput

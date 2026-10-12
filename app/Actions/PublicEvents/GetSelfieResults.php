@@ -82,7 +82,7 @@ class GetSelfieResults
      * Su persona: la de la coincidencia más parecida que todavía existe
      * (una persona que se queda sin caras se borra, 1.11b).
      */
-    private function person(Event $event, SelfieMatch $match): ?FacePerson
+    public function person(Event $event, SelfieMatch $match): ?FacePerson
     {
         if ($match->people === []) {
             return null;

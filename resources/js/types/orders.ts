@@ -1,0 +1,37 @@
+import type { EventPhoto } from '@/types/media';
+
+/**
+ * Un ítem del carrito validado o de la orden (App\Support\OrderLine): una
+ * foto suelta, o el paquete de un dorsal o de una persona (§3.3).
+ */
+export type OrderLine = {
+    /** En el resumen, el id del ítem en el carrito del navegador. */
+    id: string;
+    type: 'photo' | 'package';
+    /** Pesos colombianos enteros, calculados en el servidor. */
+    price: number;
+    /** La foto suelta, con su vista previa con marca de agua. */
+    photo: EventPhoto | null;
+    /** Dorsal del paquete. */
+    bib: string | null;
+    /** Persona del paquete por cara, si no tiene dorsal. */
+    person: number | null;
+};
+
+/** Lo que el servidor quitó del carrito, y por qué (PriceCart). */
+export type RemovedLine = Pick<OrderLine, 'id' | 'type' | 'bib' | 'person'> & {
+    reason: string;
+};
+
+/** Estado de la orden (App\Enums\OrderStatus). */
+export type OrderStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+
+export type Order = {
+    id: number;
+    status: OrderStatus;
+    subtotal: number;
+    buyerEmail: string;
+    /** ISO 8601. */
+    createdAt: string;
+    lines: OrderLine[];
+};

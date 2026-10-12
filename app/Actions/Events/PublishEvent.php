@@ -32,6 +32,7 @@ class PublishEvent
                 'cover' => __('Upload a cover before publishing.'),
                 'cover_credit' => __('Add who took the cover photo.'),
                 'rules' => __('Set the event rules before publishing.'),
+                'prices' => __('The prices are below the platform minimum. Update them in the rules.'),
             ];
 
             $missing = $event->missingForPublication();

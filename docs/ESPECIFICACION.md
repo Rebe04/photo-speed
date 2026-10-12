@@ -69,10 +69,13 @@ Un mismo usuario puede tener varios roles.
 Detalles (tarea 1.5):
 
 - **Comisiones globales:** viven en `platform_settings` (una fila) y el admin las edita en Admin → Comisiones. Valores iniciales: plataforma 15% y tope del organizador 8% (ver §12, decisión 1). Juntas tienen que dejar algo para los fotógrafos.
+- **Precio mínimo (§12, decisión 21):** el admin fija en Admin → Comisiones una comisión mínima en pesos por foto (`min_photo_fee`, $1.500) y por paquete (`min_package_fee`, $4.500). El precio mínimo de un evento es esa comisión ÷ la comisión de la plataforma del evento, redondeado hacia arriba a la centena: con 15%, $10.000 la foto y $30.000 el paquete. El precio de preventa también es de paquete. Nunca baja de $1.000.
+    - Un cambio del admin aplica a los borradores y a los eventos nuevos. Un evento publicado conserva sus precios aunque queden por debajo del mínimo nuevo, pero no los puede bajar más.
+    - Para publicar, los precios de un borrador tienen que estar sobre el mínimo vigente.
 - **La comisión de la plataforma se copia al evento:** mientras es borrador sigue a la global y queda fija al publicar. Si el admin la cambia después, aplica solo a borradores y eventos nuevos.
 - **Tope del organizador:** se valida al guardar las reglas. Si el admin baja el tope, un evento publicado conserva la comisión del organizador que ya tenía (no puede subirla por encima del tope nuevo).
 - **Obligatorias para publicar:** precio de la foto, precio del paquete, comisión del organizador (puede ser 0%), tipo de inscripción y fecha límite de subida. Lo demás es opcional: `null` es sin límite, sin fecha de cierre o sin filtro de dorsales.
-- **Validaciones:** precios entre $1.000 y $5.000.000 y el paquete más caro que una foto suelta; el cierre de inscripciones es antes del día del evento; la fecha límite de subida no es antes del evento y el fin de ventas no es antes de la fecha límite; el rango de dorsales va completo (`0 ≤ bib_min ≤ bib_max`) o vacío; el cupo de fotógrafos no baja de los ya aprobados (1.6).
+- **Validaciones:** precios entre el precio mínimo (ver arriba) y $5.000.000, y el paquete más caro que una foto suelta; el cierre de inscripciones es antes del día del evento; la fecha límite de subida no es antes del evento y el fin de ventas no es antes de la fecha límite; el rango de dorsales va completo (`0 ≤ bib_min ≤ bib_max`) o vacío; el cupo de fotógrafos no baja de los ya aprobados (1.6).
 - **Fechas:** `enrollment_deadline`, `upload_deadline` y `sales_end_at` se eligen como día y cubren el día entero (hasta las 23:59:59, hora de Colombia).
 - **Instrucciones (`guidelines`):** texto libre de hasta 5.000 caracteres, sin formato, con lo que el fotógrafo debe saber y cumplir en el evento (chaleco, zonas permitidas, subir solo fotos propias…). Se muestran al inscribirse (1.6). Los pagos los define la plataforma (§3.4), así que el formulario pide no incluirlos ahí.
 - **Después de publicar** las reglas se siguen editando, menos la comisión de la plataforma. El cupo de fotógrafos no puede bajar de los ya aprobados.
@@ -221,6 +224,23 @@ Detalles de la búsqueda por selfie (tarea 1.12b):
 - **Qué fotos:** las fotos en `ready` donde sale la cara de las personas encontradas o una de sus caras borrosas, también las que no tienen su dorsal legible. Si su persona tiene dorsal, también las de ese dorsal confirmado.
 - **Su persona y su paquete:** su persona es la de la coincidencia más parecida. Si tiene dorsal (`face_people.bib_number`), el paquete es el de ese dorsal; si no, el de su cara (§3.3). Las fotos que el paquete no cubre (las de otra persona que se le parece, como el mismo corredor que la cara no unió entre dos puntos, o una cara borrosa sin persona) y sus fotos donde todavía no está confirmado su dorsal, se muestran aparte, en «Más fotos donde podrías salir», y se compran sueltas. Al agregar el paquete, salen del carrito las fotos sueltas que cubre, también las que se agregaron desde otra página. Si solo encontró caras borrosas sin persona, o el paquete no cubre ninguna foto, no hay paquete.
 - **Calibración:** con 40 personas del evento de la prueba, usando de selfie un recorte de su cara (también en espejo, como lo guarda la cámara frontal), la persona más parecida fue siempre la suya y no apareció nadie más. Lo único extra fue la misma persona partida en dos y una cara borrosa suya. Falta probarlo con selfies reales de celular.
+
+Detalles del carrito y la orden (tarea 1.13):
+
+- **Flujo:** «Ir a pagar» envía el carrito del navegador (`POST /eventos/{slug}/carrito`), que queda en la sesión. El resumen (`GET /eventos/{slug}/pagar`) lo valida y le pone los precios del servidor. «Confirmar orden» (`POST /eventos/{slug}/pagar`) crea la orden pendiente y lleva a su página (`/ordenes/{id}`). Con cuenta o sin ella.
+- **Precios:** los pone el servidor, nunca el carrito. La foto suelta va siempre a su precio normal y el paquete al de `Event::packagePriceAt()`. Si al confirmar el total ya no es el del resumen (cerró la preventa, se ocultó una foto), vuelve al resumen con un aviso en vez de cobrar otra cosa. La orden guarda el precio de cada ítem.
+- **Lo que se quita del carrito,** con su motivo y una sola vez:
+    - la foto que ya no se vende (de otro evento o que ya no está en `ready`);
+    - el paquete de un dorsal sin fotos fuera de la preventa, o en la preventa si el dorsal está fuera del rango del evento;
+    - lo repetido;
+    - la foto suelta que un paquete del mismo carrito ya incluye, con la fórmula de acceso (§7);
+    - el paquete por cara que no se puede verificar (abajo).
+    - El carrito del navegador se ajusta al resumen: pierde lo quitado y toma los precios de hoy.
+- **Paquete por cara:** se vende solo a la persona de la búsqueda por selfie de la sesión (`SelfieMatch`): la primera persona de la búsqueda que todavía existe, no cualquiera de las parecidas. Si la búsqueda venció, o es de otra persona, se quita y se pide repetir el selfie. Si esa persona ya tiene dorsal, se vende el paquete del dorsal. Una persona que está en una orden no se borra aunque se quede sin caras (1.11b): solo queda su id y su dorsal, sin datos faciales. Hoy cuenta también una orden pendiente; se revisa con el vencimiento de las órdenes sin pagar (1.14).
+- **Comprador (§12, decisión 7):** con sesión compra su cuenta. Sin sesión da su correo y acepta los términos: si el correo ya tiene cuenta, la orden queda en ella, sin iniciar sesión ni decir que existía; si no, se crea una cuenta sin contraseña, con el rol `athlete`, el nombre provisional de la parte del correo antes de la @ y la versión de los términos que aceptó (`users.terms_version`, `terms_accepted_at`).
+- **La orden** es de un solo evento, nace `pending` y no se crea después del fin de ventas. Su página la ve la cuenta que compró o, sin sesión, quien la creó en ese navegador; para los demás no existe. Muestra lo comprado, el total y el estado. El botón de pagar se conecta en la 1.14.
+- **Límite:** 10 confirmaciones por hora: sin sesión, desde la misma IP, porque cada una puede crear una cuenta con cualquier correo; con sesión, por cuenta, para no frenar a los demás compradores de la misma red.
+- **Cuentas con compras:** no se borran desde la app (Ajustes → eliminar cuenta), tampoco las de fotógrafos con fotos: las órdenes y las fotos se conservan (§12, decisión 10).
 
 ## 5. Pipeline de procesamiento de fotos
 
@@ -403,8 +423,10 @@ Dinero en `integer` (COP). Porcentajes en `*_bps`. Todas las tablas llevan `time
 
 ```
 users                 id, name, email, password nullable, phone nullable,
-                      document_type (enum: cc|ce|ppt|passport) nullable, document_number nullable, ...
+                      document_type (enum: cc|ce|ppt|passport) nullable, document_number nullable,
+                      terms_version nullable, terms_accepted_at nullable, ...
                       -- password nullable: cuentas creadas en el checkout con solo el correo
+                      -- terms_*: la versión de los términos que aceptó al crear la cuenta (1.13; el registro, desde la 1.19)
 photographer_profiles user_id (unique), display_name, bio, instagram, city, verified_at
 organizer_profiles    user_id (unique), organization_name, nit nullable,
                       status (enum: pending|approved|rejected), rejection_reason, verified_at
@@ -436,8 +458,9 @@ event_rules           event_id (unique), photo_price, package_price,
                       bib_min, bib_max, watermark_text,
                       guidelines (text nullable)
                       -- platform_fee_bps: copia de la global, fija al publicar
-platform_settings     platform_fee_bps, max_organizer_fee_bps
+platform_settings     platform_fee_bps, max_organizer_fee_bps, min_photo_fee, min_package_fee
                       -- una sola fila: configuración global del admin
+                      -- min_*_fee: comisión mínima en pesos, de la que sale el precio mínimo (§3.1)
 event_photographers   event_id, user_id, status (enum: pending|approved|rejected),
                       photos_count, guidelines_accepted_at, rejection_reason,
                       decided_at, unique(event_id, user_id)
@@ -542,7 +565,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 
 ## 9. Pagos
 
-- **MVP:** una sola pasarela (Wompi o Mercado Pago Checkout Pro, por decidir) cobrando a la cuenta de la plataforma.
+- **MVP:** una sola pasarela. La inclinación es Mercado Pago, pero no está fija (§12, decisión 3).
 - La integración va detrás de una interfaz `PaymentGateway` (`createCheckout`, `handleWebhook`, `refund`), para poder cambiar o agregar pasarelas.
 - El webhook es la única fuente de verdad del pago. Se verifica la firma y se procesa de forma idempotente por `gateway_reference`.
 - Los métodos de pago a priorizar son PSE, Nequi y tarjeta.
@@ -605,23 +628,28 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Muestra las fotos de su persona, también las que no tienen su dorsal legible (§5.1).
     - El paso del selfie del paquete sin fotos (§3.3).
     - El paquete por cara de quien no tiene dorsal leído (§3.3). Su compra y su reparto se conectan en la 1.13 y la 1.15.
-- [ ] 1.13 Carrito (foto suelta / paquete) y creación de orden
-    - Antes de empezar, resolver las decisiones 20 (evento que paga el organizador) y 21 (comisión mínima de la plataforma) de la §12.
+- [x] 1.13 Carrito (foto suelta / paquete) y creación de orden
+    - Decisiones 20 (evento que paga el organizador: va con la 2.9) y 21 (comisión mínima: precio mínimo por evento, §3.1) resueltas antes de empezar.
     - Precio del paquete con `Event::packagePriceAt()`. Las fotos sueltas se venden siempre a su precio normal, también durante la preventa (§4.3).
     - El carrito del navegador (1.12) guarda el precio del momento en que se agregó: la orden recalcula los precios en el servidor (una preventa puede cerrar con el paquete en el carrito).
     - El paquete por cara (1.12b) llega del carrito con el id de la persona: la orden solo lo acepta si es la persona de la búsqueda por selfie de esa sesión (`SelfieMatch`), para que nadie compre (y luego descargue) las fotos de la cara de otro. Es la primera persona de la búsqueda que todavía existe (`GetSelfieResults::person()`), no cualquiera de las parecidas. El carrito dura lo que la pestaña y la sesión vence a las 2 horas sin uso: si ya no se puede verificar, la orden lo dice con claridad y pide repetir el selfie.
 - [ ] 1.14 Integración con la pasarela: checkout y webhook idempotente
+    - Antes de empezar, confirmar la pasarela (§12, decisión 3): Mercado Pago es la inclinación, pero falta ver si su modelo de marketplace sirve para el reparto de un paquete.
+    - El pago empieza en la página de la orden (`/ordenes/{id}`, 1.13), que hoy tiene el botón de pagar desactivado. Cobra el `subtotal` de la orden, sin recalcular precios.
+    - Una orden `pending` que nunca se paga se queda así: definir si vence y cuándo. Mientras exista, conserva la persona de su paquete por cara (`IndexFacesJob`).
+    - Dos confirmaciones al mismo tiempo en la misma sesión podrían crear dos órdenes pendientes con el mismo carrito: evitarlo antes de cobrar.
 - [ ] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
     - El reparto del paquete entre fotógrafos se calcula al cerrar la subida, no al pagar (§3.3).
     - Paquete sin fotos (§3.3): la búsqueda por selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos; falta unir la persona que encuentre al paquete comprado y el plazo para hacerlo (§12, decisión 15).
     - Antes de borrar los datos faciales (`DeleteEventFaceData` y el «borrar mis datos» de la 1.11d), copiar las fotos de cada paquete por cara a `entitlement_photos` (§7), con su test.
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
+    - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
 - [ ] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
-    - Términos de uso: quien sube un selfie autoriza su uso, con cuenta o sin ella (§6). Al crear una cuenta (registro o checkout) se aceptan los términos y condiciones, y se guarda qué versión y cuándo.
+    - Términos de uso: quien sube un selfie autoriza su uso, con cuenta o sin ella (§6). Al crear una cuenta (registro o checkout) se aceptan los términos y condiciones, y se guarda qué versión y cuándo (`users.terms_version` y `terms_accepted_at`). El checkout ya lo guarda (1.13); falta el registro. El resumen de pago (`pages/public/checkout/show.tsx`) también enlaza a `/terminos`.
     - Publicarlos en `/terminos`: el aviso del selfie ya enlaza ahí (`SelfieNotice`, `FaceDataErasureController`, `SelfieSearch`). La versión que guarda `face_consents` sale de `config('photospeed.terms_version')`: cambiarla con cada versión de los términos.
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
@@ -643,6 +671,11 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 2.7 Cupones de descuento
 - [ ] 2.8 Entrega por WhatsApp
 - [ ] 2.9 Fotos patrocinadas (gratis para el atleta, las paga una marca)
+    - También el evento que paga el organizador (§12, decisión 20). Pasó en una carrera real: el organizador les pagó a los fotógrafos, les pidió subir las fotos a Fotop y pagó solo la comisión de la plataforma, así que los corredores descargaron sus fotos gratis. Falta definir:
+        - Si el organizador paga la comisión por cada foto o paquete que se descarga, o un monto por el evento (por ejemplo, por foto subida).
+        - Si a los fotógrafos les paga el organizador por fuera o la plataforma con lo que pone el organizador.
+        - Cuándo y cómo paga el organizador (por adelantado o al cierre) y qué pasa si no paga.
+        - Si el corredor necesita cuenta para descargar y si hay límite de descargas.
 - [ ] 2.10 Superadmin: control total de la plataforma con registro de cambios
     - Va después del gestor de contenidos del inicio (ver §12, decisión 11).
     - Rol `superadmin`, por encima de `admin`: ve y modifica todo lo que el sistema contiene, incluido lo que ningún otro rol puede hacer.
@@ -664,7 +697,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 
 1. ~~Porcentaje de la plataforma y tope de comisión del organizador.~~ **Resuelta:** valores iniciales de 15% para la plataforma y 8% de tope para el organizador, editables por el admin (§3.1). El fotógrafo recibe al menos el 77% del neto.
 2. Si la comisión de la pasarela se descuenta antes del reparto (como está escrito en 3.2) o la absorbe la plataforma.
-3. Pasarela del MVP: Wompi o Mercado Pago.
+3. Pasarela del MVP: Wompi o Mercado Pago. **Inclinación: Mercado Pago,** para que la plataforma no reciba en su cuenta el dinero de los fotógrafos (decisión 4). No está fija: antes de la 1.14 se revisa si su modelo de marketplace sirve. Hay que confirmar si cada pago se acredita a un solo vendedor: un paquete se reparte entre varios fotógrafos y el organizador, y ese reparto se calcula al cerrar la subida (§3.3), no al pagar.
 4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
 5. Días de retención antes de que el saldo quede disponible.
 6. Cuánto tiempo se guardan los originales después del evento.
@@ -685,14 +718,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 17. ~~Base legal para procesar las caras de todos los participantes de un evento.~~ **Resuelta (§6):** el organizador informa y obtiene la autorización en la inscripción de la carrera, también la de los padres o acudientes de los menores, y responde por ello según los términos para organizadores (1.19). La plataforma se compromete a cuidar la información. El texto se revisa con asesoría jurídica.
 18. ~~¿El reconocimiento facial se puede apagar por evento?~~ **Resuelta (§3.1):** no. Todos los eventos lo usan; el organizador recoge la autorización. Se elimina `face_search_enabled`. El selfie lo autoriza quien lo sube, según los términos de uso, con cuenta o sin ella (§6).
 19. ~~Paquete de alguien que la cara encontró pero cuyo dorsal nunca se leyó.~~ **Resuelta (§3.3):** se lleva el paquete completo de su persona: si sale su cara, son sus fotos.
-20. Evento que paga el organizador: fotos gratis para los corredores. Pasó en una carrera real: el organizador les pagó a los fotógrafos, les pidió subir las fotos a Fotop y pagó solo la comisión de la plataforma, así que los corredores descargaron sus fotos gratis. Se parece a las fotos patrocinadas (2.9), con el organizador en lugar de una marca. Falta definir:
-    - Si el organizador paga la comisión por cada foto o paquete que se descarga, o un monto por el evento (por ejemplo, por foto subida).
-    - Si a los fotógrafos les paga el organizador por fuera o la plataforma con lo que pone el organizador.
-    - Cuándo y cómo paga el organizador (por adelantado o al cierre) y qué pasa si no paga.
-    - Si el corredor necesita cuenta para descargar y si hay límite de descargas.
-    - Se revisa antes de la 1.13, para decidir si entra al MVP o va con la 2.9.
-21. Comisión mínima de la plataforma por foto y por paquete. Hoy los precios van de $1.000 a $5.000.000 y la plataforma cobra un porcentaje (§3.1). La idea: cada venta deja a la plataforma al menos un mínimo que cubra lo que cuesta el evento (almacenamiento, procesamiento y Rekognition: unos USD 40 para 10.000 fotos con dorsales y caras) y una ganancia. El organizador pone los precios por encima del umbral que resulta. Falta definir:
-    - Si el mínimo es un valor fijo en pesos por foto y por paquete que fija el admin, o si se calcula con el costo del evento (por ejemplo, con su número de fotos).
-    - Cómo se combina con el porcentaje: se cobra el mayor de los dos, o el precio mínimo es el que hace que el porcentaje alcance el mínimo.
-    - Qué pasa con un evento que vende poco y no cubre lo que costó procesar sus fotos.
-    - Se revisa antes de la 1.13. Cambia las validaciones de precios (1.5) y el reparto (§3.2, 1.15).
+20. ~~Evento que paga el organizador: fotos gratis para los corredores.~~ **Resuelta:** no entra al MVP. Va con las fotos patrocinadas (2.9), con el organizador en lugar de una marca, y sus preguntas se resuelven en esa tarea.
+21. ~~Comisión mínima de la plataforma por foto y por paquete.~~ **Resuelta (§3.1):** el admin fija una comisión mínima en pesos por foto y por paquete, y de ella sale el precio mínimo de cada evento: la comisión mínima ÷ el porcentaje de la plataforma del evento, redondeado hacia arriba a la centena. Valores iniciales: $1.500 por foto y $4.500 por paquete. Con 15%, la foto cuesta al menos $10.000 y el paquete, también en preventa, al menos $30.000. El reparto sigue siendo un porcentaje (§3.2). Un evento que vende poco no paga nada extra en el MVP: se revisa con datos reales (1.20). Cálculo de octubre de 2026, con el dólar a unos $3.250 y $4.200 de margen:
+    - **Costo por foto subida:** unos $30. Rekognition hace unas 4,5 llamadas por foto (DetectText, IndexFaces y un SearchFaces por cara; el evento de prueba tiene 2,5 caras por foto) a USD 0,001 cada una. Guardar la foto un año con sus versiones cuesta unos USD 0,0015. Un evento de 10.000 fotos cuesta unos $300.000, y lo cubren unos 67 paquetes con la comisión mínima.
+    - **Costos fijos:** unos $2.000.000 al mes. Servidores y servicios (Forge, droplet, base de datos, Spaces, correo y monitoreo) son unos USD 100–150; el resto son contador, asesoría jurídica y soporte. Se cubren con unos 450 paquetes al mes con la comisión mínima, o menos con precios más altos.
+    - **La pasarela cobra aparte,** antes del reparto (§3.2). Con Mercado Pago (3,29% + $800 + IVA, a confirmar) una orden de $10.000 paga unos $1.340, el 13%. Por debajo de ese precio el cargo fijo se come la venta.
+    - **Riesgo:** un evento con muchas fotos por corredor cuesta más de lo que vende. Por ejemplo, 30 fotógrafos con 150.000 fotos para 5.000 corredores cuestan unos $4.500.000: hacen falta entre 650 y 1.000 paquetes, entre el 13% y el 20% de los corredores. Si pasa, se limita con el máximo de fotos por fotógrafo o se cobra el procesamiento al organizador, y se decide con los datos reales de la 1.20.

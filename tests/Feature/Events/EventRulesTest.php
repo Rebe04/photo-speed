@@ -49,7 +49,7 @@ test('the organizer opens the empty rules form with the fees that apply', functi
             ->where('event.id', $this->event->id)
             ->where('event.eventDate', '2026-11-15')
             ->where('rules', null)
-            ->where('fees', ['platformFeeBps' => 1500, 'maxOrganizerFeeBps' => 800, 'platformFeeLocked' => false])
+            ->where('fees', ['platformFeeBps' => 1500, 'maxOrganizerFeeBps' => 800, 'platformFeeLocked' => false, 'minimumPrices' => ['photo' => 10000, 'package' => 30000]])
             ->where('watermarkDefault', config('app.name')));
 });
 
@@ -207,11 +207,11 @@ test('a draft follows the global platform fee until it is published', function (
         ->put(route('organizer.events.rules.update', $this->event), rulesForm())
         ->assertSessionHasNoErrors();
 
-    PlatformSetting::current()->update(['platform_fee_bps' => 1200]);
+    PlatformSetting::current()->update(['platform_fee_bps' => 2000]);
 
     $this->actingAs($this->organizer)
         ->get(route('organizer.events.rules.edit', $this->event))
-        ->assertInertia(fn (Assert $page) => $page->where('fees.platformFeeBps', 1200));
+        ->assertInertia(fn (Assert $page) => $page->where('fees.platformFeeBps', 2000));
 
     $this->event->update(['cover_credit' => 'Ana Foto']);
     $this->event->forceFill(['cover_path' => 'events/1/cover/abc'])->save();
@@ -221,7 +221,7 @@ test('a draft follows the global platform fee until it is published', function (
         ->assertSessionHasNoErrors();
 
     expect($this->event->fresh()->status)->toBe(EventStatus::Published)
-        ->and($this->event->fresh()->rules->platform_fee_bps)->toBe(1200);
+        ->and($this->event->fresh()->rules->platform_fee_bps)->toBe(2000);
 });
 
 test('once published, the platform fee no longer follows the global one', function () {
