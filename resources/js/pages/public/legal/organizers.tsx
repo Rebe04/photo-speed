@@ -118,7 +118,10 @@ export default function Organizers({
                     <p>
                         En la inscripción de la carrera, antes del evento,
                         tienes que informar a cada participante y obtener su
-                        autorización previa, expresa e informada para:
+                        autorización previa, expresa e informada. Todos los
+                        participantes la tienen que dar al inscribirse, porque
+                        procesamos las caras de todas las fotos del evento. La
+                        autorización es para:
                     </p>
                     <ol>
                         <li>Ser fotografiado durante el evento.</li>
@@ -134,9 +137,14 @@ export default function Organizers({
                             sale.
                         </li>
                         <li>
-                            Que esos datos se procesen y se guarden en
-                            servidores fuera de Colombia, en Estados Unidos
-                            (Amazon Web Services y DigitalOcean).
+                            Que PhotoSpeed use fotos del evento en las que sale
+                            para promocionar el evento en su página y en sus
+                            redes sociales, también en anuncios pagados.
+                        </li>
+                        <li>
+                            Que sus fotos y los datos de su cara se procesen y
+                            se guarden en servidores fuera de Colombia, en
+                            Estados Unidos (Amazon Web Services y DigitalOcean).
                         </li>
                     </ol>
                     <p>Además:</p>
@@ -148,11 +156,11 @@ export default function Organizers({
                             para el reconocimiento facial de sus fotos.
                         </li>
                         <li>
-                            <strong>Datos sensibles:</strong> informa que la
-                            autorización del reconocimiento facial es
-                            facultativa, y que quien no la quiera puede borrar
-                            su cara en Borrar mis datos y seguir encontrando sus
-                            fotos por el dorsal.
+                            <strong>Datos sensibles:</strong> informa que los
+                            rasgos de la cara son un dato sensible, y que
+                            después cualquiera puede borrar su cara en Borrar
+                            mis datos y seguir encontrando sus fotos por el
+                            dorsal.
                         </li>
                         <li>
                             <strong>Prueba:</strong> guarda la prueba de cada
@@ -194,17 +202,18 @@ export default function Organizers({
                         que me fotografíen durante el evento, y a [nombre del
                         organizador] y a PhotoSpeed, la plataforma que vende las
                         fotos, para que publiquen las fotos con marca de agua en
-                        la página del evento para venderlas y traten mi imagen y
-                        los rasgos de mi cara, un dato biométrico, junto con mi
-                        número de dorsal, solo para identificar las fotos en las
-                        que salgo. Sé que no estoy obligado a autorizar el
-                        tratamiento de mis datos sensibles; que las fotos y las
-                        caras se procesan en servidores en Estados Unidos
-                        (Amazon Web Services y DigitalOcean); que las caras se
-                        borran a los {faceDataRetentionDays} días del fin de
-                        ventas del evento, o del cierre de la subida de fotos si
-                        no tiene fin de ventas; que puedo borrar mi cara antes
-                        en {appUrl}
+                        la página del evento para venderlas, usen fotos del
+                        evento en las que salgo para promocionarlo en su página
+                        y en sus redes sociales, también en anuncios pagados, y
+                        traten mi imagen y los rasgos de mi cara, un dato
+                        biométrico y sensible, junto con mi número de dorsal,
+                        solo para identificar las fotos en las que salgo. Sé que
+                        las fotos y las caras se procesan en servidores en
+                        Estados Unidos (Amazon Web Services y DigitalOcean); que
+                        las caras se borran a los {faceDataRetentionDays} días
+                        del fin de ventas del evento, o del cierre de la subida
+                        de fotos si no tiene fin de ventas; que puedo borrar mi
+                        cara antes en {appUrl}
                         {faceDataErasure.show.url()} y seguir encontrando mis
                         fotos por el dorsal, y que puedo conocer la política de
                         tratamiento de datos de PhotoSpeed en {appUrl}
@@ -228,6 +237,11 @@ export default function Organizers({
                             Tus instrucciones para los fotógrafos tienen que ser
                             claras y no pueden incluir pagos: lo que gana cada
                             fotógrafo lo define la plataforma.
+                        </li>
+                        <li>
+                            En el panel del evento ves qué fotógrafos subieron
+                            fotos, cuántas subió y cuántas vendió cada uno. No
+                            ves lo que gana cada fotógrafo ni quién compró.
                         </li>
                         <li>
                             Los fotógrafos son independientes. No son empleados
@@ -263,6 +277,10 @@ export default function Organizers({
                             hasta el {formatBps(fees.maxOrganizerBps)} del neto
                             de cada venta (el precio menos la comisión de la
                             pasarela de pagos).
+                        </li>
+                        <li>
+                            En el panel del evento ves cuánto llevas de
+                            comisión.
                         </li>
                         <li>
                             Tu saldo queda pendiente unos días después de cada

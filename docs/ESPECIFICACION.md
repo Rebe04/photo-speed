@@ -433,8 +433,9 @@ Para los dos:
         - si lo que se descarga no corresponde a la vista previa o el archivo está dañado, se entrega el archivo correcto o se devuelve lo pagado por esa foto (garantía de la Ley 1480);
         - si una venta se devuelve o el comprador revierte el pago, la parte del fotógrafo y del organizador también se devuelve (1.15 y 1.18);
         - un cambio de los textos que afecte a los usuarios se avisa por correo antes de que rija (para la política de datos lo exige la ley). Falta el proceso: a quién se avisa y con cuánta anticipación.
-    - **Antes de vender** (§12, decisión 22):
-        - un abogado revisa los cuatro textos (decisión 17);
+    - **Decisión 22** (§12): la autorización de los participantes va en la inscripción de la carrera y todos la dan; el uso promocional de las fotos del evento y qué ve cada uno de las ventas están en los textos.
+    - **Antes de vender:**
+        - un abogado revisa los cuatro textos (decisión 17). En especial, que la autorización del reconocimiento facial sea condición para inscribirse: el artículo 6 del Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015) dice que ninguna actividad se puede condicionar a entregar datos sensibles y que hay que informar que no es obligatorio autorizarlos. Los textos ya no dicen que sea facultativa;
         - se activa en AWS la exclusión de los servicios de IA («AI services opt-out policy» de AWS Organizations), para que Rekognition no guarde ni use los selfies ni las caras: los textos dicen que el selfie no se guarda (1.20).
 
 ## 7. Modelo de datos
@@ -568,12 +569,14 @@ payouts               id, beneficiary_id, amount, method, reference,
 - Subidor masivo con progreso por archivo y cupo restante
 - Mis fotos por evento (solo para verlas; los dorsales los identifican el organizador y el admin)
 - Ventas y saldo: pendiente, disponible y pagado
+- Fotos vendidas: galería con cuántas veces se vendió cada una
+- Ranking del evento, anónimo (1.17)
 
 **Organizador**
 
 - Mis eventos (CRUD) y formulario de reglas
 - Fotógrafos inscritos (aprobar o rechazar)
-- Ventas del evento y su comisión
+- Fotógrafos del evento: fotos subidas y vendidas de cada uno, y su comisión (1.17)
 - Identificación de dorsales: las fotos no identificadas de sus eventos
 
 **Admin**
@@ -582,6 +585,7 @@ payouts               id, beneficiary_id, amount, method, reference,
 - Identificación de dorsales: las fotos no identificadas de cualquier evento
 - Deportes (crear, renombrar, desactivar)
 - Eventos
+- Ventas por evento, con todo el detalle (1.18)
 - Finanzas: libro contable y liquidaciones
 - Configuración global: comisión de plataforma, tope de comisión del organizador, días de retención
 
@@ -667,7 +671,12 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
     - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
 - [ ] 1.17 Paneles de ventas del fotógrafo y del organizador
+    - Nadie más que el admin ve quién compró ni sus datos (§12, decisión 22). Los términos para fotógrafos y la política de datos (1.19) ya describen estos paneles: si cambian, se cambia el texto.
+    - **Fotógrafo:** cuánto ha vendido y ganado, y una galería de sus fotos vendidas con cuántas veces se vendió cada una.
+    - **Ranking por evento, para sus fotógrafos:** los puestos por fotos vendidas, con fotos subidas, vendidas y lo ganado en cada puesto. El que lo mira ve su nombre en su puesto; los demás salen como «Fotógrafo 1», «Fotógrafo 2». Con pocos fotógrafos el anonimato es débil (con dos, cada uno sabe lo del otro).
+    - **Organizador:** qué fotógrafos subieron fotos a su evento, cuántas subió y cuántas vendió cada uno, y su propia comisión. No ve lo que gana cada fotógrafo.
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
+    - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
 - [x] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
@@ -752,9 +761,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Costos fijos:** unos $2.000.000 al mes. Servidores y servicios (Forge, droplet, base de datos, Spaces, correo y monitoreo) son unos USD 100–150; el resto son contador, asesoría jurídica y soporte. Se cubren con unos 450 paquetes al mes con la comisión mínima, o menos con precios más altos.
     - **La pasarela cobra aparte,** antes del reparto (§3.2). Con Mercado Pago (3,29% + $800 + IVA, a confirmar) una orden de $10.000 paga unos $1.340, el 13%. Por debajo de ese precio el cargo fijo se come la venta.
     - **Riesgo:** un evento con muchas fotos por corredor cuesta más de lo que vende. Por ejemplo, 30 fotógrafos con 150.000 fotos para 5.000 corredores cuestan unos $4.500.000: hacen falta entre 650 y 1.000 paquetes, entre el 13% y el 20% de los corredores. Si pasa, se limita con el máximo de fotos por fotógrafo o se cobra el procesamiento al organizador, y se decide con los datos reales de la 1.20.
-22. Textos legales (1.19), antes de vender:
-    - **Caras de quien no autoriza:** la autorización del reconocimiento facial es facultativa (es un dato sensible, Decreto 1074 de 2015), pero hoy se procesan las caras de todos los participantes y quien no autoriza solo puede borrar la suya después, con un selfie. Opciones: que el organizador marque los dorsales que no autorizaron, para no procesar sus caras, o lo que diga el abogado.
-    - **Selfie sin casilla:** subirlo es aceptar (§6). El abogado confirma si basta para un dato sensible o si se agrega una casilla junto al botón.
-    - **Menores con cuenta:** ¿un menor puede crear cuenta, comprar y subir su selfie, o lo hace su madre, padre o acudiente? Hoy los textos no lo dicen y el registro no lo pregunta.
-    - **Uso promocional de las fotos:** ¿la plataforma puede mostrar fotos de los fotógrafos, con su crédito, para promocionar el evento y la plataforma (como el inicio)? Si sí, va en los términos para fotógrafos, en la autorización de los participantes y en la política de datos. Hoy no lo dicen.
-    - **Qué ven el organizador y los fotógrafos de cada venta** (1.17): ¿el nombre o el correo del comprador? La política de datos tiene que decirlo.
+22. ~~Textos legales (1.19), antes de vender.~~ **Resuelta:**
+    - **Caras de los participantes:** la autorización va en la inscripción de la carrera y todos la dan: quien no autoriza no se inscribe (así funciona Fotop). Después puede borrar su cara en «Borrar mis datos» y seguir encontrando sus fotos por dorsal. El abogado revisa este punto (§6, «Páginas legales»).
+    - **Selfie sin casilla:** subirlo es autorizar, con cuenta o sin ella (§6). Al crear una cuenta se aceptan los términos; sin aceptarlos no hay registro.
+    - **Menores:** no hay restricción de edad para tener cuenta, comprar ni subir un selfie: todo participante descarga sus fotos. La autorización de los padres o acudientes la obtiene el organizador en la inscripción.
+    - **Uso promocional:** la plataforma puede usar fotos de un evento para promocionarlo en su página y en sus redes, también en anuncios pagados, con el crédito del fotógrafo cuando el formato lo permita.
+    - **Qué ve cada uno de las ventas** (1.17 y 1.18): ni el organizador ni los fotógrafos ven quién compró ni sus datos; el admin ve todo. Detalle en las tareas.

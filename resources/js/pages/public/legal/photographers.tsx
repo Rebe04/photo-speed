@@ -16,6 +16,7 @@ const sections = [
     { id: 'fotos', title: 'Tus fotos' },
     { id: 'licencia', title: 'La licencia que nos das' },
     { id: 'ganancias', title: 'Cuánto ganas' },
+    { id: 'panel', title: 'Qué ves tú y qué ven los demás' },
     { id: 'pagos', title: 'Cómo y cuándo te pagamos' },
     { id: 'retiro', title: 'Fotos retiradas y cierre de la cuenta' },
     { id: 'cambios', title: 'Cambios y contacto' },
@@ -190,6 +191,13 @@ export default function Photographers({
                             lugares.
                         </li>
                         <li>
+                            También podemos usar fotos tuyas de un evento para
+                            promocionarlo en nuestra página (por ejemplo, en el
+                            inicio) y en nuestras redes sociales, también en
+                            anuncios pagados, con tu crédito cuando el formato
+                            lo permita.
+                        </li>
+                        <li>
                             Quien compra una foto recibe una licencia personal y
                             sin límite de tiempo para guardarla, imprimirla y
                             compartirla. No la puede usar con fines comerciales
@@ -279,6 +287,30 @@ export default function Photographers({
                         </LegalLink>
                         ).
                     </p>
+                </LegalSection>
+
+                <LegalSection id="panel" title="Qué ves tú y qué ven los demás">
+                    <ul>
+                        <li>
+                            En tu panel ves cuánto has vendido y ganado, y la
+                            galería de tus fotos vendidas, con cuántas veces se
+                            vendió cada una. No ves quién las compró ni sus
+                            datos.
+                        </li>
+                        <li>
+                            En cada evento ves el ranking de sus fotógrafos por
+                            fotos vendidas, con las fotos subidas, las vendidas
+                            y lo ganado en cada puesto. Solo ves tu nombre: los
+                            demás salen como «Fotógrafo 1», «Fotógrafo 2». Los
+                            demás fotógrafos ven tus cifras igual, sin tu
+                            nombre.
+                        </li>
+                        <li>
+                            El organizador del evento ve cuántas fotos subiste y
+                            cuántas vendiste, con tu nombre, pero no lo que
+                            ganas.
+                        </li>
+                    </ul>
                 </LegalSection>
 
                 <LegalSection id="pagos" title="Cómo y cuándo te pagamos">

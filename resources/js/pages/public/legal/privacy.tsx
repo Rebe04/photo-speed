@@ -105,6 +105,17 @@ export default function Privacy({
                             como crédito en sus fotos.
                         </li>
                         <li>
+                            <strong>Las ventas de cada fotógrafo:</strong> el
+                            organizador del evento ve cuántas fotos subió y
+                            vendió cada fotógrafo, con su nombre, y los demás
+                            fotógrafos del evento ven sus cifras y lo que ganó,
+                            sin su nombre, según los{' '}
+                            <LegalLink href={legal.photographers.url()}>
+                                términos para fotógrafos
+                            </LegalLink>
+                            .
+                        </li>
+                        <li>
                             <strong>Tus compras:</strong> lo que compraste, el
                             precio, tu correo y el estado y la referencia del
                             pago que nos da la pasarela. Sirven para entregarte
@@ -121,6 +132,13 @@ export default function Privacy({
                             vistas previas, con marca de agua, se ven en la
                             página pública del evento. Las versiones públicas no
                             llevan la ubicación GPS de la cámara.
+                        </li>
+                        <li>
+                            <strong>Promoción:</strong> podemos usar fotos de un
+                            evento, en las que puedes salir, para promocionarlo
+                            en nuestra página y en nuestras redes sociales,
+                            también en anuncios pagados. Para eso nunca usamos
+                            el reconocimiento facial.
                         </li>
                         <li>
                             <strong>Las caras</strong> en las fotos de los
@@ -231,9 +249,11 @@ export default function Privacy({
                     <ul>
                         <li>
                             Los rasgos de la cara son datos biométricos, que la
-                            ley considera sensibles. No estás obligado a
-                            autorizar su tratamiento, y no hacerlo no te impide
-                            buscar tus fotos por tu dorsal ni comprarlas.
+                            ley considera sensibles. Las caras de las fotos de
+                            un evento se tratan con la autorización que das al
+                            inscribirte en la carrera. Si después no quieres que
+                            se usen, borra la tuya en Borrar mis datos: sigues
+                            encontrando y comprando tus fotos por tu dorsal.
                         </li>
                         <li>
                             Las fotos y las caras de los menores de edad se
@@ -279,6 +299,12 @@ export default function Privacy({
                         Dentro de la plataforma, el organizador y nuestro equipo
                         ven las fotos sin marca de agua para identificar los
                         dorsales.
+                    </p>
+                    <p>
+                        Los fotógrafos y el organizador no ven quién compró ni
+                        sus datos. Las ventas completas, con el comprador, solo
+                        las ve nuestro equipo, para atender reclamos y llevar la
+                        contabilidad.
                     </p>
                     <p>
                         Solo entregamos datos a una autoridad cuando la ley lo
