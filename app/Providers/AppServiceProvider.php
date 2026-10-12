@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use RuntimeException;
 
@@ -86,6 +87,16 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('checkout', fn (Request $request): Limit => Limit::perHour(10)
             ->by($request->user() !== null ? 'user:'.$request->user()->id : 'ip:'.$request->ip())
             ->response(fn () => back()->withErrors(['cart' => __('You tried too many times. Try again in an hour.')])));
+
+        // Cada pedido envía un correo (1.16): pocos por correo, para no
+        // llenarle la bandeja a nadie, y un tope por IP.
+        RateLimiter::for('login-link', fn (Request $request): array => array_map(
+            fn (Limit $limit): Limit => $limit->response(fn () => back()->withErrors(['email' => __('You tried too many times. Try again in an hour.')])),
+            [
+                Limit::perHour(5)->by('email:'.Str::lower(trim($request->string('email')->toString()))),
+                Limit::perHour(20)->by('ip:'.$request->ip()),
+            ],
+        ));
     }
 
     /**

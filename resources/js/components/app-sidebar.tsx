@@ -4,10 +4,10 @@ import {
     CalendarSearch,
     ExternalLink,
     Hash,
-    Images,
     Medal,
     Percent,
     ShieldCheck,
+    ShoppingBag,
     UserCheck,
     Wallet,
 } from 'lucide-react';
@@ -31,12 +31,14 @@ import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as verifications } from '@/routes/admin/verifications';
 import { index as organizerEvents } from '@/routes/organizer/events';
 import { index as photographerEvents } from '@/routes/photographer/events';
+import { index as purchases } from '@/routes/purchases';
 import styleguide from '@/routes/styleguide';
 import type { NavItem, RoleName } from '@/types';
 
 /**
  * El panel se llama como lo que el usuario hace ahí (DashboardController).
- * Para quien solo organiza, el panel son sus eventos.
+ * Para quien solo organiza, el panel son sus eventos, y para el competidor,
+ * sus compras. Todos compran: «Mis compras» está para todos (1.16).
  */
 function mainNavItems(roles: RoleName[]): NavItem[] {
     const isAdmin = roles.includes('admin');
@@ -46,12 +48,11 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
         ? { title: 'Mis ventas', href: dashboard(), icon: Wallet }
         : isAdmin
           ? { title: 'Administración', href: dashboard(), icon: ShieldCheck }
-          : isOrganizer
-            ? null
-            : { title: 'Mis fotos', href: dashboard(), icon: Images };
+          : null;
 
     return [
         ...(panel ? [panel] : []),
+        { title: 'Mis compras', href: purchases(), icon: ShoppingBag },
         ...(isPhotographer
             ? [
                   {

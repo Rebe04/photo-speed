@@ -3,13 +3,19 @@ import { Logo } from '@/components/brand/logo';
 import { CartButton } from '@/components/public/cart';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
+import { index as purchases } from '@/routes/purchases';
 
 const linkClass =
     'inline-flex h-11 items-center rounded-md px-3 text-sm font-medium text-foreground/80 transition-colors duration-(--motion-instant) hover:text-foreground';
 
-/** Encabezado público: logo, enlaces y carrito. Siempre oscuro, como las galerías. */
+/**
+ * Encabezado público: logo, enlaces y carrito. Siempre oscuro, como las
+ * galerías. Con sesión, «Mis compras» (1.16) y, para quien vende, organiza o
+ * administra, su panel.
+ */
 export function SiteHeader() {
     const page = usePage();
+    const hasPanel = page.props.auth.roles.some((role) => role !== 'athlete');
 
     return (
         <header className="sticky top-0 z-40 border-b border-border bg-background">
@@ -30,9 +36,22 @@ export function SiteHeader() {
                         Vende tus fotos
                     </Link>
                     {page.props.auth.user ? (
-                        <Link href={dashboard()} className={linkClass}>
-                            Mi panel
-                        </Link>
+                        <>
+                            {hasPanel && (
+                                <Link
+                                    href={dashboard()}
+                                    className={cn(
+                                        linkClass,
+                                        'hidden sm:inline-flex',
+                                    )}
+                                >
+                                    Mi panel
+                                </Link>
+                            )}
+                            <Link href={purchases()} className={linkClass}>
+                                Mis compras
+                            </Link>
+                        </>
                     ) : (
                         <Link href={login()} className={linkClass}>
                             Ingresar

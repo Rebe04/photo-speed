@@ -182,5 +182,16 @@
     "Some photos are no longer unidentified. Review your choice and try again.": "Algunas fotos ya no están sin identificar. Revisa tu elección e inténtalo de nuevo.",
     "Choose at least one photo.": "Elige al menos una foto.",
     "You can choose up to :max photos.": "Puedes elegir hasta :max fotos.",
-    "We found photos for your package, so it can no longer be refunded.": "Encontramos fotos para tu paquete, así que ya no se puede devolver."
+    "We found photos for your package, so it can no longer be refunded.": "Encontramos fotos para tu paquete, así que ya no se puede devolver.",
+    "If there is an account with that email, we sent it a link to sign in.": "Si hay una cuenta con ese correo, le enviamos un enlace para entrar.",
+    "Your link to sign in": "Tu enlace para entrar",
+    "Use this button to sign in to your account and see your purchases. It works once, for :minutes minutes.": "Usa este botón para entrar a tu cuenta y ver tus compras. Sirve una sola vez, durante :minutes minutos.",
+    "Sign in": "Entrar",
+    "If you did not ask for it, ignore this email: nobody can sign in without the link.": "Si no lo pediste, ignora este correo: nadie puede entrar sin el enlace.",
+    "Your photos from :event are ready": "Tus fotos de :event están listas",
+    "We received your payment for order :order. Your photos are ready to download, without watermark.": "Recibimos el pago de tu orden :order. Tus fotos están listas para descargar, sin marca de agua.",
+    "The photos of your package keep arriving until :date, when the photo upload closes. You will find them in the same place.": "Las fotos de tu paquete siguen llegando hasta el :date, cuando cierra la subida de fotos. Las encuentras en el mismo lugar.",
+    "See and download my photos": "Ver y descargar mis fotos",
+    "The button signs you in without a password and works once, for :days days. After that, ask for a new link at :url.": "El botón te deja entrar sin contraseña y sirve una sola vez, durante :days días. Después, pide un enlace nuevo en :url.",
+    "Password created.": "Contraseña creada."
 }

@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Auth\LoginLinkController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Faces\FaceDataErasureController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\Orders\OrderController;
+use App\Http\Controllers\Orders\OrderDownloadController;
 use App\Http\Controllers\Orders\OrderPaymentController;
 use App\Http\Controllers\Packages\EmptyPackageController;
 use App\Http\Controllers\Packages\EmptyPackagePhotosController;
@@ -14,6 +16,7 @@ use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\PublicEvents\CheckoutController;
 use App\Http\Controllers\PublicEvents\EventPageController;
 use App\Http\Controllers\PublicEvents\SelfieSearchController;
+use App\Http\Controllers\Purchases\PurchaseController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -42,6 +45,16 @@ Route::controller(CheckoutController::class)->prefix('eventos/{event:slug}')->na
 // La orden: la ve su comprador o quien la creó en este navegador (1.13).
 Route::get('ordenes/{order}', [OrderController::class, 'show'])->name('orders.show');
 Route::post('ordenes/{order}/pagar', OrderPaymentController::class)->middleware('throttle:payment')->name('orders.pay');
+Route::get('ordenes/{order}/fotos/{photo}/descargar', OrderDownloadController::class)->name('orders.download');
+
+// Entrar sin contraseña (1.16): se pide el enlace sin sesión; el enlace se
+// abre con sesión o sin ella (puede ser de otra cuenta).
+Route::controller(LoginLinkController::class)->prefix('entrar-con-correo')->name('login-link.')->group(function () {
+    Route::get('/', 'create')->middleware('guest')->name('create');
+    Route::post('/', 'store')->middleware(['guest', 'throttle:login-link'])->name('store');
+    Route::get('{user}', 'show')->name('show');
+    Route::post('{user}', 'login')->name('login');
+});
 
 // El paquete sin fotos (§3.3, 1.15b): lo ve su comprador o quien abrió el
 // enlace firmado del correo en este navegador (EntitlementPolicy).
@@ -78,6 +91,13 @@ Route::controller(LegalController::class)->name('legal.')->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    // Mis compras (§4.3, 1.16): lo que compró la cuenta y sus descargas.
+    Route::controller(PurchaseController::class)->prefix('mis-compras')->name('purchases.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('fotos/{photo}/descargar', 'download')->name('download');
+        Route::get('{event:slug}', 'show')->name('show');
+    });
 });
 
 require __DIR__.'/settings.php';

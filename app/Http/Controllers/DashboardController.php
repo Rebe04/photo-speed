@@ -13,8 +13,8 @@ use Inertia\Response;
 class DashboardController extends Controller
 {
     /**
-     * Cada rol ve su panel. Los fotógrafos ven sus ventas; el organizador,
-     * sus eventos; el resto, un estado vacío que lleva a su siguiente paso.
+     * Cada rol ve su panel. Los fotógrafos ven sus ventas; el admin, su
+     * panel; el organizador, sus eventos, y el competidor, sus compras (1.16).
      */
     public function __invoke(Request $request, GetPhotographerDashboard $photographerDashboard): Response|RedirectResponse
     {
@@ -33,6 +33,6 @@ class DashboardController extends Controller
             return to_route('organizer.events.index');
         }
 
-        return Inertia::render('dashboard', ['panel' => Role::Athlete->value]);
+        return to_route('purchases.index');
     }
 }

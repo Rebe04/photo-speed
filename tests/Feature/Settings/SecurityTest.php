@@ -102,3 +102,35 @@ test('correct password must be provided to update password', function () {
         ->assertSessionHasErrors('current_password')
         ->assertRedirect(route('security.edit'));
 });
+
+test('an account without a password reaches the security page without confirming one', function () {
+    $user = User::factory()->withoutPassword()->create();
+
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/security')
+            ->where('hasPassword', false));
+});
+
+test('an account without a password creates one without a current password', function () {
+    $user = User::factory()->withoutPassword()->create();
+
+    $this->actingAs($user)
+        ->from(route('security.edit'))
+        ->put(route('user-password.update'), [
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('security.edit'));
+
+    expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
+
+    // Ya con contraseña, cambiarla pide la actual.
+    $this->put(route('user-password.update'), [
+        'password' => 'other-password',
+        'password_confirmation' => 'other-password',
+    ])->assertSessionHasErrors('current_password');
+});
