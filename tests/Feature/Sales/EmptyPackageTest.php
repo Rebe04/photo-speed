@@ -462,6 +462,34 @@ test('after the deadline sales:settle gives the unassigned part to the platform,
         ->and(PackagePhotos::of($entitlement)->count())->toBe(1);
 });
 
+test('photos that appear in the last minutes of the deadline are split among their photographers, not given to the platform', function () {
+    $entitlement = emptyPackage($this->event);
+    $deadline = $this->event->emptyPackageDeadline();
+
+    // La pasada anterior: todavía sin fotos.
+    $this->travelTo($deadline->subMinutes(10));
+    $this->artisan('sales:settle')->assertSuccessful();
+    expect($entitlement->refresh()->resolution)->toBeNull();
+
+    // El organizador identifica una foto 5 minutos antes del plazo.
+    $this->travelTo($deadline->subMinutes(5));
+    BibDetection::factory()->for(emptyPackagePhoto($this->photographerA))->create(['bib_number' => '612']);
+
+    // La siguiente pasada ya es después del plazo.
+    $this->travelTo($deadline->addMinutes(1));
+    $this->artisan('sales:settle')->assertSuccessful();
+
+    $entitlement->refresh();
+
+    expect($entitlement->resolution)->toBe(PackageResolution::Identified)
+        ->and($entitlement->orderItem->snapshots()->count())->toBe(1)
+        ->and(emptyPackageLedger($entitlement))->toBe([
+            "organizer:{$this->event->organizer_id}" => 1950,
+            "photographer:{$this->photographerA->user_id}" => 31200,
+            'platform:' => 5850,
+        ]);
+});
+
 test('the face package of a buyer who erased their faces before paying also gets the steps', function () {
     $person = FacePerson::factory()->for($this->event)->create(['faces_erased_at' => now()]);
     $order = Order::factory()->for($this->event)->paid()->create(['subtotal' => 40000]);

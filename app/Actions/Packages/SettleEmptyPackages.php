@@ -6,6 +6,7 @@ use App\Actions\Sales\SettlePackage;
 use App\Enums\PackageResolution;
 use App\Models\Entitlement;
 use App\Models\OrderItem;
+use App\Support\PackagePhotos;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -18,8 +19,9 @@ use Throwable;
  *   resuelve solo y se reparte con ellas. Ya no se ofrece la devolución.
  * - Si pasa el plazo sin resolverse, el comprador pierde el derecho a la
  *   devolución y la parte de los fotógrafos va a la plataforma: ningún
- *   fotógrafo aportó fotos. Lo que aparezca después sigue en su paquete,
- *   pero no cambia el reparto.
+ *   fotógrafo aportó fotos. Al cerrarlo se buscan fotos una última vez,
+ *   para las que aparecieron entre la última pasada y el plazo. Lo que
+ *   aparezca después sigue en su paquete, pero no cambia el reparto.
  */
 class SettleEmptyPackages
 {
@@ -44,7 +46,11 @@ class SettleEmptyPackages
                     if (ResolveEmptyPackage::open($entitlement)) {
                         $this->resolve->handle($entitlement, PackageResolution::Identified) && $identified++;
                     } elseif ($entitlement->event->emptyPackageDeadline()?->isPast()) {
-                        $this->expire($entitlement) && $expired++;
+                        match ($this->expire($entitlement)) {
+                            PackageResolution::Identified => $identified++,
+                            PackageResolution::Expired => $expired++,
+                            default => null,
+                        };
                     }
                 } catch (Throwable $exception) {
                     // Uno que falla no detiene los demás.
@@ -55,16 +61,31 @@ class SettleEmptyPackages
         return ['identified' => $identified, 'expired' => $expired];
     }
 
-    private function expire(Entitlement $entitlement): bool
+    /**
+     * Cierra el paquete al vencer su plazo. Antes busca fotos: unas que
+     * aparecieron en los últimos minutos del plazo, después de la pasada
+     * anterior de sales:settle (cada 10 minutos), se reparten entre sus
+     * fotógrafos. En la duda, el dinero va a quien tomó la foto.
+     *
+     * @return PackageResolution|null cómo quedó, o null si ya no estaba por vencer
+     */
+    private function expire(Entitlement $entitlement): ?PackageResolution
     {
-        return DB::transaction(function () use ($entitlement): bool {
+        return DB::transaction(function () use ($entitlement): ?PackageResolution {
             $item = OrderItem::query()->whereKey($entitlement->order_item_id)->lockForUpdate()->firstOrFail();
             $entitlement = $item->entitlement()->with('event.rules')->firstOrFail();
 
-            // Unas fotos que aparecieron en los últimos minutos del plazo, antes
-            // de que esto corriera (cada 10 minutos), ya no cambian el reparto.
             if (! $entitlement->isAwaitingPhotos() || ! $entitlement->event->emptyPackageDeadline()?->isPast()) {
-                return false;
+                return null;
+            }
+
+            $photos = PackagePhotos::of($entitlement)->get(['id', 'photographer_id']);
+
+            if ($photos->isNotEmpty()) {
+                $this->settle->distribute($item, $photos);
+                $entitlement->forceFill(['resolution' => PackageResolution::Identified, 'resolved_at' => now()])->save();
+
+                return PackageResolution::Identified;
             }
 
             $pool = $this->settle->pool($item);
@@ -76,7 +97,7 @@ class SettleEmptyPackages
 
             $entitlement->forceFill(['resolution' => PackageResolution::Expired, 'resolved_at' => now()])->save();
 
-            return true;
+            return PackageResolution::Expired;
         });
     }
 }
