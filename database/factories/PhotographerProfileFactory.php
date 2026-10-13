@@ -25,6 +25,16 @@ class PhotographerProfileFactory extends Factory
         ];
     }
 
+    /**
+     * Enviada a revisión: está en la cola del admin.
+     */
+    public function submitted(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'submitted_at' => now(),
+        ]);
+    }
+
     public function verified(): static
     {
         return $this->state(fn (array $attributes) => [

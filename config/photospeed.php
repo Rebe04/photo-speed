@@ -81,12 +81,13 @@ return [
     | Una sola versión para los cuatro documentos de /terminos, /privacidad,
     | /terminos/fotografos y /terminos/organizadores (§6, tarea 1.19): es la
     | fecha desde la que rigen. Queda en `face_consents` con cada selfie, en
-    | `users` al crear la cuenta y en `organizer_profiles` al pedir el rol.
+    | `users` al crear la cuenta (y al pedir el rol de fotógrafo, 1.3b) y en
+    | `organizer_profiles` al pedir el rol de organizador.
     | Cámbiela con cualquier cambio de los textos.
     |
     */
 
-    'terms_version' => '2026-10-13',
+    'terms_version' => '2026-10-14',
 
     /*
     |--------------------------------------------------------------------------

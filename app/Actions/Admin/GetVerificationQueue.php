@@ -9,7 +9,8 @@ use App\Models\User;
 
 /**
  * Props de resources/js/pages/admin/verifications.tsx: solicitudes de
- * organizador pendientes y fotógrafos sin verificar, las más antiguas primero.
+ * organizador pendientes y postulaciones de fotógrafo enviadas a revisión
+ * (1.3b), las más antiguas primero.
  *
  * El admin ve el documento completo (lo necesita para verificar), pero la
  * cuenta de pago llega enmascarada.
@@ -41,14 +42,16 @@ class GetVerificationQueue
         $photographers = PhotographerProfile::query()
             ->with('user.payoutAccount')
             ->whereNull('verified_at')
+            ->whereNotNull('submitted_at')
             ->where('user_id', '!=', $admin->id)
-            ->oldest()
+            ->oldest('submitted_at')
             ->get()
             ->map(fn (PhotographerProfile $profile): array => [
                 'id' => $profile->id,
                 'displayName' => $profile->display_name,
                 'city' => $profile->city,
                 'instagram' => $profile->instagram,
+                'submittedAt' => $profile->submitted_at?->toIso8601String(),
                 'user' => $this->user($profile->user),
                 'payoutAccount' => $profile->user->payoutAccount?->summary(),
                 'ready' => VerifyPhotographer::isReady($profile),

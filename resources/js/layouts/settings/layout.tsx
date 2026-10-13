@@ -14,8 +14,8 @@ import { edit as editSecurity } from '@/routes/security';
 import type { NavItem, RoleName } from '@/types';
 
 /**
- * Cada rol ve sus secciones. «Organizar eventos» está para todos: es por
- * donde se pide el rol de organizador.
+ * Cada rol ve sus secciones. «Vender mis fotos» y «Organizar eventos» están
+ * para quien no tiene el rol: es por donde se piden (1.3b, 2.2).
  */
 function sidebarNavItems(roles: RoleName[]): NavItem[] {
     const isPhotographer = roles.includes('photographer');
@@ -23,15 +23,11 @@ function sidebarNavItems(roles: RoleName[]): NavItem[] {
 
     return [
         { title: 'Perfil', href: edit(), icon: null },
-        ...(isPhotographer
-            ? [
-                  {
-                      title: 'Perfil de fotógrafo',
-                      href: editPhotographerProfile(),
-                      icon: null,
-                  },
-              ]
-            : []),
+        {
+            title: isPhotographer ? 'Perfil de fotógrafo' : 'Vender mis fotos',
+            href: editPhotographerProfile(),
+            icon: null,
+        },
         {
             title: isOrganizer ? 'Perfil de organizador' : 'Organizar eventos',
             href: editOrganizerProfile(),

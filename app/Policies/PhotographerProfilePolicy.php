@@ -25,12 +25,21 @@ class PhotographerProfilePolicy
     }
 
     /**
-     * Nadie verifica su propio perfil, ni siquiera un admin.
+     * Pedir el rol de fotógrafo desde la cuenta (1.3b): quien todavía no lo tiene.
+     */
+    public function become(User $user): bool
+    {
+        return ! $user->hasRole(Role::Photographer);
+    }
+
+    /**
+     * Verificar o rechazar una postulación enviada a revisión. Nadie revisa
+     * la suya, ni siquiera un admin.
      */
     public function verify(User $user, PhotographerProfile $profile): bool
     {
         return $user->hasRole(Role::Admin)
             && $profile->user_id !== $user->id
-            && ! $profile->isVerified();
+            && $profile->isSubmitted();
     }
 }

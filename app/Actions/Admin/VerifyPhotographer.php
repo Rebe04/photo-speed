@@ -30,6 +30,7 @@ class VerifyPhotographer
             }
 
             $profile->verified_at = now();
+            $profile->rejection_reason = null;
             $profile->save();
 
             $profile->user->notify(new PhotographerVerified);
@@ -38,6 +39,6 @@ class VerifyPhotographer
 
     public static function isReady(PhotographerProfile $profile): bool
     {
-        return $profile->user->hasIdentityDocument() && $profile->user->payoutAccount !== null;
+        return $profile->isReady();
     }
 }

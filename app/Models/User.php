@@ -42,6 +42,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read Collection<int, EventPhotographer> $enrollments
  * @property string|null $terms_version la de los términos que aceptó al crear la cuenta (§2.1)
  * @property Carbon|null $terms_accepted_at
+ * @property string|null $photographer_terms_version la de los términos para fotógrafos que aceptó (1.3b)
+ * @property Carbon|null $photographer_terms_accepted_at
  * @property-read Collection<int, Photo> $photos
  * @property-read Collection<int, Order> $orders
  */
@@ -154,6 +156,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'photographer_terms_accepted_at' => 'datetime',
         ];
     }
 }

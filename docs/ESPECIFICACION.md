@@ -28,14 +28,15 @@ Un mismo usuario puede tener varios roles.
 - La opción se puede preseleccionar con un parámetro en la URL (`/register?como=fotografo`), para los enlaces de "Vende tus fotos".
 - El rol `organizer` nunca se asigna al registrarse. Se pide desde Ajustes → «Organizar eventos» y el admin lo aprueba (ver 2.2).
 - Al registrarse solo se asigna el rol. El perfil, la verificación y los datos de pago del fotógrafo se completan después (ver 2.2).
-- Crear una cuenta, al registrarse o en el checkout, exige aceptar los términos de uso, que incluyen el uso del selfie, y la política de tratamiento de datos (§6, tarea 1.19). Se guarda qué versión y cuándo (`users.terms_version`, `terms_accepted_at`). Quien se registra como fotógrafo acepta también los términos para fotógrafos (la casilla es la misma).
+- Crear una cuenta, al registrarse o en el checkout, exige aceptar los términos de uso, que incluyen el uso del selfie, y la política de tratamiento de datos (§6, tarea 1.19). Se guarda qué versión y cuándo (`users.terms_version`, `terms_accepted_at`). Quien se registra como fotógrafo acepta también los términos para fotógrafos (la casilla es la misma), y se guardan aparte (`users.photographer_terms_version`, `photographer_terms_accepted_at`).
+- Una cuenta que ya existe pide el rol `photographer` en Ajustes → «Vender mis fotos» (también en el menú lateral), aceptando los términos para fotógrafos: recibe el rol de inmediato, como al registrarse, y sigue la postulación (2.2). Tarea 1.3b.
 - Los compradores no necesitan registrarse antes de comprar: el checkout crea o vincula su cuenta por correo (ver §12, decisión 7). Por eso `users.password` es nullable.
 
 ### 2.2 Perfiles, verificación y datos de pago
 
 - **Identidad:** el fotógrafo y el organizador registran celular y documento (CC, CE, PPT o pasaporte) en su perfil. Se guardan en `users`.
 - **Solicitud de organizador:** cualquier usuario la envía con el nombre de la organización, el NIT (opcional, con dígito de verificación) y su identidad, y acepta los términos para organizadores (1.19): cada envío, mientras no esté aprobada, guarda la versión y la fecha (`organizer_profiles.terms_version`, `terms_accepted_at`). Queda `pending` y se avisa por correo a los admins. El admin la aprueba (se asigna el rol `organizer`) o la rechaza con un motivo que le llega al usuario, quien puede corregirla y enviarla de nuevo.
-- **Verificación del fotógrafo:** el admin lo verifica en Admin → Verificaciones cuando tiene perfil, documento y cuenta de pago registrados, y le llega un correo. Solo los fotógrafos verificados se inscriben a eventos (1.6). Qué más impide no estar verificado se decide en la 1.18 (liquidaciones).
+- **Verificación del fotógrafo (postulación):** con perfil, documento y cuenta de pago registrados, el fotógrafo envía su postulación a revisión desde su perfil (`photographer_profiles.submitted_at`) y se avisa por correo a los admins. No se sube ningún archivo: el admin revisa los datos. En Admin → Verificaciones la verifica, y le llega un correo, o la rechaza con un motivo que le llega al correo (`rejection_reason`); corrige sus datos y la envía de nuevo. Rechazado conserva el rol, pero sin verificar no se inscribe. Solo los fotógrafos verificados se inscriben a eventos (1.6). Qué más impide no estar verificado se decide en la 1.18 (liquidaciones). Tarea 1.3b.
 - **Nadie revisa su propia solicitud ni se verifica a sí mismo,** tampoco un admin.
 - **Identidad fija:** una vez verificado el fotógrafo o aprobado el organizador, el documento y el NIT ya no se pueden cambiar desde la app. Para cambiarlos hay que escribir a soporte.
 - **Cuenta de pago:** una por usuario, compartida entre sus roles. Puede ser por transferencia (banco, tipo y número de cuenta) o por Nequi (celular). Las registran el fotógrafo y el organizador aprobado.
@@ -473,10 +474,14 @@ Dinero en `integer` (COP). Porcentajes en `*_bps`. Todas las tablas llevan `time
 ```
 users                 id, name, email, password nullable, phone nullable,
                       document_type (enum: cc|ce|ppt|passport) nullable, document_number nullable,
-                      terms_version nullable, terms_accepted_at nullable, ...
+                      terms_version nullable, terms_accepted_at nullable,
+                      photographer_terms_version nullable, photographer_terms_accepted_at nullable, ...
                       -- password nullable: cuentas creadas en el checkout con solo el correo
                       -- terms_*: la versión de los términos que aceptó al crear la cuenta (checkout y registro, §6)
-photographer_profiles user_id (unique), display_name, bio, instagram, city, verified_at
+                      -- photographer_terms_*: los términos para fotógrafos, al registrarse como fotógrafo o al pedir el rol (1.3b)
+photographer_profiles user_id (unique), display_name, bio, instagram, city,
+                      submitted_at nullable, rejection_reason nullable, verified_at
+                      -- submitted_at: envió la postulación a revisión; rejection_reason: el último rechazo (1.3b)
 organizer_profiles    user_id (unique), organization_name, nit nullable,
                       status (enum: pending|approved|rejected), rejection_reason, verified_at,
                       terms_version nullable, terms_accepted_at nullable
@@ -614,6 +619,7 @@ Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acces
 **Fotógrafo**
 
 - Eventos disponibles para inscribirse
+- «Vender mis fotos» (quien todavía no es fotógrafo) y su postulación en el perfil (1.3b)
 - Subidor masivo con progreso por archivo y cupo restante
 - Mis fotos por evento (solo para verlas; los dorsales los identifican el organizador y el admin)
 - Ventas y saldo: pendiente, disponible y pagado
@@ -686,6 +692,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.1 Proyecto base: Laravel + Inertia React TS + Tailwind 4 + Pest + Horizon, con disco `spaces` (driver s3) para DigitalOcean Spaces
 - [x] 1.2 Autenticación (registro, login, verificación de correo) y roles con spatie/permission
 - [x] 1.3 Perfiles de fotógrafo y organizador, con datos de pago cifrados
+- [x] 1.3b Pedir el rol de fotógrafo desde la cuenta y postularse para la verificación
+    - Ajustes → «Vender mis fotos» y el menú lateral: el rol se da al pedirlo, con los términos para fotógrafos (§2.1).
+    - La postulación (perfil, documento y cuenta de pago, sin archivos) va a revisión; el admin la verifica o la rechaza con un motivo, y se puede enviar de nuevo (§2.2).
 - [x] 1.4 Eventos: CRUD del organizador, estados y slug público
 - [x] 1.5 Reglas del evento: formulario, validaciones y topes globales
 - [x] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)
@@ -752,6 +761,8 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Ranking por evento, para sus fotógrafos:** los puestos por fotos vendidas, con fotos subidas, vendidas y lo ganado en cada puesto. El que lo mira ve su nombre en su puesto; los demás salen como «Fotógrafo 1», «Fotógrafo 2». Con pocos fotógrafos el anonimato es débil (con dos, cada uno sabe lo del otro).
     - **Organizador:** qué fotógrafos subieron fotos a su evento, cuántas subió y cuántas vendió cada uno, y su propia comisión. No ve lo que gana cada fotógrafo.
     - Hecho: el panel del fotógrafo con datos reales (saldos, mes y últimas ventas), la galería de fotos vendidas, el ranking del evento y la pestaña «Ventas» del organizador. Se eliminó la demo `/styleguide/fotografo` (§8, «Detalles de los paneles de ventas»).
+- [ ] 1.17b Mis fotos por evento (§8)
+    - El fotógrafo ve las fotos que subió a cada evento, solo las suyas y solo para verlas: los dorsales los identifican el organizador y el admin (§12, decisión 16).
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
     - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).

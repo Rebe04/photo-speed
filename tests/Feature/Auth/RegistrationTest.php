@@ -65,7 +65,16 @@ test('photographers get both the athlete and the photographer roles', function (
     $user = User::where('email', 'test@example.com')->firstOrFail();
 
     expect($user->hasAllRoles([Role::Athlete, Role::Photographer]))->toBeTrue()
-        ->and($user->roles)->toHaveCount(2);
+        ->and($user->roles)->toHaveCount(2)
+        // La casilla es la misma: acepta también los términos para fotógrafos (§2.1).
+        ->and($user->photographer_terms_version)->toBe(config('photospeed.terms_version'))
+        ->and($user->photographer_terms_accepted_at)->not->toBeNull();
+});
+
+test('athletes do not accept the terms for photographers when they sign up', function () {
+    $this->post(route('register.store'), registrationData());
+
+    expect(User::where('email', 'test@example.com')->firstOrFail()->photographer_terms_version)->toBeNull();
 });
 
 test('users cannot sign up with a role that is not self assignable', function (?string $accountType) {
