@@ -626,6 +626,14 @@ Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acces
 - Fotos vendidas: galería con cuántas veces se vendió cada una
 - Ranking del evento, anónimo (1.17)
 
+**Detalles de Mis fotos (1.17b)**
+
+- **Eventos:** los que tienen fotos suyas o donde está aprobado, aunque todavía no haya subido; también donde subió y ya no está aprobado. Abre el más reciente con fotos suyas.
+- **Apartados:** todas, identificadas (con algún dorsal confirmado), sin identificar, en proceso y con error, en el orden en que se tomaron. Las duplicadas solo se cuentan: el pipeline las descartó y no ocupan cupo.
+- **Cada foto:** entera, con los recuadros de sus dorsales confirmados (los sugeridos y descartados no se muestran), el nombre del archivo y la hora de la cámara. Se amplía con la versión para OCR (1.920 px, sin marca de agua, enlace temporal), como en la identificación de dorsales; nunca el original.
+- **Búsqueda por dorsal:** entre sus fotos con ese dorsal confirmado, por si un competidor le pregunta.
+- **Sin ventas:** no dice cuántas veces se vendió cada foto, porque junto a los dorsales diría quién la compró (§12, decisión 22). Eso queda en «Fotos vendidas», sin dorsales.
+
 **Organizador**
 
 - Mis eventos (CRUD) y formulario de reglas
@@ -762,8 +770,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Ranking por evento, para sus fotógrafos:** los puestos por fotos vendidas, con fotos subidas, vendidas y lo ganado en cada puesto. El que lo mira ve su nombre en su puesto; los demás salen como «Fotógrafo 1», «Fotógrafo 2». Con pocos fotógrafos el anonimato es débil (con dos, cada uno sabe lo del otro).
     - **Organizador:** qué fotógrafos subieron fotos a su evento, cuántas subió y cuántas vendió cada uno, y su propia comisión. No ve lo que gana cada fotógrafo.
     - Hecho: el panel del fotógrafo con datos reales (saldos, mes y últimas ventas), la galería de fotos vendidas, el ranking del evento y la pestaña «Ventas» del organizador. Se eliminó la demo `/styleguide/fotografo` (§8, «Detalles de los paneles de ventas»).
-- [ ] 1.17b Mis fotos por evento (§8)
+- [x] 1.17b Mis fotos por evento (§8)
     - El fotógrafo ve las fotos que subió a cada evento, solo las suyas y solo para verlas: los dorsales los identifican el organizador y el admin (§12, decisión 16).
+    - Hecho: «Mis fotos» en el menú, con apartados por estado, búsqueda por dorsal y la foto ampliada con lupa; enlaces desde el evento y el subidor (§8, «Detalles de Mis fotos»).
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
     - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).

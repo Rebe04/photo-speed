@@ -6,6 +6,7 @@ import {
     ExternalLink,
     Images,
     Hash,
+    GalleryHorizontalEnd,
     Medal,
     Percent,
     ShieldCheck,
@@ -33,6 +34,7 @@ import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as verifications } from '@/routes/admin/verifications';
 import { index as organizerEvents } from '@/routes/organizer/events';
 import { index as photographerEvents } from '@/routes/photographer/events';
+import { index as myPhotos } from '@/routes/photographer/photos';
 import { photos as soldPhotos } from '@/routes/photographer/sales';
 import { edit as photographerProfile } from '@/routes/photographer-profile';
 import { index as purchases } from '@/routes/purchases';
@@ -63,6 +65,11 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                       title: 'Eventos',
                       href: photographerEvents(),
                       icon: CalendarSearch,
+                  },
+                  {
+                      title: 'Mis fotos',
+                      href: myPhotos(),
+                      icon: GalleryHorizontalEnd,
                   },
                   {
                       title: 'Fotos vendidas',

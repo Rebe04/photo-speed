@@ -30,6 +30,7 @@ class GetPhotoUploader
 
         return [
             'event' => [
+                'id' => $event->id,
                 'slug' => $event->slug,
                 'name' => $event->name,
                 'eventDate' => $event->event_date->toDateString(),

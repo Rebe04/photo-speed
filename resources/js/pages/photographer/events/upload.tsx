@@ -13,9 +13,10 @@ import { formatDeadline, formatMegabytes } from '@/lib/format';
 import { duration, ease } from '@/lib/motion';
 import type { SkippedCounts } from '@/lib/photo-files';
 import { index, show } from '@/routes/photographer/events';
+import { index as myPhotos } from '@/routes/photographer/photos';
 
 type UploadPageProps = {
-    event: { slug: string; name: string; eventDate: string };
+    event: { id: number; slug: string; name: string; eventDate: string };
     window: {
         isOpen: boolean;
         /** Por qué no se puede subir ahora, si está cerrada. */
@@ -265,7 +266,14 @@ export default function PhotographerUploadPage({
                 {items.length > 0 && pending === 0 && (
                     <p className="text-sm text-muted-foreground">
                         Las fotos listas ya están en el evento. Puedes cerrar
-                        esta página o{' '}
+                        esta página,{' '}
+                        <Link
+                            href={myPhotos({ query: { event: event.id } })}
+                            className="text-foreground underline underline-offset-4"
+                        >
+                            ver tus fotos
+                        </Link>{' '}
+                        o{' '}
                         <Link
                             href={show(event.slug)}
                             className="text-foreground underline underline-offset-4"

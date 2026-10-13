@@ -34,6 +34,21 @@ export type PhotoBib = {
     reviewedBy: string | null;
 };
 
+/** Dorsal con su recuadro sobre la foto; sin estado, es uno confirmado. */
+export type BoxedBib = Pick<PhotoBib, 'id' | 'number' | 'bbox'> & {
+    status?: BibStatus;
+};
+
+/** La foto con sus recuadros y la lupa (BibPhotoThumb). */
+export type BibPhotoView = {
+    name: string;
+    width: number | null;
+    height: number | null;
+    thumbUrl: string | null;
+    zoomUrl: string | null;
+    bibs: BoxedBib[];
+};
+
 /** Foto por identificar (GetBibReview::photo). */
 export type BibReviewPhoto = {
     id: number;
