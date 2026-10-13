@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\BibReviewController;
+use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\OrganizerReviewController;
+use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\PhotographerVerificationController;
 use App\Http\Controllers\Admin\PlatformSettingsController;
 use App\Http\Controllers\Admin\SportController;
@@ -26,6 +28,14 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('sports', [SportController::class, 'index'])->name('sports.index');
         Route::post('sports', [SportController::class, 'store'])->name('sports.store');
         Route::patch('sports/{sport}', [SportController::class, 'update'])->name('sports.update');
+
+        // Libro contable, saldos y liquidaciones (1.18).
+        Route::get('finances', [FinanceController::class, 'index'])->name('finances.index');
+        Route::get('finances/beneficiaries/{user}', [FinanceController::class, 'show'])->name('finances.beneficiaries.show');
+        Route::get('payouts', [PayoutController::class, 'index'])->name('payouts.index');
+        Route::post('finances/beneficiaries/{user}/payouts', [PayoutController::class, 'store'])->name('payouts.store');
+        Route::post('payouts/{payout}/pay', [PayoutController::class, 'pay'])->name('payouts.pay');
+        Route::delete('payouts/{payout}', [PayoutController::class, 'destroy'])->name('payouts.destroy');
 
         Route::get('settings', [PlatformSettingsController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [PlatformSettingsController::class, 'update'])->name('settings.update');

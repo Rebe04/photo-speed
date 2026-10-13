@@ -15,6 +15,7 @@ use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Photo;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -150,7 +151,7 @@ test('the balance becomes available when its hold ends and paid when it is paid 
     [$first, $second] = panelPhotos($ana, 2)->all();
     panelSale($event, [$first]);
 
-    $this->travel((int) config('photospeed.balance_hold_days') + 1)->days();
+    $this->travel(PlatformSetting::current()->balance_hold_days + 1)->days();
     panelSale($event, [$second]);
 
     $entries = LedgerEntry::query()->where('beneficiary_id', $ana->user_id)->orderBy('id')->get();

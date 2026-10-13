@@ -12,10 +12,14 @@ use Illuminate\Validation\Validator;
 /**
  * Comisiones globales, en puntos básicos. Juntas tienen que dejar algo
  * para los fotógrafos. La comisión mínima, en pesos, define el precio
- * mínimo de los eventos (§3.1).
+ * mínimo de los eventos (§3.1). Los días de retención cubren devoluciones y
+ * contracargos (§3.4).
  */
 class PlatformSettingsRequest extends FormRequest
 {
+    /** Un contracargo con tarjeta puede llegar meses después; más que esto no tiene sentido retener. */
+    public const int MAX_HOLD_DAYS = 120;
+
     public function authorize(): bool
     {
         return $this->user()->can('update', PlatformSetting::current());
@@ -31,6 +35,7 @@ class PlatformSettingsRequest extends FormRequest
             'max_organizer_fee_bps' => ['required', 'integer', 'min:0', 'max:10000'],
             'min_photo_fee' => ['required', 'integer', 'min:0', 'max:1000000'],
             'min_package_fee' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'balance_hold_days' => ['required', 'integer', 'min:0', 'max:'.self::MAX_HOLD_DAYS],
         ];
     }
 
@@ -42,6 +47,7 @@ class PlatformSettingsRequest extends FormRequest
         return [
             'min_photo_fee' => __('minimum fee per photo'),
             'min_package_fee' => __('minimum fee per package'),
+            'balance_hold_days' => __('hold days'),
         ];
     }
 
@@ -71,7 +77,7 @@ class PlatformSettingsRequest extends FormRequest
     }
 
     /**
-     * @return array{platform_fee_bps: int, max_organizer_fee_bps: int, min_photo_fee: int, min_package_fee: int}
+     * @return array{platform_fee_bps: int, max_organizer_fee_bps: int, min_photo_fee: int, min_package_fee: int, balance_hold_days: int}
      */
     public function settings(): array
     {
@@ -80,6 +86,7 @@ class PlatformSettingsRequest extends FormRequest
             'max_organizer_fee_bps' => $this->integer('max_organizer_fee_bps'),
             'min_photo_fee' => $this->integer('min_photo_fee'),
             'min_package_fee' => $this->integer('min_package_fee'),
+            'balance_hold_days' => $this->integer('balance_hold_days'),
         ];
     }
 }

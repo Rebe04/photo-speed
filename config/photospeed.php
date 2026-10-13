@@ -140,8 +140,8 @@ return [
     | descuenta antes del reparto (§3.2). Con la pasarela de prueba se usa la
     | misma, para que el libro se vea como en producción.
     |
-    | La parte de cada uno queda pendiente `balance_hold_days` después del
-    | pago, para cubrir devoluciones y contracargos (§3.4).
+    | Los días de retención de cada parte (§3.4) los fija el admin en
+    | Comisiones (`platform_settings.balance_hold_days`).
     |
     */
 
@@ -150,8 +150,6 @@ return [
         'fixed' => 700,
         'vat_bps' => 1900,
     ],
-
-    'balance_hold_days' => 8,
 
     /*
     |--------------------------------------------------------------------------

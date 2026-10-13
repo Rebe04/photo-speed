@@ -21,6 +21,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Photo;
+use App\Models\PlatformSetting;
 use App\Payments\PaymentUpdate;
 use App\Support\Revenue;
 use Illuminate\Console\Scheduling\Schedule;
@@ -147,7 +148,7 @@ test('a paid photo gives its buyer the right to it and splits the price after th
 });
 
 test('each part waits the retention days after the payment', function () {
-    config(['photospeed.balance_hold_days' => 8]);
+    PlatformSetting::current()->update(['balance_hold_days' => 5]);
     $this->freezeSecond();
     $event = saleEvent();
     $order = salePaidOrder($event, [saleBibPhotos(salePhotographer($event), '612')->first()]);
@@ -155,7 +156,7 @@ test('each part waits the retention days after the payment', function () {
     recordSale($order);
 
     LedgerEntry::query()->get()->each(fn (LedgerEntry $entry) => expect($entry->status)->toBe(LedgerEntryStatus::Pending)
-        ->and($entry->available_at->equalTo($order->paid_at->addDays(8)))->toBeTrue());
+        ->and($entry->available_at->equalTo($order->paid_at->addDays(5)))->toBeTrue());
 });
 
 test('an organizer at zero percent gets no part', function () {

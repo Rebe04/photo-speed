@@ -386,7 +386,7 @@ test('the refund adjustment frees up with the part it cancels, or now if that pa
             : $adjustment->available_at->between($organizerPart->available_at, now()))->toBeTrue();
 })->with([
     'within the hold' => [1, true],
-    // La retención es de 8 días (photospeed.balance_hold_days).
+    // La retención inicial es de 8 días (platform_settings.balance_hold_days).
     'after the hold' => [9, false],
 ]);
 

@@ -24,5 +24,8 @@ Schedule::command('orders:expire')->hourly()->withoutOverlapping()->onOneServer(
 // Paquetes por repartir al cerrar la subida, y ventas que no se registraron (docs/ESPECIFICACION.md §3.3).
 Schedule::command('sales:settle')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 
+// Saldos que cumplieron sus días de retención (docs/ESPECIFICACION.md §3.4, 1.18).
+Schedule::command('ledger:release')->hourly()->withoutOverlapping()->onOneServer();
+
 // Los enlaces para entrar sin contraseña ya vencidos (1.16).
 Schedule::command('model:prune', ['--model' => [LoginLinkUse::class]])->daily()->onOneServer();

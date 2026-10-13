@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import { MoneyInput } from '@/components/money-input';
 import { PercentInput } from '@/components/percent-input';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCop } from '@/lib/format';
 import { minimumPrice } from '@/lib/pricing';
@@ -17,6 +18,8 @@ type SettingsProps = {
         maxOrganizerFeeBps: number;
         minPhotoFee: number;
         minPackageFee: number;
+        /** Días antes de que la parte de una venta se pueda liquidar (§3.4). */
+        balanceHoldDays: number;
     };
 };
 
@@ -160,6 +163,47 @@ export default function Settings({ settings }: SettingsProps) {
                                         )}
                                         what="el paquete, también en preventa,"
                                         error={errors.min_package_fee}
+                                    />
+                                </div>
+                            </fieldset>
+
+                            <fieldset className="grid gap-4">
+                                <legend className="mb-1 font-display text-lg font-bold font-stretch-semi-expanded">
+                                    Liquidaciones
+                                </legend>
+                                <div className="grid gap-2 sm:max-w-xs">
+                                    <Label htmlFor="balance_hold_days">
+                                        Días de retención
+                                    </Label>
+                                    <Input
+                                        id="balance_hold_days"
+                                        name="balance_hold_days"
+                                        type="number"
+                                        inputMode="numeric"
+                                        min={0}
+                                        max={120}
+                                        step={1}
+                                        defaultValue={settings.balanceHoldDays}
+                                        required
+                                        aria-describedby="balance_hold_days-hint"
+                                        aria-invalid={
+                                            errors.balance_hold_days
+                                                ? true
+                                                : undefined
+                                        }
+                                        className="h-11 sm:h-9"
+                                    />
+                                    <p
+                                        id="balance_hold_days-hint"
+                                        className="text-sm text-muted-foreground"
+                                    >
+                                        Lo que gana un fotógrafo u organizador
+                                        se puede liquidar estos días después del
+                                        pago, por si hay una devolución o un
+                                        contracargo. Aplica a las ventas nuevas.
+                                    </p>
+                                    <InputError
+                                        message={errors.balance_hold_days}
                                     />
                                 </div>
                             </fieldset>
