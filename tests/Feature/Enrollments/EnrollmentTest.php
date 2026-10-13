@@ -298,6 +298,7 @@ test('an unverified photographer sees what is missing', function () {
                 'hasIdentity' => false,
                 'hasPayoutAccount' => false,
                 'ready' => false,
+                'submitted' => false,
             ]));
 
     $photographer->update(['phone' => '3001234567', 'document_type' => 'cc', 'document_number' => '1020304050']);

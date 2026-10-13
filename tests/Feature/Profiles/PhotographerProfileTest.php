@@ -41,10 +41,13 @@ test('a photographer sees an empty profile form', function () {
         );
 });
 
-test('only photographers can open the photographer profile', function () {
+test('only photographers edit the photographer profile; the others see how to ask for the role', function () {
     $athlete = User::factory()->create()->assignRole(Role::Athlete);
 
-    $this->actingAs($athlete)->get(route('photographer-profile.edit'))->assertForbidden();
+    $this->actingAs($athlete)
+        ->get(route('photographer-profile.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('settings/become-photographer'));
     $this->actingAs($athlete)->patch(route('photographer-profile.update'), photographerForm())->assertForbidden();
 });
 

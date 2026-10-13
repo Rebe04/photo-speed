@@ -370,6 +370,9 @@ class DemoSeeder extends Seeder
                 ...$this->holder($user),
             ],
         ]);
+
+        // Los dos enviaron su postulación: el que falta verificar está en la cola del admin (1.3b).
+        $user->photographerProfile()->whereNull('submitted_at')->update(['submitted_at' => now()]);
     }
 
     private function organizer(User $user, string $organization, string $nit, OrganizerProfileStatus $status): void

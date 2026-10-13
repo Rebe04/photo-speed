@@ -45,9 +45,15 @@ class CreateNewUser implements CreatesNewUsers
                 'password' => $input['password'],
             ]);
 
+            // Quien se registra como fotógrafo acepta también los términos para
+            // fotógrafos: la casilla es la misma (§2.1).
             $user->forceFill([
                 'terms_version' => (string) config('photospeed.terms_version'),
                 'terms_accepted_at' => now(),
+                ...($accountType === Role::Photographer ? [
+                    'photographer_terms_version' => (string) config('photospeed.terms_version'),
+                    'photographer_terms_accepted_at' => now(),
+                ] : []),
             ])->save();
 
             $user->assignRole(array_unique([Role::Athlete, $accountType], SORT_REGULAR));

@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Camera,
     CalendarPlus,
     CalendarSearch,
     ExternalLink,
@@ -39,7 +40,8 @@ import type { NavItem, RoleName } from '@/types';
 /**
  * El panel se llama como lo que el usuario hace ahí (DashboardController).
  * Para quien solo organiza, el panel son sus eventos, y para el competidor,
- * sus compras. Todos compran: «Mis compras» está para todos (1.16).
+ * sus compras. Todos compran: «Mis compras» está para todos (1.16), y
+ * quien no es fotógrafo puede pedir el rol en «Vender mis fotos» (1.3b).
  */
 function mainNavItems(roles: RoleName[]): NavItem[] {
     const isAdmin = roles.includes('admin');
@@ -67,7 +69,14 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                       icon: Images,
                   },
               ]
-            : []),
+            : [
+                  // Quien no es fotógrafo pide aquí el rol (1.3b).
+                  {
+                      title: 'Vender mis fotos',
+                      href: photographerProfile(),
+                      icon: Camera,
+                  },
+              ]),
         ...(isOrganizer
             ? [
                   {

@@ -71,6 +71,8 @@ class GetPhotographerEvent
                 'hasIdentity' => $photographer->hasIdentityDocument(),
                 'hasPayoutAccount' => $photographer->payoutAccount()->exists(),
                 'ready' => $profile !== null && VerifyPhotographer::isReady($profile),
+                // La envió a revisión (1.3b).
+                'submitted' => $profile !== null && $profile->isSubmitted(),
             ],
         ];
     }

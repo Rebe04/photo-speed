@@ -78,8 +78,10 @@ type EventPageProps = {
         hasProfile: boolean;
         hasIdentity: boolean;
         hasPayoutAccount: boolean;
-        /** Tiene todo: falta que el admin lo revise. */
+        /** Tiene perfil, documento y cuenta de pago: puede enviar su postulación. */
         ready: boolean;
+        /** Envió su postulación a revisión. */
+        submitted: boolean;
     };
 };
 
@@ -418,6 +420,11 @@ function VerificationSteps({
             href: editPayoutAccount(),
         },
         {
+            done: verification.submitted,
+            label: 'Envía tu postulación a revisión',
+            href: editPhotographerProfile(),
+        },
+        {
             done: false,
             label: 'Espera a que revisemos tus datos: te avisamos por correo',
             href: null,
@@ -431,8 +438,8 @@ function VerificationSteps({
         >
             <p>
                 Solo los fotógrafos verificados toman fotos en los eventos.
-                {verification.ready &&
-                    ' Ya tienes todo: estamos revisando tus datos.'}
+                {verification.submitted &&
+                    ' Ya enviaste tu postulación: estamos revisando tus datos.'}
             </p>
             <ol className="mt-3 grid gap-2">
                 {steps.map((step) => (

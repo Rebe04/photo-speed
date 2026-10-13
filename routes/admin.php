@@ -20,7 +20,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::post('organizers/{organizerProfile}/approve', [OrganizerReviewController::class, 'approve'])->name('organizers.approve');
         Route::post('organizers/{organizerProfile}/reject', [OrganizerReviewController::class, 'reject'])->name('organizers.reject');
 
-        Route::post('photographers/{photographerProfile}/verify', PhotographerVerificationController::class)->name('photographers.verify');
+        Route::post('photographers/{photographerProfile}/verify', [PhotographerVerificationController::class, 'verify'])->name('photographers.verify');
+        Route::post('photographers/{photographerProfile}/reject', [PhotographerVerificationController::class, 'reject'])->name('photographers.reject');
 
         Route::get('sports', [SportController::class, 'index'])->name('sports.index');
         Route::post('sports', [SportController::class, 'store'])->name('sports.store');
