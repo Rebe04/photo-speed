@@ -762,6 +762,8 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Ranking por evento, para sus fotógrafos:** los puestos por fotos vendidas, con fotos subidas, vendidas y lo ganado en cada puesto. El que lo mira ve su nombre en su puesto; los demás salen como «Fotógrafo 1», «Fotógrafo 2». Con pocos fotógrafos el anonimato es débil (con dos, cada uno sabe lo del otro).
     - **Organizador:** qué fotógrafos subieron fotos a su evento, cuántas subió y cuántas vendió cada uno, y su propia comisión. No ve lo que gana cada fotógrafo.
     - Hecho: el panel del fotógrafo con datos reales (saldos, mes y últimas ventas), la galería de fotos vendidas, el ranking del evento y la pestaña «Ventas» del organizador. Se eliminó la demo `/styleguide/fotografo` (§8, «Detalles de los paneles de ventas»).
+- [ ] 1.17b Mis fotos por evento (§8)
+    - El fotógrafo ve las fotos que subió a cada evento, solo las suyas y solo para verlas: los dorsales los identifican el organizador y el admin (§12, decisión 16).
 - [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
     - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).
