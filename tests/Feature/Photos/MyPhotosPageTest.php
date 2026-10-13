@@ -143,6 +143,7 @@ test('the bib search finds the photographer\'s photos with that confirmed bib', 
         ->get(route('photographer.photos.index', ['bib' => '0042', 'filter' => 'failed']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('bib', '42')
+            ->where('filter', 'all')
             ->has('photos', 1)
             ->where('photos.0.id', $match->id));
 });
@@ -156,6 +157,29 @@ test('a bib that is not a number is ignored', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->where('bib', null)
             ->has('photos', 2));
+});
+
+test('a filter or bib sent as a list is ignored', function () {
+    myPhoto($this->enrollment, '42');
+
+    $this->actingAs($this->photographer)
+        ->get(route('photographer.photos.index').'?bib[]=42&filter[]=failed')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('bib', null)
+            ->where('filter', 'all')
+            ->has('photos', 1));
+});
+
+test('hidden photos are left out of every section', function () {
+    myPhoto($this->enrollment);
+    Photo::factory()->uploadedBy($this->enrollment)->ready()->create(['status' => PhotoStatus::Hidden]);
+
+    $this->actingAs($this->photographer)
+        ->get(route('photographer.photos.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.all', 1)
+            ->has('photos', 1));
 });
 
 test('photos go in the order they were taken, without time last', function () {

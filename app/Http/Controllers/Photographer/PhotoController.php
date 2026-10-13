@@ -21,12 +21,15 @@ class PhotoController extends Controller
         /** @var User $user */
         $user = $request->user();
         $eventId = $request->integer('event');
-        $bib = $request->string('bib')->trim()->toString();
+        // Solo textos: `?bib[]=` llega como arreglo y no es un dorsal.
+        $filter = $request->query('filter');
+        $bib = $request->query('bib');
+        $bib = is_string($bib) ? trim($bib) : '';
 
         return Inertia::render('photographer/photos/index', $photos->handle(
             $user,
             $eventId > 0 ? $eventId : null,
-            PhotographerPhotoFilter::tryFrom($request->string('filter')->toString()),
+            is_string($filter) ? PhotographerPhotoFilter::tryFrom($filter) : null,
             $bib !== '' ? $bib : null,
         ));
     }

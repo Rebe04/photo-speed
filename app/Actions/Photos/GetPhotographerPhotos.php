@@ -66,7 +66,8 @@ class GetPhotographerPhotos
         }
 
         $bib = $bib === null ? null : BibNumber::normalize($bib);
-        $filter ??= PhotographerPhotoFilter::All;
+        // La búsqueda reemplaza el apartado.
+        $filter = $bib === null ? ($filter ?? PhotographerPhotoFilter::All) : PhotographerPhotoFilter::All;
 
         $query = $mine();
 
