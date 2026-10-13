@@ -695,6 +695,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.3b Pedir el rol de fotógrafo desde la cuenta y postularse para la verificación
     - Ajustes → «Vender mis fotos» y el menú lateral: el rol se da al pedirlo, con los términos para fotógrafos (§2.1).
     - La postulación (perfil, documento y cuenta de pago, sin archivos) va a revisión; el admin la verifica o la rechaza con un motivo, y se puede enviar de nuevo (§2.2).
+    - Mientras no esté verificado, «Mis ventas» muestra arriba un aviso con cómo va su postulación y el enlace para completarla.
 - [x] 1.4 Eventos: CRUD del organizador, estados y slug público
 - [x] 1.5 Reglas del evento: formulario, validaciones y topes globales
 - [x] 1.6 Inscripción de fotógrafos (modos `open` y `approval`, cupos)

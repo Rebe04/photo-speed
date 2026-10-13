@@ -7,6 +7,7 @@ use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\Photo;
+use App\Models\PhotographerProfile;
 use App\Models\User;
 use App\Support\PhotoSales;
 use App\Support\PhotoThumb;
@@ -33,6 +34,7 @@ class GetPhotographerDashboard
      *     sales: list<array<string, mixed>>,
      *     uploadUrl: string|null,
      *     rankingUrl: string|null,
+     *     application: array{status: string, rejectionReason: string|null}|null,
      * }
      */
     public function handle(User $photographer): array
@@ -56,6 +58,28 @@ class GetPhotographerDashboard
             'sales' => $event === null ? [] : $this->recentSales($photographer, $event),
             'uploadUrl' => $this->uploadUrl($photographer, $event, $approved),
             'rankingUrl' => $approved ? route('photographer.events.ranking', $event) : null,
+            'application' => $this->application($photographer),
+        ];
+    }
+
+    /**
+     * Su postulación mientras no esté verificado, para el aviso de arriba del
+     * panel (1.3b): sin verificar no se inscribe en eventos.
+     *
+     * @return array{status: string, rejectionReason: string|null}|null
+     */
+    private function application(User $photographer): ?array
+    {
+        $profile = $photographer->photographerProfile;
+        $status = PhotographerProfile::applicationStatus($profile);
+
+        if ($status === 'verified') {
+            return null;
+        }
+
+        return [
+            'status' => $status,
+            'rejectionReason' => $status === 'rejected' ? $profile?->rejection_reason : null,
         ];
     }
 

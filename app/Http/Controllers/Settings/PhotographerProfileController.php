@@ -42,13 +42,7 @@ class PhotographerProfileController extends Controller
                 'verified' => $profile->isVerified(),
             ],
             'application' => [
-                'status' => match (true) {
-                    $profile === null => 'draft',
-                    $profile->isVerified() => 'verified',
-                    $profile->isSubmitted() => 'submitted',
-                    $profile->isRejected() => 'rejected',
-                    default => 'draft',
-                },
+                'status' => PhotographerProfile::applicationStatus($profile),
                 'rejectionReason' => $profile?->isRejected() ? $profile->rejection_reason : null,
                 'ready' => $profile !== null && $profile->isReady(),
             ],

@@ -212,3 +212,34 @@ test('verifying an application ends it', function () {
         ->get(route('photographer-profile.edit'))
         ->assertInertia(fn (Assert $page) => $page->where('application.status', 'verified'));
 });
+
+test('the sales panel tells an unverified photographer how their application goes', function () {
+    $user = readyApplicant();
+
+    $notice = fn () => $this->actingAs($user->fresh())->get(route('dashboard'))->inertiaProps('application');
+
+    expect($notice())->toBe(['status' => 'draft', 'rejectionReason' => null]);
+
+    $this->actingAs($user)->post(route('photographer-profile.submit'));
+
+    expect($notice())->toBe(['status' => 'submitted', 'rejectionReason' => null]);
+
+    $this->actingAs(applicationAdmin())
+        ->post(route('admin.photographers.reject', $user->photographerProfile), ['reason' => 'Falta el celular.']);
+
+    expect($notice())->toBe(['status' => 'rejected', 'rejectionReason' => 'Falta el celular.']);
+});
+
+test('a photographer without a profile is asked to complete the application, and a verified one sees no notice', function () {
+    $new = User::factory()->create()->assignRole(Role::Athlete, Role::Photographer);
+
+    $this->actingAs($new)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('application', ['status' => 'draft', 'rejectionReason' => null]));
+
+    $verified = PhotographerProfile::factory()->verified()->create()->user->assignRole(Role::Athlete, Role::Photographer);
+
+    $this->actingAs($verified)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('application', null));
+});

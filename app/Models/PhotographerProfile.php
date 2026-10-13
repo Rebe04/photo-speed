@@ -56,6 +56,23 @@ class PhotographerProfile extends Model
     }
 
     /**
+     * Cómo va la postulación (1.3b): sin enviar (o sin perfil), en revisión,
+     * rechazada o verificada.
+     *
+     * @return 'draft'|'submitted'|'rejected'|'verified'
+     */
+    public static function applicationStatus(?self $profile): string
+    {
+        return match (true) {
+            $profile === null => 'draft',
+            $profile->isVerified() => 'verified',
+            $profile->isSubmitted() => 'submitted',
+            $profile->isRejected() => 'rejected',
+            default => 'draft',
+        };
+    }
+
+    /**
      * Si ya tiene lo que el admin revisa: el perfil, su documento y su
      * cuenta de pago.
      */
