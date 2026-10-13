@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\OrganizerProfileController;
 use App\Http\Controllers\Settings\PayoutAccountController;
+use App\Http\Controllers\Settings\PhotographerApplicationController;
 use App\Http\Controllers\Settings\PhotographerProfileController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -32,6 +33,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('settings/photographer', [PhotographerProfileController::class, 'edit'])->name('photographer-profile.edit');
     Route::patch('settings/photographer', [PhotographerProfileController::class, 'update'])->name('photographer-profile.update');
+    // Pedir el rol de fotógrafo y enviar la postulación a revisión (1.3b).
+    Route::post('settings/photographer/role', [PhotographerApplicationController::class, 'become'])
+        ->middleware('throttle:6,1')
+        ->name('photographer-profile.become');
+    Route::post('settings/photographer/application', [PhotographerApplicationController::class, 'submit'])
+        ->middleware('throttle:6,1')
+        ->name('photographer-profile.submit');
 
     Route::get('settings/organizer', [OrganizerProfileController::class, 'edit'])->name('organizer-profile.edit');
     Route::patch('settings/organizer', [OrganizerProfileController::class, 'update'])->name('organizer-profile.update');

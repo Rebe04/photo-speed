@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $bio
  * @property string|null $instagram
  * @property string $city
+ * @property CarbonImmutable|null $submitted_at cuándo envió la postulación a revisión (§2.2)
+ * @property string|null $rejection_reason el motivo del último rechazo, mientras no la envíe de nuevo
  * @property CarbonImmutable|null $verified_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -41,11 +43,51 @@ class PhotographerProfile extends Model
     }
 
     /**
+     * Enviada a revisión y sin verificar: está en la cola del admin.
+     */
+    public function isSubmitted(): bool
+    {
+        return $this->submitted_at !== null && ! $this->isVerified();
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->rejection_reason !== null && $this->submitted_at === null && ! $this->isVerified();
+    }
+
+    /**
+     * Cómo va la postulación (1.3b): sin enviar (o sin perfil), en revisión,
+     * rechazada o verificada.
+     *
+     * @return 'draft'|'submitted'|'rejected'|'verified'
+     */
+    public static function applicationStatus(?self $profile): string
+    {
+        return match (true) {
+            $profile === null => 'draft',
+            $profile->isVerified() => 'verified',
+            $profile->isSubmitted() => 'submitted',
+            $profile->isRejected() => 'rejected',
+            default => 'draft',
+        };
+    }
+
+    /**
+     * Si ya tiene lo que el admin revisa: el perfil, su documento y su
+     * cuenta de pago.
+     */
+    public function isReady(): bool
+    {
+        return $this->user->hasIdentityDocument() && $this->user->payoutAccount !== null;
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'submitted_at' => 'datetime',
             'verified_at' => 'datetime',
         ];
     }

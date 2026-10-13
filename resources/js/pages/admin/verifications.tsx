@@ -43,6 +43,8 @@ type VerificationsProps = {
         displayName: string;
         city: string;
         instagram: string | null;
+        /** Cuándo envió la postulación a revisión (1.3b). */
+        submittedAt: string | null;
         user: Person;
         payoutAccount: Summary | null;
         /** Tiene documento y cuenta de pago: se puede verificar. */
@@ -52,7 +54,8 @@ type VerificationsProps = {
 
 /**
  * Cola de verificaciones del admin (GetVerificationQueue): solicitudes de
- * organizador y fotógrafos sin verificar, las más antiguas primero.
+ * organizador y postulaciones de fotógrafo enviadas a revisión, las más
+ * antiguas primero. Las dos se aprueban o se rechazan con un motivo.
  */
 export default function Verifications({
     organizers,
@@ -183,18 +186,29 @@ function OrganizerCard({
                         </Button>
                     )}
                 </Form>
-                <RejectDialog organizer={organizer} />
+                <RejectDialog
+                    id={`organizer-${organizer.id}`}
+                    title={`Rechazar la solicitud de ${organizer.organizationName}`}
+                    action={OrganizerReviewController.reject.form(organizer.id)}
+                    placeholder="No encontramos el NIT en el RUES."
+                />
             </div>
         </li>
     );
 }
 
 function RejectDialog({
-    organizer,
+    id,
+    title,
+    action,
+    placeholder,
 }: {
-    organizer: VerificationsProps['organizers'][number];
+    id: string;
+    title: string;
+    action: ReturnType<typeof OrganizerReviewController.reject.form>;
+    placeholder: string;
 }) {
-    const fieldId = `reason-${organizer.id}`;
+    const fieldId = `reason-${id}`;
 
     return (
         <Dialog>
@@ -204,18 +218,13 @@ function RejectDialog({
                 </Button>
             </DialogTrigger>
             <DialogContent>
-                <DialogTitle>
-                    Rechazar la solicitud de {organizer.organizationName}
-                </DialogTitle>
+                <DialogTitle>{title}</DialogTitle>
                 <DialogDescription>
                     El motivo le llega por correo. Escríbelo de forma que sepa
                     qué corregir para enviarla de nuevo.
                 </DialogDescription>
 
-                <Form
-                    {...OrganizerReviewController.reject.form(organizer.id)}
-                    className="grid gap-6"
-                >
+                <Form {...action} className="grid gap-6">
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
@@ -226,7 +235,7 @@ function RejectDialog({
                                     rows={3}
                                     maxLength={500}
                                     required
-                                    placeholder="No encontramos el NIT en el RUES."
+                                    placeholder={placeholder}
                                     aria-invalid={
                                         errors.reason ? true : undefined
                                     }
@@ -244,7 +253,7 @@ function RejectDialog({
                                     variant="destructive"
                                     disabled={processing}
                                 >
-                                    Rechazar solicitud
+                                    Rechazar
                                 </Button>
                             </DialogFooter>
                         </>
@@ -273,6 +282,12 @@ function PhotographerCard({
                         {photographer.instagram &&
                             ` · @${photographer.instagram}`}
                     </p>
+                    {photographer.submittedAt && (
+                        <p className="text-exif text-muted-foreground">
+                            Enviada el{' '}
+                            {formatShortDate(photographer.submittedAt)}
+                        </p>
+                    )}
                 </div>
             </div>
 
@@ -286,35 +301,47 @@ function PhotographerCard({
                 </p>
             )}
 
-            <Form
-                {...PhotographerVerificationController.form(photographer.id)}
-                className="grid gap-2"
-            >
-                {({ processing, errors }) => (
-                    <>
-                        <Button
-                            variant="outline"
-                            disabled={processing || !photographer.ready}
-                            aria-describedby={
-                                photographer.ready ? undefined : hintId
-                            }
-                            className="h-11 w-fit sm:h-9"
-                        >
-                            Verificar
-                        </Button>
-                        {!photographer.ready && (
-                            <p
-                                id={hintId}
-                                className="text-sm text-muted-foreground"
+            <div className="flex flex-wrap items-start gap-2">
+                <Form
+                    {...PhotographerVerificationController.verify.form(
+                        photographer.id,
+                    )}
+                    className="grid gap-2"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <Button
+                                variant="outline"
+                                disabled={processing || !photographer.ready}
+                                aria-describedby={
+                                    photographer.ready ? undefined : hintId
+                                }
+                                className="h-11 w-fit sm:h-9"
                             >
-                                Para verificarlo, primero tiene que registrar su
-                                documento y su cuenta de pago.
-                            </p>
-                        )}
-                        <InputError message={errors.photographer} />
-                    </>
-                )}
-            </Form>
+                                Verificar
+                            </Button>
+                            {!photographer.ready && (
+                                <p
+                                    id={hintId}
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    Para verificarlo, primero tiene que
+                                    registrar su documento y su cuenta de pago.
+                                </p>
+                            )}
+                            <InputError message={errors.photographer} />
+                        </>
+                    )}
+                </Form>
+                <RejectDialog
+                    id={`photographer-${photographer.id}`}
+                    title={`Rechazar la postulación de ${photographer.displayName}`}
+                    action={PhotographerVerificationController.reject.form(
+                        photographer.id,
+                    )}
+                    placeholder="El documento no coincide con el titular de la cuenta de pago."
+                />
+            </div>
         </li>
     );
 }

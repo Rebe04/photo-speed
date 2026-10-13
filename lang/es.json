@@ -193,5 +193,17 @@
     "The photos of your package keep arriving until :date, when the photo upload closes. You will find them in the same place.": "Las fotos de tu paquete siguen llegando hasta el :date, cuando cierra la subida de fotos. Las encuentras en el mismo lugar.",
     "See and download my photos": "Ver y descargar mis fotos",
     "The button signs you in without a password and works once, for :days days. After that, ask for a new link at :url.": "El botón te deja entrar sin contraseña y sirve una sola vez, durante :days días. Después, pide un enlace nuevo en :url.",
-    "Password created.": "Contraseña creada."
+    "Password created.": "Contraseña creada.",
+    "New photographer application": "Nueva postulación de fotógrafo",
+    ":name wants to sell their photos as :display_name.": ":name quiere vender sus fotos como :display_name.",
+    "Review application": "Revisar postulación",
+    "Your photographer application was not approved": "No pudimos verificar tu postulación de fotógrafo",
+    "We reviewed your application to sell your photos and could not verify it.": "Revisamos tu postulación para vender tus fotos y no pudimos verificarla.",
+    "You can correct your details and send the application again.": "Puedes corregir tus datos y enviarla de nuevo.",
+    "Review my application": "Revisar mi postulación",
+    "Application rejected.": "Postulación rechazada.",
+    "Accept the terms for photographers to continue.": "Para continuar, acepta los términos para fotógrafos.",
+    "You can now sell your photos. Complete your application to enroll in events.": "Ya puedes vender tus fotos. Completa tu postulación para inscribirte en eventos.",
+    "Application sent. We will email you when it is reviewed.": "Postulación enviada. Te escribimos al correo cuando la revisemos.",
+    "Complete your profile, your identity document and your payout account before sending your application.": "Antes de enviar tu postulación, completa tu perfil, tu documento de identidad y tu cuenta de pago."
 }

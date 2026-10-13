@@ -50,7 +50,8 @@ function packageExample(platformBps: number, maxOrganizerBps: number) {
 /**
  * Términos para fotógrafos (tarea 1.19): verificación, inscripción, la
  * licencia de venta de sus fotos, el reparto (§3.2) y las liquidaciones
- * (§3.4). Se aceptan al registrarse como fotógrafo.
+ * (§3.4). Se aceptan al registrarse como fotógrafo o al pedir el rol desde
+ * la cuenta (1.3b).
  */
 export default function Photographers({
     version,
@@ -87,9 +88,10 @@ export default function Photographers({
             >
                 <LegalSection id="alcance" title="Quién acepta estos términos">
                     <p>
-                        Los aceptas al crear tu cuenta como fotógrafo. Eres un
-                        fotógrafo independiente: no tienes una relación laboral
-                        con PhotoSpeed ni con los organizadores, y decides a qué
+                        Los aceptas al crear tu cuenta como fotógrafo o al pedir
+                        desde tu cuenta vender tus fotos. Eres un fotógrafo
+                        independiente: no tienes una relación laboral con
+                        PhotoSpeed ni con los organizadores, y decides a qué
                         eventos te inscribes.
                     </p>
                 </LegalSection>
@@ -98,9 +100,12 @@ export default function Photographers({
                     <ul>
                         <li>
                             Para inscribirte a eventos tienes que estar
-                            verificado: perfil completo, documento, celular y
-                            una cuenta de pago registrada. Nuestro equipo revisa
-                            tus datos y te avisa por correo.
+                            verificado: con tu perfil completo, tu documento, tu
+                            celular y una cuenta de pago registrada, envías tu
+                            postulación. Nuestro equipo revisa tus datos y te
+                            avisa por correo. Si no podemos verificarla, te
+                            decimos por qué para que la corrijas y la envíes de
+                            nuevo.
                         </li>
                         <li>
                             La cuenta de pago tiene que estar a tu nombre. No

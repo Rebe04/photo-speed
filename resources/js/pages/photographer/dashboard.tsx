@@ -9,6 +9,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
+import { StatusNotice } from '@/components/status-notice';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,7 +20,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as photographerEvents } from '@/routes/photographer/events';
 import { photos as soldPhotos } from '@/routes/photographer/sales';
-import { edit as editProfile } from '@/routes/profile';
+import { edit as editPhotographerProfile } from '@/routes/photographer-profile';
 import type { Balances, Thumb } from '@/types/sales';
 
 /** Una foto suelta o un paquete al que aportó fotos (GetPhotographerDashboard). */
@@ -50,6 +51,11 @@ type DashboardProps = {
     uploadUrl: string | null;
     /** Ranking del evento, si está aprobado en él. */
     rankingUrl: string | null;
+    /** Su postulación mientras no esté verificado (1.3b); null ya verificado. */
+    application: {
+        status: 'draft' | 'submitted' | 'rejected';
+        rejectionReason: string | null;
+    } | null;
 };
 
 /**
@@ -68,6 +74,7 @@ export default function PhotographerDashboard({
     sales,
     uploadUrl,
     rankingUrl,
+    application,
 }: DashboardProps) {
     // Los textos no prometen plazos: los días de retención y el día de
     // liquidación aún no están definidos (especificación, sección 12).
@@ -97,6 +104,8 @@ export default function PhotographerDashboard({
             <Head title="Mis ventas" />
 
             <div className="flex flex-1 flex-col gap-6 p-4 lg:p-6">
+                {application && <ApplicationNotice application={application} />}
+
                 <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <p className="text-exif text-muted-foreground first-letter:uppercase">
@@ -122,24 +131,13 @@ export default function PhotographerDashboard({
                     <EmptyState
                         icon={Camera}
                         title="Aún no tienes ventas"
-                        description="Cuando te inscribas en un evento y subas tus fotos, aquí vas a ver cada venta y lo que recibes por ella. Mientras tanto, busca eventos con inscripciones abiertas y deja listo tu perfil."
+                        description="Cuando te inscribas en un evento y subas tus fotos, aquí vas a ver cada venta y lo que recibes por ella. Mientras tanto, busca eventos con inscripciones abiertas."
                         actions={
-                            <>
-                                <Button asChild className="h-11">
-                                    <Link href={photographerEvents()}>
-                                        Ver eventos
-                                    </Link>
-                                </Button>
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    className="h-11"
-                                >
-                                    <Link href={editProfile()}>
-                                        Completar mi perfil
-                                    </Link>
-                                </Button>
-                            </>
+                            <Button asChild className="h-11">
+                                <Link href={photographerEvents()}>
+                                    Ver eventos
+                                </Link>
+                            </Button>
                         }
                     />
                 )}
@@ -230,6 +228,52 @@ export default function PhotographerDashboard({
                 )}
             </div>
         </>
+    );
+}
+
+const applicationNotices = {
+    draft: {
+        tone: 'warning',
+        title: 'Completa tu postulación como fotógrafo',
+        text: 'Completa tu perfil de fotógrafo, tu documento y tu cuenta de pago, y envía tu postulación. Con el perfil verificado te inscribes en los eventos y empiezas a vender tus fotos con PhotoSpeed.',
+        action: 'Completar mi postulación',
+    },
+    submitted: {
+        tone: 'warning',
+        title: 'Estamos revisando tu postulación',
+        text: 'Te escribimos al correo cuando terminemos. Con el perfil verificado te inscribes en los eventos y empiezas a vender tus fotos.',
+        action: 'Ver mi postulación',
+    },
+    rejected: {
+        tone: 'error',
+        title: 'No pudimos verificar tu postulación',
+        text: 'Corrige tus datos y envíala de nuevo para empezar a vender tus fotos.',
+        action: 'Corregir mi postulación',
+    },
+} as const;
+
+/**
+ * Aviso de arriba del panel mientras no esté verificado (1.3b): sin
+ * verificar no se inscribe en eventos, y la postulación está en su perfil
+ * de fotógrafo.
+ */
+function ApplicationNotice({
+    application,
+}: {
+    application: NonNullable<DashboardProps['application']>;
+}) {
+    const notice = applicationNotices[application.status];
+
+    return (
+        <StatusNotice tone={notice.tone} title={notice.title}>
+            {application.rejectionReason && (
+                <p className="mb-1">{application.rejectionReason}</p>
+            )}
+            <p>{notice.text}</p>
+            <Button asChild variant="outline" className="mt-3 h-11 sm:h-9">
+                <Link href={editPhotographerProfile()}>{notice.action}</Link>
+            </Button>
+        </StatusNotice>
     );
 }
 

@@ -20,11 +20,12 @@ function admin(): User
 }
 
 /**
- * Fotógrafo con documento y cuenta de pago, listo para verificar.
+ * Fotógrafo con documento y cuenta de pago que envió su postulación, listo
+ * para verificar.
  */
 function readyPhotographer(): PhotographerProfile
 {
-    $profile = PhotographerProfile::factory()->create();
+    $profile = PhotographerProfile::factory()->submitted()->create();
     $profile->user->assignRole(Role::Photographer);
     PayoutAccount::factory()->for($profile->user)->create();
 
@@ -41,12 +42,14 @@ test('guests are sent to log in', function () {
     $this->get(route('admin.verifications.index'))->assertRedirect(route('login'));
 });
 
-test('the queue lists pending requests and unverified photographers', function () {
+test('the queue lists pending requests and the photographer applications sent for review', function () {
     $pending = OrganizerProfile::factory()->create();
     OrganizerProfile::factory()->approved()->create();
     OrganizerProfile::factory()->rejected()->create();
     $unverified = readyPhotographer();
     PhotographerProfile::factory()->verified()->create();
+    // Sin enviar su postulación todavía no está en la cola (1.3b).
+    PhotographerProfile::factory()->create();
 
     $this->actingAs(admin())
         ->get(route('admin.verifications.index'))
@@ -157,7 +160,7 @@ test('verifying a photographer locks their document and emails them', function (
 });
 
 test('a photographer without a payout account cannot be verified yet', function () {
-    $profile = PhotographerProfile::factory()->create();
+    $profile = PhotographerProfile::factory()->submitted()->create();
 
     $this->actingAs(admin())
         ->post(route('admin.photographers.verify', $profile))
