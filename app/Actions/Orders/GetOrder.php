@@ -8,6 +8,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\Photo;
 use App\Models\User;
 use App\Support\OrderLine;
@@ -36,6 +37,8 @@ class GetOrder
         // Se cobró y la orden no quedó pagada (otro monto): no se cobra otra vez.
         $chargedUnpaid = $order->status !== OrderStatus::Paid
             && $order->payments()->where('status', PaymentStatus::Approved)->exists();
+        // Pagos aprobados que no pagaron la orden: se devuelven a mano (1.18b).
+        $surplus = $order->payments()->whereNotNull('refund_due_at')->orderBy('id')->get();
 
         return [
             'event' => $this->publicEvent->summary($order->event),
@@ -48,6 +51,10 @@ class GetOrder
                 'expiresAt' => $order->expiresAt()->toIso8601String(),
                 'canPay' => $order->canBePaid() && ! $inProgress && ! $chargedUnpaid,
                 'chargedUnpaid' => $chargedUnpaid,
+                'surplusPayments' => $surplus->map(fn (Payment $surplus): array => [
+                    'amount' => $surplus->chargedPesos(),
+                    'refundedAt' => $surplus->refunded_at?->toIso8601String(),
+                ])->values()->all(),
                 'paymentInProgress' => $inProgress && $order->status !== OrderStatus::Paid,
                 'lastPayment' => $payment === null ? null : [
                     'status' => $payment->status->value,

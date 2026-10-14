@@ -13,9 +13,11 @@ use App\Enums\EventStatus;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Enums\OrganizerProfileStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\PayoutMethod;
 use App\Enums\PhotoStatus;
 use App\Enums\Role;
+use App\Enums\SurplusReason;
 use App\Jobs\ProcessEventCover;
 use App\Jobs\ProcessPhotoJob;
 use App\Models\Event;
@@ -286,7 +288,9 @@ class DemoSeeder extends Seeder
      * sueltas del 1534 y del 617, y los paquetes del 612 y del 1534, con sus
      * derechos y su reparto (1.15). Los paquetes se reparten al registrarse
      * si la subida ya cerró. Así los paneles de ventas tienen datos (1.17):
-     * la foto del 1534 se vende dos veces, suelta y en su paquete.
+     * la foto del 1534 se vende dos veces, suelta y en su paquete. Lleva el
+     * pago que la pagó y uno repetido, de otra pestaña, por devolver en
+     * Devoluciones (1.18b).
      */
     private function sale(Event $event, User $buyer): void
     {
@@ -296,7 +300,16 @@ class DemoSeeder extends Seeder
             ->first();
         $photos = array_filter([$photo('1534'), $photo('617')]);
 
-        if ($photos === [] || Order::query()->whereBelongsTo($event)->where('buyer_id', $buyer->id)->exists()) {
+        $existing = Order::query()->whereBelongsTo($event)->where('buyer_id', $buyer->id)->first();
+
+        if ($existing !== null) {
+            // Una base sembrada antes de la 1.18b tiene la orden sin sus pagos.
+            $this->payments($existing);
+
+            return;
+        }
+
+        if ($photos === []) {
             return;
         }
 
@@ -321,7 +334,38 @@ class DemoSeeder extends Seeder
         $order->save();
         $order->items()->createMany($items);
 
+        $this->payments($order);
+
         app(RecordSale::class)->handle($order);
+    }
+
+    /**
+     * El pago que pagó la orden de demo y uno repetido, de otra pestaña, que
+     * queda por devolver (1.18b). Solo si la orden todavía no tiene pagos.
+     */
+    private function payments(Order $order): void
+    {
+        if ($order->status !== OrderStatus::Paid || $order->payments()->exists()) {
+            return;
+        }
+
+        foreach ([$order->gateway_reference, 'demo-'.Str::uuid()] as $index => $transaction) {
+            $payment = $order->payments()->create([
+                'gateway' => 'fake',
+                'reference' => $order->id.'-'.Str::lower((string) Str::ulid()),
+                'transaction_id' => $transaction,
+                'status' => PaymentStatus::Approved,
+                'amount' => $order->subtotal,
+                'charged_cents' => $order->subtotal * 100,
+                'charged_currency' => 'COP',
+                'method' => $index === 0 ? 'NEQUI' : 'PSE',
+                'expires_at' => now()->addMinutes(30),
+            ]);
+
+            if ($index === 1) {
+                $payment->forceFill(['surplus_reason' => SurplusReason::Duplicate, 'refund_due_at' => now()])->save();
+            }
+        }
     }
 
     /**

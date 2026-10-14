@@ -6,6 +6,7 @@ use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PayoutStatus;
+use App\Models\Payment;
 use App\Models\Payout;
 use App\Models\User;
 use App\Support\LedgerBalances;
@@ -73,6 +74,8 @@ class GetFinances
                 ])
                 ->values()
                 ->all(),
+            // Pagos sobrantes que falta devolver a mano (1.18b).
+            'pendingRefunds' => Payment::query()->whereNotNull('refund_due_at')->whereNull('refunded_at')->count(),
             'beneficiaries' => array_values(array_map(fn (User $user): array => [
                 'id' => $user->id,
                 'name' => $user->name,

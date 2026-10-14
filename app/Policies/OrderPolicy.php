@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\OrderStatus;
+use App\Enums\Role;
 use App\Models\Order;
 use App\Models\Photo;
 use App\Models\User;
@@ -11,7 +12,8 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * Una orden la ve la cuenta que la compró o, sin sesión, quien la creó en
- * este navegador (1.13). Para los demás no existe.
+ * este navegador (1.13). Para los demás no existe, salvo para el admin en
+ * Ventas, con todo el detalle (1.18b, §12 decisión 22).
  */
 class OrderPolicy
 {
@@ -25,6 +27,15 @@ class OrderPolicy
         return $user?->id === $order->buyer_id || in_array($order->id, $created, true)
             ? Response::allow()
             : Response::denyAsNotFound();
+    }
+
+    /**
+     * Ventas por evento y el detalle de cada orden, con su comprador: solo
+     * el admin (1.18b). Ni el organizador ni los fotógrafos ven quién compró.
+     */
+    public function viewSales(User $user): bool
+    {
+        return $user->hasRole(Role::Admin);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
+use App\Enums\SurplusReason;
 use Carbon\CarbonImmutable;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,15 +22,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $transaction_id
  * @property PaymentStatus $status
  * @property int $amount pesos colombianos enteros
+ * @property int|null $charged_cents lo que la pasarela dice que cobró al aprobarlo (1.18b)
+ * @property string|null $charged_currency
  * @property string|null $method
  * @property array<string, mixed>|null $payload
  * @property CarbonImmutable $expires_at
  * @property CarbonImmutable|null $checked_at
+ * @property SurplusReason|null $surplus_reason aprobado sin pagar su orden (1.18b)
+ * @property CarbonImmutable|null $refund_due_at
+ * @property CarbonImmutable|null $refunded_at la devolución, hecha a mano
+ * @property int|null $refunded_by
+ * @property string|null $refund_reference
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Order $order
+ * @property-read User|null $refunder
  */
-#[Fillable(['gateway', 'reference', 'transaction_id', 'status', 'amount', 'method', 'payload', 'expires_at', 'checked_at'])]
+#[Fillable(['gateway', 'reference', 'transaction_id', 'status', 'amount', 'charged_cents', 'charged_currency', 'method', 'payload', 'expires_at', 'checked_at'])]
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */
@@ -44,12 +53,38 @@ class Payment extends Model
     }
 
     /**
+     * El admin que registró la devolución de un pago sobrante (1.18b).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function refunder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'refunded_by');
+    }
+
+    /**
      * La pasarela ya conoce la transacción y todavía no la resuelve: un PSE o
      * un Nequi que el comprador está aprobando en su banco.
      */
     public function isInProgress(): bool
     {
         return $this->status === PaymentStatus::Pending && $this->transaction_id !== null;
+    }
+
+    /**
+     * Se cobró y no pagó su orden: hay que devolverlo y todavía no se hace.
+     */
+    public function isRefundDue(): bool
+    {
+        return $this->refund_due_at !== null && $this->refunded_at === null;
+    }
+
+    /**
+     * Lo que cobró en pesos, si fue en pesos.
+     */
+    public function chargedPesos(): ?int
+    {
+        return $this->charged_currency === 'COP' && $this->charged_cents !== null ? intdiv($this->charged_cents, 100) : null;
     }
 
     /**
@@ -60,9 +95,13 @@ class Payment extends Model
         return [
             'status' => PaymentStatus::class,
             'amount' => 'integer',
+            'charged_cents' => 'integer',
             'payload' => 'array',
             'expires_at' => 'datetime',
             'checked_at' => 'datetime',
+            'surplus_reason' => SurplusReason::class,
+            'refund_due_at' => 'datetime',
+            'refunded_at' => 'datetime',
         ];
     }
 }

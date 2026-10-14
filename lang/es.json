@@ -205,5 +205,13 @@
     "Payout cancelled.": "Liquidación cancelada.",
     "reference": "referencia",
     "payment date": "fecha del pago",
-    "This person is not verified yet. Their balance waits until they are.": "Esta persona todavía no está verificada. Su saldo espera hasta que lo esté."
+    "This person is not verified yet. Their balance waits until they are.": "Esta persona todavía no está verificada. Su saldo espera hasta que lo esté.",
+    "This payment paid its order: there is nothing to refund.": "Este pago pagó su orden: no hay nada que devolver.",
+    "This refund was already registered.": "Esta devolución ya se registró.",
+    "We refunded you :amount": "Te devolvimos :amount",
+    "We refunded :amount of a payment we received for order :order (:event).": "Te devolvimos :amount de un pago que recibimos para la orden :order (:event).",
+    "The order was already paid, so that payment was extra. Your photos are still yours.": "La orden ya estaba pagada, así que ese pago sobraba. Tus fotos siguen siendo tuyas.",
+    "The payment did not match the order total, so the order was not paid with it.": "El pago no coincidía con el total de la orden, así que la orden no quedó pagada con él.",
+    "refund date": "fecha de la devolución",
+    "Refund registered. We emailed :email.": "Devolución registrada. Le escribimos a :email."
 }

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\LedgerEntryStatus;
+use App\Models\LedgerEntry;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -56,5 +57,19 @@ final class LedgerBalances
             'reserved' => (int) ($row->reserved ?? 0),
             'paid' => (int) ($row->paid ?? 0),
         ];
+    }
+
+    /**
+     * Cómo cuenta una parte del libro: pendiente, disponible, en una
+     * liquidación preparada o pagada.
+     */
+    public static function state(LedgerEntry $entry): string
+    {
+        return match (true) {
+            $entry->status === LedgerEntryStatus::Paid => 'paid',
+            $entry->payout_id !== null => 'reserved',
+            $entry->available_at->isFuture() => 'pending',
+            default => 'available',
+        };
     }
 }

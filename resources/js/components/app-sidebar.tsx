@@ -10,6 +10,7 @@ import {
     Landmark,
     Medal,
     Percent,
+    ReceiptText,
     ShoppingBag,
     UserCheck,
     Wallet,
@@ -30,6 +31,7 @@ import {
 import { dashboard, home as homeRoute } from '@/routes';
 import { index as adminBibs } from '@/routes/admin/bibs';
 import { index as finances } from '@/routes/admin/finances';
+import { index as adminSales } from '@/routes/admin/sales';
 import { index as sports } from '@/routes/admin/sports';
 import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as verifications } from '@/routes/admin/verifications';
@@ -105,6 +107,7 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
             ? [
                   // El admin que también es fotógrafo tiene su panel de ventas arriba.
                   ...(isPhotographer ? [financesItem] : []),
+                  { title: 'Ventas', href: adminSales(), icon: ReceiptText },
                   {
                       title: 'Verificaciones',
                       href: verifications(),

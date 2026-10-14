@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Actions\Sales;
+
+use App\Actions\Refunds\GetSurplusPayments;
+use App\Enums\OrderItemType;
+use App\Models\LedgerEntry;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
+use App\Models\Photo;
+use App\Models\User;
+use App\Support\LedgerBalances;
+use App\Support\PhotoThumb;
+
+/**
+ * Props de resources/js/pages/admin/sales/order.tsx (tarea 1.18b): una
+ * orden con todo el detalle, para tener control si algo pasa (§12, decisión
+ * 22). El comprador, cada ítem con sus fotos (las que cubría el paquete al
+ * confirmarla y su reparto, si ya se hizo), las partes del libro de cada
+ * ítem y los intentos de pago, con las devoluciones de los sobrantes.
+ */
+class GetAdminOrder
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function handle(Order $order, User $admin): array
+    {
+        $order->load([
+            'buyer:id,name,email,phone',
+            'event:id,name,slug,event_date,city,organizer_id',
+            'event.organizer:id,name',
+            'event.organizer.organizerProfile:id,user_id,organization_name',
+            'items' => fn ($items) => $items->orderBy('id'),
+            'items.photo.photographer.photographerProfile',
+            'items.photos' => fn ($photos) => $photos->orderBy('photos.taken_at')->orderBy('photos.id'),
+            'items.photos.photographer.photographerProfile',
+            'items.facePerson:id,bib_number',
+            'items.snapshots.photo:id,photographer_id',
+            'items.snapshots.photo.photographer.photographerProfile',
+            'items.ledgerEntries' => fn ($entries) => $entries->orderBy('id'),
+            'items.ledgerEntries.beneficiary:id,name',
+            'payments' => fn ($payments) => $payments->orderBy('id'),
+            'payments.refunder:id,name',
+        ]);
+        $order->payments->each->setRelation('order', $order);
+
+        return [
+            'event' => GetSalesEvents::summary($order->event),
+            'order' => [
+                'id' => $order->id,
+                'status' => $order->status->value,
+                'subtotal' => $order->subtotal,
+                'gatewayFee' => $order->gateway_fee,
+                'gatewayReference' => $order->gateway_reference,
+                'createdAt' => $order->created_at?->toIso8601String(),
+                'paidAt' => $order->paid_at?->toIso8601String(),
+            ],
+            'buyer' => [
+                'id' => $order->buyer->id,
+                'name' => $order->buyer->name,
+                'email' => $order->buyer->email,
+                // El correo con que se compró, si la cuenta lo cambió después.
+                'orderEmail' => $order->buyer_email,
+                'phone' => $order->buyer->phone,
+            ],
+            'items' => $order->items->map(fn (OrderItem $item): array => $this->item($item))->values()->all(),
+            'payments' => $order->payments->map(fn (Payment $payment): array => [
+                'id' => $payment->id,
+                'reference' => $payment->reference,
+                'transactionId' => $payment->transaction_id,
+                'status' => $payment->status->value,
+                'method' => $payment->method,
+                'amount' => $payment->amount,
+                'createdAt' => $payment->created_at?->toIso8601String(),
+                // El que pagó la orden: los demás aprobados son sobrantes.
+                'paidOrder' => $payment->transaction_id !== null && $payment->transaction_id === $order->gateway_reference,
+                'surplus' => $payment->refund_due_at === null ? null : [
+                    ...GetSurplusPayments::present($payment),
+                    'canRefund' => $admin->can('refund', $payment),
+                ],
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function item(OrderItem $item): array
+    {
+        $photo = fn (Photo $photo): array => [
+            'id' => $photo->id,
+            'thumb' => PhotoThumb::of($photo),
+            'name' => $photo->original_name,
+            'photographer' => self::author($photo),
+        ];
+
+        return [
+            'id' => $item->id,
+            'type' => $item->type->value,
+            'price' => $item->price,
+            'photo' => $item->type === OrderItemType::Photo && $item->photo !== null ? $photo($item->photo) : null,
+            'bib' => $item->bib_number,
+            'person' => $item->facePerson === null ? null : ['id' => $item->facePerson->id, 'bib' => $item->facePerson->bib_number],
+            'coveredPhotos' => $item->photos->map($photo)->values()->all(),
+            'settledAt' => $item->settled_at?->toIso8601String(),
+            // El reparto del paquete: cuántas fotos aportó cada fotógrafo.
+            'snapshot' => $item->snapshots
+                ->groupBy('photographer_id')
+                ->map(fn ($snapshots): array => ['photographer' => self::author($snapshots->first()->photo), 'photos' => $snapshots->count()])
+                ->sortByDesc('photos')
+                ->values()
+                ->all(),
+            'entries' => $item->ledgerEntries->map(fn (LedgerEntry $entry): array => [
+                'id' => $entry->id,
+                'role' => $entry->beneficiary_type->value,
+                'beneficiary' => $entry->beneficiary === null ? null : ['id' => $entry->beneficiary->id, 'name' => $entry->beneficiary->name],
+                'amount' => $entry->amount,
+                'state' => LedgerBalances::state($entry),
+                'availableAt' => $entry->available_at->toIso8601String(),
+            ])->values()->all(),
+        ];
+    }
+
+    private static function author(Photo $photo): string
+    {
+        return $photo->photographer->photographerProfile->display_name ?? $photo->photographer->name;
+    }
+}

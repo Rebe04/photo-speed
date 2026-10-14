@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatCop, formatShortDate } from '@/lib/format';
+import { formatCop, formatShortDate, todayInBogota } from '@/lib/format';
 import { index as finances } from '@/routes/admin/finances';
 import type {
     FinancePagination,
@@ -78,13 +78,6 @@ type BeneficiaryProps = {
     }[];
     pagination: FinancePagination;
 };
-
-/** Hoy en Colombia, como «2026-10-12», para el campo de fecha. */
-function todayInBogota(): string {
-    return new Date().toLocaleDateString('en-CA', {
-        timeZone: 'America/Bogota',
-    });
-}
 
 /**
  * El libro de un fotógrafo u organizador (GetBeneficiaryLedger, tarea
