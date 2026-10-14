@@ -263,6 +263,8 @@ test('a photographer who was later rejected still sees the photos they uploaded'
 });
 
 test('the upload link shows only while the photographer can upload to the event', function () {
+    // A mediodía: una hora antes de medianoche, el inicio caería el día anterior.
+    $this->travelTo(now()->setTime(12, 0));
     $this->event->update(['event_date' => now()->toDateString(), 'start_time' => now()->subHour()->format('H:i:s')]);
     $this->event->rules->update(['upload_deadline' => now()->addDays(2)->toDateString()]);
 

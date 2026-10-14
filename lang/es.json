@@ -220,5 +220,14 @@
     "Photo :number hidden.": "Ocultamos la foto N.º :number.",
     "Photo :number is visible again.": "La foto N.º :number se ve de nuevo.",
     "reason": "motivo",
-    "A photo in this order is no longer for sale. Build your cart again.": "Una foto de esta orden ya no está a la venta. Arma tu carrito de nuevo."
+    "A photo in this order is no longer for sale. Build your cart again.": "Una foto de esta orden ya no está a la venta. Arma tu carrito de nuevo.",
+    "This order is not paid: there is nothing to undo.": "Esta orden no está pagada: no hay nada que deshacer.",
+    "The time to undo this purchase ended on :date.": "El plazo para deshacer esta compra terminó el :date.",
+    "You already downloaded a photo from this order, so it can no longer be undone.": "Ya descargaste una foto de esta orden, así que ya no se puede deshacer.",
+    "We could not undo this purchase. Write to us and we will solve it.": "No pudimos deshacer esta compra. Escríbenos y lo resolvemos.",
+    "You undid the purchase. We will refund everything you paid.": "Deshiciste la compra. Te devolvemos todo lo que pagaste.",
+    "You undid your purchase from :event": "Deshiciste tu compra de :event",
+    "You undid order :order (:event). Its photos are no longer available to download.": "Deshiciste la orden :order (:event). Sus fotos ya no están disponibles para descargar.",
+    "We will refund you :amount, everything you paid, with the same payment method, within :days days. We will write to you when it is done.": "Te devolvemos :amount, todo lo que pagaste, por el mismo medio de pago, en máximo :days días. Te escribimos cuando esté hecho.",
+    "You undid the purchase within the withdrawal period, so we refunded everything you paid.": "Deshiciste la compra dentro del plazo del retracto, así que te devolvimos todo lo que pagaste."
 }

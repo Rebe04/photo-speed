@@ -21,6 +21,7 @@ const sections = [
     { id: 'preventa', title: 'El paquete y la preventa' },
     { id: 'entrega', title: 'Entrega de tus fotos' },
     { id: 'devoluciones', title: 'Devoluciones' },
+    { id: 'retracto', title: 'Retracto' },
     { id: 'licencia', title: 'Qué puedes hacer con tus fotos' },
     { id: 'reclamos', title: 'Reclamos por una foto' },
     { id: 'selfie', title: 'Búsqueda por selfie' },
@@ -280,8 +281,36 @@ export default function Terms({
                         <li>
                             Nada de esto limita los derechos que te da el
                             Estatuto del Consumidor (Ley 1480 de 2011),
-                            incluidos el retracto y la reversión del pago cuando
-                            apliquen.
+                            incluidos el retracto (en la sección siguiente) y la
+                            reversión del pago cuando apliquen.
+                        </li>
+                    </ul>
+                </LegalSection>
+
+                <LegalSection id="retracto" title="Retracto">
+                    <ul>
+                        <li>
+                            Puedes deshacer una compra durante los 5 días
+                            hábiles siguientes al pago (de lunes a viernes, sin
+                            contar los festivos de Colombia), siempre que no
+                            hayas descargado ninguna foto de esa orden. Lo haces
+                            tú mismo al final de la página de la orden, con el
+                            enlace «Deshacer la compra».
+                        </li>
+                        <li>
+                            Al descargar la primera foto de una orden empiezas a
+                            usar el contenido digital que compraste, así que esa
+                            orden ya no se puede deshacer.
+                        </li>
+                        <li>
+                            Te devolvemos todo lo que pagaste, sin descuentos,
+                            por el mismo medio de pago y en máximo 30 días
+                            calendario. Te escribimos cuando esté hecho.
+                        </li>
+                        <li>
+                            Al deshacer la compra, las fotos de esa orden dejan
+                            de estar disponibles para ti. Si las quieres de
+                            nuevo, las compras otra vez.
                         </li>
                     </ul>
                 </LegalSection>

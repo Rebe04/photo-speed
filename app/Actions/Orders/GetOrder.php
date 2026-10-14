@@ -6,6 +6,7 @@ use App\Actions\PublicEvents\GetPublicEvent;
 use App\Actions\Purchases\GetPurchase;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\SurplusReason;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
@@ -17,7 +18,8 @@ use App\Support\OrderLine;
  * La página de la orden (1.13, resources/js/pages/public/orders/show.tsx):
  * lo que se compró, con el precio que quedó fijo al crearla, y su pago
  * (1.14): si se puede pagar, si el banco lo está aprobando y cómo terminó el
- * último intento. Ya pagada, sus fotos para descargar (1.16).
+ * último intento. Ya pagada, sus fotos para descargar (1.16) y, mientras
+ * se pueda, el retracto (1.19c).
  */
 class GetOrder
 {
@@ -35,10 +37,14 @@ class GetOrder
         $payment = $order->latestPayment;
         $inProgress = $payment?->isInProgress() ?? false;
         // Se cobró y la orden no quedó pagada (otro monto): no se cobra otra vez.
-        $chargedUnpaid = $order->status !== OrderStatus::Paid
+        $chargedUnpaid = $order->status !== OrderStatus::Paid && $order->withdrawn_at === null
             && $order->payments()->where('status', PaymentStatus::Approved)->exists();
         // Pagos aprobados que no pagaron la orden: se devuelven a mano (1.18b).
-        $surplus = $order->payments()->whereNotNull('refund_due_at')->orderBy('id')->get();
+        $surplus = $order->payments()
+            ->whereNotNull('refund_due_at')
+            ->where('surplus_reason', '!=', SurplusReason::Withdrawal)
+            ->orderBy('id')
+            ->get();
 
         return [
             'event' => $this->publicEvent->summary($order->event),
@@ -60,9 +66,42 @@ class GetOrder
                     'status' => $payment->status->value,
                     'method' => $payment->method,
                 ],
+                'withdrawal' => $this->withdrawal($order),
+                'withdrawn' => $this->withdrawn($order),
                 'lines' => array_values($order->items->map(fn (OrderItem $item): array => OrderLine::fromItem($item, $order->event))->all()),
             ],
             'purchase' => $this->purchase($order, $viewer),
+        ];
+    }
+
+    /**
+     * El retracto de la orden pagada (§9, 1.19c): hasta cuándo, si todavía no
+     * descargó ninguna foto. Si ya descargó o venció el plazo, nada.
+     *
+     * @return array{endsAt: string}|null
+     */
+    private function withdrawal(Order $order): ?array
+    {
+        return $order->canBeWithdrawn() ? ['endsAt' => $order->withdrawalEndsAt()->toIso8601String()] : null;
+    }
+
+    /**
+     * La orden deshecha: cuándo, cuánto se le devuelve y si ya se hizo.
+     *
+     * @return array{at: string, amount: int, refundedAt: string|null}|null
+     */
+    private function withdrawn(Order $order): ?array
+    {
+        if ($order->withdrawn_at === null) {
+            return null;
+        }
+
+        $refund = $order->payments()->where('surplus_reason', SurplusReason::Withdrawal)->first();
+
+        return [
+            'at' => $order->withdrawn_at->toIso8601String(),
+            'amount' => $order->subtotal,
+            'refundedAt' => $refund?->refunded_at?->toIso8601String(),
         ];
     }
 

@@ -107,7 +107,7 @@ class GetFinances
      * Las consultas leen la misma foto de la base (REPEATABLE READ): una
      * venta registrada entre una y otra no descuadra el libro.
      *
-     * @return array<string, int>
+     * @return array<string, mixed>
      */
     private function book(): array
     {
@@ -122,7 +122,7 @@ class GetFinances
     }
 
     /**
-     * @return array<string, int>
+     * @return array<string, mixed>
      */
     private function readBook(): array
     {
@@ -145,6 +145,11 @@ class GetFinances
             [BeneficiaryType::Platform->value, BeneficiaryType::Organizer->value, BeneficiaryType::Photographer->value, BeneficiaryType::Photographer->value],
         )->first();
 
+        $withdrawn = DB::table('orders')
+            ->whereNotNull('withdrawn_at')
+            ->selectRaw('count(*) as orders, coalesce(sum(gateway_fee), 0) as fees')
+            ->first();
+
         $book = [
             'collected' => (int) ($orders->collected ?? 0),
             'gateway' => (int) ($orders->gateway ?? 0),
@@ -159,6 +164,12 @@ class GetFinances
             'difference' => $book['collected'] - $book['gateway'] - $book['platform'] - $book['organizers']
                 - $book['photographers'] - $book['unassigned'],
             'unrecordedOrders' => $recorded(clone $paid, false)->count(),
+            // Las órdenes deshechas no están en lo cobrado ni en el libro; la
+            // comisión de la pasarela la asumió la plataforma (1.19c).
+            'withdrawals' => [
+                'orders' => (int) ($withdrawn->orders ?? 0),
+                'gatewayFees' => (int) ($withdrawn->fees ?? 0),
+            ],
         ];
     }
 }

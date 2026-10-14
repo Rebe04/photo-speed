@@ -124,7 +124,7 @@ Detalles (tarea 1.15):
 
 ### 3.4 Liquidaciones
 
-- El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N son los días de retención, que el admin cambia en Comisiones (`platform_settings.balance_hold_days`, 8 al empezar, §12 decisión 5); un cambio aplica a las ventas nuevas. Cada fila del libro guarda desde cuándo está disponible (`available_at`) y `ledger:release` (cada hora) le cambia el estado.
+- El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N son los días de retención, que el admin cambia en Comisiones (`platform_settings.balance_hold_days`, 8 al empezar, §12 decisión 5); un cambio aplica a las ventas nuevas. Nunca antes de que venza el retracto (§9, 1.19c): si los días de retención son menos, la parte queda disponible al final del último día del retracto. Cada fila del libro guarda desde cuándo está disponible (`available_at`) y `ledger:release` (cada hora) le cambia el estado.
 - Todo se cobra en la cuenta de la plataforma (§12, decisión 3) y el admin les paga a fotógrafos y organizadores con lo que dice el libro contable (1.15). Cada semana (los martes) o cada mes, por definir. Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
 - **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
 - **Detalles (1.18):**
@@ -568,16 +568,19 @@ face_consents         id, user_id nullable, email nullable, event_id nullable,
 
 orders                id, buyer_id, buyer_email (respaldo), event_id,
                       status (enum: pending|paid|failed|refunded|expired),
-                      subtotal, gateway, gateway_reference, gateway_fee, paid_at
+                      subtotal, gateway, gateway_reference, gateway_fee, paid_at,
+                      withdrawn_at nullable
+                      -- withdrawn_at: el comprador la deshizo (retracto, 1.19c); solo en una orden `refunded`
 payments              id, order_id, gateway, reference unique, transaction_id,
                       status (enum: pending|approved|declined|voided|error|expired),
                       amount, charged_cents nullable, charged_currency nullable, method, payload,
                       expires_at, checked_at,
-                      surplus_reason (enum: duplicate|amount) nullable, refund_due_at nullable,
+                      surplus_reason (enum: duplicate|amount|withdrawal) nullable, refund_due_at nullable,
                       refunded_at nullable, refunded_by nullable, refund_reference nullable
                       -- cada intento de pago (1.14); unique(gateway, transaction_id)
                       -- charged_*: lo que la pasarela dice que cobró al aprobarlo, en centavos (1.18b)
-                      -- surplus_reason y refund_due_at: aprobado sin pagar su orden, por devolver a mano;
+                      -- surplus_reason y refund_due_at: aprobado sin pagar su orden, o el de una orden deshecha
+                      -- (withdrawal, 1.19c), por devolver a mano;
                       -- refunded_*: la devolución ya hecha, con su referencia (1.18b)
 order_items           id, order_id, type (enum: photo|package),
                       photo_id nullable, bib_number nullable, face_person_id nullable, price,
@@ -592,6 +595,9 @@ entitlements          id, buyer_id, buyer_email (respaldo), event_id,
                       type (enum: photo|package), photo_id nullable,
                       bib_number nullable, face_person_id nullable, order_item_id (unique)
                       -- uno por ítem pagado (1.15); un paquete lleva dorsal o persona
+photo_downloads       order_id, photo_id, created_at, unique(order_id, photo_id)
+                      -- la primera descarga de cada foto en cada orden pagada que la cubre (1.19c):
+                      -- con una, la orden ya no se puede deshacer
 entitlement_photos    entitlement_id, photo_id, unique(entitlement_id, photo_id)
                       -- las fotos que el paquete cubría al confirmar la orden (1.15c), y las de un paquete
                       -- por cara, copiadas antes de borrar los datos faciales (1.11d)
@@ -686,10 +692,10 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 
 - **Ventas:** va en el menú del admin, debajo de su panel. Los eventos con alguna orden pagada, el de la venta más reciente primero, con lo cobrado, las órdenes y los pagos por devolver. Cada evento muestra su reparto como el cuadre de Finanzas (pasarela, plataforma, organizador, fotógrafos y paquetes sin repartir) y sus órdenes pagadas con el comprador, la más reciente primero. Se buscan por correo o nombre del comprador, por número de orden o por dorsal de un paquete. Lo cobrado cuenta todas las órdenes pagadas: en los segundos entre el pago y su registro en el libro puede ser más que la pasarela y las partes. El contador de pagos por devolver de cada evento cuenta solo los de sus órdenes pagadas; los de una orden cobrada por otro monto están en Devoluciones.
 - **La orden:** el comprador (correo, el correo con que compró si cambió, celular), cada foto suelta con su fotógrafo, cada paquete con las fotos que cubría al confirmarla y su reparto entre fotógrafos (si ya se hizo), las partes del libro de cada ítem con su estado y los intentos de pago, con cuál la pagó. Es la única pantalla que muestra quién compró (§12, decisión 22).
-- **Devoluciones:** en Finanzas, los pagos aprobados que no pagaron su orden (§9), primero los que falta devolver, el más viejo primero. Cada uno con el motivo (pago repetido u otro monto), lo cobrado, el medio, la transacción de la pasarela, el comprador con su celular y la orden. Finanzas avisa cuántos faltan.
+- **Devoluciones:** en Finanzas, los pagos aprobados que no pagaron su orden (§9), y los de las órdenes deshechas (retracto, 1.19c), primero los que falta devolver, el más viejo primero. Cada uno con el motivo (pago repetido, otro monto o retracto), lo cobrado, el medio, la transacción de la pasarela, el comprador con su celular y la orden. Finanzas avisa cuántos faltan.
 - **Devolver:** se devuelve todo lo cobrado, también la comisión de la pasarela: ese dinero nunca entró al libro y el libro no cambia. El admin la hace a mano (en el panel de Wompi o por transferencia) y registra la referencia y el día, entre el cobro y hoy. Se registra una sola vez y al comprador le llega un correo con el monto, el motivo y la referencia. Nadie registra la devolución de su propia compra: la registra otro admin, como las liquidaciones.
 - **El comprador:** en la orden pagada ve que recibimos un pago repetido y que se lo devolvemos, y después que se lo devolvimos. Una orden que se cobró por otro monto no se puede volver a pagar, ni después de la devolución: la página dice que se le devolvió y que arme el carrito de nuevo.
-- **Devolver una orden pagada completa** (una queja, con la orden en `refunded` y su parte del libro anulada) no está en el MVP. El retracto la trae (1.19c).
+- **Devolver una orden pagada completa** solo pasa con el retracto (§9, 1.19c): la orden queda `refunded`, sus partes del libro se borran y el pago que la pagó queda en Devoluciones con el motivo «Retracto». Por una queja fuera del plazo, no está en el MVP.
 
 **Detalles de Fotos ocultas (1.19b)**
 
@@ -718,7 +724,13 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - **Conciliación:** `payments:reconcile` (cada 10 minutos) le pregunta a Wompi por los intentos pendientes de hace más de 5 minutos y hasta 7 días, por si un aviso se perdió. Un intento que nunca llegó a Wompi se cierra (`expired`) una hora después de vencer su página, ya consultado.
 - **Doble clic en «Confirmar orden»:** las confirmaciones de una misma sesión van de a una (bloqueo de sesión de la ruta), y la segunda lleva a la orden que creó la primera.
 - **La comisión de la pasarela** (`orders.gateway_fee`): Wompi no la informa en la transacción, así que se calcula con la tarifa del contrato al pagarse la orden y se descuenta antes del reparto (§3.2, decisión 2).
-- **Retracto (1.19c, decisión 23):** el comprador puede deshacer una orden pagada durante los 5 días hábiles siguientes al pago (de lunes a viernes, sin festivos de Colombia), si no ha descargado ninguna de sus fotos. Se le devuelve todo lo pagado, sin descuentos (artículo 47 de la Ley 1480), así que la plataforma asume la comisión de la pasarela. La orden pierde sus derechos de descarga y se reversa su reparto. Por eso la parte del fotógrafo y del organizador no queda disponible antes de que venza el retracto, aunque los días de retención sean menos. Los detalles se definen en el plan de la 1.19c.
+- **Retracto (1.19c, decisión 23):** el comprador puede deshacer una orden pagada durante los 5 días hábiles siguientes al pago (de lunes a viernes, sin festivos de Colombia), si no ha descargado ninguna de sus fotos. Se le devuelve todo lo pagado, sin descuentos (artículo 47 de la Ley 1480), así que la plataforma asume la comisión de la pasarela. La orden pierde sus derechos de descarga y se reversa su reparto. Por eso la parte del fotógrafo y del organizador no queda disponible antes de que venza el retracto, aunque los días de retención sean menos.
+    - **El plazo** (`withdrawal_business_days`) vence al final del quinto día hábil después del día del pago, en hora de Colombia: pagada un viernes, el plazo va hasta el viernes siguiente, o más si hay festivos. Los festivos los calcula `BusinessDays`: los fijos, los de la Ley Emiliani (pasan al lunes) y los que dependen de la Pascua.
+    - **Descargar** el original de cualquier foto de la orden la deja sin retracto, desde la orden, desde «Mis compras» o desde el enlace del correo. Cada descarga queda en `photo_downloads`, en todas las órdenes pagadas del comprador que cubren esa foto (una suelta y un paquete pueden cubrir la misma). Ver las vistas previas con marca de agua no cuenta.
+    - **Quién y dónde:** quien puede ver la orden (su cuenta o el navegador que la creó). Va al final de la página de la orden pagada, discreto: un enlace de texto «Deshacer la compra» en «¿Problemas con tu compra?», con un diálogo que explica las condiciones. No sale en el correo ni arriba en la página. Los términos de uso lo explican en su sección «Retracto».
+    - **Al deshacerla** (`WithdrawOrder`, con la orden bloqueada, como al descargar y al repartir un paquete): la orden queda `refunded` con `withdrawn_at`, sus partes del libro se borran (nunca estuvieron disponibles), el pago que la pagó queda por devolver con el motivo `withdrawal` y al comprador le llega un correo con el monto, el medio y el plazo (30 días). Un paquete deshecho ya no se reparte.
+    - **La devolución** la hace el admin a mano, desde Devoluciones (1.18b): se registra la referencia y le llega el correo al comprador. La orden le muestra que se la devolvimos. Finanzas dice cuántas órdenes se deshicieron y la comisión de la pasarela que asumió la plataforma; lo cobrado y el cuadre no las cuentan.
+    - Un pago aprobado después de deshacerla (otra pestaña) queda como pago repetido, para devolverlo.
 
 ## 10. Infraestructura
 
@@ -837,12 +849,13 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - El admin oculta una foto, y la vuelve a mostrar (`PhotoStatus::Hidden`, que hoy nada asigna).
     - Una versión nueva de los textos (`terms_version`).
     - Hecho: la declaración de mayoría de edad en las casillas y en el aviso del selfie, los cuatro textos con los menores, el intermediario, los 2 años de las fotos (`photo_retention_years`) y los reclamos, el número de la foto al ampliarla, y Fotos ocultas en el menú del admin (§8, «Detalles de Fotos ocultas»). Versión `2026-10-20`.
-- [ ] 1.19c Retracto: deshacer una orden pagada (§9, decisión 23)
+- [x] 1.19c Retracto: deshacer una orden pagada (§9, decisión 23)
     - Registrar las descargas, para saber si una orden ya se descargó.
     - Pedir el retracto y devolver la orden: se quitan los derechos de descarga y se reversa el reparto, y al comprador le llega un correo. La devolución en Wompi es a mano, como en la 1.18b.
     - Calcular los días hábiles con los festivos de Colombia (Ley Emiliani y los que dependen de la Semana Santa).
     - La parte del fotógrafo y del organizador queda disponible cuando vencen los días de retención y el retracto, lo que pase último.
     - El texto del retracto en los términos de uso.
+    - Hecho: los festivos y el plazo (`BusinessDays`, `withdrawal_business_days`), las descargas en `photo_downloads`, «Deshacer la compra» discreto al final de la orden pagada, la orden `refunded` con sus partes del libro borradas y su pago en Devoluciones con el motivo «Retracto», los correos, la línea de Finanzas, las partes disponibles después del retracto y la sección «Retracto» de los términos (§9, «Retracto»). Versión `2026-10-21`.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
     - Wompi: abrir la cuenta de comercio, poner las llaves de producción (`WOMPI_*`, `PHOTOSPEED_PAYMENT_GATEWAY=wompi`) y registrar en su dashboard la URL de eventos `{APP_URL}/webhooks/pagos`, una por ambiente. Confirmar la tarifa del contrato. Probar un pago real con Nequi, PSE y tarjeta, y su devolución a mano.
     - En el ambiente de pruebas de Wompi, pagar la misma orden en dos pestañas y confirmar que el segundo pago aparece en Devoluciones (1.18b), que se puede devolver desde el panel de Wompi o por transferencia, y que al registrar la referencia le llega el correo al comprador. Confirmar en el contrato si las devoluciones de tarjeta se hacen desde el panel.

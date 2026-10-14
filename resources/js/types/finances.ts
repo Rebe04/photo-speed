@@ -35,8 +35,8 @@ export type FinancePagination = {
     nextUrl: string | null;
 };
 
-/** Por qué un pago aprobado no pagó su orden (App\Enums\SurplusReason). */
-export type SurplusReason = 'duplicate' | 'amount';
+/** Por qué se devuelve un pago aprobado (App\Enums\SurplusReason): no pagó su orden, o el retracto. */
+export type SurplusReason = 'duplicate' | 'amount' | 'withdrawal';
 
 /**
  * Un pago aprobado que no pagó su orden, para devolverlo a mano

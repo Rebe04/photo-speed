@@ -358,6 +358,7 @@ test('the book balances what was collected with the gateway and the parts', func
                 'unassigned' => $parts(BeneficiaryType::Photographer, assigned: false),
                 'difference' => 0,
                 'unrecordedOrders' => 1,
+                'withdrawals' => ['orders' => 0, 'gatewayFees' => 0],
             ]));
 
     expect($parts(BeneficiaryType::Photographer, assigned: false))->toBeGreaterThan(0);

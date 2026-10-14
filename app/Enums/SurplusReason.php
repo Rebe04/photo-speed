@@ -3,8 +3,9 @@
 namespace App\Enums;
 
 /**
- * Por qué un pago aprobado no pagó su orden y hay que devolverlo a mano
- * (docs/ESPECIFICACION.md §9, tarea 1.18b).
+ * Por qué hay que devolver a mano un pago aprobado (docs/ESPECIFICACION.md
+ * §9): no pagó su orden (tarea 1.18b), o la pagó y el comprador la deshizo
+ * (retracto, tarea 1.19c).
  */
 enum SurplusReason: string
 {
@@ -13,4 +14,7 @@ enum SurplusReason: string
 
     /** La pasarela cobró otro monto u otra moneda que el total de la orden. */
     case Amount = 'amount';
+
+    /** Pagó su orden y el comprador la deshizo en el plazo del retracto. */
+    case Withdrawal = 'withdrawal';
 }

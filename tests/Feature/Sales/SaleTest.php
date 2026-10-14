@@ -25,6 +25,7 @@ use App\Models\PlatformSetting;
 use App\Payments\PaymentUpdate;
 use App\Support\PackagePhotos;
 use App\Support\Revenue;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -150,7 +151,7 @@ test('a paid photo gives its buyer the right to it and splits the price after th
 });
 
 test('each part waits the retention days after the payment', function () {
-    PlatformSetting::current()->update(['balance_hold_days' => 5]);
+    PlatformSetting::current()->update(['balance_hold_days' => 20]);
     $this->freezeSecond();
     $event = saleEvent();
     $order = salePaidOrder($event, [saleBibPhotos(salePhotographer($event), '612')->first()]);
@@ -158,7 +159,20 @@ test('each part waits the retention days after the payment', function () {
     recordSale($order);
 
     LedgerEntry::query()->get()->each(fn (LedgerEntry $entry) => expect($entry->status)->toBe(LedgerEntryStatus::Pending)
-        ->and($entry->available_at->equalTo($order->paid_at->addDays(5)))->toBeTrue());
+        ->and($entry->available_at->equalTo($order->paid_at->addDays(20)))->toBeTrue());
+});
+
+test('no part is available before the withdrawal period ends, even with fewer retention days', function () {
+    PlatformSetting::current()->update(['balance_hold_days' => 2]);
+    // Pagada el viernes 9 de octubre de 2026: el lunes 12 es festivo, así
+    // que el quinto día hábil es el lunes 19, al final del día.
+    $this->travelTo(CarbonImmutable::parse('2026-10-09 15:00', 'America/Bogota'));
+    $event = saleEvent();
+    $order = salePaidOrder($event, [saleBibPhotos(salePhotographer($event), '612')->first()]);
+
+    recordSale($order);
+
+    LedgerEntry::query()->get()->each(fn (LedgerEntry $entry) => expect($entry->available_at->toIso8601String())->toBe('2026-10-19T23:59:59-05:00'));
 });
 
 test('an organizer at zero percent gets no part', function () {

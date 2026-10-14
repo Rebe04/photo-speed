@@ -200,7 +200,9 @@ export default function Settings({ settings }: SettingsProps) {
                                         Lo que gana un fotógrafo u organizador
                                         se puede liquidar estos días después del
                                         pago, por si hay una devolución o un
-                                        contracargo. Aplica a las ventas nuevas.
+                                        contracargo, y nunca antes de que venza
+                                        el retracto (5 días hábiles). Aplica a
+                                        las ventas nuevas.
                                     </p>
                                     <InputError
                                         message={errors.balance_hold_days}

@@ -1,6 +1,9 @@
 <?php
 
 use App\Actions\Purchases\DownloadPhoto;
+use App\Actions\Sales\RecordSale;
+use App\Enums\OrderItemType;
+use App\Models\Order;
 use App\Models\Photo;
 use App\Support\Media;
 use Illuminate\Support\Facades\Storage;
@@ -36,7 +39,11 @@ test('a local download comes as an attachment', function () {
         ->and(config('filesystems.disks.media_local.root'))->toBe(storage_path('framework/testing/media'));
 
     withLocalOriginal(function (Photo $photo) {
-        $this->get(app(DownloadPhoto::class)->handle($photo))
+        $order = Order::factory()->for($photo->event)->paid()->create(['subtotal' => 12000]);
+        $order->items()->create(['type' => OrderItemType::Photo, 'photo_id' => $photo->id, 'price' => 12000]);
+        app(RecordSale::class)->handle($order);
+
+        $this->get(app(DownloadPhoto::class)->handle($photo, $order->buyer_id))
             ->assertOk()
             ->assertHeader('Content-Disposition', "attachment; filename=\"{$photo->event->slug}-{$photo->id}.jpg\"")
             ->assertStreamedContent('jpeg');

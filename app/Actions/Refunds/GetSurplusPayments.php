@@ -7,7 +7,8 @@ use App\Models\User;
 
 /**
  * Props de resources/js/pages/admin/finances/refunds.tsx (tarea 1.18b): los
- * pagos aprobados que no pagaron su orden, para devolverlos a mano. Primero
+ * pagos aprobados que no pagaron su orden, y los de las órdenes deshechas
+ * (retracto, 1.19c), para devolverlos a mano. Primero
  * los que falta devolver, el más viejo primero; luego los devueltos, el más
  * reciente primero.
  */

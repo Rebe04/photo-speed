@@ -37,10 +37,13 @@ class PurchaseController extends Controller
         return Inertia::render('public/purchases/show', $purchase->handle($user, $event));
     }
 
-    public function download(Photo $photo, DownloadPhoto $download): RedirectResponse
+    public function download(Request $request, Photo $photo, DownloadPhoto $download): RedirectResponse
     {
         Gate::authorize('download', $photo);
 
-        return redirect()->away($download->handle($photo));
+        /** @var User $user */
+        $user = $request->user();
+
+        return redirect()->away($download->handle($photo, $user->id));
     }
 }

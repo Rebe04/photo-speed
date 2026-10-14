@@ -11,8 +11,10 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * El admin ya devolvió a mano un pago sobrante (docs/ESPECIFICACION.md §9,
- * tarea 1.18b) y registra su referencia. Al comprador le llega un correo.
- * El libro no cambia: ese dinero nunca entró al reparto.
+ * tarea 1.18b), o el de una orden deshecha (retracto, 1.19c), y registra su
+ * referencia. Al comprador le llega un correo. El libro no cambia: el pago
+ * sobrante nunca entró al reparto, y las partes de la orden deshecha se
+ * borraron al deshacerla.
  */
 class MarkPaymentRefunded
 {

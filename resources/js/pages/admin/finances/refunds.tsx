@@ -28,7 +28,8 @@ type RefundsProps = {
 
 /**
  * Devoluciones de pagos sobrantes (GetSurplusPayments, tarea 1.18b): los
- * pagos aprobados que no pagaron su orden, primero los que falta devolver.
+ * pagos aprobados que no pagaron su orden, y los de las órdenes deshechas
+ * (retracto, 1.19c), primero los que falta devolver.
  * Se devuelven a mano y se registra la referencia; al comprador le llega un
  * correo.
  */
@@ -47,9 +48,11 @@ export default function Refunds({
                         Devoluciones
                     </h1>
                     <p className="max-w-prose text-muted-foreground">
-                        Pagos que la pasarela aprobó sin pagar su orden: un
+                        Pagos que la pasarela aprobó sin pagar su orden (un
                         segundo pago de una orden ya pagada, o un monto distinto
-                        al total. No entran al libro: se devuelven completos.
+                        al total) y los de las órdenes que el comprador deshizo
+                        (retracto). Ninguno está en el libro: se devuelven
+                        completos.
                     </p>
                     {pending > 0 && (
                         <p className="text-sm text-warning-foreground">
@@ -64,7 +67,7 @@ export default function Refunds({
                     <EmptyState
                         icon={Undo2}
                         title="No hay pagos por devolver"
-                        description="Si la pasarela aprueba un pago que no paga su orden, aparece aquí para devolverlo."
+                        description="Si la pasarela aprueba un pago que no paga su orden, o un comprador deshace su compra, aparece aquí para devolverlo."
                     />
                 ) : (
                     <ul className="grid gap-3">

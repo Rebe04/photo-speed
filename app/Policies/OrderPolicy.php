@@ -30,6 +30,15 @@ class OrderPolicy
     }
 
     /**
+     * El retracto (1.19c): lo pide quien puede verla. Si todavía se puede,
+     * lo decide WithdrawOrder.
+     */
+    public function withdraw(?User $user, Order $order): Response
+    {
+        return $this->view($user, $order);
+    }
+
+    /**
      * Ventas por evento y el detalle de cada orden, con su comprador: solo
      * el admin (1.18b). Ni el organizador ni los fotógrafos ven quién compró.
      */
