@@ -13,16 +13,10 @@ export type PurchasedPhoto = {
 };
 
 /**
- * Cómo va un paquete comprado (App\Actions\Purchases\GetPurchase):
- * le siguen llegando fotos, ya está completo, quedó sin fotos y espera al
- * comprador (1.15b), se devolvió o venció sin resolverse.
+ * Cómo va un paquete comprado (App\Actions\Purchases\GetPurchase): le
+ * siguen llegando fotos o ya está completo.
  */
-export type PurchasedPackageState =
-    | 'collecting'
-    | 'complete'
-    | 'empty'
-    | 'refunded'
-    | 'expired';
+export type PurchasedPackageState = 'collecting' | 'complete';
 
 export type PurchasedPackage = {
     id: number;
@@ -32,10 +26,6 @@ export type PurchasedPackage = {
     photoCount: number;
     /** Cierre de la subida de fotos (ISO, hora de Colombia). */
     uploadClosesAt: string | null;
-    /** Lo que se devuelve, en pesos colombianos enteros. */
-    refundAmount: number | null;
-    /** La página del paquete sin fotos, mientras se puede resolver. */
-    url: string | null;
 };
 
 /** Lo comprado en un evento: sus fotos y sus paquetes. */
@@ -55,7 +45,5 @@ export type PurchasedEvent = {
     cover: Picture | null;
     photoCount: number;
     packageCount: number;
-    /** Tiene un paquete sin fotos que espera al comprador. */
-    needsAction: boolean;
     url: string;
 };

@@ -23,7 +23,7 @@ export function PackageOffer({
     className,
 }: {
     event: OfferEvent;
-    /** Fotos que cubre el paquete. */
+    /** Fotos que cubre el paquete: al menos una, porque solo se vende con fotos (§3.3). */
     photoCount: number;
     /** Qué fotos suma después, para cerrar «Incluye las fotos … que se agreguen después». */
     includes: string;
@@ -48,17 +48,15 @@ export function PackageOffer({
                 </p>
                 <PackagePrice event={event} align="start" />
             </div>
-            {photoCount > 0 && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                    {photoCount === 1
-                        ? 'La foto suelta costaría'
-                        : `Las ${photoCount} fotos sueltas costarían`}{' '}
-                    <span className="text-figure">
-                        {formatFigure(separately, 'cop')}
-                    </span>
-                    .
-                </p>
-            )}
+            <p className="mt-2 text-sm text-muted-foreground">
+                {photoCount === 1
+                    ? 'La foto suelta costaría'
+                    : `Las ${photoCount} fotos sueltas costarían`}{' '}
+                <span className="text-figure">
+                    {formatFigure(separately, 'cop')}
+                </span>
+                .
+            </p>
             {savings > 0 && (
                 <p className="mt-1 font-semibold">
                     Ahorras:{' '}

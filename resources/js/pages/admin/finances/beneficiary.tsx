@@ -323,9 +323,7 @@ function PreparePayout({
                 </Form>
             ) : (
                 <p className="text-sm text-muted-foreground">
-                    {available < 0
-                        ? 'El saldo disponible es negativo por una devolución: se descuenta de lo próximo que gane.'
-                        : 'No tiene saldo disponible para liquidar.'}
+                    No tiene saldo disponible para liquidar.
                 </p>
             )}
         </div>
@@ -494,16 +492,12 @@ const roleLabels = {
 } as const;
 
 function EntryRow({ entry }: { entry: BeneficiaryProps['entries'][number] }) {
-    const isAdjustment = entry.amount < 0;
-
     return (
         <li className="flex items-start justify-between gap-4 p-4">
             <div className="grid min-w-0 gap-1">
                 <p className="truncate font-medium">{entry.event}</p>
                 <p className="text-sm text-muted-foreground">
-                    {isAdjustment
-                        ? 'Ajuste por devolución'
-                        : `${itemLabels[entry.itemType]}, ${roleLabels[entry.role]}`}{' '}
+                    {`${itemLabels[entry.itemType]}, ${roleLabels[entry.role]}`}{' '}
                     · <span className="text-exif">Orden {entry.orderId}</span>
                 </p>
                 <div className="flex flex-wrap items-center gap-2">

@@ -6,7 +6,6 @@ use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PayoutStatus;
-use App\Models\Entitlement;
 use App\Models\Payout;
 use App\Models\User;
 use App\Support\LedgerBalances;
@@ -98,9 +97,8 @@ class GetFinances
 
     /**
      * El cuadre: lo cobrado en las órdenes registradas es la comisión de la
-     * pasarela, más las partes del libro, más lo que se devuelve de los
-     * paquetes sin fotos (§3.2, 1.15b). Una diferencia es un error que hay
-     * que revisar. Las órdenes pagadas que todavía no se registran (las
+     * pasarela más las partes del libro (§3.2). Una diferencia es un error
+     * que hay que revisar. Las órdenes pagadas que todavía no se registran (las
      * registra OrderPaid segundos después, o sales:settle) quedan aparte.
      *
      * Las consultas leen la misma foto de la base (REPEATABLE READ): una
@@ -151,13 +149,12 @@ class GetFinances
             'organizers' => (int) ($parts->organizers ?? 0),
             'photographers' => (int) ($parts->photographers ?? 0),
             'unassigned' => (int) ($parts->unassigned ?? 0),
-            'refunds' => (int) Entitlement::query()->sum('refund_amount'),
         ];
 
         return [
             ...$book,
             'difference' => $book['collected'] - $book['gateway'] - $book['platform'] - $book['organizers']
-                - $book['photographers'] - $book['unassigned'] - $book['refunds'],
+                - $book['photographers'] - $book['unassigned'],
             'unrecordedOrders' => $recorded(clone $paid, false)->count(),
         ];
     }

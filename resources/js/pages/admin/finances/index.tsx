@@ -26,7 +26,6 @@ type FinancesProps = {
         organizers: number;
         photographers: number;
         unassigned: number;
-        refunds: number;
         /** Cero si cuadra. */
         difference: number;
         /** Órdenes pagadas que OrderPaid todavía no registra en el libro. */
@@ -272,8 +271,8 @@ function BeneficiaryRow({
 }
 
 /**
- * El cuadre: lo cobrado se reparte entre la pasarela, las partes del libro y
- * las devoluciones. Una diferencia es un error que hay que revisar.
+ * El cuadre: lo cobrado se reparte entre la pasarela y las partes del
+ * libro. Una diferencia es un error que hay que revisar.
  */
 function BookSection({ book }: { book: FinancesProps['book'] }) {
     const rows = [
@@ -285,10 +284,6 @@ function BookSection({ book }: { book: FinancesProps['book'] }) {
             label: 'Paquetes sin repartir',
             value: book.unassigned,
             hint: 'Se reparten entre sus fotógrafos al cerrar la subida.',
-        },
-        {
-            label: 'Devoluciones de paquetes sin fotos',
-            value: book.refunds,
         },
     ];
     const balanced = book.difference === 0;

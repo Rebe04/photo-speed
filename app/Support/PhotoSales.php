@@ -17,8 +17,7 @@ use Illuminate\Support\Facades\DB;
  * paquete en cuyo reparto entra (`package_snapshots`): si el fotógrafo
  * aportó 10 fotos a un paquete, son 10 fotos vendidas. Un paquete sin
  * repartir todavía no tiene fotos, así que no cuenta hasta el cierre de la
- * subida (§3.3), y un paquete devuelto no cuenta nunca, como ninguna orden
- * que ya no esté pagada.
+ * subida (§3.3), y una orden que ya no esté pagada no cuenta nunca.
  *
  * La venta es del momento en que el fotógrafo recibe su parte: el pago de
  * una foto suelta o el reparto de un paquete.
@@ -99,9 +98,7 @@ final class PhotoSales
     /**
      * Lo de esas partes que está pendiente, disponible y pagado (§3.4). Una
      * parte queda disponible al llegar su fecha (`available_at`), aunque su
-     * estado lo cambie después `ledger:release` (1.18). La comisión del
-     * organizador por un paquete sin repartir sigue pendiente
-     * (LedgerBalances::held()). Las devoluciones restan.
+     * estado lo cambie después `ledger:release` (1.18).
      *
      * @return array{pending: int, available: int, paid: int}
      */
@@ -110,12 +107,11 @@ final class PhotoSales
         $now = now();
         $paid = LedgerEntryStatus::Paid->value;
         $available = LedgerEntryStatus::Available->value;
-        $held = LedgerBalances::held();
 
         $row = (clone $entries)->selectRaw(
             'coalesce(sum(case when ledger_entries.status = ? then ledger_entries.amount end), 0) as paid,'
-            ." coalesce(sum(case when ledger_entries.status <> ? and (ledger_entries.status = ? or ledger_entries.available_at <= ?) and not {$held} then ledger_entries.amount end), 0) as available,"
-            ." coalesce(sum(case when ledger_entries.status <> ? and ((ledger_entries.status <> ? and ledger_entries.available_at > ?) or {$held}) then ledger_entries.amount end), 0) as pending",
+            .' coalesce(sum(case when ledger_entries.status <> ? and (ledger_entries.status = ? or ledger_entries.available_at <= ?) then ledger_entries.amount end), 0) as available,'
+            .' coalesce(sum(case when ledger_entries.status <> ? and ledger_entries.status <> ? and ledger_entries.available_at > ? then ledger_entries.amount end), 0) as pending',
             [$paid, $paid, $available, $now, $paid, $available, $now],
         )->first();
 

@@ -1,12 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { ChevronRight, Clock } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { formatShortDate } from '@/lib/format';
 import type { PurchasedEvent } from '@/types/purchases';
 
 /**
- * Un evento en Mis compras (tarea 1.16): portada, fecha, cuántas fotos se
- * pueden descargar y si un paquete sin fotos espera al comprador.
+ * Un evento en Mis compras (tarea 1.16): portada, fecha y cuántas fotos se
+ * pueden descargar.
  */
 export function PurchasedEventCard({ event }: { event: PurchasedEvent }) {
     return (
@@ -35,12 +35,6 @@ export function PurchasedEventCard({ event }: { event: PurchasedEvent }) {
                     </span>{' '}
                     {event.photoCount === 1 ? 'foto' : 'fotos'}
                 </p>
-                {event.needsAction && (
-                    <p className="flex items-center gap-1.5 text-sm text-warning-foreground">
-                        <Clock aria-hidden className="size-4" />
-                        Tu paquete espera que encuentres tus fotos
-                    </p>
-                )}
             </div>
             <ChevronRight
                 aria-hidden

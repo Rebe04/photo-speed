@@ -4,7 +4,6 @@ use App\Actions\Sales\RecordSale;
 use App\Actions\Sales\SettlePackage;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
-use App\Enums\PackageResolution;
 use App\Models\BibDetection;
 use App\Models\Entitlement;
 use App\Models\Event;
@@ -77,18 +76,6 @@ function purchaseOrder(User $buyer, Event $event, array $items, bool $record = t
     return $order;
 }
 
-/**
- * El evento en la página de Mis compras, por su slug.
- *
- * @return array<string, mixed>
- */
-function purchasedEvent(User $buyer, Event $event): array
-{
-    $events = test()->actingAs($buyer)->get(route('purchases.index'))->assertOk()->viewData('page')['props']['events'];
-
-    return collect($events)->firstWhere('slug', $event->slug);
-}
-
 test('a paid order emails the buyer a link to the photos once', function () {
     $photo = purchasePhoto($this->photographer);
     $order = purchaseOrder($this->buyer, $this->event, [$photo]);
@@ -157,7 +144,6 @@ test('my purchases lists the events with purchases, the newest first', function 
             ->where('events.0.slug', $this->event->slug)
             ->where('events.0.photoCount', 2)
             ->where('events.0.packageCount', 1)
-            ->where('events.0.needsAction', false)
             ->where('events.0.url', route('purchases.show', $this->event->slug))
             ->where('events.1.slug', $older->slug)
             ->where('events.1.photoCount', 1));
@@ -189,8 +175,7 @@ test('the event page shows every photo the buyer can download and how each packa
             ->has('packages', 1)
             ->where('packages.0.bib', '612')
             ->where('packages.0.state', 'collecting')
-            ->where('packages.0.photoCount', 2)
-            ->where('packages.0.url', null));
+            ->where('packages.0.photoCount', 2));
 
     expect($notMine->id)->not->toBeIn(collect(test()->get(route('purchases.show', $this->event->slug))->viewData('page')['props']['photos'])->pluck('id')->all());
 });
@@ -201,29 +186,17 @@ test('an event without purchases does not exist in my purchases', function () {
     $this->actingAs($this->buyer)->get(route('purchases.show', $this->event->slug))->assertNotFound();
 });
 
-test('a package says when it is complete, waiting for the buyer, refunded or expired', function () {
+test('a package says when it is complete', function () {
     purchasePhoto($this->photographer, '612');
-    purchaseOrder($this->buyer, $this->event, ['612', '700', '701', '702']);
+    purchaseOrder($this->buyer, $this->event, ['612']);
     $this->event->rules->forceFill(['upload_deadline' => now()->subHour()])->save();
+    app(SettlePackage::class)->handle(Entitlement::query()->sole()->orderItem);
 
-    Entitlement::query()->where('buyer_id', $this->buyer->id)->get()->each(
-        fn (Entitlement $package) => app(SettlePackage::class)->handle($package->orderItem),
-    );
-    Entitlement::query()->where('bib_number', '701')->sole()->forceFill(['resolution' => PackageResolution::Refund, 'resolved_at' => now(), 'refund_amount' => 34000])->save();
-    Entitlement::query()->where('bib_number', '702')->sole()->forceFill(['resolution' => PackageResolution::Expired, 'resolved_at' => now()])->save();
-    $empty = Entitlement::query()->where('bib_number', '700')->sole();
-
-    expect(purchasedEvent($this->buyer, $this->event)['needsAction'])->toBeTrue();
-
-    $this->get(route('purchases.show', $this->event->slug))
+    $this->actingAs($this->buyer)
+        ->get(route('purchases.show', $this->event->slug))
         ->assertInertia(fn (Assert $page) => $page
             ->where('packages.0.state', 'complete')
-            ->where('packages.0.photoCount', 1)
-            ->where('packages.1.state', 'empty')
-            ->where('packages.1.url', route('packages.show', $empty))
-            ->where('packages.2.state', 'refunded')
-            ->where('packages.2.refundAmount', 34000)
-            ->where('packages.3.state', 'expired'));
+            ->where('packages.0.photoCount', 1));
 });
 
 test('the buyer downloads the original of a photo they bought', function () {
@@ -280,11 +253,6 @@ test('the access formula decides what a package downloads', function (Closure $s
         purchaseOrder($test->buyer, $test->event, ['612']);
         Entitlement::query()->where('buyer_id', $test->buyer->id)->sole()->photos()->attach($photo);
     }, true],
-    'the package was refunded' => [function ($test, Photo $photo) {
-        BibDetection::factory()->for($photo)->create(['bib_number' => '612']);
-        purchaseOrder($test->buyer, $test->event, ['612']);
-        Entitlement::query()->where('buyer_id', $test->buyer->id)->sole()->forceFill(['resolution' => PackageResolution::Refund, 'refund_amount' => 34000])->save();
-    }, false],
     'the order was refunded' => [function ($test, Photo $photo) {
         purchaseOrder($test->buyer, $test->event, [$photo])->forceFill(['status' => OrderStatus::Refunded])->save();
     }, false],
@@ -293,20 +261,6 @@ test('the access formula decides what a package downloads', function (Closure $s
     }, false],
     'nobody bought it' => [fn () => null, false],
 ]);
-
-test('a package left without photos past its deadline shows as expired, not as waiting', function () {
-    purchaseOrder($this->buyer, $this->event, ['700']);
-    $this->event->rules->forceFill(['upload_deadline' => now()->subHour()])->save();
-    app(SettlePackage::class)->handle(Entitlement::query()->sole()->orderItem);
-
-    $this->travel((int) config('photospeed.empty_package_days') + 1)->days();
-
-    expect(purchasedEvent($this->buyer, $this->event)['needsAction'])->toBeFalse();
-    $this->get(route('purchases.show', $this->event->slug))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('packages.0.state', 'expired')
-            ->where('packages.0.url', null));
-});
 
 test('a package does not download a photo that is not ready', function () {
     $photo = purchasePhoto($this->photographer, '612');

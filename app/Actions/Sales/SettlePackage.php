@@ -5,16 +5,15 @@ namespace App\Actions\Sales;
 use App\Enums\BeneficiaryType;
 use App\Enums\OrderItemType;
 use App\Enums\PhotoStatus;
-use App\Models\Entitlement;
 use App\Models\Event;
 use App\Models\LedgerEntry;
 use App\Models\OrderItem;
 use App\Models\Photo;
-use App\Notifications\EmptyPackageNotice;
 use App\Support\PackagePhotos;
 use App\Support\Revenue;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Reparte la parte de los fotógrafos de un paquete (docs/ESPECIFICACION.md
@@ -24,9 +23,9 @@ use Illuminate\Support\Facades\DB;
  * y la fila sin asignar se cambia por una por fotógrafo. Lo que sobra del
  * redondeo es de la plataforma.
  *
- * Un paquete sin fotos queda repartido con su parte sin asignar, y se le
- * avisa al comprador: puede buscarse con un selfie, elegir fotos sin
- * identificar o pedir la devolución (1.15b, ResolveEmptyPackage).
+ * Un paquete nunca debería llegar sin fotos: solo se vende con fotos y
+ * conserva las que cubría al confirmar la orden (§3.3, 1.15c). Si aun así
+ * pasa, su parte de los fotógrafos va a la plataforma y queda en el log.
  *
  * Corre las veces que sea: un paquete ya repartido no se toca.
  */
@@ -41,28 +40,31 @@ class SettlePackage
 
     public function handle(OrderItem $item): void
     {
-        $empty = DB::transaction(function () use ($item): ?Entitlement {
+        DB::transaction(function () use ($item): void {
             $item = OrderItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
 
             if ($item->type !== OrderItemType::Package || $item->settled_at !== null || $item->entitlement === null) {
-                return null;
+                return;
             }
 
             $photos = PackagePhotos::of($item->entitlement)->get(['id', 'photographer_id']);
             $item->forceFill(['settled_at' => now()])->save();
 
-            if ($photos->isEmpty()) {
-                return $item->entitlement;
+            if ($photos->isNotEmpty()) {
+                $this->distribute($item, $photos);
+
+                return;
             }
 
-            $this->distribute($item, $photos);
+            $pool = $this->pool($item);
 
-            return null;
+            if ($pool !== null) {
+                $this->addToPlatform($item, $pool->amount, $pool);
+                $pool->delete();
+            }
+
+            Log::critical('A package was settled without photos: check it by hand.', ['order_item' => $item->id]);
         });
-
-        if ($empty !== null) {
-            $this->notifyEmpty($empty);
-        }
     }
 
     /**
@@ -172,18 +174,5 @@ class SettlePackage
             'status' => $pool->status,
             'available_at' => $pool->available_at,
         ]);
-    }
-
-    /**
-     * Le avisa al comprador, con el plazo y el enlace a su paquete (1.15b).
-     * Si el plazo ya pasó (el paquete se pagó muy tarde), no hay qué hacer.
-     */
-    private function notifyEmpty(Entitlement $entitlement): void
-    {
-        $deadline = $entitlement->event()->with('rules')->firstOrFail()->emptyPackageDeadline();
-
-        if ($deadline !== null && $deadline->isFuture()) {
-            $entitlement->buyer->notify(new EmptyPackageNotice($entitlement));
-        }
     }
 }

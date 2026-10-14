@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -31,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Entitlement|null $entitlement
  * @property-read Collection<int, LedgerEntry> $ledgerEntries
  * @property-read Collection<int, PackageSnapshot> $snapshots
+ * @property-read Collection<int, Photo> $photos
  */
 #[Fillable(['type', 'photo_id', 'bib_number', 'face_person_id', 'price'])]
 class OrderItem extends Model
@@ -87,6 +89,18 @@ class OrderItem extends Model
     public function snapshots(): HasMany
     {
         return $this->hasMany(PackageSnapshot::class);
+    }
+
+    /**
+     * Paquete: las fotos que cubría al confirmar la orden (§3.3, 1.15c). Al
+     * pagarse pasan al derecho, para que el comprador las conserve aunque
+     * después cambien sus dorsales o sus caras.
+     *
+     * @return BelongsToMany<Photo, $this>
+     */
+    public function photos(): BelongsToMany
+    {
+        return $this->belongsToMany(Photo::class, 'order_item_photos')->withTimestamps();
     }
 
     /**

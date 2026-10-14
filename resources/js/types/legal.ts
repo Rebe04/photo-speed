@@ -19,7 +19,5 @@ export type LegalPageProps = {
         minPackagePrice: number;
     };
     faceDataRetentionDays: number;
-    /** Días desde el cierre de la subida para resolver un paquete sin fotos. */
-    emptyPackageDays: number;
     sessionHours: number;
 };

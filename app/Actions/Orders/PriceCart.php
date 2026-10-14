@@ -24,8 +24,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * del momento en que se agregó cada ítem; aquí se recalcula:
  *
  * - La foto suelta, siempre a su precio normal, también en la preventa.
- * - El paquete, con `Event::packagePriceAt()`. El de un dorsal sin fotos
- *   solo se vende mientras la preventa está abierta.
+ * - El paquete, con `Event::packagePriceAt()`, solo si su dorsal o su
+ *   persona ya tiene fotos listas (§3.3, 1.15c).
  * - El paquete por cara, solo si su persona es la de la búsqueda por selfie
  *   de esta sesión. Si esa persona ya tiene dorsal, es el paquete del dorsal.
  *
@@ -142,18 +142,9 @@ class PriceCart
             return CartLine::bibPackage($id, $bib, (int) $event->packagePriceAt($at));
         }
 
-        // Sin fotos, el paquete de un dorsal solo se vende en la preventa
-        // (§4.3), y no el de un dorsal fuera del rango del evento, que nunca
-        // tendría fotos.
-        if (! $event->isPresaleOpen($at)) {
-            return __('There are no photos with bib :bib yet.', ['bib' => $bib]);
-        }
-
-        if (! BibNumber::isInRange($bib, $event->rules?->bib_min, $event->rules?->bib_max, BibNumber::MAX_LENGTH)) {
-            return __('Bib :bib is not in the range of this event.', ['bib' => $bib]);
-        }
-
-        return CartLine::bibPackage($id, $bib, (int) $event->packagePriceAt($at));
+        // Un paquete solo se vende a quien ya tiene fotos, también en la
+        // preventa (§3.3, 1.15c).
+        return __('There are no photos with bib :bib yet.', ['bib' => $bib]);
     }
 
     /**

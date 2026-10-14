@@ -9,9 +9,6 @@ use App\Http\Controllers\LocalMediaDownloadController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\Orders\OrderDownloadController;
 use App\Http\Controllers\Orders\OrderPaymentController;
-use App\Http\Controllers\Packages\EmptyPackageController;
-use App\Http\Controllers\Packages\EmptyPackagePhotosController;
-use App\Http\Controllers\Packages\EmptyPackageSelfieController;
 use App\Http\Controllers\Payments\FakeCheckoutController;
 use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\PublicEvents\CheckoutController;
@@ -56,17 +53,6 @@ Route::controller(LoginLinkController::class)->prefix('entrar-con-correo')->name
     Route::post('/', 'store')->middleware('throttle:login-link')->name('store');
     Route::get('{user}', 'show')->name('show');
     Route::post('{user}', 'login')->name('login');
-});
-
-// El paquete sin fotos (§3.3, 1.15b): lo ve su comprador o quien abrió el
-// enlace firmado del correo en este navegador (EntitlementPolicy).
-Route::prefix('paquetes/{entitlement}')->name('packages.')->group(function () {
-    Route::get('/', [EmptyPackageController::class, 'show'])->name('show');
-    Route::post('devolucion', [EmptyPackageController::class, 'refund'])->name('refund');
-    Route::post('selfie', [EmptyPackageSelfieController::class, 'store'])->middleware('throttle:selfie-search')->name('selfie.store');
-    Route::post('selfie/confirmar', [EmptyPackageSelfieController::class, 'confirm'])->name('selfie.confirm');
-    Route::get('fotos', [EmptyPackagePhotosController::class, 'show'])->name('photos.show');
-    Route::post('fotos', [EmptyPackagePhotosController::class, 'store'])->name('photos.store');
 });
 
 // Pagos (§9, 1.14): el aviso de la pasarela, sin CSRF (bootstrap/app.php), y

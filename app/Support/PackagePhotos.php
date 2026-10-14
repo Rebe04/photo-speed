@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Enums\BibDetectionStatus;
-use App\Enums\PackageResolution;
 use App\Enums\PhotoStatus;
 use App\Models\Entitlement;
 use App\Models\FacePerson;
@@ -15,10 +14,9 @@ use Illuminate\Support\Facades\DB;
  * Las fotos que cubre un paquete, con la fórmula de acceso
  * (docs/ESPECIFICACION.md §7): las del dorsal confirmado; las de la cara de
  * la persona, o las de su dorsal si ya lo tiene; y las copiadas a su
- * derecho (`entitlement_photos`). Solo las fotos listas.
- *
- * Un paquete sin fotos que se devolvió (1.15b) ya no cubre ninguna, tampoco
- * las de su dorsal que aparezcan después.
+ * derecho (`entitlement_photos`): las que cubría al confirmar la orden
+ * (1.15c) y las de un paquete por cara antes de borrar las caras (1.11d).
+ * Solo las fotos listas.
  */
 final class PackagePhotos
 {
@@ -27,10 +25,6 @@ final class PackagePhotos
      */
     public static function of(Entitlement $entitlement): Builder
     {
-        if ($entitlement->resolution === PackageResolution::Refund) {
-            return Photo::query()->whereRaw('false');
-        }
-
         return self::query($entitlement->event_id, $entitlement->bib_number, $entitlement->face_person_id, $entitlement->id);
     }
 

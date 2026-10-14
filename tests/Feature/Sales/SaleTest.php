@@ -23,9 +23,11 @@ use App\Models\Payment;
 use App\Models\Photo;
 use App\Models\PlatformSetting;
 use App\Payments\PaymentUpdate;
+use App\Support\PackagePhotos;
 use App\Support\Revenue;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
 /*
  * Lo que sale de una orden pagada (§3.2, §3.3 y §4.3, tarea 1.15): los
@@ -417,10 +419,12 @@ test('a ready photo without its faces does not hold the package once the event d
     expect($order->items()->sole()->fresh()->settled_at)->not->toBeNull();
 });
 
-test('a package without photos at the close keeps its part unassigned', function () {
+test('a package that reaches the split without photos gives the photographers part to the platform and logs it', function () {
+    // No debería pasar: el paquete se vende con fotos y las conserva (1.15c).
+    Log::spy();
     $event = saleEvent();
     saleBibPhotos(salePhotographer($event), '1534');
-    $order = salePaidOrder($event, ['612']);
+    $order = salePaidOrder($event, ['612'], gatewayFee: 1000, packagePrice: 40000);
     recordSale($order);
     closeUpload($event);
 
@@ -430,7 +434,30 @@ test('a package without photos at the close keeps its part unassigned', function
 
     expect($item->fresh()->settled_at)->not->toBeNull()
         ->and($item->snapshots()->exists())->toBeFalse()
-        ->and(LedgerEntry::query()->where('beneficiary_type', BeneficiaryType::Photographer)->sole()->beneficiary_id)->toBeNull();
+        ->and(ledgerOf($item))->toBe(['platform:' => 5850 + 31200, "organizer:{$event->organizer_id}" => 1950]);
+
+    Log::shouldHaveReceived('critical')->once()->withArgs(fn (string $message, array $context) => $context === ['order_item' => $item->id]);
+});
+
+test('a package keeps the photos it covered when the order was confirmed, even if the bib is corrected later', function () {
+    $event = saleEvent();
+    $enrollment = salePhotographer($event);
+    $photo = saleBibPhotos($enrollment, '612')->sole();
+    $order = salePaidOrder($event, ['612']);
+    $item = $order->items()->sole();
+    $item->photos()->attach($photo);
+
+    // El organizador corrige el dorsal antes de que se pague.
+    $photo->bibDetections()->update(['status' => BibDetectionStatus::Rejected]);
+    recordSale($order);
+
+    expect(PackagePhotos::of($item->entitlement()->sole())->pluck('id')->all())->toBe([$photo->id]);
+
+    closeUpload($event);
+    settlePackage($item);
+
+    expect($item->snapshots()->pluck('photo_id')->all())->toBe([$photo->id])
+        ->and(LedgerEntry::query()->where('beneficiary_type', BeneficiaryType::Photographer)->sole()->beneficiary_id)->toBe($enrollment->user_id);
 });
 
 test('settling a package twice changes nothing, and the photos that come later do not change the split', function () {

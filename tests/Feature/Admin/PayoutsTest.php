@@ -1,10 +1,7 @@
 <?php
 
-use App\Actions\Packages\RefundEmptyPackage;
-use App\Actions\Packages\SettleEmptyPackages;
 use App\Actions\Payouts\PreparePayout;
 use App\Actions\Sales\RecordSale;
-use App\Actions\Sales\SettlePackage;
 use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\OrderItemType;
@@ -187,24 +184,6 @@ test('a payout cannot be prepared without a payout account, without balance or t
     }, 'Ya hay una liquidación preparada para esta persona.'],
 ]);
 
-test('a refund adjustment after the part was paid is discounted from the next payout, or waits if it is larger', function () {
-    $user = payoutBeneficiary();
-    payoutEntry($user, 3496, type: BeneficiaryType::Organizer);
-    $first = preparePayout($user);
-    $this->actingAs($this->admin)->post(route('admin.payouts.pay', $first), ['reference' => 'TR-1', 'paid_on' => now()->toDateString()]);
-
-    // La devolución de un paquete sin fotos le quita lo suyo al organizador (1.15b).
-    $adjustment = payoutEntry($user, -3496, type: BeneficiaryType::Organizer);
-
-    expect(fn () => preparePayout($user))->toThrow(ValidationException::class);
-
-    payoutEntry($user, 5000, type: BeneficiaryType::Organizer);
-    $second = preparePayout($user);
-
-    expect($second->amount)->toBe(1504)
-        ->and($adjustment->fresh()->payout_id)->toBe($second->id);
-});
-
 test('the admin prepares a payout, registers the transfer and the person gets an email', function () {
     $user = payoutBeneficiary();
     $entry = payoutEntry($user, 8000);
@@ -344,7 +323,7 @@ test('the finances show the balances of each person, the most to pay first', fun
             ->where('beneficiaries.2.balances', ['pending' => 0, 'available' => 0, 'reserved' => 7000, 'paid' => 0]));
 });
 
-test('the book balances what was collected with the gateway, the parts and the refunds', function () {
+test('the book balances what was collected with the gateway and the parts', function () {
     $event = Event::factory()->published(['platform_fee_bps' => 1500, 'organizer_fee_bps' => 500])->create();
     $enrollment = EventPhotographer::factory()->for($event)->create();
     $photo = Photo::factory()->uploadedBy($enrollment)->ready()->create(['faces_indexed_at' => now()]);
@@ -377,7 +356,6 @@ test('the book balances what was collected with the gateway, the parts and the r
                 'organizers' => $parts(BeneficiaryType::Organizer),
                 'photographers' => $parts(BeneficiaryType::Photographer),
                 'unassigned' => $parts(BeneficiaryType::Photographer, assigned: false),
-                'refunds' => 0,
                 'difference' => 0,
                 'unrecordedOrders' => 1,
             ]));
@@ -472,11 +450,11 @@ test('only the admin sees the finances and handles payouts', function (array $ro
 ]);
 
 /**
- * Un evento con la subida abierta 20 días y su organizador aprobado, con
- * cuenta de pago, y un paquete del dorsal 612 pagado ya: $40.000 con $1.000
- * de pasarela, así que el organizador (5 %) recibe $1.950.
+ * Un paquete pagado ya, con la subida abierta 20 días, y el organizador
+ * aprobado con cuenta de pago: $40.000 con $1.000 de pasarela, así que el
+ * organizador (5 %) recibe $1.950.
  */
-function heldPackage(): OrderItem
+function payoutPackage(): OrderItem
 {
     $event = Event::factory()->published(['platform_fee_bps' => 1500, 'organizer_fee_bps' => 500])->create();
     $event->rules->forceFill(['upload_deadline' => now()->addDays(20)])->save();
@@ -491,80 +469,20 @@ function heldPackage(): OrderItem
     return $item;
 }
 
-function closeHeldUpload(OrderItem $item): void
-{
-    $item->order->event->rules->forceFill(['upload_deadline' => now()->subHour()])->save();
-}
-
-test('the organizer commission for a package waits until the package is settled', function () {
-    $item = heldPackage();
+test('the organizer commission for a package is paid after the hold, without waiting for the package to be settled', function () {
+    // Ya no hay paquetes sin fotos que devolver (1.15c): la comisión no se retiene.
+    $item = payoutPackage();
     $organizer = $item->order->event->organizer;
-    $commission = $item->ledgerEntries()->where('beneficiary_type', BeneficiaryType::Organizer)->sole();
 
-    expect($commission->amount)->toBe(1950);
-
-    // Pasó la retención, pero el paquete todavía no se reparte.
     $this->travel(10)->days();
     $this->artisan('ledger:release')->assertSuccessful();
 
-    expect($commission->fresh()->status)->toBe(LedgerEntryStatus::Pending)
-        ->and(fn () => preparePayout($organizer))->toThrow(ValidationException::class, 'Esta persona no tiene saldo disponible para pagar.');
+    expect($item->fresh()->settled_at)->toBeNull()
+        ->and(preparePayout($organizer)->amount)->toBe(1950);
 
-    $this->actingAs($this->admin)
-        ->get(route('admin.finances.beneficiaries.show', $organizer))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('balances', ['pending' => 1950, 'available' => 0, 'reserved' => 0, 'paid' => 0])
-            ->where('entries.0.state', 'held'));
-
-    // La pestaña «Ventas» del organizador la cuenta pendiente (1.17).
     $this->actingAs($organizer)
         ->get(route('organizer.events.sales.index', $item->order->event))
-        ->assertInertia(fn (Assert $page) => $page->where('commission.pending', 1950)->where('commission.available', 0));
-
-    // Al cerrar la subida se reparte con las fotos del dorsal.
-    $photo = Photo::factory()->uploadedBy(EventPhotographer::factory()->for($item->order->event)->create())->ready()->create(['faces_indexed_at' => now()]);
-    BibDetection::factory()->for($photo)->create(['bib_number' => '612']);
-    closeHeldUpload($item);
-    app(SettlePackage::class)->handle($item);
-
-    expect(preparePayout($organizer)->amount)->toBe(1950);
-});
-
-test('a refunded empty package leaves nothing to pay to its organizer and the book still balances', function () {
-    $item = heldPackage();
-    $organizer = $item->order->event->organizer;
-    closeHeldUpload($item);
-    app(SettlePackage::class)->handle($item);
-    $this->travel(10)->days();
-
-    app(RefundEmptyPackage::class)->handle($item->entitlement()->sole());
-
-    expect(fn () => preparePayout($organizer))->toThrow(ValidationException::class, 'Esta persona no tiene saldo disponible para pagar.');
-
-    $this->actingAs($this->admin)
-        ->get(route('admin.finances.index'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('book.collected', 40000)
-            ->where('book.refunds', 34000)
-            ->where('book.organizers', 0)
-            ->where('book.unassigned', 0)
-            ->where('book.difference', 0));
-});
-
-test('an empty package that expires releases the organizer commission', function () {
-    $item = heldPackage();
-    $organizer = $item->order->event->organizer;
-    closeHeldUpload($item);
-    app(SettlePackage::class)->handle($item);
-
-    $this->travel((int) config('photospeed.empty_package_days') + 1)->days();
-    app(SettleEmptyPackages::class)->handle();
-
-    expect(preparePayout($organizer)->amount)->toBe(1950);
-
-    $this->actingAs($this->admin)
-        ->get(route('admin.finances.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('book.unassigned', 0)->where('book.difference', 0));
+        ->assertInertia(fn (Assert $page) => $page->where('commission.available', 1950));
 });
 
 test('an admin does not handle their own payout', function () {

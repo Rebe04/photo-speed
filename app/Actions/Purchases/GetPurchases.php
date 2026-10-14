@@ -2,7 +2,6 @@
 
 namespace App\Actions\Purchases;
 
-use App\Actions\Packages\ResolveEmptyPackage;
 use App\Enums\OrderItemType;
 use App\Models\Entitlement;
 use App\Models\Event;
@@ -14,7 +13,7 @@ use Illuminate\Support\Collection;
 /**
  * «Mis compras» (docs/ESPECIFICACION.md §4.3 y §8, tarea 1.16): los eventos
  * donde la cuenta compró, del más reciente al más antiguo, con cuántas fotos
- * puede descargar en cada uno y si tiene un paquete que espera algo de ella.
+ * puede descargar en cada uno.
  */
 class GetPurchases
 {
@@ -53,8 +52,6 @@ class GetPurchases
             'cover' => EventCover::picture($event),
             'photoCount' => PhotoAccess::of($rights)->count(),
             'packageCount' => $packages->count(),
-            // Un paquete sin fotos que el comprador todavía puede resolver (1.15b).
-            'needsAction' => $packages->contains(fn (Entitlement $package): bool => ResolveEmptyPackage::open($package)),
             'url' => route('purchases.show', $event->slug),
         ];
     }

@@ -30,8 +30,8 @@ export default function Results({ event, bib, photos }: ResultsProps) {
     const [confirmation, confirm] = useCartToast();
 
     const presale = event.presaleEndsAt !== null;
-    // El paquete se vende con fotos o, en preventa, antes de que existan (§3.1).
-    const sellsPackage = !event.salesEnded && (photos.length > 0 || presale);
+    // El paquete solo se vende a quien ya tiene fotos, también en preventa (§3.3).
+    const sellsPackage = !event.salesEnded && photos.length > 0;
     const packageInCart = cart.hasPackage(event.slug, { bib, person: null });
 
     const cartState = (photo: EventPhoto): PhotoCartState => {

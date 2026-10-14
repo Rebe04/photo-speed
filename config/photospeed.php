@@ -87,7 +87,7 @@ return [
     |
     */
 
-    'terms_version' => '2026-10-14',
+    'terms_version' => '2026-10-15',
 
     /*
     |--------------------------------------------------------------------------
@@ -150,21 +150,6 @@ return [
         'fixed' => 700,
         'vat_bps' => 1900,
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Plazo del paquete sin fotos
-    |--------------------------------------------------------------------------
-    |
-    | Días desde el cierre de la subida que tiene el comprador de un paquete
-    | sin fotos para buscarse con un selfie, elegir fotos sin identificar o
-    | pedir la devolución (§3.3, §12 decisión 15). Tiene que vencer antes del
-    | borrado de los datos faciales (`face_data_retention_days`): sin caras,
-    | el selfie no encuentra a nadie. Los términos de uso lo citan.
-    |
-    */
-
-    'empty_package_days' => 30,
 
     /*
     |--------------------------------------------------------------------------

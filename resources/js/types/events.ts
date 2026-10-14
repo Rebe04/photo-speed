@@ -56,12 +56,8 @@ export type EnrollmentMode = 'open' | 'approval';
 export type EventRules = {
     photoPrice: number;
     packagePrice: number;
-    /** null: sin preventa. */
+    /** null: sin preventa. Abre con la primera foto y cierra con la subida (1.15c). */
     presalePackagePrice: number | null;
-    /** AAAA-MM-DDTHH:MM, hora de Colombia; null: abre al publicar. */
-    presaleStartsAt: string | null;
-    /** AAAA-MM-DDTHH:MM, hora de Colombia; null: a la hora de inicio del evento. */
-    presaleEndsAt: string | null;
     organizerFeeBps: number;
     enrollmentMode: EnrollmentMode;
     /** AAAA-MM-DD; null: el día antes del evento. Cubre el día entero. */

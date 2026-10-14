@@ -166,24 +166,31 @@ test('the unidentified photos come 24 per page', function () {
             ->where('pagination.total', 25));
 });
 
-test('during the presale the package shows its presale price', function () {
+test('during the presale the package shows its presale price until the upload closes', function () {
     $this->event->update(['event_date' => '2026-11-15', 'start_time' => '06:00']);
     $this->event->rules->update([
         'presale_package_price' => 35000,
-        'presale_ends_at' => colombiaTime('2026-11-15 20:00'),
+        'upload_deadline' => colombiaTime('2026-11-16 23:59:59'),
     ]);
+    $this->travelTo(colombiaTime('2026-11-15 08:00'));
 
-    $this->travelTo(colombiaTime('2026-11-15 19:59'));
+    // Sin fotos todavía no abre.
+    $this->get(route('events.show', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('event.packagePrice', 45000)
+            ->where('event.presaleEndsAt', null));
+
+    publicPhoto($this->enrollment, ['612' => ['confirmed']]);
 
     $this->get(route('events.results', [$this->event, 'dorsal' => '612']))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('photos', 0)
+            ->has('photos', 1)
             ->where('event.photoPrice', 12000)
             ->where('event.packagePrice', 35000)
             ->where('event.regularPackagePrice', 45000)
-            ->where('event.presaleEndsAt', '2026-11-15T20:00:00-05:00'));
+            ->where('event.presaleEndsAt', '2026-11-16T23:59:59-05:00'));
 
-    $this->travelTo(colombiaTime('2026-11-15 20:00'));
+    $this->travelTo(colombiaTime('2026-11-17 00:00'));
 
     $this->get(route('events.show', $this->event))
         ->assertInertia(fn (Assert $page) => $page

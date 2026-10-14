@@ -49,23 +49,23 @@ Un mismo usuario puede tener varios roles.
 
 ### 3.1 Reglas configurables por evento
 
-| Regla                    | Campo                                  | Notas                                                                |
-| ------------------------ | -------------------------------------- | -------------------------------------------------------------------- |
-| Precio foto individual   | `photo_price`                          | COP entero                                                           |
-| Precio paquete           | `package_price`                        | Todas las fotos del competidor en el evento                          |
-| Precio paquete preventa  | `presale_package_price`                | Opcional. Menor que el paquete y no menos que una foto suelta        |
-| Periodo de preventa      | `presale_starts_at`, `presale_ends_at` | Fecha y hora. Vacíos: al publicar / a la hora de inicio del evento   |
-| Comisión plataforma      | `platform_fee_bps`                     | La fija el admin (global). El organizador no la puede cambiar        |
-| Comisión organizador     | `organizer_fee_bps`                    | La fija el organizador, de 0% hasta el tope que define el admin      |
-| Cupo de fotógrafos       | `max_photographers`                    | `null` = sin límite                                                  |
-| Máx. fotos por fotógrafo | `max_photos_per_photographer`          | `null` = sin límite                                                  |
-| Tipo de inscripción      | `enrollment_mode`                      | `open` (aprobación automática) / `approval` (el organizador aprueba) |
-| Cierre de inscripciones  | `enrollment_deadline`                  | `null` = el día antes del evento, hasta la medianoche                |
-| Fecha límite de subida   | `upload_deadline`                      |                                                                      |
-| Fin de ventas            | `sales_end_at`                         | `null` = indefinido                                                  |
-| Rango de dorsales        | `bib_min`, `bib_max`                   | Filtra lecturas OCR erróneas                                         |
-| Texto de marca de agua   | `watermark_text`                       | Default: nombre de la plataforma                                     |
-| Instrucciones            | `guidelines`                           | Texto libre del organizador para los fotógrafos (ver abajo)          |
+| Regla                    | Campo                         | Notas                                                                |
+| ------------------------ | ----------------------------- | -------------------------------------------------------------------- |
+| Precio foto individual   | `photo_price`                 | COP entero                                                           |
+| Precio paquete           | `package_price`               | Todas las fotos del competidor en el evento                          |
+| Precio paquete preventa  | `presale_package_price`       | Opcional. Menor que el paquete y no menos que una foto suelta        |
+| Periodo de preventa      | (automático)                  | Abre con la primera foto lista del evento y cierra con la subida     |
+| Comisión plataforma      | `platform_fee_bps`            | La fija el admin (global). El organizador no la puede cambiar        |
+| Comisión organizador     | `organizer_fee_bps`           | La fija el organizador, de 0% hasta el tope que define el admin      |
+| Cupo de fotógrafos       | `max_photographers`           | `null` = sin límite                                                  |
+| Máx. fotos por fotógrafo | `max_photos_per_photographer` | `null` = sin límite                                                  |
+| Tipo de inscripción      | `enrollment_mode`             | `open` (aprobación automática) / `approval` (el organizador aprueba) |
+| Cierre de inscripciones  | `enrollment_deadline`         | `null` = el día antes del evento, hasta la medianoche                |
+| Fecha límite de subida   | `upload_deadline`             |                                                                      |
+| Fin de ventas            | `sales_end_at`                | `null` = indefinido                                                  |
+| Rango de dorsales        | `bib_min`, `bib_max`          | Filtra lecturas OCR erróneas                                         |
+| Texto de marca de agua   | `watermark_text`              | Default: nombre de la plataforma                                     |
+| Instrucciones            | `guidelines`                  | Texto libre del organizador para los fotógrafos (ver abajo)          |
 
 Detalles (tarea 1.5):
 
@@ -80,8 +80,8 @@ Detalles (tarea 1.5):
 - **Fechas:** `enrollment_deadline`, `upload_deadline` y `sales_end_at` se eligen como día y cubren el día entero (hasta las 23:59:59, hora de Colombia).
 - **Instrucciones (`guidelines`):** texto libre de hasta 5.000 caracteres, sin formato, con lo que el fotógrafo debe saber y cumplir en el evento (chaleco, zonas permitidas, subir solo fotos propias…). Se muestran al inscribirse (1.6). Los pagos los define la plataforma (§3.4), así que el formulario pide no incluirlos ahí.
 - **Después de publicar** las reglas se siguen editando, menos la comisión de la plataforma. El cupo de fotógrafos no puede bajar de los ya aprobados.
-- **Preventa del paquete (tarea 1.6b):** opcional. Mientras está abierta, el paquete se vende al precio de preventa aunque todavía no haya fotos; al cerrar rige el precio normal. Abre en `presale_starts_at` o, si queda vacío, al publicar el evento. Cierra en `presale_ends_at` o, si queda vacío, a la hora de inicio del evento. Puede cerrar después del inicio (por ejemplo a las 8 p. m. del día del evento), pero a más tardar el último minuto del día límite de subida. Sin precio de preventa no se guarda periodo. Se puede cambiar aunque ya esté abierta: las compras hechas conservan el precio que pagaron.
-- Las preventas se configuran en la 1.6b; el cobro con su precio se conecta en la 1.13 (`Event::packagePriceAt()`) y su reparto en la 1.15 (ver §12, decisión 12).
+- **Preventa del paquete (tareas 1.6b y 1.15c):** opcional. El organizador decide si hay preventa y su precio, nada más: no elige cuándo empieza ni cuándo termina. Abre sola cuando el evento tiene su primera foto lista (`ready`) y cierra al cerrar la subida (el último minuto del día de `upload_deadline`): mientras los fotógrafos siguen subiendo, el paquete está incompleto y por eso es más barato. Después rige el precio normal. Como todo paquete, solo lo compra quien ya tiene fotos (§3.3). El precio se puede cambiar aunque esté abierta: las compras hechas conservan el precio que pagaron.
+- Las preventas se configuran en la 1.6b; el cobro con su precio se conecta en la 1.13 (`Event::packagePriceAt()`) y su reparto en la 1.15 (ver §12, decisión 12). La 1.15c cambió cuándo abre y cierra, y dejó de vender paquetes sin fotos (§12, decisión 15).
 - **Reconocimiento facial:** no es una regla. Todos los eventos usan las caras para identificar (§5.1) y para la búsqueda por selfie, y el organizador no lo puede apagar: es quien recoge la autorización de los participantes (§6, §12, decisión 18). La columna `face_search_enabled` que existía para esto se elimina en la 1.11b con una migración nueva.
 
 ### 3.2 Reparto del dinero (por venta)
@@ -115,24 +115,10 @@ Detalles (tarea 1.15):
 - **El reparto entre fotógrafos se calcula al cerrar la subida** (`upload_deadline`), con todas las fotos de ese dorsal que existan en ese momento, sin importar la hora de compra ni la hora de subida. Si el paquete se compra después del cierre de la subida, se calcula al confirmar el pago. Así, todo fotógrafo que aporte fotos gana del paquete. Hasta entonces, la parte de los fotógrafos queda pendiente de asignar (una fila sin beneficiario).
     - **Cuándo (1.15):** `sales:settle` (cada 10 minutos) reparte los paquetes de los eventos con la subida cerrada cuando ya no tienen fotos a medio procesar (en `uploaded` o `processed`, listas sin sus caras registradas, o la identificación por cara pendiente), para que una foto subida justo antes del cierre no quede fuera. A las 24 horas del cierre reparte de todas formas.
     - **Qué fotos:** las que cubre el paquete con la fórmula de acceso (§7), listas. Quedan en `package_snapshots` y la fila sin asignar se cambia por una por fotógrafo, con la misma fecha de disponibilidad. Las que se sumen después siguen en el paquete, pero no cambian el reparto.
-- **Paquete sin fotos** (típico de la preventa, que es más barata porque tiene ese riesgo). Si al cerrar la subida el dorsal no tiene ninguna foto:
-    1. Se le pide al comprador un selfie para buscarlo por reconocimiento facial (con su consentimiento, §6; tarea 1.12b).
-    2. Si aún no aparece, puede revisar las fotos no identificadas del evento (§4.3) y elegir hasta 20 en las que sale. Esas fotos quedan en su paquete y su reparto va a los fotógrafos que las tomaron.
-    3. Si aún así no hay fotos suyas, se le devuelve lo que pagó menos la comisión de la plataforma, calculada sobre lo pagado (`precio × platform_fee_bps / 10000`), porque la plataforma prestó el servicio. La comisión de la pasarela no se le descuenta.
-    - Hay un plazo para hacer estos pasos y pedir la devolución: 30 días desde el cierre de la subida (§12, decisión 15). Si pasa sin hacerlo, pierde el derecho.
-    - Hasta resolverlo, el paquete queda repartido sin fotos y la parte de los fotógrafos sin asignar (1.15b).
-    - **Detalles (1.15b):**
-        - **El aviso:** al repartir un paquete sin fotos (`SettlePackage`) se le envía un correo al comprador con los pasos, el plazo y un enlace firmado a su paquete (`/paquetes/{id}`), que vence con el plazo. Quien lo abre queda con acceso al paquete en su sesión, como la orden (1.13); el comprador con sesión también entra, y desde «Mis compras» (1.16). Si el plazo ya pasó, no se envía.
-        - **El plazo** (`photospeed.empty_package_days`, 30) cuenta desde el cierre de la subida, también para un paquete pagado después.
-        - **Los pasos no van en orden,** porque el selfie nunca es obligatorio (§6). El primero que el comprador confirma resuelve el paquete y es definitivo: con eso se reparte el dinero.
-        - **Selfie:** se busca en el evento del paquete, con su registro en `face_consents`, y el resultado queda en la sesión. El comprador ve las fotos que tendría su paquete y confirma «Soy yo»: su persona queda unida al derecho, junto al dorsal que compró (en un paquete por cara sin fotos, reemplaza a su persona sin fotos), y el paquete cubre desde ahí sus caras y su dorsal, también lo que se registre después. Esa persona ya no se borra aunque se quede sin caras.
-        - **Fotos sin identificar:** elige de 1 a 20, que tienen que seguir sin identificar al confirmar. Quedan en `entitlement_photos`.
-        - **Reparto:** con las fotos que cubre el paquete al resolverlo, como al cerrar la subida: quedan en `package_snapshots` y la fila sin asignar se cambia por una por fotógrafo.
-        - **Devolución:** lo pagado menos `precio × platform_fee_bps / 10000` (redondeado hacia abajo). El libro se ajusta al pedirla: se quita la fila sin asignar, el organizador recibe una fila que resta lo suyo y la plataforma queda con su comisión menos la de la pasarela. Las partes, la pasarela y la devolución suman lo cobrado. El paquete devuelto ya no da acceso a ninguna foto, aunque aparezcan después. La devolución la hace el admin a mano (1.18b).
-        - **Fotos que aparecen después:** si dentro del plazo aparecen fotos de su dorsal o de su persona (el organizador identificó una foto, la cara confirmó el dorsal), `sales:settle` lo resuelve solo y lo reparte con ellas. Ya no hay devolución: si el comprador la pide antes de que `sales:settle` pase, el paquete se resuelve con esas fotos en ese momento.
-        - **Al vencer el plazo** sin resolverlo, `sales:settle` le da la parte sin asignar a la plataforma: ningún fotógrafo aportó fotos. Lo que aparezca después sigue en el paquete, pero no cambia el reparto. Antes de cerrarlo busca fotos una última vez: las que aparecieron en los últimos minutos del plazo, después de la pasada anterior (cada 10 minutos), se reparten entre sus fotógrafos como si hubieran aparecido a tiempo. Por eso una foto que aparece hasta 10 minutos después del plazo, antes de esa pasada, también se reparte: en la duda, el dinero va a quien tomó la foto.
-    - Lo mismo le pasa a un paquete por cara que se paga después de borrar las caras de su persona («borrar mis datos» mientras la orden estaba pendiente): las fotos se copian a `entitlement_photos` solo para los paquetes ya pagados. Si su persona no tiene dorsal, queda sin fotos y sigue este camino.
-    - Todo esto debe quedar en los términos para compradores (1.19).
+- **No hay paquetes sin fotos (tarea 1.15c, §12 decisión 15):** un paquete solo se vende si su dorsal, o su persona en la búsqueda por selfie, ya tiene al menos una foto lista, en preventa o no. Así no hay paquetes vacíos, ni devoluciones, ni reclamos por ellos.
+    - **Lo que vio es suyo:** al confirmar la orden, cada paquete guarda las fotos que cubría en ese momento (`order_item_photos`), y al pagarse pasan a sus `entitlement_photos`. Si después se corrige un dorsal, o la identificación por cara lo cambia, el comprador conserva esas fotos y sigue sumando las nuevas de su dorsal o de su persona. El reparto también las cuenta.
+    - Por lo mismo, el paquete por cara que se paga después de «borrar mis datos» (la orden quedó pendiente mientras tanto) conserva las fotos que tenía al confirmarla.
+    - Si aun así un paquete llegara al reparto sin fotos (no debería pasar), la parte de los fotógrafos va a la plataforma y queda en el log (`critical`) para revisarlo.
 - **Upgrade (Fase 2):** si el competidor ya compró fotos sueltas del evento, el paquete le cuesta `package_price − lo ya pagado`, con un mínimo de $0.
 
 ### 3.4 Liquidaciones
@@ -145,9 +131,7 @@ Detalles (tarea 1.15):
     - **Dos pasos:** el admin prepara la liquidación y el borrador reserva todas las partes disponibles (`payout_id`), con el monto y una copia cifrada de la cuenta de pago. Así el monto no cambia mientras hace la transferencia, aunque se liberen otras partes, que esperan a la siguiente. Después registra la referencia y el día de la transferencia (hoy o antes): las partes quedan `paid` y al beneficiario le llega un correo con el monto, la cuenta enmascarada y la referencia. Un borrador se puede cancelar, con confirmación porque si ya se transfirió se pagaría dos veces, y sus partes quedan libres; una liquidación pagada no. El día de la transferencia va entre el día en que se preparó y hoy.
     - **Una a la vez:** cada usuario tiene a lo sumo un borrador. Sin cuenta de pago no se puede preparar.
     - **Nadie maneja la suya:** un admin que además fotografía u organiza no prepara, registra ni cancela su propia liquidación; lo hace otro admin, como en las verificaciones (§2.2).
-    - **Comisión de un paquete sin repartir:** la parte del organizador por un paquete queda pendiente mientras el paquete tenga la parte de los fotógrafos sin asignar, aunque haya pasado la retención. Un paquete de preventa puede quedar sin fotos y devolverse (§3.3), y el organizador pierde lo suyo: así no se le paga antes. Se libera al repartirse, al vencer el plazo del paquete sin fotos o con la devolución (en ese caso la parte y su ajuste suman cero).
     - **Solo a verificados:** en cada rol del que tiene partes, fotógrafo verificado u organizador aprobado, porque la verificación comprueba que la cuenta de pago es suya (§2.2). Mientras tanto su saldo espera, y Finanzas lo marca «Sin verificar».
-    - **Devoluciones:** el ajuste de una devolución (1.15b) entra en la liquidación como una parte que resta. Si la parte que cancela ya se pagó, se descuenta de la siguiente; si el total no es positivo, no hay liquidación y las partes esperan a que gane más.
 
 ## 4. Flujos principales
 
@@ -165,7 +149,7 @@ Detalles:
 - **Fecha:** de mañana en adelante, al crear el evento o al cambiarle la fecha. Las inscripciones de fotógrafos cierran a más tardar el día antes, así que un evento de hoy o pasado no tendría quién lo fotografíe. Un evento que ya pasó conserva su fecha mientras no la cambien. Si el organizador fijó un cierre de inscripciones, el evento no puede moverse a ese día o antes.
 - **Portada:** se sube del navegador directo a Spaces con URL prefirmada, como las fotos. Un job encolado (cola `images`) genera las versiones WebP públicas en varios anchos. Lleva crédito obligatorio («Foto: Nombre», ver `docs/BRAND.md` §8).
 - **Slug:** sale del nombre más el año de la fecha (`media-maraton-del-meta-2026`), con sufijo si ya existe. Se recalcula mientras el evento está en borrador y queda fijo al publicar, para no romper los enlaces. La página pública vive en `/eventos/{slug}` (tarea 1.12).
-- **Hora de inicio** (`start_time`, hora de Colombia): obligatoria. De ella depende el cierre por defecto de la preventa. Los eventos creados antes de pedirla la completan al editarlos o para publicar.
+- **Hora de inicio** (`start_time`, hora de Colombia): obligatoria: desde esa hora se suben las fotos (§4.2). Los eventos creados antes de pedirla la completan al editarlos o para publicar.
 - **Publicar** exige nombre, deporte, fecha, hora de inicio, ciudad, lugar, portada procesada y su crédito, y las reglas configuradas (§3.1).
 - **Después de publicar** se puede editar todo menos el slug. Un evento publicado no se despublica ni se borra; solo se borran los borradores.
 - El paso a `closed` está pendiente (ver §12).
@@ -223,19 +207,20 @@ Detalles del subidor (tarea 1.8):
 Cuándo se ve y se vende qué (§12, decisión 14):
 
 - **Las fotos se ven y se venden sueltas apenas existen:** desde que algún fotógrafo sube fotos y la búsqueda del competidor (por dorsal o por selfie) tiene resultados. No importa si la preventa está abierta.
-- **Durante la preventa** el competidor elige entre las fotos sueltas que ya aparecen, a su precio normal, o el paquete al precio de preventa. El paquete incluye también las fotos que los demás fotógrafos suban después.
+- **La preventa abre con la primera foto del evento y cierra con la subida** (§3.1). Mientras tanto el competidor que ya tiene fotos elige entre las sueltas, a su precio normal, o el paquete al precio de preventa. El paquete incluye también las fotos que los demás fotógrafos suban después.
+- **El paquete se vende solo a quien ya tiene fotos** (§3.3), en preventa o no: un dorsal sin fotos espera a que aparezca la primera suya.
 - **El precio de preventa aplica solo al paquete,** nunca a las fotos sueltas. Al cerrar la preventa el paquete vuelve a su precio normal.
 - **Una foto, varios competidores:** si en la foto salen varios competidores con su dorsal confirmado (dos amigos abrazados), aparece al buscar cada dorsal y se vende a cada uno por su lado: cada comprador paga su foto suelta o la recibe en su paquete.
     - Solo cuenta el dorsal confirmado. Si el de uno está confirmado y el del otro solo sugerido, la foto se muestra y se vende al primero, y al segundo no le aparece hasta que el organizador o el admin confirmen su dorsal (1.11). Mientras tanto la foto tampoco está en el apartado de no identificadas, porque ya tiene un dorsal confirmado. Si su cara ya tiene ese dorsal en otras fotos, la identificación por cara lo confirma sola (1.11c), y la búsqueda por selfie lo encuentra aunque su dorsal siga sin confirmar (1.12b).
-- **Fotos no identificadas:** son las fotos en `ready` sin ningún dorsal confirmado (el OCR no lo leyó, o solo lo sugirió y todavía nadie lo confirma). La página del evento tiene un apartado para verlas, donde el competidor revisa si sale en alguna, y se venden sueltas a su precio normal (1.12). Es el mismo apartado donde el comprador de un paquete sin fotos elige hasta 20 (§3.3).
-- **Ejemplo:** la preventa va hasta las 8 p. m. Los del 5K terminan a las 9 a. m. y a las 11 a. m. el fotógrafo A ya subió sus fotos. Juanita busca su dorsal y ve las fotos de A: puede comprar una suelta o el paquete en preventa. Las fotos que suba B por la tarde se suman a su paquete, y lo que pagó se reparte entre A y B (ver §12, decisión 12).
+- **Fotos no identificadas:** son las fotos en `ready` sin ningún dorsal confirmado (el OCR no lo leyó, o solo lo sugirió y todavía nadie lo confirma). La página del evento tiene un apartado para verlas, donde el competidor revisa si sale en alguna, y se venden sueltas a su precio normal (1.12).
+- **Ejemplo:** la subida cierra el lunes. Los del 5K terminan a las 9 a. m. y a las 11 a. m. el fotógrafo A ya subió sus fotos: con la primera abrió la preventa. Juanita busca su dorsal y ve las fotos de A: puede comprar una suelta o el paquete en preventa. Las fotos que suba B por la tarde se suman a su paquete, y lo que pagó se reparte entre A y B (ver §12, decisión 12). Pedro todavía no tiene fotos: no puede comprar el paquete hasta que aparezca la primera suya. Si la compra el martes, ya paga el precio normal.
 
 Detalles de la página pública (tarea 1.12):
 
 - **Rutas,** con cuenta o sin ella: `/eventos/{slug}` (el evento con su buscador), `/eventos/{slug}/resultados?dorsal=` y `/eventos/{slug}/sin-identificar`. Se ven los eventos publicados, en venta o cerrados; un borrador no existe para el público.
 - **Búsqueda por dorsal:** el número se normaliza como lo guarda el OCR (`BibNumber`: «#0612» es 612). Si el evento tiene rango, el buscador avisa antes de buscar un dorsal fuera de él. Lo que no es un número vuelve a la página del evento con el error.
 - **Resultados:** las fotos en `ready` con ese dorsal confirmado, lo haya leído el OCR, puesto el organizador o el admin, o dado la cara. En el orden en que se tomaron y sin paginar, porque el paquete las cubre todas.
-- **El paquete** se ofrece arriba con su precio vigente (`Event::packagePriceAt()`). Durante la preventa muestra el precio normal tachado y hasta cuándo dura. Un dorsal sin fotos solo ve la oferta mientras la preventa está abierta (§3.1); fuera de ella, la página dice que todavía no hay fotos.
+- **El paquete** se ofrece arriba con su precio vigente (`Event::packagePriceAt()`). Durante la preventa muestra el precio normal tachado y hasta cuándo dura. Un dorsal sin fotos no ve la oferta: la página dice que todavía no hay fotos (§3.3).
 - **Fin de ventas:** después de `sales_end_at` la página, la búsqueda y las fotos siguen a la vista, pero ya no se ofrece comprar y se avisa que las ventas cerraron.
 - **Fotos no identificadas** (§4.3): 24 por página, en el orden en que se tomaron, también las revisadas sin dorsal visible. Se compran sueltas.
 - **Lo que llega al navegador:** solo las vistas previas con marca de agua, con el crédito del fotógrafo (su nombre público). Nunca el thumb (no lleva marca), la versión para OCR ni el original.
@@ -245,7 +230,7 @@ Detalles de la página pública (tarea 1.12):
 
 Detalles de la búsqueda por selfie (tarea 1.12b):
 
-- **Dónde:** en la página del evento, debajo del buscador por dorsal, un botón «Buscar con un selfie» con el aviso corto y el enlace a los términos (§6). Al elegir la foto se busca de una vez. También aparece en los resultados por dorsal sin fotos (el paso del selfie del paquete sin fotos, §3.3) y en los del selfie sin resultados. Solo se ofrece si el evento tiene fotos listas y todavía conserva sus caras (sin `faces_deleted_at`).
+- **Dónde:** en la página del evento, debajo del buscador por dorsal, un botón «Buscar con un selfie» con el aviso corto y el enlace a los términos (§6). Al elegir la foto se busca de una vez. También aparece en los resultados por dorsal sin fotos (quizás su dorsal no se leyó) y en los del selfie sin resultados. Solo se ofrece si el evento tiene fotos listas y todavía conserva sus caras (sin `faces_deleted_at`).
 - **Rutas,** con cuenta o sin ella: `POST /eventos/{slug}/selfie` busca y `GET /eventos/{slug}/selfie` muestra el resultado. Sin una búsqueda en la sesión, vuelve a la página del evento.
 - **La búsqueda:** el selfie se reduce como en «borrar mis datos» y se busca solo en la colección del evento, con el umbral que une las caras de una persona (95%) y sin el filtro de calidad. Deja su registro en `face_consents` (`purpose = search`, con el evento). Si el evento todavía no tiene colección, no encuentra nada. Máximo 20 búsquedas por hora desde la misma IP.
 - **El resultado** (las personas encontradas, de la más parecida a la menos, y las caras borrosas sin persona) se guarda en la sesión, nunca en la URL: con el id de una persona en un enlace, cualquiera podría recorrerlos y ver agrupadas por cara las fotos de un desconocido. Las fotos se calculan al mostrarlo, así entran las que se registren después.
@@ -256,10 +241,11 @@ Detalles de la búsqueda por selfie (tarea 1.12b):
 Detalles del carrito y la orden (tarea 1.13):
 
 - **Flujo:** «Ir a pagar» envía el carrito del navegador (`POST /eventos/{slug}/carrito`), que queda en la sesión. El resumen (`GET /eventos/{slug}/pagar`) lo valida y le pone los precios del servidor. «Confirmar orden» (`POST /eventos/{slug}/pagar`) crea la orden pendiente y lleva a su página (`/ordenes/{id}`). Con cuenta o sin ella.
+- **Las fotos de cada paquete:** al confirmar la orden quedan guardadas las que cubre en ese momento (`order_item_photos`, §3.3).
 - **Precios:** los pone el servidor, nunca el carrito. La foto suelta va siempre a su precio normal y el paquete al de `Event::packagePriceAt()`. Si al confirmar el total ya no es el del resumen (cerró la preventa, se ocultó una foto), vuelve al resumen con un aviso en vez de cobrar otra cosa. La orden guarda el precio de cada ítem.
 - **Lo que se quita del carrito,** con su motivo y una sola vez:
     - la foto que ya no se vende (de otro evento o que ya no está en `ready`);
-    - el paquete de un dorsal sin fotos fuera de la preventa, o en la preventa si el dorsal está fuera del rango del evento;
+    - el paquete de un dorsal que no tiene fotos listas (§3.3);
     - lo repetido;
     - la foto suelta que un paquete del mismo carrito ya incluye, con la fórmula de acceso (§7);
     - el paquete por cara que no se puede verificar (abajo).
@@ -275,7 +261,7 @@ Detalles de «Mis compras» (tarea 1.16):
 - **Entrar sin contraseña:** `/entrar-con-correo` pide el correo y envía un enlace. La página responde lo mismo, y tarda lo mismo, exista o no la cuenta (la búsqueda y el envío van en la cola), y acepta 5 pedidos por hora por correo y 20 por IP. Sirve para todas las cuentas: una con doble factor pasa después por el paso del código. («Olvidé mi contraseña» ya da la cuenta a quien controla el correo, así que el enlace no agrega riesgo.)
 - **El enlace** (`LoginLink`) va firmado, con el hash del correo (deja de servir si la cuenta cambia de correo), y sirve una sola vez: los usados quedan en `login_link_uses`, en la base y no en la caché, hasta que vencen (`model:prune`). Todo lo que se revisa sale de la URL firmada, nunca del cuerpo del POST, y la cuenta se busca después de revisar la firma. Abrirlo muestra un botón «Entrar», y es el botón el que inicia sesión: los antivirus del correo abren los enlaces y no deben gastarlos. Al entrar, el correo queda verificado. El que se pide vence en 30 minutos (`login_link_minutes`); el del correo de compra, en 7 días (`purchase_link_days`). Gastado o vencido, la página ofrece pedir otro.
 - **El correo de compra** (paso 5): sale una vez por orden, cuando la cola crea sus derechos (`RecordSale`). El botón entra a las fotos del evento en «Mis compras». Si compró un paquete y la subida no ha cerrado, dice que siguen llegando fotos hasta el cierre.
-- **`/mis-compras`:** los eventos donde la cuenta compró, del más reciente al más antiguo, con cuántas fotos puede descargar y un aviso si un paquete sin fotos la espera. `/mis-compras/{slug}` muestra cómo va cada paquete (le siguen llegando fotos, completo, sin fotos con el enlace a su página, devuelto o vencido) y todas sus fotos con «Descargar». Solo cuentan las órdenes pagadas. El panel del competidor (`/dashboard`) lleva aquí, y «Mis compras» está en el menú de todos los roles. El encabezado público tiene, con sesión, el menú de la cuenta (Mis compras, Mi panel si vende, organiza o administra, Ajustes y Cerrar sesión): es la salida del competidor, que no pasa por el panel. «Vende tus fotos» solo se muestra sin sesión, porque lleva al registro y el rol de fotógrafo se elige al registrarse (§2.1).
+- **`/mis-compras`:** los eventos donde la cuenta compró, del más reciente al más antiguo, con cuántas fotos puede descargar. `/mis-compras/{slug}` muestra cómo va cada paquete (le siguen llegando fotos o completo) y todas sus fotos con «Descargar». Solo cuentan las órdenes pagadas. El panel del competidor (`/dashboard`) lleva aquí, y «Mis compras» está en el menú de todos los roles. El encabezado público tiene, con sesión, el menú de la cuenta (Mis compras, Mi panel si vende, organiza o administra, Ajustes y Cerrar sesión): es la salida del competidor, que no pasa por el panel. «Vende tus fotos» solo se muestra sin sesión, porque lleva al registro y el rol de fotógrafo se elige al registrarse (§2.1).
 - **Las miniaturas** son el thumb sin marca de agua. **La descarga** pasa por el servidor, que aplica la fórmula de acceso (§7, `PhotoAccess`; a los demás les responde que no existe) y redirige a una URL temporal del original, de 5 minutos (`download_minutes`), que se baja como `{slug}-{id}.jpg`. Una foto suelta pagada se descarga siempre; un paquete, solo sus fotos listas (`ready`). Una a una: descargar todas en un ZIP queda para después.
 - **La orden pagada** muestra sus fotos para descargar en el navegador que la creó, también sin sesión: solo lo que se pagó en ella. Mientras la cola crea sus derechos, dice «Preparando tus fotos» y se actualiza sola. En esa página nunca se inicia sesión: el correo pudo darlo cualquiera.
 - **Contraseña:** quien no tiene la crea en Ajustes → Seguridad, sin la actual y sin confirmar contraseña para entrar a la página. La verificación en dos pasos y las llaves de acceso aparecen cuando ya la tiene. El nombre provisional se cambia en Ajustes → Perfil.
@@ -454,7 +440,7 @@ Para los dos:
     - **Orden:** en cada evento donde la encuentra, bloquea el evento (como al unir caras a personas, 1.11b) y vuelve a buscar, para incluir una foto suya que se estaba registrando. Después marca sus dorsales y su persona, borra las filas y al final las caras de la colección, dentro de la misma transacción: si Rekognition falla, no se borra nada de ese evento y el titular lo intenta de nuevo. Lo borrado en otros eventos queda borrado.
     - Las fotos que se registren después vuelven a registrar su cara: para reconocerlo habría que guardar su cara. La página le dice que repita el borrado.
 - **Páginas legales (1.19):** públicas, con cuenta o sin ella, enlazadas desde el pie y desde cada casilla de aceptación:
-    - `/terminos`: términos de uso. Cuentas, compras, la preventa y la devolución del paquete sin fotos (§3.3), la licencia del comprador y el selfie (apartado `#selfie`, al que enlaza el aviso junto al botón).
+    - `/terminos`: términos de uso. Cuentas, compras, la preventa (§3.1 y §3.3), la licencia del comprador y el selfie (apartado `#selfie`, al que enlaza el aviso junto al botón).
     - `/privacidad`: política de tratamiento de datos (Ley 1581 de 2012 y Decreto 1074 de 2015). Los dos tratamientos de rostros, el selfie, los encargados fuera de Colombia (AWS, DigitalOcean, la pasarela y el correo), los derechos del titular con sus plazos (consultas en 10 días hábiles y reclamos en 15), la conservación, la seguridad y las cookies.
     - `/terminos/fotografos`: verificación, inscripción, la licencia no exclusiva de venta de sus fotos, el reparto (§3.2) y las liquidaciones.
     - `/terminos/organizadores`: la autorización de los participantes y de los padres o acudientes de los menores, con un texto sugerido para la inscripción de la carrera, y su comisión.
@@ -514,7 +500,7 @@ events                id, organizer_id, name, slug (unique), sport_id, event_dat
                       -- bibs_identification_*: rescate de la identificación por cara (§5.1, 1.11c)
                       -- faces_deleted_at: cuándo empezó el borrado de sus datos faciales; face_collection_deleted_at: cuándo se confirmó el de su colección (§6, 1.11d)
 event_rules           event_id (unique), photo_price, package_price,
-                      presale_package_price, presale_starts_at, presale_ends_at,
+                      presale_package_price,
                       platform_fee_bps, organizer_fee_bps,
                       max_photographers, max_photos_per_photographer,
                       enrollment_mode (enum), enrollment_deadline nullable,
@@ -582,25 +568,22 @@ order_items           id, order_id, type (enum: photo|package),
                       settled_at nullable
                       -- paquete por dorsal (bib_number) o por cara (face_person_id), §3.3
                       -- settled_at: cuándo se repartió el paquete entre sus fotógrafos (1.15)
+order_item_photos     order_item_id, photo_id, unique(order_item_id, photo_id)
+                      -- las fotos que cubría un paquete al confirmar la orden: al pagarse pasan a entitlement_photos (§3.3, 1.15c)
 package_snapshots     order_item_id, photo_id, photographer_id, unique(order_item_id, photo_id)
                       -- fotos del reparto, al cerrar la subida
 entitlements          id, buyer_id, buyer_email (respaldo), event_id,
                       type (enum: photo|package), photo_id nullable,
-                      bib_number nullable, face_person_id nullable, order_item_id (unique),
-                      resolution (enum: identified|selfie|photos|refund|expired) nullable,
-                      resolved_at nullable, refund_amount nullable
-                      -- uno por ítem pagado (1.15)
-                      -- un paquete lleva dorsal, persona o los dos: el selfie une su persona a un paquete sin fotos (1.15b)
-                      -- resolution: cómo se resolvió un paquete sin fotos (§3.3, 1.15b); refund_amount: lo que se le devuelve
+                      bib_number nullable, face_person_id nullable, order_item_id (unique)
+                      -- uno por ítem pagado (1.15); un paquete lleva dorsal o persona
 entitlement_photos    entitlement_id, photo_id, unique(entitlement_id, photo_id)
-                      -- fotos de un paquete por cara, copiadas antes de borrar los datos faciales (1.11d),
-                      -- y las fotos sin identificar que eligió el comprador de un paquete sin fotos (1.15b)
+                      -- las fotos que el paquete cubría al confirmar la orden (1.15c), y las de un paquete
+                      -- por cara, copiadas antes de borrar los datos faciales (1.11d)
 
 ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organizer|photographer),
                       beneficiary_id nullable, amount, status (enum: pending|available|paid),
                       available_at, payout_id nullable
                       -- beneficiary_id vacío: la plataforma, o la parte de los fotógrafos de un paquete sin repartir
-                      -- amount con signo: una devolución resta (1.15b, 1.18)
                       -- payout_id: la liquidación que la paga, o el borrador que la reservó (1.18)
 payouts               id, beneficiary_id, amount, method, destination (encrypted json), reference nullable,
                       status (enum: draft|paid), paid_at nullable, created_by, paid_by nullable
@@ -616,8 +599,6 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - su `bib_number` tiene una `bib_detection` confirmada en X;
 - su `face_person_id` tiene una cara en X (`face_detections`), o su persona tiene dorsal y ese dorsal está confirmado en X;
 - X está en sus `entitlement_photos`. Antes de borrar los datos faciales del evento (1.11d), las fotos de cada paquete por cara se copian ahí, para que el comprador no las pierda.
-
-Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acceso a ninguna foto.
 
 ## 8. Pantallas
 
@@ -659,7 +640,7 @@ Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acces
 - **Foto vendida:** una foto suelta pagada cuenta 1, y un paquete cuenta cada foto que el fotógrafo aportó a su reparto (`package_snapshots`): si aportó 10, son 10. Una foto que entra en dos paquetes cuenta dos veces. Así se cuentan el contador del panel, el resumen del mes, el ranking y las cifras del organizador.
 - **Paquetes sin repartir:** no cuentan para los fotógrafos, ni en fotos ni en dinero, hasta que se reparten al cerrar la subida (§3.3); el ranking y la pestaña del organizador lo avisan mientras haya alguno. La comisión del organizador sí los incluye, porque su parte se registra al pagarse. Un paquete devuelto, o una orden que ya no esté pagada, no cuenta nunca.
 - **Cuándo es la venta:** cuando el fotógrafo recibe su parte, al pagarse la foto suelta o al repartirse el paquete. El mes es el de Colombia.
-- **Saldos:** lo ganado sale del libro (`ledger_entries`). Una parte se muestra disponible desde su `available_at`, aunque `ledger:release` le cambie el estado hasta una hora después (1.18); la comisión del organizador por un paquete sin repartir sigue pendiente (§3.4); pagado es lo que tiene estado `paid`. Las devoluciones restan: el ajuste de una devolución (1.15b) se libera a la vez que la parte que cancela, o de una vez si esa parte ya estaba disponible. Si esa parte ya se pagó, el disponible puede quedar negativo hasta que gane más (§3.4).
+- **Saldos:** lo ganado sale del libro (`ledger_entries`). Una parte se muestra disponible desde su `available_at`, aunque `ledger:release` le cambie el estado hasta una hora después (1.18); pagado es lo que tiene estado `paid`.
 - **Últimas ventas del fotógrafo:** cada foto suelta y cada paquete al que aportó fotos, con cuántas fotos suyas y lo que recibió. Sin el dorsal del paquete: identificaría a quien compró. El botón de subir lleva al evento suyo con la subida abierta.
 - **Galería del fotógrafo:** todas sus fotos vendidas, sueltas o en un paquete, una vez cada una con cuántas veces se vendió, la última vendida primero y por evento.
 - **Ranking:** lo ven los fotógrafos aprobados del evento. El organizador que además fotografía su evento no ve lo ganado por los demás (con la pestaña «Ventas» sabría de quién es cada cifra), y su ranking no desempata por lo ganado. Salen todos los aprobados, también los que no han subido fotos (y quien tenga fotos aunque ya no esté aprobado), ordenados por fotos vendidas, luego por lo ganado y luego por fotos subidas. Las fotos subidas son las de su cupo (`event_photographers.photos_count`). Cada puesto lleva fotos subidas, vendidas y lo ganado; quien lo mira ve su nombre y los demás salen como «Fotógrafo N», con N su puesto.
@@ -680,7 +661,7 @@ Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acces
 - **Es el panel del admin:** `/dashboard` lo lleva ahí, y es lo primero de su menú. El admin que también es fotógrafo tiene su panel de ventas en `/dashboard` y Finanzas en el menú.
 - **Saldos:** los de todos y los de cada fotógrafo u organizador: pendiente (en retención), disponible, en liquidación (reservado en un borrador) y pagado. Primero quien tiene más por liquidar; quien no tiene cuenta de pago o no está verificado se marca.
 - **Por transferir:** las liquidaciones preparadas que falta registrar.
-- **Libro contable (cuadre):** lo cobrado en las órdenes registradas es igual a la comisión de la pasarela, más las partes del libro (plataforma, organizadores, fotógrafos y paquetes sin repartir), más las devoluciones de paquetes sin fotos. Si no cuadra, lo dice con la diferencia. Las órdenes pagadas que todavía no se registran (segundos después del pago, o con `sales:settle`) se cuentan aparte.
+- **Libro contable (cuadre):** lo cobrado en las órdenes registradas es igual a la comisión de la pasarela, más las partes del libro (plataforma, organizadores, fotógrafos y paquetes sin repartir). Si no cuadra, lo dice con la diferencia. Las órdenes pagadas que todavía no se registran (segundos después del pago, o con `sales:settle`) se cuentan aparte.
 - **El libro de cada persona:** su documento, su cuenta de pago completa (el número y el documento se copian con un toque, para hacer la transferencia), la liquidación preparada, las pagadas y cada parte del libro con su evento, su orden y su estado. Es la única pantalla que muestra la cuenta de pago completa. Un admin ve su propio libro, pero no las acciones de su liquidación.
 - **Liquidaciones:** el historial, primero las que falta transferir.
 
@@ -732,7 +713,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Mostrar las instrucciones del evento (`guidelines`) antes de inscribirse.
 - [x] 1.6b Hora de inicio del evento y preventa del paquete (antes tarea 2.6)
     - Hora de inicio del evento (`events.start_time`).
-    - Precio de preventa del paquete, opcional, con un periodo de preventa con fecha y hora (`presale_starts_at`, `presale_ends_at`). Detalles en §3.1.
+    - Precio de preventa del paquete, opcional, con un periodo de preventa con fecha y hora (`presale_starts_at`, `presale_ends_at`). Detalles en §3.1. La 1.15c quitó el periodo: abre con la primera foto y cierra con la subida.
     - En esta tarea solo se configura. El cobro con el precio de preventa se conecta en la 1.13 y la 1.15 (ver §12, decisión 12).
 - [x] 1.7 Subida directa: endpoint de URLs prefirmadas, confirmación y validación de cupo por fotógrafo
 - [x] 1.8 Subidor en React: arrastrar carpeta, cola paralela, reintentos y progreso
@@ -763,7 +744,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.12b Búsqueda por selfie con autorización biométrica (antes tarea 2.2)
     - Aviso junto al botón del selfie, con enlace a los términos, y `face_consents` al subirlo, con cuenta o sin ella (§6). El selfie se procesa en memoria y no se guarda.
     - Muestra las fotos de su persona, también las que no tienen su dorsal legible (§5.1).
-    - El paso del selfie del paquete sin fotos (§3.3).
+    - El paso del selfie del paquete sin fotos (se quitó en la 1.15c).
     - El paquete por cara de quien no tiene dorsal leído (§3.3). Su compra y su reparto se conectan en la 1.13 y la 1.15.
 - [x] 1.13 Carrito (foto suelta / paquete) y creación de orden
     - Decisiones 20 (evento que paga el organizador: va con la 2.9) y 21 (comisión mínima: precio mínimo por evento, §3.1) resueltas antes de empezar.
@@ -776,13 +757,18 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.15 Al confirmar el pago: entitlements, snapshot del paquete y reparto en `ledger_entries` (con tests exhaustivos del reparto)
     - Decisión 2 resuelta antes de empezar: la comisión de la pasarela se calcula con la tarifa del contrato y se descuenta antes del reparto.
     - Hecho: los derechos y el libro al pagar, el reparto del paquete al cerrar la subida (`sales:settle`) y la copia de las fotos de cada paquete por cara a `entitlement_photos` antes de borrar los datos faciales (§3.2, §3.3). El paquete sin fotos pasó a la 1.15b.
-- [x] 1.15b Paquete sin fotos (§3.3)
+- [x] 1.15b Paquete sin fotos (reemplazada por la 1.15c: ya no se venden paquetes sin fotos)
     - Plazo: 30 días desde el cierre de la subida (§12, decisión 15). Tiene que vencer antes del borrado de los datos faciales (90 días), porque sin caras el selfie no encuentra a nadie.
     - Un correo al cerrar la subida al comprador de un paquete sin fotos, con los pasos y el plazo. Los términos de uso (1.19) ya lo prometen: poner el plazo en el texto y cambiar su versión.
     - El selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos: falta unir la persona que encuentre al paquete comprado y repartirlo con sus fotos.
     - Elegir hasta 20 fotos sin identificar (`entitlement_photos`) y repartirlo con ellas.
     - Pedir la devolución: lo pagado menos la comisión de la plataforma sobre lo pagado. La devolución es a mano (1.18b) y su parte del libro se ajusta.
     - Hecho: el correo con el enlace firmado, la página del paquete con los tres pasos, el reparto al resolverlo, la devolución con el ajuste del libro, la resolución sola cuando aparecen fotos y el vencimiento (§3.3, «Detalles (1.15b)»). La 1.18b muestra las devoluciones pedidas (`resolution = refund`) para hacerlas a mano.
+- [x] 1.15c Preventa solo con fotos (§3.1, §3.3, §12 decisión 15)
+    - La preventa abre con la primera foto lista del evento y cierra con la subida; el organizador solo decide si hay preventa y su precio.
+    - Un paquete solo se vende si su dorsal o su persona ya tiene fotos, y guarda las fotos que cubría al confirmar la orden.
+    - Se quita el paquete sin fotos de la 1.15b: el correo, la página `/paquetes/{id}`, la devolución, el plazo, la comisión retenida del organizador (1.18) y las devoluciones de paquetes en la 1.18b.
+    - Hecho: la regla en el carrito, la orden y la página pública; `order_item_photos`; la preventa automática en el formulario de reglas; los términos para compradores y su versión (§3.1, §3.3).
 - [x] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
     - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
     - Hecho: el enlace para entrar sin contraseña (también en el correo de compra), «Mis compras» con el estado de cada paquete, la descarga del original con la fórmula de acceso, las descargas en la orden pagada y crear contraseña sin la actual (§4.3, «Detalles de Mis compras»).
@@ -796,14 +782,13 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - El fotógrafo ve las fotos que subió a cada evento, solo las suyas y solo para verlas: los dorsales los identifican el organizador y el admin (§12, decisión 16).
     - Hecho: «Mis fotos» en el menú, con apartados por estado, búsqueda por dorsal y la foto ampliada con lupa; enlaces desde el evento y el subidor (§8, «Detalles de Mis fotos»).
 - [x] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
-    - Hecho: Finanzas como panel del admin, con los saldos, el cuadre del libro y el libro de cada persona; las liquidaciones en dos pasos con el correo al beneficiario, solo a verificados y nunca la propia; la comisión de un paquete retenida hasta repartirlo; `ledger:release` cada hora; y los días de retención en Comisiones (§3.4, §8 «Detalles de Finanzas»).
-- [ ] 1.18b Admin: ventas por evento y devoluciones a mano
+    - Hecho: Finanzas como panel del admin, con los saldos, el cuadre del libro y el libro de cada persona; las liquidaciones en dos pasos con el correo al beneficiario, solo a verificados y nunca la propia; `ledger:release` cada hora; y los días de retención en Comisiones (§3.4, §8 «Detalles de Finanzas»).
+- [ ] 1.18b Admin: ventas por evento y devoluciones de pagos sobrantes
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
     - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).
-    - Las devoluciones de paquetes sin fotos (`entitlements.resolution = refund`, con `refund_amount`), para hacerlas a mano y marcarlas hechas (1.15b). El libro ya se ajustó al pedirlas.
-    - Al marcar hecha una devolución (un pago sobrante o un paquete sin fotos), le llega un correo al comprador.
+    - Al marcar hecha la devolución de un pago sobrante, le llega un correo al comprador.
 - [x] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
-    - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
+    - Términos para compradores: la preventa (la 1.15c la cambió: solo se vende con fotos, §3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
     - Términos de uso: quien sube un selfie autoriza su uso, con cuenta o sin ella (§6). Al crear una cuenta (registro o checkout) se aceptan los términos y condiciones, y se guarda qué versión y cuándo (`users.terms_version` y `terms_accepted_at`). El checkout ya lo guarda (1.13); falta el registro. El resumen de pago (`pages/public/checkout/show.tsx`) también enlaza a `/terminos`.
     - Publicarlos en `/terminos`: el aviso del selfie ya enlaza ahí (`SelfieNotice`, `FaceDataErasureController`, `SelfieSearch`). La versión que guarda `face_consents` sale de `config('photospeed.terms_version')`: cambiarla con cada versión de los términos.
@@ -872,10 +857,10 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Eliminar un usuario o un evento con ventas: ¿borrado real o anonimizado? Las órdenes, los derechos de descarga y el libro contable tienen que conservarse.
     - «Aprobar eventos»: ¿los eventos pasan a necesitar aprobación antes de publicarse, o es solo una acción disponible para el superadmin?
 11. Gestor de contenidos del inicio: hoy el hero, «Así de rápido» e «Instantes» salen de un JSON provisional (`PHOTOSPEED_HOME_CONTENT`). Falta definir su alcance y en qué fase va; la tarea 2.10 va después.
-12. ~~Reparto de un paquete comprado en preventa.~~ **Resuelta (§3.2 y §3.3):** el reparto es proporcional a las fotos que aportó cada fotógrafo y se calcula al cerrar la subida, para todo paquete, sin importar la hora de compra ni de subida. Un paquete sin fotos pasa por el selfie (1.12b), luego hasta 20 fotos no identificadas y, si no hay, devolución de lo pagado menos la comisión de la plataforma sobre lo pagado.
+12. ~~Reparto de un paquete comprado en preventa.~~ **Resuelta (§3.2 y §3.3):** el reparto es proporcional a las fotos que aportó cada fotógrafo y se calcula al cerrar la subida, para todo paquete, sin importar la hora de compra ni de subida. Desde la 1.15c no se venden paquetes sin fotos (decisión 15).
 13. ~~Retirar a un fotógrafo que ya subió fotos.~~ **Resuelta:** no pasa. La subida abre a la hora de inicio del evento y las inscripciones cierran a más tardar el día antes (§4.2).
 14. ~~Cuándo se ven las fotos y empieza la venta normal.~~ **Resuelta:** las fotos se ven y se venden sueltas apenas algún fotógrafo las sube y la búsqueda tiene resultados, también durante la preventa. El precio de preventa es solo para el paquete (§4.3).
-15. ~~Plazo del comprador de un paquete sin fotos para subir el selfie, revisar las fotos no identificadas y pedir la devolución.~~ **Resuelta (§3.3):** 30 días desde el cierre de la subida. Si pasa sin hacerlo, pierde el derecho. Se implementa en la 1.15b.
+15. ~~Plazo del comprador de un paquete sin fotos para subir el selfie, revisar las fotos no identificadas y pedir la devolución.~~ **Reemplazada (1.15c):** ya no hay paquetes sin fotos. La preventa abre con la primera foto del evento y cierra con la subida, un paquete solo se vende a quien ya tiene fotos y conserva las que el comprador vio al confirmar. Así no hay devoluciones ni reclamos por paquetes vacíos (§3.1 y §3.3). Antes eran 30 días desde el cierre de la subida (1.15b).
 16. ~~Quién identifica los dorsales que el OCR no leyó o solo sugirió.~~ **Resuelta:** el organizador en sus eventos y el admin en cualquiera, no el fotógrafo, que solo se ocupa de subir y cobrar. Mientras nadie las identifica, las fotos siguen como no identificadas (§4.3) y se venden sueltas en su apartado.
 17. ~~Base legal para procesar las caras de todos los participantes de un evento.~~ **Resuelta (§6):** el organizador informa y obtiene la autorización en la inscripción de la carrera, también la de los padres o acudientes de los menores, y responde por ello según los términos para organizadores (1.19). La plataforma se compromete a cuidar la información. El texto se revisa con asesoría jurídica.
 18. ~~¿El reconocimiento facial se puede apagar por evento?~~ **Resuelta (§3.1):** no. Todos los eventos lo usan; el organizador recoge la autorización. Se elimina `face_search_enabled`. El selfie lo autoriza quien lo sube, según los términos de uso, con cuenta o sin ella (§6).

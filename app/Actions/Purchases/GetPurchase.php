@@ -2,9 +2,7 @@
 
 namespace App\Actions\Purchases;
 
-use App\Actions\Packages\ResolveEmptyPackage;
 use App\Enums\OrderItemType;
-use App\Enums\PackageResolution;
 use App\Models\Entitlement;
 use App\Models\Photo;
 use App\Support\PackagePhotos;
@@ -47,24 +45,13 @@ class GetPurchase
      *
      * - `collecting`: la subida no ha cerrado (o el reparto todavía no
      *   corre), así que le siguen llegando fotos;
-     * - `complete`: ya se repartió con sus fotos, o se resolvió con fotos;
-     * - `empty`: quedó sin fotos y el comprador todavía puede resolverlo en
-     *   su página (1.15b);
-     * - `refunded` y `expired`: el paquete sin fotos se devolvió, o pasó el
-     *   plazo sin resolverlo.
+     * - `complete`: ya se repartió con sus fotos.
      *
      * @return array<string, mixed>
      */
     private function package(Entitlement $package): array
     {
-        $state = match (true) {
-            $package->resolution === PackageResolution::Refund => 'refunded',
-            ResolveEmptyPackage::open($package) => 'empty',
-            // Pasó el plazo, aunque `sales:settle` todavía no lo cierre.
-            $package->resolution === PackageResolution::Expired, $package->isAwaitingPhotos() => 'expired',
-            $package->orderItem->settled_at === null => 'collecting',
-            default => 'complete',
-        };
+        $state = $package->orderItem->settled_at === null ? 'collecting' : 'complete';
 
         return [
             'id' => $package->id,
@@ -72,9 +59,6 @@ class GetPurchase
             'state' => $state,
             'photoCount' => PackagePhotos::of($package)->count(),
             'uploadClosesAt' => $package->event->uploadClosesAt()?->toIso8601String(),
-            'refundAmount' => $package->refund_amount,
-            // La página del paquete sin fotos, mientras se puede resolver.
-            'url' => $state === 'empty' ? route('packages.show', $package) : null,
         ];
     }
 }

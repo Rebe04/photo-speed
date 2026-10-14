@@ -20,7 +20,7 @@ const figures = [
         key: 'pending',
         label: 'Pendiente',
         icon: Clock,
-        hint: 'En los días de retención, o paquetes sin repartir.',
+        hint: 'Todavía en los días de retención.',
     },
     {
         key: 'paid',
@@ -32,7 +32,7 @@ const figures = [
 
 /**
  * Los cuatro saldos del libro para el admin (tarea 1.18). Las cifras van en
- * mono tabular; las devoluciones restan, así que una puede ser negativa.
+ * mono tabular.
  */
 export function BalanceFigures({
     balances,

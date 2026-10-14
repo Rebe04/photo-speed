@@ -44,7 +44,6 @@ test('the text quotes the current fees, minimum prices and deadlines', function 
     ]);
     config([
         'photospeed.face_data_retention_days' => 60,
-        'photospeed.empty_package_days' => 20,
         'session.lifetime' => 120,
         'app.url' => 'https://fotos.example.com/',
     ]);
@@ -59,7 +58,6 @@ test('the text quotes the current fees, minimum prices and deadlines', function 
                 'minPackagePrice' => 37500,
             ])
             ->where('faceDataRetentionDays', 60)
-            ->where('emptyPackageDays', 20)
             ->where('sessionHours', 2));
 });
 

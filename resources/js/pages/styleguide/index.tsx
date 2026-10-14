@@ -50,7 +50,6 @@ import { MyPhotoCard } from '@/components/photo/my-photo-card';
 import { CartToast, useCartToast } from '@/components/public/cart-toast';
 import { PackagePrice } from '@/components/public/package-price';
 import { PhotoGrid } from '@/components/public/photo-grid';
-import { PhotoPicker } from '@/components/public/photo-picker';
 import { PurchasedEventCard } from '@/components/public/purchased-event-card';
 import { PurchasedPackages } from '@/components/public/purchased-packages';
 import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
@@ -295,7 +294,6 @@ export default function Styleguide({
     const [price, setPrice] = useState(12000);
     const [shutterOpen, setShutterOpen] = useState(true);
     const [inCart, setInCart] = useState<number[]>([]);
-    const [chosen, setChosen] = useState<number[]>([]);
     const [confirmation, confirm] = useCartToast();
     const replay = (key: keyof typeof run) =>
         setRun((current) => ({ ...current, [key]: current[key] + 1 }));
@@ -863,7 +861,7 @@ export default function Styleguide({
                                 event={{
                                     packagePrice: 35000,
                                     regularPackagePrice: 45000,
-                                    presaleEndsAt: '2026-10-04T20:00:00-05:00',
+                                    presaleEndsAt: '2026-10-05T23:59:59-05:00',
                                 }}
                                 align="start"
                             />
@@ -873,7 +871,7 @@ export default function Styleguide({
                                     photoPrice: 12000,
                                     packagePrice: 35000,
                                     regularPackagePrice: 45000,
-                                    presaleEndsAt: '2026-10-04T20:00:00-05:00',
+                                    presaleEndsAt: '2026-10-05T23:59:59-05:00',
                                 }}
                                 photoCount={4}
                                 includes="donde sale tu cara"
@@ -896,30 +894,6 @@ export default function Styleguide({
                                 <CartToast
                                     message={confirmation}
                                     className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2"
-                                />
-                            </LazyMotion>
-                        </div>
-                        <p className="mt-8 max-w-prose text-sm text-muted-foreground">
-                            PhotoPicker (paquete sin fotos, tarea 1.15b): el
-                            comprador elige fotos sin identificar en vez de
-                            comprarlas, hasta un máximo (aquí 2). PhotoGrid sin
-                            carrito solo muestra las fotos de un paquete.
-                        </p>
-                        <div className="dark mt-6 rounded-lg bg-background p-4 text-foreground">
-                            <LazyMotion features={domMax}>
-                                <PhotoPicker
-                                    photos={photos.slice(0, 4)}
-                                    selected={chosen}
-                                    max={2}
-                                    onToggle={(photo) =>
-                                        setChosen((ids) =>
-                                            ids.includes(photo.id)
-                                                ? ids.filter(
-                                                      (id) => id !== photo.id,
-                                                  )
-                                                : [...ids, photo.id],
-                                        )
-                                    }
                                 />
                             </LazyMotion>
                         </div>
@@ -980,8 +954,7 @@ export default function Styleguide({
                     <Section id="compras" title="Mis compras">
                         <p className="max-w-prose text-sm text-muted-foreground">
                             Mis compras y la orden pagada (tarea 1.16).
-                            PurchasedEventCard es un evento con compras, y avisa
-                            si un paquete sin fotos espera al comprador.
+                            PurchasedEventCard es un evento con compras.
                             PurchasedPackages dice cómo va cada paquete.
                             PurchasedPhotoGrid muestra las miniaturas sin marca
                             de agua, con el botón que descarga el original.
@@ -997,27 +970,18 @@ export default function Styleguide({
                                     cover: hero ?? null,
                                     photoCount: photos.length,
                                     packageCount: 1,
-                                    needsAction: true,
                                     url: '#compras',
                                 }}
                             />
                             <PurchasedPackages
                                 packages={(
-                                    [
-                                        'collecting',
-                                        'complete',
-                                        'empty',
-                                        'refunded',
-                                        'expired',
-                                    ] as const
+                                    ['collecting', 'complete'] as const
                                 ).map((state, index) => ({
                                     id: index + 1,
-                                    bib: index === 2 ? null : '612',
+                                    bib: index === 1 ? null : '612',
                                     state,
-                                    photoCount: state === 'empty' ? 0 : 12,
+                                    photoCount: 12,
                                     uploadClosesAt: '2099-10-10T23:59:59-05:00',
-                                    refundAmount: 34000,
-                                    url: state === 'empty' ? '#compras' : null,
                                 }))}
                             />
                             <PurchasedPhotoGrid
@@ -1129,7 +1093,6 @@ export default function Styleguide({
                             />
                             <div className="flex flex-wrap gap-2">
                                 <LedgerStateBadge state="pending" />
-                                <LedgerStateBadge state="held" />
                                 <LedgerStateBadge state="available" />
                                 <LedgerStateBadge state="reserved" />
                                 <LedgerStateBadge state="paid" />
