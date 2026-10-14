@@ -9,6 +9,7 @@ use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Photo;
 use App\Models\User;
 use App\Support\Media;
@@ -205,6 +206,49 @@ test('a single photo bought before hiding it still downloads', function () {
     hidePhoto($this->admin, $photo);
 
     $this->actingAs($buyer)->get(route('purchases.download', $photo))->assertRedirect("https://media.test/{$photo->original_path}");
+});
+
+test('an order with a single photo hidden after confirming it can no longer be paid', function () {
+    $photo = moderatedPhoto($this->enrollment);
+    $order = Order::factory()->for($this->event)->create(['subtotal' => 12000]);
+    $order->items()->create(['type' => OrderItemType::Photo, 'photo_id' => $photo->id, 'price' => 12000]);
+
+    hidePhoto($this->admin, $photo);
+
+    $this->actingAs($order->buyer)
+        ->post(route('orders.pay', $order))
+        ->assertSessionHasErrors(['payment' => 'Una foto de esta orden ya no está a la venta. Arma tu carrito de nuevo.']);
+
+    expect(Payment::query()->count())->toBe(0);
+});
+
+test('a package photo hidden before the payment is left out of the package', function () {
+    $buyer = User::factory()->create();
+    $photo = moderatedPhoto($this->enrollment);
+    $kept = moderatedPhoto($this->enrollment);
+    $order = Order::factory()->for($this->event)->paid()->create(['buyer_id' => $buyer->id, 'buyer_email' => $buyer->email]);
+    $item = $order->items()->create(['type' => OrderItemType::Package, 'bib_number' => '612', 'price' => 45000]);
+    // Las fotos que cubría al confirmarla.
+    $item->photos()->attach([$photo->id, $kept->id]);
+
+    hidePhoto($this->admin, $photo);
+    $this->travel(1)->minutes();
+    app(RecordSale::class)->handle($order);
+
+    $this->actingAs($buyer)->get(route('purchases.download', $photo))->assertNotFound();
+    $this->actingAs($buyer)->get(route('purchases.download', $kept))->assertRedirect();
+});
+
+test('a photo shown again goes back to the packages bought while it was hidden', function () {
+    $buyer = User::factory()->create();
+    $photo = moderatedPhoto($this->enrollment);
+    hidePhoto($this->admin, $photo);
+    $this->travel(1)->minutes();
+    moderatedOrder($buyer, $this->event, '612');
+
+    $this->actingAs($this->admin)->delete(route('admin.photos.unhide', $photo))->assertSessionHasNoErrors();
+
+    $this->actingAs($buyer)->get(route('purchases.download', $photo))->assertRedirect();
 });
 
 test('a package bought before hiding the photo keeps it, and one bought after does not get it', function () {

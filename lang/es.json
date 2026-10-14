@@ -219,5 +219,6 @@
     "This photo is not hidden.": "Esta foto no está oculta.",
     "Photo :number hidden.": "Ocultamos la foto N.º :number.",
     "Photo :number is visible again.": "La foto N.º :number se ve de nuevo.",
-    "reason": "motivo"
+    "reason": "motivo",
+    "A photo in this order is no longer for sale. Build your cart again.": "Una foto de esta orden ya no está a la venta. Arma tu carrito de nuevo."
 }
