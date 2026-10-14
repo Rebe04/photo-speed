@@ -22,6 +22,7 @@ const sections = [
     { id: 'entrega', title: 'Entrega de tus fotos' },
     { id: 'devoluciones', title: 'Devoluciones' },
     { id: 'licencia', title: 'Qué puedes hacer con tus fotos' },
+    { id: 'reclamos', title: 'Reclamos por una foto' },
     { id: 'selfie', title: 'Búsqueda por selfie' },
     { id: 'uso', title: 'Uso correcto' },
     { id: 'responsabilidad', title: 'Responsabilidad' },
@@ -32,13 +33,15 @@ const sections = [
 /**
  * Términos y condiciones de uso (tarea 1.19): cuentas, compras, el paquete
  * y la preventa (§3.1 y §3.3) y el selfie (§6). Se aceptan al crear la
- * cuenta y, sin cuenta, al subir un selfie.
+ * cuenta y, sin cuenta, al subir un selfie. Los menores, el intermediario,
+ * los años de las fotos y los reclamos vienen de la 1.19b.
  */
 export default function Terms({
     version,
     operator,
     fees,
     faceDataRetentionDays,
+    photoRetentionYears,
     sessionHours,
 }: LegalPageProps) {
     return (
@@ -81,6 +84,15 @@ export default function Terms({
                             .
                         </li>
                         <li>
+                            <strong>Menores de edad:</strong> para crear una
+                            cuenta, comprar o subir un selfie tienes que ser
+                            mayor de edad. Si eres menor, lo hace por ti tu
+                            mamá, tu papá o tu acudiente, que acepta estos
+                            términos en tu nombre. Al aceptarlos declaras que
+                            eres mayor de edad o que eres el padre, la madre o
+                            el acudiente del menor.
+                        </li>
+                        <li>
                             Los fotógrafos aceptan además los{' '}
                             <LegalLink href={legal.photographers.url()}>
                                 términos para fotógrafos
@@ -107,9 +119,11 @@ export default function Terms({
                             todas tus fotos del evento.
                         </li>
                         <li>
-                            PhotoSpeed no toma las fotos: sus autores son los
-                            fotógrafos. Nosotros las mostramos, las vendemos por
-                            medio de la plataforma y te las entregamos.
+                            PhotoSpeed es un intermediario: no toma ni vende
+                            fotos propias. Los fotógrafos son los autores y
+                            venden sus fotos por medio de la plataforma.
+                            Nosotros las mostramos, recibimos tu pago en su
+                            nombre y te las entregamos.
                         </li>
                         <li>
                             Para encontrar tus fotos leemos los dorsales y
@@ -239,8 +253,13 @@ export default function Terms({
                             solo tu cuenta puede descargar lo que compraste.
                         </li>
                         <li>
-                            Descarga tus fotos y guarda una copia. Así no
-                            dependes de la plataforma para tenerlas.
+                            Puedes descargar tus fotos durante{' '}
+                            {photoRetentionYears === 1
+                                ? '1 año'
+                                : `${photoRetentionYears} años`}{' '}
+                            desde la fecha del evento. Después las podemos
+                            borrar, así que descárgalas y guarda una copia:
+                            PhotoSpeed no es un servicio de copias de seguridad.
                         </li>
                     </ul>
                 </LegalSection>
@@ -295,6 +314,31 @@ export default function Terms({
                     </ul>
                 </LegalSection>
 
+                <LegalSection id="reclamos" title="Reclamos por una foto">
+                    <ul>
+                        <li>
+                            Si sales en una foto y no quieres que se venda, o
+                            eres el autor de una foto que otra persona subió,
+                            escríbenos a <ContactEmail email={operator.email} />{' '}
+                            con el nombre del evento y el número de la foto, que
+                            ves al ampliarla (por ejemplo, «Foto N.º 1234»).
+                        </li>
+                        <li>
+                            Si el reclamo es fundado, ocultamos la foto: deja de
+                            verse en el evento y de venderse. Quien ya la compró
+                            la conserva.
+                        </li>
+                        <li>
+                            Para que tu cara deje de usarse en las búsquedas,
+                            bórrala en{' '}
+                            <LegalLink href={faceDataErasure.show.url()}>
+                                Borrar mis datos
+                            </LegalLink>
+                            .
+                        </li>
+                    </ul>
+                </LegalSection>
+
                 <LegalSection id="selfie" title="Búsqueda por selfie">
                     <p>
                         Puedes buscar tus fotos con un selfie. Es opcional: la
@@ -331,7 +375,9 @@ export default function Terms({
                         </li>
                         <li>
                             <strong>Solo tu cara:</strong> sube un selfie tuyo.
-                            No subas la cara de otra persona.
+                            No subas la cara de otra persona, salvo la de tu
+                            hijo o hija menor de edad, o la del menor del que
+                            eres acudiente, para buscar sus fotos.
                         </li>
                         <li>
                             <strong>Las caras del evento</strong> se borran a

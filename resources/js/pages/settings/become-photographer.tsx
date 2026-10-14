@@ -76,8 +76,8 @@ export default function BecomePhotographer() {
                                 Acepto los{' '}
                                 <TermsLink href={legal.photographers.url()}>
                                     términos para fotógrafos
-                                </TermsLink>
-                                .
+                                </TermsLink>{' '}
+                                y declaro que soy mayor de 18 años.
                             </TermsCheckbox>
 
                             <Button

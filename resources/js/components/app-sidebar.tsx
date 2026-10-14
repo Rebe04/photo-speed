@@ -4,6 +4,7 @@ import {
     CalendarPlus,
     CalendarSearch,
     ExternalLink,
+    EyeOff,
     Images,
     Hash,
     GalleryHorizontalEnd,
@@ -31,6 +32,7 @@ import {
 import { dashboard, home as homeRoute } from '@/routes';
 import { index as adminBibs } from '@/routes/admin/bibs';
 import { index as finances } from '@/routes/admin/finances';
+import { index as hiddenPhotos } from '@/routes/admin/photos/hidden';
 import { index as adminSales } from '@/routes/admin/sales';
 import { index as sports } from '@/routes/admin/sports';
 import { edit as platformSettings } from '@/routes/admin/settings';
@@ -114,6 +116,11 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                       icon: UserCheck,
                   },
                   { title: 'Dorsales', href: adminBibs(), icon: Hash },
+                  {
+                      title: 'Fotos ocultas',
+                      href: hiddenPhotos(),
+                      icon: EyeOff,
+                  },
                   { title: 'Deportes', href: sports(), icon: Medal },
                   {
                       title: 'Comisiones',

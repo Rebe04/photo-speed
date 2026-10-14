@@ -34,6 +34,7 @@ import { BalanceFigures } from '@/components/finances/balance-figures';
 import { LedgerStateBadge } from '@/components/finances/ledger-state-badge';
 import { PayoutDestination } from '@/components/finances/payout-destination';
 import { SalesFigures } from '@/components/finances/sales-figures';
+import { ModeratedPhotoCard } from '@/components/photo/moderated-photo-card';
 import { SurplusPaymentCard } from '@/components/finances/surplus-payment-card';
 import { IdentityFields } from '@/components/identity-fields';
 import { OperatorDetails } from '@/components/legal/legal-contact';
@@ -1243,6 +1244,55 @@ export default function Styleguide({
                                     />
                                 </LegalSection>
                             </LegalDocument>
+                        </div>
+                    </Section>
+
+                    <Section id="fotos-ocultas" title="Fotos ocultas">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            ModeratedPhotoCard (tarea 1.19b): una foto que el
+                            admin busca por su número para ocultarla por un
+                            reclamo, con un motivo, o una oculta, con quién la
+                            ocultó y por qué, para volver a mostrarla.
+                        </p>
+                        <div className="mt-6 grid max-w-3xl gap-3">
+                            <ModeratedPhotoCard
+                                photo={{
+                                    id: 18342,
+                                    thumb: {
+                                        src: sample.src,
+                                        width: sample.width,
+                                        height: sample.height,
+                                    },
+                                    name: 'DSC_4821.jpg',
+                                    status: 'ready',
+                                    event: {
+                                        name: 'Media Maratón de Bogotá',
+                                        slug: 'media-maraton-bogota',
+                                        date: '2026-07-26',
+                                    },
+                                    photographer: 'Laura Gómez',
+                                    hiddenAt: null,
+                                    hiddenBy: null,
+                                    reason: null,
+                                }}
+                            />
+                            <ModeratedPhotoCard
+                                photo={{
+                                    id: 17005,
+                                    thumb: null,
+                                    name: 'IMG_0193.jpg',
+                                    status: 'hidden',
+                                    event: {
+                                        name: 'Media Maratón de Bogotá',
+                                        slug: 'media-maraton-bogota',
+                                        date: '2026-07-26',
+                                    },
+                                    photographer: 'Foto Andes',
+                                    hiddenAt: '2026-10-11T10:20:00-05:00',
+                                    hiddenBy: 'Esteban Benítez',
+                                    reason: 'La corredora pidió por correo que no se venda (10 de octubre).',
+                                }}
+                            />
                         </div>
                     </Section>
 

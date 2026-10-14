@@ -99,3 +99,27 @@ export type Pagination = {
     prevUrl: string | null;
     nextUrl: string | null;
 };
+
+/** Estado de una foto en el pipeline (App\Enums\PhotoStatus). */
+export type PhotoStatus =
+    | 'uploaded'
+    | 'processed'
+    | 'ready'
+    | 'failed'
+    | 'duplicate'
+    | 'hidden';
+
+/** Una foto como la ve el admin al ocultarla por un reclamo (GetHiddenPhotos, 1.19b). */
+export type ModeratedPhoto = {
+    id: number;
+    /** null mientras sigue en el pipeline. */
+    thumb: { src: string; width: number; height: number } | null;
+    name: string;
+    status: PhotoStatus;
+    event: { name: string; slug: string; date: string };
+    photographer: string;
+    /** ISO 8601; null si no está oculta o se ocultó antes de la 1.19b. */
+    hiddenAt: string | null;
+    hiddenBy: string | null;
+    reason: string | null;
+};

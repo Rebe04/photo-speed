@@ -111,7 +111,10 @@ export default function Register({ passwordRules, defaultAccountType }: Props) {
                                 <TermsLink href={legal.photographers.url()}>
                                     términos para fotógrafos
                                 </TermsLink>
-                                .
+                                . Declaro que soy mayor de edad, o el padre, la
+                                madre o el acudiente del menor que usará la
+                                cuenta (para vender fotos hay que ser mayor de
+                                edad).
                             </TermsCheckbox>
 
                             <Button

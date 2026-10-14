@@ -2,7 +2,9 @@
 
 namespace App\Actions\Payments;
 
+use App\Enums\OrderItemType;
 use App\Enums\PaymentStatus;
+use App\Enums\PhotoStatus;
 use App\Models\Order;
 use App\Payments\PaymentGateway;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +43,13 @@ class StartPayment
 
             if (! $order->canBePaid() || $order->payments()->where('status', PaymentStatus::Approved)->exists()) {
                 throw ValidationException::withMessages(['payment' => __('This order can no longer be paid.')]);
+            }
+
+            // Una foto suelta que se ocultó por un reclamo después de
+            // confirmar la orden ya no se vende (1.19b). Si ya estaba en la
+            // pasarela, el pago la entrega: la compra ya se había hecho.
+            if ($order->items()->where('type', OrderItemType::Photo)->whereHas('photo', fn ($photo) => $photo->where('status', PhotoStatus::Hidden))->exists()) {
+                throw ValidationException::withMessages(['payment' => __('A photo in this order is no longer for sale. Build your cart again.')]);
             }
 
             // Pagar otra vez mientras el banco aprueba el primero cobraría dos veces.

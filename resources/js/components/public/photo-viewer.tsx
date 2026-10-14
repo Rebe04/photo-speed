@@ -352,9 +352,17 @@ function ViewerDialog({
                         >
                             <div className="flex flex-col gap-1 text-exif text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                                 <span>
-                                    {exposureLine(photo.exif)}
-                                    {photo.exif.takenAt &&
-                                        ` · ${formatCameraTime(photo.exif.takenAt)}`}
+                                    {/* Para citarla en un reclamo (términos de uso, 1.19b). */}
+                                    {[
+                                        `Foto N.º ${photo.id}`,
+                                        exposureLine(photo.exif),
+                                        photo.exif.takenAt &&
+                                            formatCameraTime(
+                                                photo.exif.takenAt,
+                                            ),
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
                                 </span>
                                 <PhotoCredit credit={photo.image.credit} />
                             </div>

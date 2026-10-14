@@ -213,5 +213,12 @@
     "The order was already paid, so that payment was extra. Your photos are still yours.": "La orden ya estaba pagada, así que ese pago sobraba. Tus fotos siguen siendo tuyas.",
     "The payment did not match the order total, so the order was not paid with it.": "El pago no coincidía con el total de la orden, así que la orden no quedó pagada con él.",
     "refund date": "fecha de la devolución",
-    "Refund registered. We emailed :email.": "Devolución registrada. Le escribimos a :email."
+    "Refund registered. We emailed :email.": "Devolución registrada. Le escribimos a :email.",
+    "This photo is already hidden.": "Esta foto ya está oculta.",
+    "Only a ready photo can be hidden.": "Solo se puede ocultar una foto lista. Esta todavía se está procesando o no se puede vender.",
+    "This photo is not hidden.": "Esta foto no está oculta.",
+    "Photo :number hidden.": "Ocultamos la foto N.º :number.",
+    "Photo :number is visible again.": "La foto N.º :number se ve de nuevo.",
+    "reason": "motivo",
+    "A photo in this order is no longer for sale. Build your cart again.": "Una foto de esta orden ya no está a la venta. Arma tu carrito de nuevo."
 }

@@ -75,6 +75,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Retención de las fotos
+    |--------------------------------------------------------------------------
+    |
+    | Años que se guardan las fotos de un evento, contados desde su fecha:
+    | quien las compró las descarga durante ese plazo y después se pueden
+    | borrar (§12, decisión 6). Lo dicen los textos legales; el borrado es la
+    | tarea 2.12.
+    |
+    */
+
+    'photo_retention_years' => 2,
+
+    /*
+    |--------------------------------------------------------------------------
     | Versión de los documentos legales
     |--------------------------------------------------------------------------
     |
@@ -87,7 +101,7 @@ return [
     |
     */
 
-    'terms_version' => '2026-10-15',
+    'terms_version' => '2026-10-20',
 
     /*
     |--------------------------------------------------------------------------
