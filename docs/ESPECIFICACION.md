@@ -812,6 +812,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Hecho: las cuatro páginas, la aceptación en el registro y en la solicitud de organizador, y los enlaces del pie (§6, «Páginas legales»). Lo que sigue pendiente en los textos está anotado ahí.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
     - Wompi: abrir la cuenta de comercio, poner las llaves de producción (`WOMPI_*`, `PHOTOSPEED_PAYMENT_GATEWAY=wompi`) y registrar en su dashboard la URL de eventos `{APP_URL}/webhooks/pagos`, una por ambiente. Confirmar la tarifa del contrato. Probar un pago real con Nequi, PSE y tarjeta, y su devolución a mano.
+    - En el ambiente de pruebas de Wompi, pagar la misma orden en dos pestañas y confirmar que el segundo pago aparece en Devoluciones (1.18b), que se puede devolver desde el panel de Wompi o por transferencia, y que al registrar la referencia le llega el correo al comprador. Confirmar en el contrato si las devoluciones de tarjeta se hacen desde el panel.
     - El scheduler corre `payments:reconcile` y `orders:expire` (§9). Avisar los `critical` del log de pagos (monitoreo).
     - Llenar los datos del responsable de los datos (`PHOTOSPEED_LEGAL_*`) y pasar los textos legales por la revisión del abogado antes de vender (§6, «Páginas legales»).
     - Activar en la cuenta de AWS la exclusión de los servicios de IA (AWS Organizations, «AI services opt-out policy») para Rekognition: los textos legales dicen que el selfie no se guarda.
