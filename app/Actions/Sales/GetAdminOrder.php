@@ -107,8 +107,8 @@ class GetAdminOrder
             'settledAt' => $item->settled_at?->toIso8601String(),
             // El reparto del paquete: cuántas fotos aportó cada fotógrafo.
             'snapshot' => $item->snapshots
-                ->groupBy(fn ($snapshot) => self::author($snapshot->photo))
-                ->map(fn ($snapshots, string $author): array => ['photographer' => $author, 'photos' => $snapshots->count()])
+                ->groupBy('photographer_id')
+                ->map(fn ($snapshots): array => ['photographer' => self::author($snapshots->first()->photo), 'photos' => $snapshots->count()])
                 ->sortByDesc('photos')
                 ->values()
                 ->all(),

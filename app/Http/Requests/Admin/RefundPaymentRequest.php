@@ -54,12 +54,15 @@ class RefundPaymentRequest extends FormRequest
     }
 
     /**
-     * Hoy, a esta hora; un día anterior, a mediodía de Colombia.
+     * Hoy, a esta hora; un día anterior, a mediodía de Colombia, pero nunca
+     * antes del cobro.
      */
     public function refundedAt(): CarbonImmutable
     {
         $day = CarbonImmutable::createFromFormat('Y-m-d', $this->string('refunded_on')->toString())->startOfDay();
+        $at = $day->isToday() ? CarbonImmutable::now() : $day->setTime(12, 0);
+        $due = $this->payment()->refund_due_at;
 
-        return $day->isToday() ? CarbonImmutable::now() : $day->setTime(12, 0);
+        return $due !== null && $at->lessThan($due) ? $due : $at;
     }
 }

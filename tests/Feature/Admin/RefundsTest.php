@@ -86,6 +86,32 @@ test('a charge for another amount is marked to refund with what was charged', fu
     'another currency' => [4500000, 'USD', null],
 ]);
 
+test('a normal approval stores what was charged and is not extra', function () {
+    $payment = Payment::factory()->create();
+
+    approveAtGateway($payment);
+    $payment->refresh();
+
+    expect($payment->charged_cents)->toBe($payment->amount * 100)
+        ->and($payment->charged_currency)->toBe('COP')
+        ->and($payment->surplus_reason)->toBeNull()
+        ->and($payment->refund_due_at)->toBeNull()
+        ->and($payment->order->refresh()->status)->toBe(OrderStatus::Paid);
+});
+
+test('a declined attempt later approved for another amount is marked to refund', function () {
+    $payment = Payment::factory()->create();
+    app(ApplyPaymentUpdate::class)->handle('fake', new PaymentUpdate($payment->reference, 'tx-declined', PaymentStatus::Declined, $payment->amount * 100, 'COP', 'PSE', []));
+
+    approveAtGateway($payment, 100);
+    $payment->refresh();
+
+    expect($payment->surplus_reason)->toBe(SurplusReason::Amount)
+        ->and($payment->charged_cents)->toBe(100)
+        ->and($payment->transaction_id)->toBe('tx-'.$payment->id)
+        ->and($payment->order->refresh()->status)->toBe(OrderStatus::Pending);
+});
+
 test('the same approval applied twice marks the payment once', function () {
     $payment = duplicatePayment();
     $dueAt = $payment->refund_due_at;
@@ -210,6 +236,20 @@ test('a refund registered on an earlier day keeps that day', function () {
         ->assertSessionHasNoErrors();
 
     expect($payment->refresh()->refunded_at->toDateString())->toBe(today()->subDay()->toDateString());
+});
+
+test('a refund dated the day of an afternoon charge is not earlier than the charge', function () {
+    $this->travelTo(now()->setTime(15, 0));
+    $payment = duplicatePayment();
+    $this->travel(1)->days();
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.payments.refund', $payment), ['reference' => 'R1', 'refunded_on' => today()->subDay()->toDateString()])
+        ->assertSessionHasNoErrors();
+
+    $payment->refresh();
+
+    expect($payment->refunded_at->greaterThanOrEqualTo($payment->refund_due_at))->toBeTrue();
 });
 
 test('a refund is registered once', function () {

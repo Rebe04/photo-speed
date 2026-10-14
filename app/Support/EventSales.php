@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  * Las cifras de ventas de cada evento para el admin (tarea 1.18b): sus
  * órdenes pagadas, lo cobrado, la comisión de la pasarela y las partes del
  * libro (plataforma, organizador, fotógrafos y paquetes sin repartir), como
- * el cuadre de Finanzas, más las devoluciones de pagos sobrantes que faltan.
+ * el cuadre de Finanzas, más los pagos repetidos de sus órdenes que falta
+ * devolver.
  */
 final class EventSales
 {
@@ -85,6 +86,9 @@ final class EventSales
             ->join('orders', 'orders.id', '=', 'payments.order_id')
             ->whereNotNull('payments.refund_due_at')
             ->whereNull('payments.refunded_at')
+            // Solo los de órdenes pagadas, las que se ven en Ventas. Los de
+            // una orden cobrada por otro monto están en Devoluciones.
+            ->where('orders.status', OrderStatus::Paid->value)
             ->groupBy('orders.event_id')
             ->select('orders.event_id')
             ->selectRaw('count(*) as pending_refunds');

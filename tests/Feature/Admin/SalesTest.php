@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Sales\GetEventOrders;
 use App\Actions\Sales\RecordSale;
 use App\Actions\Sales\SettlePackage;
 use App\Enums\OrderItemType;
@@ -145,6 +146,34 @@ test('the event with the latest sale comes first, with its pending refunds', fun
             ->where('events.1.name', 'Antes')
             ->where('events.1.sales.pendingRefunds', 1)
             ->where('pendingRefunds', 1));
+});
+
+test('Ventas counts only the refunds of paid orders: the others are in Devoluciones', function () {
+    $event = salesEvent();
+    salesOrder($event, [salesPhotos($event, '7')->first()]);
+    $unpaid = Order::factory()->for($event)->create();
+    Payment::factory()->for($unpaid)->create(['refund_due_at' => now(), 'surplus_reason' => 'amount', 'status' => 'approved']);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.sales.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('events.0.sales.pendingRefunds', 0)
+            ->where('pendingRefunds', 1));
+});
+
+test('the search stays in the links to the next page', function () {
+    $event = salesEvent();
+    $laura = User::factory()->create(['email' => 'laura@example.com']);
+    $photo = salesPhotos($event, '7')->first();
+    foreach (range(1, GetEventOrders::PER_PAGE + 1) as $ignored) {
+        salesOrder($event, [$photo], $laura);
+    }
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.sales.events.show', ['event' => $event, 'q' => 'laura']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders', GetEventOrders::PER_PAGE)
+            ->where('pagination.nextUrl', fn (string $url) => str_contains($url, 'q=laura') && str_contains($url, 'page=2')));
 });
 
 test('the event page lists its paid orders with the buyer, the latest first', function () {

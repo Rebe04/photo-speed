@@ -84,6 +84,6 @@ export type EventSalesFigures = {
     organizer: number;
     photographers: number;
     unassigned: number;
-    /** Pagos sobrantes de sus órdenes que falta devolver. */
+    /** Pagos repetidos de sus órdenes pagadas que falta devolver. */
     pendingRefunds: number;
 };
