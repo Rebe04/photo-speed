@@ -229,5 +229,8 @@
     "You undid your purchase from :event": "Deshiciste tu compra de :event",
     "You undid order :order (:event). Its photos are no longer available to download.": "Deshiciste la orden :order (:event). Sus fotos ya no están disponibles para descargar.",
     "We will refund you :amount, everything you paid, with the same payment method, within :days days. We will write to you when it is done.": "Te devolvemos :amount, todo lo que pagaste, por el mismo medio de pago, en máximo :days días. Te escribimos cuando esté hecho.",
-    "You undid the purchase within the withdrawal period, so we refunded everything you paid.": "Deshiciste la compra dentro del plazo del retracto, así que te devolvimos todo lo que pagaste."
+    "You undid the purchase within the withdrawal period, so we refunded everything you paid.": "Deshiciste la compra dentro del plazo del retracto, así que te devolvimos todo lo que pagaste.",
+    "Alert in :app: :message": "Alerta en :app: :message",
+    "The application logged a :level message at :time:": "La aplicación registró un mensaje :level el :time:",
+    "The same message is not sent again for :minutes minutes. Every occurrence stays in the log.": "El mismo mensaje no se vuelve a enviar en :minutes minutos. Cada vez que ocurre queda en el log."
 }

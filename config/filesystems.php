@@ -74,6 +74,22 @@ return [
             'report' => false,
         ],
 
+        // Respaldos de la base (config/backup.php, 1.20): un bucket privado
+        // aparte, para que el respaldo no viva en el mismo servidor que la
+        // base. Conviene una llave de Spaces que solo tenga acceso a él.
+        'backups' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_SPACES_KEY', env('DO_SPACES_KEY')),
+            'secret' => env('BACKUP_SPACES_SECRET', env('DO_SPACES_SECRET')),
+            'region' => env('DO_SPACES_REGION', 'nyc3'),
+            'bucket' => env('BACKUP_SPACES_BUCKET'),
+            'endpoint' => env('DO_SPACES_ENDPOINT', 'https://nyc3.digitaloceanspaces.com'),
+            'use_path_style_endpoint' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         // Sustituto local de Spaces (PHOTOSPEED_MEDIA_DISK=media_local): Laravel
         // sirve los archivos en /media y acepta subidas con URL firmada, como
         // las prefirmadas de Spaces. Solo para desarrollo.

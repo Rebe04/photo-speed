@@ -124,6 +124,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Avisos de operación
+    |--------------------------------------------------------------------------
+    |
+    | Correo que recibe los avisos de producción (tarea 1.20): cada `critical`
+    | del log (un pago que hay que devolver a mano, un retracto que falló),
+    | como mucho uno igual cada `alert_throttle_minutes`, y las colas de
+    | Horizon que esperan de más (config/horizon.php, `waits`). Va a una
+    | dirección y no a los admins de la base: el aviso tiene que salir aunque
+    | la base sea la que falla. Vacío, no se avisa.
+    |
+    */
+
+    'alerts_email' => env('PHOTOSPEED_ALERTS_EMAIL'),
+
+    'alert_throttle_minutes' => 10,
+
+    /*
+    |--------------------------------------------------------------------------
     | Pasarela de pagos
     |--------------------------------------------------------------------------
     |

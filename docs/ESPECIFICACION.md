@@ -184,7 +184,7 @@ Detalles de la subida (tarea 1.7):
 - **Confirmación:** una por foto. Se comprueba que el archivo exista y no pese de más, y cuenta la hora en que terminó de subir, no la de la confirmación: una foto que llegó antes del cierre no se pierde porque la confirmación tardó. Confirmar dos veces la misma foto no la duplica. Un archivo que no se acepta se borra.
 - **Cupo** (`max_photos_per_photographer`): cuenta las fotos confirmadas (`event_photographers.photos_count`). Pedir URLs no reserva cupo: se rechaza el lote que no cabe en lo que queda, y la confirmación vuelve a validar el cupo con la inscripción bloqueada. Si el pipeline descarta una foto duplicada (1.9), libera su cupo.
 - Se guardan el nombre del archivo en la cámara (para que el subidor no lo vuelva a subir y para la revisión de dorsales) y su peso.
-- Los archivos que se suben y nunca se confirman se limpian en la tarea 1.20, con un comando programado que borra los originales sin foto después de un día. Una regla de ciclo de vida de Spaces no sirve: filtra por prefijo, y los confirmados comparten el suyo.
+- Los archivos que se suben y nunca se confirman los borra `uploads:prune` (1.20), cada día, después de un día sin foto. Una regla de ciclo de vida de Spaces no sirve: filtra por prefijo, y los confirmados comparten el suyo.
 
 Detalles del subidor (tarea 1.8):
 
@@ -447,7 +447,7 @@ Para los dos:
     - `/terminos/organizadores`: la autorización de los participantes y de los padres o acudientes de los menores, con un texto sugerido para la inscripción de la carrera, y su comisión.
     - **Una sola versión** para los cuatro: `config('photospeed.terms_version')`, la fecha desde la que rigen. Es la que guardan `face_consents`, `users` y `organizer_profiles`. Cualquier cambio de los textos la cambia.
     - **Lo que el texto toma del sistema:** la comisión de la plataforma y el tope del organizador, los precios mínimos, los días de retención de las caras y la duración de la sesión. Así no se desactualizan solos.
-    - **El responsable** (nombre, documento, dirección, correo y teléfono) sale de `config('photospeed.legal')` (`PHOTOSPEED_LEGAL_*`). El que falte no se muestra; se llenan todos antes de vender (1.20).
+    - **El responsable** (nombre, documento, dirección, correo y teléfono) sale de `config('photospeed.legal')` (`PHOTOSPEED_LEGAL_*`). El que falte no se muestra; se llenan todos antes de vender (1.20b).
     - **Pendiente en los textos,** hasta resolver las decisiones de la §12. Hoy los textos son neutros en estos puntos; al resolver cada una se actualiza el texto y su versión:
         - si la comisión de la pasarela se descuenta antes del reparto (decisión 2; hoy lo dicen como la §3.2);
         - los días de retención del saldo y cada cuánto se paga a fotógrafos y organizadores (decisiones 3 y 5; hoy dicen «unos días» y «en la cuenta que registraste»);
@@ -467,7 +467,7 @@ Para los dos:
         - **Reclamos por una foto:** quien sale en una foto y no quiere que se venda, o el autor de una foto que otro subió, escribe al correo del responsable con el enlace de la foto. El admin la oculta si el reclamo es fundado. La foto oculta no sale en el evento ni se vende, y quien ya la compró la conserva (lo dicen los términos para fotógrafos).
     - **Antes de vender:**
         - un abogado revisa los cuatro textos (decisión 17). En especial, que la autorización del reconocimiento facial sea condición para inscribirse: el artículo 6 del Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015) dice que ninguna actividad se puede condicionar a entregar datos sensibles y que hay que informar que no es obligatorio autorizarlos. Los textos ya no dicen que sea facultativa;
-        - se activa en AWS la exclusión de los servicios de IA («AI services opt-out policy» de AWS Organizations), para que Rekognition no guarde ni use los selfies ni las caras: los textos dicen que el selfie no se guarda (1.20).
+        - se activa en AWS la exclusión de los servicios de IA («AI services opt-out policy» de AWS Organizations), para que Rekognition no guarde ni use los selfies ni las caras: los textos dicen que el selfie no se guarda (1.20b).
 
 ## 7. Modelo de datos
 
@@ -856,18 +856,26 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - La parte del fotógrafo y del organizador queda disponible cuando vencen los días de retención y el retracto, lo que pase último.
     - El texto del retracto en los términos de uso.
     - Hecho: los festivos y el plazo (`BusinessDays`, `withdrawal_business_days`), las descargas en `photo_downloads`, «Deshacer la compra» discreto al final de la orden pagada, la orden `refunded` con sus partes del libro borradas y su pago en Devoluciones con el motivo «Retracto», los correos, la línea de Finanzas, las partes disponibles después del retracto y la sección «Retracto» de los términos (§9, «Retracto»). Versión `2026-10-21`.
-- [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
+- [x] 1.20 Despliegue en Forge, workers, backups y monitoreo
+    - El código que pide el despliegue y la guía `docs/deploy-forge.md`, en el orden en que se hace. Lo que se hace en los paneles (Forge, Spaces, SES, Wompi, AWS) y las mediciones quedan en la 1.20b.
+    - Hecho:
+        - `uploads:prune`, cada día: borra los originales que llevan más de un día sin foto en los eventos con la subida abierta o cerrada hace menos de una semana, y las portadas subidas que no se procesaron (§5).
+        - Los `critical` del log llegan por correo a `PHOTOSPEED_ALERTS_EMAIL`, como mucho uno igual cada 10 minutos, aunque la transacción que los registró se revierta. Al mismo correo llegan las colas de Horizon que esperan de más (la de imágenes, después de 10 minutos).
+        - El respaldo diario de la base con spatie/laravel-backup: un `pg_dump` en un zip cifrado, en un bucket privado de Spaces aparte, que se guarda 2 semanas, 2 meses (semanal) y 6 meses (mensual), con aviso si falla o si el último tiene más de un día. Los respaldos de Forge no vienen en su plan de USD 19.
+        - Los procesos de imágenes de Horizon se fijan con `HORIZON_IMAGES_PROCESSES`. La guía explica cómo sumar workers para un evento grande.
+        - `app:preflight` revisa la configuración de producción (con `--connect`, también la base, Redis y los buckets).
+- [ ] 1.20b Puesta en producción (en los paneles, con la guía `docs/deploy-forge.md`)
+    - Crear el servidor y el sitio en Forge, con subidas de PHP de al menos 21 MB (el selfie llega del celular sin reducir, hasta 20 MB, `Selfie::MAX_KB`), Spaces (los dos buckets, CORS y llaves), SES (salir del sandbox), el monitor de `/up` y las alertas del droplet. `app:preflight --connect` sin errores.
+    - Correr el primer respaldo y probar una restauración en una base aparte.
     - Wompi: abrir la cuenta de comercio, poner las llaves de producción (`WOMPI_*`, `PHOTOSPEED_PAYMENT_GATEWAY=wompi`) y registrar en su dashboard la URL de eventos `{APP_URL}/webhooks/pagos`, una por ambiente. Confirmar la tarifa del contrato. Probar un pago real con Nequi, PSE y tarjeta, y su devolución a mano.
     - En el ambiente de pruebas de Wompi, pagar la misma orden en dos pestañas y confirmar que el segundo pago aparece en Devoluciones (1.18b), que se puede devolver desde el panel de Wompi o por transferencia, y que al registrar la referencia le llega el correo al comprador. Confirmar en el contrato si las devoluciones de tarjeta se hacen desde el panel.
-    - El scheduler corre `payments:reconcile` y `orders:expire` (§9). Avisar los `critical` del log de pagos (monitoreo).
-    - Llenar los datos del responsable de los datos (`PHOTOSPEED_LEGAL_*`) y pasar los textos legales por la revisión del abogado antes de vender (§6, «Páginas legales»).
+    - Llenar los datos del responsable de los datos (`PHOTOSPEED_LEGAL_*`) y pasar los textos legales por la revisión del abogado antes de vender (§6, «Páginas legales»). Confirmar con él que los datos borrados sigan hasta 6 meses en los respaldos.
     - Activar en la cuenta de AWS la exclusión de los servicios de IA (AWS Organizations, «AI services opt-out policy») para Rekognition: los textos legales dicen que el selfie no se guarda.
-    - Comando programado que borra los originales subidos que nunca se confirmaron (1.7).
-    - Medir cuánto tarda el pipeline por foto con fotos reales (los fotógrafos exportan a unos 3.000 px de lado largo, 3–5 MB) y dejar listo cómo sumar workers de imágenes para un evento grande. Un evento con 30 fotógrafos puede pasar de 150.000 fotos; se estima ~1 s de procesador por foto y Rekognition no debería ser el límite. La meta es que el procesamiento vaya al ritmo de las subidas, con cada foto lista minutos después de subirla.
-    - Medir «borrar mis datos» (1.11d) con muchos eventos con caras: hace una búsqueda por colección dentro del request, 5 a la vez (`EraseFaceData::CONCURRENCY`). Ajustarlo al límite de peticiones por segundo de Rekognition y al tiempo máximo del request.
-    - PHP acepta subidas de al menos 21 MB (`upload_max_filesize`, `post_max_size`): el selfie llega del celular sin reducir, hasta 20 MB (`Selfie::MAX_KB`).
+    - Medir cuánto tarda el pipeline por foto con fotos reales (los fotógrafos exportan a unos 3.000 px de lado largo, 3–5 MB) y fijar `HORIZON_IMAGES_PROCESSES`. Un evento con 30 fotógrafos puede pasar de 150.000 fotos; se estima ~1 s de procesador por foto y Rekognition no debería ser el límite. La meta es que el procesamiento vaya al ritmo de las subidas, con cada foto lista minutos después de subirla.
+    - Medir «borrar mis datos» (1.11d) con muchos eventos con caras: hace una búsqueda por colección dentro del request, 5 a la vez (`EraseFaceData::CONCURRENCY`). Ajustarlo al límite de peticiones por segundo de Rekognition y al tiempo máximo del request (60 s).
     - Medir la identificación por cara (1.11c) con un evento grande: memoria del worker y cuántas vueltas tarda la primera escritura. En la prueba, 1.543 fotos tardaron 0,3 s.
     - Revisar los límites de llamadas por segundo de Rekognition en la cuenta y pedir que los amplíen si hace falta. Costo de referencia: unos USD 0,004 por foto con dorsales y caras (unos USD 600 para 150.000 fotos).
+    - Borrar los datos de prueba antes de abrir (docs/deploy-forge.md, sección 8).
 
 ### Fase 2
 
@@ -930,11 +938,11 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 18. ~~¿El reconocimiento facial se puede apagar por evento?~~ **Resuelta (§3.1):** no. Todos los eventos lo usan; el organizador recoge la autorización. Se elimina `face_search_enabled`. El selfie lo autoriza quien lo sube, según los términos de uso, con cuenta o sin ella (§6).
 19. ~~Paquete de alguien que la cara encontró pero cuyo dorsal nunca se leyó.~~ **Resuelta (§3.3):** se lleva el paquete completo de su persona: si sale su cara, son sus fotos.
 20. ~~Evento que paga el organizador: fotos gratis para los corredores.~~ **Resuelta:** no entra al MVP. Va con las fotos patrocinadas (2.9), con el organizador en lugar de una marca, y sus preguntas se resuelven en esa tarea.
-21. ~~Comisión mínima de la plataforma por foto y por paquete.~~ **Resuelta (§3.1):** el admin fija una comisión mínima en pesos por foto y por paquete, y de ella sale el precio mínimo de cada evento: la comisión mínima ÷ el porcentaje de la plataforma del evento, redondeado hacia arriba a la centena. Valores iniciales: $1.500 por foto y $4.500 por paquete. Con 15%, la foto cuesta al menos $10.000 y el paquete, también en preventa, al menos $30.000. El reparto sigue siendo un porcentaje (§3.2). Un evento que vende poco no paga nada extra en el MVP: se revisa con datos reales (1.20). Cálculo de octubre de 2026, con el dólar a unos $3.250 y $4.200 de margen:
+21. ~~Comisión mínima de la plataforma por foto y por paquete.~~ **Resuelta (§3.1):** el admin fija una comisión mínima en pesos por foto y por paquete, y de ella sale el precio mínimo de cada evento: la comisión mínima ÷ el porcentaje de la plataforma del evento, redondeado hacia arriba a la centena. Valores iniciales: $1.500 por foto y $4.500 por paquete. Con 15%, la foto cuesta al menos $10.000 y el paquete, también en preventa, al menos $30.000. El reparto sigue siendo un porcentaje (§3.2). Un evento que vende poco no paga nada extra en el MVP: se revisa con datos reales (1.20b). Cálculo de octubre de 2026, con el dólar a unos $3.250 y $4.200 de margen:
     - **Costo por foto subida:** unos $30. Rekognition hace unas 4,5 llamadas por foto (DetectText, IndexFaces y un SearchFaces por cara; el evento de prueba tiene 2,5 caras por foto) a USD 0,001 cada una. Guardar la foto un año con sus versiones cuesta unos USD 0,0015. Un evento de 10.000 fotos cuesta unos $300.000, y lo cubren unos 67 paquetes con la comisión mínima.
     - **Costos fijos:** unos $2.000.000 al mes. Servidores y servicios (Forge, droplet, base de datos, Spaces, correo y monitoreo) son unos USD 100–150; el resto son contador, asesoría jurídica y soporte. Se cubren con unos 450 paquetes al mes con la comisión mínima, o menos con precios más altos.
     - **La pasarela cobra aparte,** antes del reparto (§3.2). Con Mercado Pago (3,29% + $800 + IVA, a confirmar) una orden de $10.000 paga unos $1.340, el 13%. Por debajo de ese precio el cargo fijo se come la venta.
-    - **Riesgo:** un evento con muchas fotos por corredor cuesta más de lo que vende. Por ejemplo, 30 fotógrafos con 150.000 fotos para 5.000 corredores cuestan unos $4.500.000: hacen falta entre 650 y 1.000 paquetes, entre el 13% y el 20% de los corredores. Si pasa, se limita con el máximo de fotos por fotógrafo o se cobra el procesamiento al organizador, y se decide con los datos reales de la 1.20.
+    - **Riesgo:** un evento con muchas fotos por corredor cuesta más de lo que vende. Por ejemplo, 30 fotógrafos con 150.000 fotos para 5.000 corredores cuestan unos $4.500.000: hacen falta entre 650 y 1.000 paquetes, entre el 13% y el 20% de los corredores. Si pasa, se limita con el máximo de fotos por fotógrafo o se cobra el procesamiento al organizador, y se decide con los datos reales de la 1.20b.
 22. ~~Textos legales (1.19), antes de vender.~~ **Resuelta:**
     - **Caras de los participantes:** la autorización va en la inscripción de la carrera y todos la dan: quien no autoriza no se inscribe (así funciona Fotop). Después puede borrar su cara en «Borrar mis datos» y seguir encontrando sus fotos por dorsal. El abogado revisa este punto (§6, «Páginas legales»).
     - **Selfie sin casilla:** subirlo es autorizar, con cuenta o sin ella (§6). Al crear una cuenta se aceptan los términos; sin aceptarlos no hay registro.
