@@ -180,7 +180,7 @@ Forge no vienen en el plan de USD 19.
 ```bash
 # 1. Descargar el zip más reciente del bucket de respaldos (panel de DigitalOcean) al servidor.
 # 2. Abrirlo. unzip no abre zips con AES: se usa 7z (sudo apt install p7zip-full).
-7z x 2026-10-20-02-00-00.zip          # pide la contraseña
+7z x 2026-10-20-02-00-00.zip          # pide la contraseña; el dump se llama postgresql-{DB_DATABASE}.sql.gz
 # 3. Restaurarlo en una base nueva, sin tocar la de producción.
 createdb -h 127.0.0.1 -U forge photo_speed_restore
 gunzip -c db-dumps/postgresql-photo_speed.sql.gz | psql -h 127.0.0.1 -U forge photo_speed_restore

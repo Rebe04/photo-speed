@@ -3,6 +3,7 @@
 use App\Notifications\CriticalLogged;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -80,4 +81,17 @@ test('exceptions in the context are summarized', function () {
         'exception' => 'RuntimeException: Spaces timed out',
         'flags' => '{"a":true}',
     ]);
+});
+
+test('an alert that could not be queued does not use up the throttle', function () {
+    // Sin el fake, el aviso va a una cola que no existe y falla.
+    Notification::swap(new ChannelManager(app()));
+    config(['queue.default' => 'missing']);
+
+    Log::critical('An order could not be withdrawn: check it by hand.');
+
+    Notification::fake();
+    Log::critical('An order could not be withdrawn: check it by hand.');
+
+    Notification::assertSentOnDemandTimes(CriticalLogged::class, 1);
 });

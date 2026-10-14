@@ -59,7 +59,8 @@ class ConfirmPhotoUpload
         }
 
         // Cuenta cuándo terminó de subir, no cuándo confirma: una foto que
-        // llegó a tiempo no se pierde porque la confirmación tardó.
+        // llegó a tiempo no se pierde porque la confirmación tardó (hasta un
+        // día: después la borra uploads:prune).
         try {
             UploadWindow::ensureOpen($event, CarbonImmutable::createFromTimestamp($disk->lastModified($path), config('app.timezone')), 'path');
         } catch (ValidationException $exception) {

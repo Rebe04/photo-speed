@@ -97,6 +97,16 @@ test('it deletes the cover uploads that were left behind', function () {
     Storage::disk(Media::diskName())->assertExists([$recent, $variant]);
 });
 
+test('it keeps the cover upload that still waits for its job', function () {
+    $event = Event::factory()->create();
+    $pending = uploadedAt(EventCover::uploadPath($event, (string) Str::uuid(), 'jpg'), now()->subDays(2));
+    $event->forceFill(['cover_upload_path' => $pending])->save();
+
+    $this->artisan('uploads:prune')->assertSuccessful();
+
+    Storage::disk(Media::diskName())->assertExists($pending);
+});
+
 test('it is scheduled daily', function () {
     $event = collect(app(Schedule::class)->events())
         ->first(fn ($event): bool => str_contains((string) $event->command, 'uploads:prune'));

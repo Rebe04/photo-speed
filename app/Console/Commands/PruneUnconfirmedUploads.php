@@ -38,7 +38,12 @@ class PruneUnconfirmedUploads extends Command
      * el archivo queda sin foto. Una regla de ciclo de vida de Spaces no
      * sirve: filtra por prefijo, y los confirmados comparten el suyo
      * (docs/ESPECIFICACION.md §5). Las portadas subidas se borran al
-     * procesarse, así que cualquiera que quede en `uploads/` sobra.
+     * procesarse, así que cualquiera que quede en `uploads/` sobra, salvo la
+     * que espera su job (`cover_upload_path`).
+     *
+     * Un evento con la subida cerrada hace más de CLOSED_UPLOADS_DAYS ya no
+     * se revisa: si el scheduler estuvo parado más tiempo, sus sobrantes se
+     * borran a mano.
      * Se programa en routes/console.php.
      */
     public function handle(): int
@@ -62,8 +67,12 @@ class PruneUnconfirmedUploads extends Command
 
         $covers = 0;
 
-        Event::query()->select('id')->lazyById()->each(function (Event $event) use ($disk, $before, &$covers): void {
-            $stale = $this->staleFiles($disk, EventCover::directory($event).'/uploads', $before);
+        Event::query()->select(['id', 'cover_upload_path'])->lazyById()->each(function (Event $event) use ($disk, $before, &$covers): void {
+            // La que espera su job (Horizon caído, un reintento) no se toca.
+            $stale = array_values(array_diff(
+                $this->staleFiles($disk, EventCover::directory($event).'/uploads', $before),
+                array_filter([$event->cover_upload_path]),
+            ));
             $disk->delete($stale);
             $covers += count($stale);
         });

@@ -33,17 +33,21 @@ class NotifyCriticalLog
         self::$sending = true;
 
         try {
-            RateLimiter::attempt(
-                'critical-log:'.sha1($event->message),
-                1,
-                fn () => Notification::route('mail', $email)->notify(new CriticalLogged(
-                    $event->level,
-                    $event->message,
-                    $this->context($event->context),
-                    now()->toDateTimeString(),
-                )),
-                (int) config('photospeed.alert_throttle_minutes') * 60,
-            );
+            $key = 'critical-log:'.sha1($event->message);
+
+            if (RateLimiter::tooManyAttempts($key, 1)) {
+                return;
+            }
+
+            Notification::route('mail', $email)->notify(new CriticalLogged(
+                $event->level,
+                $event->message,
+                $this->context($event->context),
+                now()->toDateTimeString(),
+            ));
+
+            // Cuenta solo el aviso que salió: si la cola falla, el siguiente igual lo intenta.
+            RateLimiter::hit($key, (int) config('photospeed.alert_throttle_minutes') * 60);
         } catch (Throwable) {
             // Sin Redis o sin cola el aviso no sale, pero el mensaje ya quedó
             // en el log. Un error aquí no puede romper lo que lo registró.
