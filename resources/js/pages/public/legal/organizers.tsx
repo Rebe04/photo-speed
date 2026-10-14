@@ -67,8 +67,8 @@ export default function Organizers({
                         <li>
                             Los aceptas al pedir el rol de organizador, en tu
                             nombre y en el de la organización que representas.
-                            Nuestro equipo revisa la solicitud y te avisa por
-                            correo.
+                            Tienes que ser mayor de 18 años. Nuestro equipo
+                            revisa la solicitud y te avisa por correo.
                         </li>
                         <li>
                             Tus datos y los de la organización tienen que ser
@@ -200,20 +200,21 @@ export default function Organizers({
                     <blockquote className="rounded-lg border border-border bg-card p-4 text-sm text-foreground">
                         Autorizo a los fotógrafos de [nombre del evento] para
                         que me fotografíen durante el evento, y a [nombre del
-                        organizador] y a PhotoSpeed, la plataforma que vende las
-                        fotos, para que publiquen las fotos con marca de agua en
-                        la página del evento para venderlas, usen fotos del
-                        evento en las que salgo para promocionarlo en su página
-                        y en sus redes sociales, también en anuncios pagados, y
-                        traten mi imagen y los rasgos de mi cara, un dato
-                        biométrico y sensible, junto con mi número de dorsal,
-                        solo para identificar las fotos en las que salgo. Sé que
-                        las fotos y las caras se procesan en servidores en
-                        Estados Unidos (Amazon Web Services y DigitalOcean); que
-                        las caras se borran a los {faceDataRetentionDays} días
-                        del fin de ventas del evento, o del cierre de la subida
-                        de fotos si no tiene fin de ventas; que puedo borrar mi
-                        cara antes en {appUrl}
+                        organizador] y a PhotoSpeed, la plataforma por medio de
+                        la cual se venden las fotos, para que publiquen las
+                        fotos con marca de agua en la página del evento para
+                        venderlas, usen fotos del evento en las que salgo para
+                        promocionarlo en su página y en sus redes sociales,
+                        también en anuncios pagados, y traten mi imagen y los
+                        rasgos de mi cara, un dato biométrico y sensible, junto
+                        con mi número de dorsal, solo para identificar las fotos
+                        en las que salgo. Sé que las fotos y las caras se
+                        procesan en servidores en Estados Unidos (Amazon Web
+                        Services y DigitalOcean); que las caras se borran a los{' '}
+                        {faceDataRetentionDays} días del fin de ventas del
+                        evento, o del cierre de la subida de fotos si no tiene
+                        fin de ventas; que puedo borrar mi cara antes en{' '}
+                        {appUrl}
                         {faceDataErasure.show.url()} y seguir encontrando mis
                         fotos por el dorsal, y que puedo conocer la política de
                         tratamiento de datos de PhotoSpeed en {appUrl}
@@ -272,6 +273,12 @@ export default function Organizers({
 
                 <LegalSection id="comision" title="Tu comisión y tus pagos">
                     <ul>
+                        <li>
+                            Los fotógrafos venden sus fotos por medio de la
+                            plataforma y PhotoSpeed actúa como intermediario:
+                            recibe el pago del comprador, retiene su comisión y
+                            la tuya, y les paga el resto a los fotógrafos.
+                        </li>
                         <li>
                             Recibes la comisión que fijes en cada evento, de 0%
                             hasta el {formatBps(fees.maxOrganizerBps)} del neto

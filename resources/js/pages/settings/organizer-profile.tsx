@@ -193,7 +193,8 @@ export default function OrganizerProfile({
                                     </TermsLink>
                                     : informo a los participantes de mis eventos
                                     y obtengo su autorización para las fotos y
-                                    el reconocimiento facial.
+                                    el reconocimiento facial. Declaro que soy
+                                    mayor de 18 años.
                                 </TermsCheckbox>
                             )}
 

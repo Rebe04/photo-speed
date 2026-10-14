@@ -530,10 +530,12 @@ photos                id, event_id, photographer_id, original_path (unique),
                       original_name, size_bytes, ocr_path,
                       preview_path, thumb_path, width, height, taken_at,
                       phash, exif (jsonb), status (enum: uploaded|processed|ready|failed|duplicate|hidden),
-                      bibs_reviewed_at nullable, bibs_reviewed_by nullable, faces_indexed_at nullable
+                      bibs_reviewed_at nullable, bibs_reviewed_by nullable, faces_indexed_at nullable,
+                      hidden_at nullable, hidden_by nullable, hidden_reason nullable
                       -- original_name: nombre del archivo en la cámara
                       -- bibs_reviewed_*: revisada sin dorsal visible (1.11)
                       -- faces_indexed_at: ya pasó por IndexFacesJob (1.11b)
+                      -- hidden_*: oculta por un reclamo, quién, cuándo y por qué (1.19b); los tres juntos y solo en una foto `hidden`
                       -- preview_path: base de las vistas previas ({preview_path}-{lado largo}.webp)
 bib_detections        id, photo_id, face_detection_id nullable, bib_number (string), confidence nullable,
                       bbox (json) nullable, source (enum: ocr|manual|face),
@@ -667,6 +669,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Deportes (crear, renombrar, desactivar)
 - Eventos
 - Ventas por evento, con todo el detalle (1.18b)
+- Fotos ocultas por un reclamo (1.19b)
 - Finanzas: libro contable, liquidaciones y devoluciones de pagos sobrantes (1.18 y 1.18b)
 - Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y días de retención
 
@@ -686,7 +689,14 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - **Devoluciones:** en Finanzas, los pagos aprobados que no pagaron su orden (§9), primero los que falta devolver, el más viejo primero. Cada uno con el motivo (pago repetido u otro monto), lo cobrado, el medio, la transacción de la pasarela, el comprador con su celular y la orden. Finanzas avisa cuántos faltan.
 - **Devolver:** se devuelve todo lo cobrado, también la comisión de la pasarela: ese dinero nunca entró al libro y el libro no cambia. El admin la hace a mano (en el panel de Wompi o por transferencia) y registra la referencia y el día, entre el cobro y hoy. Se registra una sola vez y al comprador le llega un correo con el monto, el motivo y la referencia. Nadie registra la devolución de su propia compra: la registra otro admin, como las liquidaciones.
 - **El comprador:** en la orden pagada ve que recibimos un pago repetido y que se lo devolvemos, y después que se lo devolvimos. Una orden que se cobró por otro monto no se puede volver a pagar, ni después de la devolución: la página dice que se le devolvió y que arme el carrito de nuevo.
-- **Devolver una orden pagada completa** (una queja, con la orden en `refunded` y su parte del libro anulada) no está en el MVP.
+- **Devolver una orden pagada completa** (una queja, con la orden en `refunded` y su parte del libro anulada) no está en el MVP. El retracto la trae (1.19c).
+
+**Detalles de Fotos ocultas (1.19b)**
+
+- **Para qué:** quien sale en una foto y no quiere que se venda, o el autor de una foto que otro subió, escribe con el número de la foto, que se ve al ampliarla («Foto N.º 1234», términos de uso, «Reclamos por una foto»).
+- **Buscar y ocultar:** el admin busca la foto por su número y ve su miniatura, su evento y su fotógrafo. Solo se oculta una foto lista: una que sigue en el pipeline la volvería a marcar lista su job. Se oculta con un motivo (quién reclamó, cuándo y por qué) y queda quién y cuándo. La lista muestra las ocultas, la más reciente primero, y cada una se vuelve a mostrar con confirmación.
+- **Qué cambia:** la foto oculta no sale en el evento, en las búsquedas ni en el carrito, porque todo eso pide fotos listas. Quien la compró la conserva: la foto suelta se entrega siempre, y un paquete la sigue cubriendo si se compró antes de ocultarla (`hidden_at` después del derecho), también en su reparto. Un paquete comprado después ya no la incluye.
+- **Volver a mostrarla:** vuelve a estar lista, a verse y a venderse. Si nunca registró sus caras, el rescate (1.10b) la encola.
 
 ## 9. Pagos
 
@@ -819,11 +829,12 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Publicarlos en `/terminos`: el aviso del selfie ya enlaza ahí (`SelfieNotice`, `FaceDataErasureController`, `SelfieSearch`). La versión que guarda `face_consents` sale de `config('photospeed.terms_version')`: cambiarla con cada versión de los términos.
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
     - Hecho: las cuatro páginas, la aceptación en el registro y en la solicitud de organizador, y los enlaces del pie (§6, «Páginas legales»). Lo que sigue pendiente en los textos está anotado ahí.
-- [ ] 1.19b Textos legales con lo tomado de Fotop (§6, «Páginas legales»)
+- [x] 1.19b Textos legales con lo tomado de Fotop (§6, «Páginas legales»)
     - Menores: la declaración en las casillas del registro y del checkout, en el aviso del selfie y en «Borrar mis datos». Mayores de 18 años en la casilla de fotógrafo y en la solicitud de organizador.
     - El modelo de intermediario en los cuatro textos (decisión 4), las fotos disponibles 2 años (decisión 6) y el canal de reclamos por una foto.
     - El admin oculta una foto, y la vuelve a mostrar (`PhotoStatus::Hidden`, que hoy nada asigna).
     - Una versión nueva de los textos (`terms_version`).
+    - Hecho: la declaración de mayoría de edad en las casillas y en el aviso del selfie, los cuatro textos con los menores, el intermediario, los 2 años de las fotos (`photo_retention_years`) y los reclamos, el número de la foto al ampliarla, y Fotos ocultas en el menú del admin (§8, «Detalles de Fotos ocultas»). Versión `2026-10-20`.
 - [ ] 1.19c Retracto: deshacer una orden pagada (§9, decisión 23)
     - Registrar las descargas, para saber si una orden ya se descargó.
     - Pedir el retracto y devolver la orden: se quitan los derechos de descarga y se reversa el reparto, y al comprador le llega un correo. La devolución en Wompi es a mano, como en la 1.18b.

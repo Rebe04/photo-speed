@@ -7,6 +7,7 @@ use App\Enums\PhotoStatus;
 use App\Models\Entitlement;
 use App\Models\FacePerson;
 use App\Models\Photo;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * la persona, o las de su dorsal si ya lo tiene; y las copiadas a su
  * derecho (`entitlement_photos`): las que cubría al confirmar la orden
  * (1.15c) y las de un paquete por cara antes de borrar las caras (1.11d).
- * Solo las fotos listas.
+ * Solo las fotos listas y, en un paquete ya comprado, las que se ocultaron
+ * después de comprarlo: quien la compró la conserva (1.19b).
  */
 final class PackagePhotos
 {
@@ -25,15 +27,19 @@ final class PackagePhotos
      */
     public static function of(Entitlement $entitlement): Builder
     {
-        return self::query($entitlement->event_id, $entitlement->bib_number, $entitlement->face_person_id, $entitlement->id);
+        return self::query($entitlement->event_id, $entitlement->bib_number, $entitlement->face_person_id, $entitlement->id, $entitlement->created_at);
     }
 
     /**
      * @return Builder<Photo>
      */
-    public static function query(int $eventId, ?string $bib, ?int $personId, ?int $entitlementId = null): Builder
+    public static function query(int $eventId, ?string $bib, ?int $personId, ?int $entitlementId = null, ?CarbonInterface $boughtAt = null): Builder
     {
-        $photos = Photo::query()->where('event_id', $eventId)->where('status', PhotoStatus::Ready);
+        $photos = Photo::query()->where('event_id', $eventId)->where(fn (Builder $status) => $status
+            ->where('status', PhotoStatus::Ready)
+            ->when($boughtAt !== null, fn (Builder $bought) => $bought->orWhere(fn (Builder $hidden) => $hidden
+                ->where('status', PhotoStatus::Hidden)
+                ->where('hidden_at', '>', $boughtAt))));
 
         if ($bib === null && $personId === null && $entitlementId === null) {
             return $photos->whereRaw('false');

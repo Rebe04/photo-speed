@@ -185,8 +185,11 @@ export default function Checkout({
                                                     política de tratamiento de
                                                     datos
                                                 </TermsLink>
-                                                . Si no tienes cuenta, creamos
-                                                una con tu correo.
+                                                . Declaro que soy mayor de edad,
+                                                o el padre, la madre o el
+                                                acudiente del menor para quien
+                                                compro. Si no tienes cuenta,
+                                                creamos una con tu correo.
                                             </TermsCheckbox>
                                         </>
                                     )}

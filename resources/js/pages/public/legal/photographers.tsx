@@ -51,12 +51,14 @@ function packageExample(platformBps: number, maxOrganizerBps: number) {
  * Términos para fotógrafos (tarea 1.19): verificación, inscripción, la
  * licencia de venta de sus fotos, el reparto (§3.2) y las liquidaciones
  * (§3.4). Se aceptan al registrarse como fotógrafo o al pedir el rol desde
- * la cuenta (1.3b).
+ * la cuenta (1.3b). La mayoría de edad, el intermediario y los años de las
+ * fotos vienen de la 1.19b.
  */
 export default function Photographers({
     version,
     operator,
     fees,
+    photoRetentionYears,
 }: LegalPageProps) {
     const example = packageExample(fees.platformBps, fees.maxOrganizerBps);
 
@@ -92,7 +94,8 @@ export default function Photographers({
                         desde tu cuenta vender tus fotos. Eres un fotógrafo
                         independiente: no tienes una relación laboral con
                         PhotoSpeed ni con los organizadores, y decides a qué
-                        eventos te inscribes.
+                        eventos te inscribes. Para vender tus fotos tienes que
+                        ser mayor de 18 años.
                     </p>
                 </LegalSection>
 
@@ -177,6 +180,15 @@ export default function Photographers({
                             Si subes dos veces la misma foto, descartamos la
                             repetida y te devolvemos su cupo.
                         </li>
+                        <li>
+                            Guardamos tus fotos{' '}
+                            {photoRetentionYears === 1
+                                ? '1 año'
+                                : `${photoRetentionYears} años`}{' '}
+                            desde la fecha del evento; después las podemos
+                            borrar. Guarda tú los originales: PhotoSpeed no es
+                            un servicio de copias de seguridad.
+                        </li>
                     </ul>
                 </LegalSection>
 
@@ -191,9 +203,9 @@ export default function Photographers({
                             Nos das una licencia no exclusiva, por internet y
                             mientras tus fotos estén en la plataforma, para
                             mostrarlas con marca de agua en la página del
-                            evento, venderlas y entregarle el original a quien
-                            la compra. Puedes vender tus fotos también en otros
-                            lugares.
+                            evento, venderlas en tu nombre y entregarle el
+                            original a quien la compra. Puedes vender tus fotos
+                            también en otros lugares.
                         </li>
                         <li>
                             También podemos usar fotos tuyas de un evento para
@@ -213,6 +225,12 @@ export default function Photographers({
                 </LegalSection>
 
                 <LegalSection id="ganancias" title="Cuánto ganas">
+                    <p>
+                        Tú vendes tus fotos por medio de la plataforma y
+                        PhotoSpeed actúa como intermediario: recibe el pago del
+                        comprador en tu nombre, retiene su comisión y la del
+                        organizador, y te paga el resto.
+                    </p>
                     <p>
                         Los precios los fija el organizador. De cada venta se
                         descuenta primero la comisión de la pasarela de pagos;

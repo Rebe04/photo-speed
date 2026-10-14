@@ -33,6 +33,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $phash
  * @property array{aperture: string|null, shutter: string|null, iso: int|null, focalLength: string|null, camera: string|null, lens: string|null, takenAt: string|null, subsec: string|null}|null $exif
  * @property PhotoStatus $status
+ * @property CarbonImmutable|null $hidden_at oculta por un reclamo (1.19b)
+ * @property int|null $hidden_by
+ * @property string|null $hidden_reason
  * @property CarbonImmutable|null $bibs_reviewed_at revisada sin dorsal visible (1.11)
  * @property int|null $bibs_reviewed_by
  * @property CarbonImmutable|null $faces_indexed_at ya pasó por IndexFacesJob (1.11b)
@@ -40,6 +43,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  * @property-read Event $event
  * @property-read User $photographer
+ * @property-read User|null $hider
  * @property-read Collection<int, BibDetection> $bibDetections
  * @property-read Collection<int, FaceDetection> $faceDetections
  */
@@ -69,6 +73,16 @@ class Photo extends Model
     public function photographer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'photographer_id');
+    }
+
+    /**
+     * El admin que la ocultó (1.19b).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function hider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'hidden_by');
     }
 
     /**
@@ -129,6 +143,7 @@ class Photo extends Model
             'exif' => 'array',
             'bibs_reviewed_at' => 'datetime',
             'faces_indexed_at' => 'datetime',
+            'hidden_at' => 'datetime',
         ];
     }
 }

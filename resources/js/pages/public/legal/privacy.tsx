@@ -32,11 +32,13 @@ const sections = [
  * Política de tratamiento de datos personales (§6, tarea 1.19), según la
  * Ley 1581 de 2012 y el Decreto 1074 de 2015: los dos tratamientos de
  * rostros, la transferencia a AWS, el borrado y los derechos del titular.
+ * Los menores y los años de las fotos vienen de la 1.19b.
  */
 export default function Privacy({
     version,
     operator,
     faceDataRetentionDays,
+    photoRetentionYears,
     sessionHours,
 }: LegalPageProps) {
     return (
@@ -262,6 +264,13 @@ export default function Privacy({
                             inscribirlos, respetando su interés superior. Su
                             cara se usa solo para identificar sus fotos.
                         </li>
+                        <li>
+                            Un menor de edad no crea cuenta, ni compra, ni sube
+                            un selfie por sí mismo: lo hace su mamá, su papá o
+                            su acudiente, que autoriza el tratamiento de sus
+                            datos, también el de su selfie para buscar sus
+                            fotos.
+                        </li>
                     </ul>
                 </LegalSection>
 
@@ -371,6 +380,14 @@ export default function Privacy({
                             </LegalLink>
                             .
                         </li>
+                        <li>
+                            Si sales en una foto y no quieres que se venda, mira
+                            cómo pedirlo en los{' '}
+                            <LegalLink href={`${legal.terms.url()}#reclamos`}>
+                                términos de uso
+                            </LegalLink>
+                            .
+                        </li>
                     </ul>
                 </LegalSection>
 
@@ -390,8 +407,13 @@ export default function Privacy({
                             ventas.
                         </li>
                         <li>
-                            <strong>Las fotos:</strong> mientras se venden y
-                            para entregarlas a quienes las compraron.
+                            <strong>Las fotos:</strong>{' '}
+                            {photoRetentionYears === 1
+                                ? '1 año'
+                                : `${photoRetentionYears} años`}{' '}
+                            desde la fecha del evento, para venderlas y para que
+                            quienes las compraron las descarguen. Después las
+                            podemos borrar.
                         </li>
                         <li>
                             <strong>Tu cuenta:</strong> mientras exista.

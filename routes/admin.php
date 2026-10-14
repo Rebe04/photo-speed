@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\BibReviewController;
 use App\Http\Controllers\Admin\FinanceController;
+use App\Http\Controllers\Admin\HiddenPhotoController;
 use App\Http\Controllers\Admin\OrganizerReviewController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\PhotographerVerificationController;
@@ -45,6 +46,11 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('orders/{order}', [SalesController::class, 'order'])->name('orders.show');
         Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
         Route::post('payments/{payment}/refund', [RefundController::class, 'store'])->name('payments.refund');
+
+        // Fotos ocultas por un reclamo (1.19b).
+        Route::get('photos/hidden', [HiddenPhotoController::class, 'index'])->name('photos.hidden.index');
+        Route::post('photos/{photo}/hide', [HiddenPhotoController::class, 'store'])->name('photos.hide');
+        Route::delete('photos/{photo}/hide', [HiddenPhotoController::class, 'destroy'])->name('photos.unhide');
 
         Route::get('settings', [PlatformSettingsController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [PlatformSettingsController::class, 'update'])->name('settings.update');

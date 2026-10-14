@@ -19,5 +19,7 @@ export type LegalPageProps = {
         minPackagePrice: number;
     };
     faceDataRetentionDays: number;
+    /** Años que se guardan las fotos, desde la fecha del evento. */
+    photoRetentionYears: number;
     sessionHours: number;
 };
