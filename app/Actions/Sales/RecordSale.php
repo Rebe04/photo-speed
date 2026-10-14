@@ -8,6 +8,7 @@ use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PlatformSetting;
 use App\Notifications\PurchaseReady;
 use App\Support\Revenue;
 use Carbon\CarbonImmutable;
@@ -46,7 +47,7 @@ class RecordSale
             $order->load(['items.photo', 'items.entitlement', 'event.rules']);
             $event = $order->event;
             $fees = Revenue::allocateFee($order->items->pluck('price', 'id')->all(), $order->gateway_fee ?? Revenue::gatewayFee($order->subtotal));
-            $availableAt = ($order->paid_at ?? now())->addDays((int) config('photospeed.balance_hold_days'));
+            $availableAt = ($order->paid_at ?? now())->addDays(PlatformSetting::current()->balance_hold_days);
             $packages = [];
             $new = $order->items->whereNull('entitlement');
 

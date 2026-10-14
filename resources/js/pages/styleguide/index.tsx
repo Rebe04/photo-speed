@@ -30,6 +30,9 @@ import { EventStatusBadge } from '@/components/event-status-badge';
 import { PhotoBibCard } from '@/components/bib-review';
 import { EventTabs } from '@/components/event-tabs';
 import { FeeSplit } from '@/components/fee-split';
+import { BalanceFigures } from '@/components/finances/balance-figures';
+import { LedgerStateBadge } from '@/components/finances/ledger-state-badge';
+import { PayoutDestination } from '@/components/finances/payout-destination';
 import { IdentityFields } from '@/components/identity-fields';
 import { OperatorDetails } from '@/components/legal/legal-contact';
 import {
@@ -1103,6 +1106,56 @@ export default function Styleguide({
                                     },
                                 ]}
                             />
+                        </div>
+                    </Section>
+
+                    <Section id="finanzas" title="Finanzas del admin">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            Libro contable y liquidaciones (tarea 1.18).
+                            BalanceFigures son los cuatro saldos de una persona
+                            o de todos; LedgerStateBadge, cómo cuenta cada parte
+                            del libro; PayoutDestination, la cuenta de pago
+                            completa a la que el admin transfiere, con el número
+                            y el documento para copiar.
+                        </p>
+                        <div className="mt-6 grid max-w-3xl gap-6">
+                            <BalanceFigures
+                                balances={{
+                                    available: 1_284_300,
+                                    reserved: 412_000,
+                                    pending: 86_450,
+                                    paid: 3_920_000,
+                                }}
+                            />
+                            <div className="flex flex-wrap gap-2">
+                                <LedgerStateBadge state="pending" />
+                                <LedgerStateBadge state="held" />
+                                <LedgerStateBadge state="available" />
+                                <LedgerStateBadge state="reserved" />
+                                <LedgerStateBadge state="paid" />
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <PayoutDestination
+                                    destination={{
+                                        method: 'bank_transfer',
+                                        bank: 'Bancolombia',
+                                        accountType: 'savings',
+                                        number: '04512345678',
+                                        holderName: 'Laura Gómez',
+                                        holderDocument: 'CC 1020304050',
+                                    }}
+                                />
+                                <PayoutDestination
+                                    destination={{
+                                        method: 'nequi',
+                                        bank: null,
+                                        accountType: null,
+                                        number: '3001234567',
+                                        holderName: 'Esteban Benítez',
+                                        holderDocument: 'CC 1098765432',
+                                    }}
+                                />
+                            </div>
                         </div>
                     </Section>
 

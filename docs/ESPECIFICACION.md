@@ -36,7 +36,7 @@ Un mismo usuario puede tener varios roles.
 
 - **Identidad:** el fotógrafo y el organizador registran celular y documento (CC, CE, PPT o pasaporte) en su perfil. Se guardan en `users`.
 - **Solicitud de organizador:** cualquier usuario la envía con el nombre de la organización, el NIT (opcional, con dígito de verificación) y su identidad, y acepta los términos para organizadores (1.19): cada envío, mientras no esté aprobada, guarda la versión y la fecha (`organizer_profiles.terms_version`, `terms_accepted_at`). Queda `pending` y se avisa por correo a los admins. El admin la aprueba (se asigna el rol `organizer`) o la rechaza con un motivo que le llega al usuario, quien puede corregirla y enviarla de nuevo.
-- **Verificación del fotógrafo (postulación):** con perfil, documento y cuenta de pago registrados, el fotógrafo envía su postulación a revisión desde su perfil (`photographer_profiles.submitted_at`) y se avisa por correo a los admins. No se sube ningún archivo: el admin revisa los datos. En Admin → Verificaciones la verifica, y le llega un correo, o la rechaza con un motivo que le llega al correo (`rejection_reason`); corrige sus datos y la envía de nuevo. Rechazado conserva el rol, pero sin verificar no se inscribe. Solo los fotógrafos verificados se inscriben a eventos (1.6). Qué más impide no estar verificado se decide en la 1.18 (liquidaciones). Tarea 1.3b.
+- **Verificación del fotógrafo (postulación):** con perfil, documento y cuenta de pago registrados, el fotógrafo envía su postulación a revisión desde su perfil (`photographer_profiles.submitted_at`) y se avisa por correo a los admins. No se sube ningún archivo: el admin revisa los datos. En Admin → Verificaciones la verifica, y le llega un correo, o la rechaza con un motivo que le llega al correo (`rejection_reason`); corrige sus datos y la envía de nuevo. Rechazado conserva el rol, pero sin verificar no se inscribe. Solo los fotógrafos verificados se inscriben a eventos (1.6). Sin verificar tampoco se le liquida: su saldo espera hasta que lo verifiquen (1.18). Tarea 1.3b.
 - **Nadie revisa su propia solicitud ni se verifica a sí mismo,** tampoco un admin.
 - **Identidad fija:** una vez verificado el fotógrafo o aprobado el organizador, el documento y el NIT ya no se pueden cambiar desde la app. Para cambiarlos hay que escribir a soporte.
 - **Cuenta de pago:** una por usuario, compartida entre sus roles. Puede ser por transferencia (banco, tipo y número de cuenta) o por Nequi (celular). Las registran el fotógrafo y el organizador aprobado.
@@ -128,7 +128,7 @@ Detalles (tarea 1.15):
         - **Selfie:** se busca en el evento del paquete, con su registro en `face_consents`, y el resultado queda en la sesión. El comprador ve las fotos que tendría su paquete y confirma «Soy yo»: su persona queda unida al derecho, junto al dorsal que compró (en un paquete por cara sin fotos, reemplaza a su persona sin fotos), y el paquete cubre desde ahí sus caras y su dorsal, también lo que se registre después. Esa persona ya no se borra aunque se quede sin caras.
         - **Fotos sin identificar:** elige de 1 a 20, que tienen que seguir sin identificar al confirmar. Quedan en `entitlement_photos`.
         - **Reparto:** con las fotos que cubre el paquete al resolverlo, como al cerrar la subida: quedan en `package_snapshots` y la fila sin asignar se cambia por una por fotógrafo.
-        - **Devolución:** lo pagado menos `precio × platform_fee_bps / 10000` (redondeado hacia abajo). El libro se ajusta al pedirla: se quita la fila sin asignar, el organizador recibe una fila que resta lo suyo y la plataforma queda con su comisión menos la de la pasarela. Las partes, la pasarela y la devolución suman lo cobrado. El paquete devuelto ya no da acceso a ninguna foto, aunque aparezcan después. La devolución la hace el admin a mano (1.18).
+        - **Devolución:** lo pagado menos `precio × platform_fee_bps / 10000` (redondeado hacia abajo). El libro se ajusta al pedirla: se quita la fila sin asignar, el organizador recibe una fila que resta lo suyo y la plataforma queda con su comisión menos la de la pasarela. Las partes, la pasarela y la devolución suman lo cobrado. El paquete devuelto ya no da acceso a ninguna foto, aunque aparezcan después. La devolución la hace el admin a mano (1.18b).
         - **Fotos que aparecen después:** si dentro del plazo aparecen fotos de su dorsal o de su persona (el organizador identificó una foto, la cara confirmó el dorsal), `sales:settle` lo resuelve solo y lo reparte con ellas. Ya no hay devolución: si el comprador la pide antes de que `sales:settle` pase, el paquete se resuelve con esas fotos en ese momento.
         - **Al vencer el plazo** sin resolverlo, `sales:settle` le da la parte sin asignar a la plataforma: ningún fotógrafo aportó fotos. Lo que aparezca después sigue en el paquete, pero no cambia el reparto. Antes de cerrarlo busca fotos una última vez: las que aparecieron en los últimos minutos del plazo, después de la pasada anterior (cada 10 minutos), se reparten entre sus fotógrafos como si hubieran aparecido a tiempo. Por eso una foto que aparece hasta 10 minutos después del plazo, antes de esa pasada, también se reparte: en la duda, el dinero va a quien tomó la foto.
     - Lo mismo le pasa a un paquete por cara que se paga después de borrar las caras de su persona («borrar mis datos» mientras la orden estaba pendiente): las fotos se copian a `entitlement_photos` solo para los paquetes ya pagados. Si su persona no tiene dorsal, queda sin fotos y sigue este camino.
@@ -137,9 +137,17 @@ Detalles (tarea 1.15):
 
 ### 3.4 Liquidaciones
 
-- El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N es configurable (`photospeed.balance_hold_days`); el default es 8 días. Cada fila del libro guarda desde cuándo está disponible (`available_at`); el cambio de estado va con las liquidaciones (1.18).
+- El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N son los días de retención, que el admin cambia en Comisiones (`platform_settings.balance_hold_days`, 8 al empezar, §12 decisión 5); un cambio aplica a las ventas nuevas. Cada fila del libro guarda desde cuándo está disponible (`available_at`) y `ledger:release` (cada hora) le cambia el estado.
 - Todo se cobra en la cuenta de la plataforma (§12, decisión 3) y el admin les paga a fotógrafos y organizadores con lo que dice el libro contable (1.15). Cada semana (los martes) o cada mes, por definir. Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
 - **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
+- **Detalles (1.18):**
+    - **Por persona:** se liquida a un usuario con todos sus roles (fotógrafo y organizador), porque tiene una sola cuenta de pago.
+    - **Dos pasos:** el admin prepara la liquidación y el borrador reserva todas las partes disponibles (`payout_id`), con el monto y una copia cifrada de la cuenta de pago. Así el monto no cambia mientras hace la transferencia, aunque se liberen otras partes, que esperan a la siguiente. Después registra la referencia y el día de la transferencia (hoy o antes): las partes quedan `paid` y al beneficiario le llega un correo con el monto, la cuenta enmascarada y la referencia. Un borrador se puede cancelar, con confirmación porque si ya se transfirió se pagaría dos veces, y sus partes quedan libres; una liquidación pagada no. El día de la transferencia va entre el día en que se preparó y hoy.
+    - **Una a la vez:** cada usuario tiene a lo sumo un borrador. Sin cuenta de pago no se puede preparar.
+    - **Nadie maneja la suya:** un admin que además fotografía u organiza no prepara, registra ni cancela su propia liquidación; lo hace otro admin, como en las verificaciones (§2.2).
+    - **Comisión de un paquete sin repartir:** la parte del organizador por un paquete queda pendiente mientras el paquete tenga la parte de los fotógrafos sin asignar, aunque haya pasado la retención. Un paquete de preventa puede quedar sin fotos y devolverse (§3.3), y el organizador pierde lo suyo: así no se le paga antes. Se libera al repartirse, al vencer el plazo del paquete sin fotos o con la devolución (en ese caso la parte y su ajuste suman cero).
+    - **Solo a verificados:** en cada rol del que tiene partes, fotógrafo verificado u organizador aprobado, porque la verificación comprueba que la cuenta de pago es suya (§2.2). Mientras tanto su saldo espera, y Finanzas lo marca «Sin verificar».
+    - **Devoluciones:** el ajuste de una devolución (1.15b) entra en la liquidación como una parte que resta. Si la parte que cancela ya se pagó, se descuenta de la siguiente; si el total no es positivo, no hay liquidación y las partes esperan a que gane más.
 
 ## 4. Flujos principales
 
@@ -514,9 +522,11 @@ event_rules           event_id (unique), photo_price, package_price,
                       bib_min, bib_max, watermark_text,
                       guidelines (text nullable)
                       -- platform_fee_bps: copia de la global, fija al publicar
-platform_settings     platform_fee_bps, max_organizer_fee_bps, min_photo_fee, min_package_fee
+platform_settings     platform_fee_bps, max_organizer_fee_bps, min_photo_fee, min_package_fee,
+                      balance_hold_days
                       -- una sola fila: configuración global del admin
                       -- min_*_fee: comisión mínima en pesos, de la que sale el precio mínimo (§3.1)
+                      -- balance_hold_days: días de retención de las ventas nuevas (§3.4, 1.18)
 event_photographers   event_id, user_id, status (enum: pending|approved|rejected),
                       photos_count, guidelines_accepted_at, rejection_reason,
                       decided_at, unique(event_id, user_id)
@@ -590,9 +600,12 @@ ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organi
                       beneficiary_id nullable, amount, status (enum: pending|available|paid),
                       available_at, payout_id nullable
                       -- beneficiary_id vacío: la plataforma, o la parte de los fotógrafos de un paquete sin repartir
-                      -- amount con signo: una devolución resta (1.15b, 1.18); payout_id llega con la 1.18
-payouts               id, beneficiary_id, amount, method, reference,
-                      status (enum: draft|paid), paid_at, created_by
+                      -- amount con signo: una devolución resta (1.15b, 1.18)
+                      -- payout_id: la liquidación que la paga, o el borrador que la reservó (1.18)
+payouts               id, beneficiary_id, amount, method, destination (encrypted json), reference nullable,
+                      status (enum: draft|paid), paid_at nullable, created_by, paid_by nullable
+                      -- una liquidación a un usuario con todos sus roles (§3.4, 1.18); un borrador a la vez por usuario
+                      -- destination: copia de payout_accounts.details al prepararla
 
 login_link_uses       nonce_hash (pk), user_id, expires_at
                       -- enlaces para entrar sin contraseña ya usados (1.16); se borran al vencer
@@ -646,7 +659,7 @@ Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acces
 - **Foto vendida:** una foto suelta pagada cuenta 1, y un paquete cuenta cada foto que el fotógrafo aportó a su reparto (`package_snapshots`): si aportó 10, son 10. Una foto que entra en dos paquetes cuenta dos veces. Así se cuentan el contador del panel, el resumen del mes, el ranking y las cifras del organizador.
 - **Paquetes sin repartir:** no cuentan para los fotógrafos, ni en fotos ni en dinero, hasta que se reparten al cerrar la subida (§3.3); el ranking y la pestaña del organizador lo avisan mientras haya alguno. La comisión del organizador sí los incluye, porque su parte se registra al pagarse. Un paquete devuelto, o una orden que ya no esté pagada, no cuenta nunca.
 - **Cuándo es la venta:** cuando el fotógrafo recibe su parte, al pagarse la foto suelta o al repartirse el paquete. El mes es el de Colombia.
-- **Saldos:** lo ganado sale del libro (`ledger_entries`). Una parte se muestra disponible desde su `available_at`, aunque el cambio de estado llegue con las liquidaciones (1.18); pagado es lo que tiene estado `paid`. Las devoluciones restan: el ajuste de una devolución (1.15b) se libera a la vez que la parte que cancela, o de una vez si esa parte ya estaba disponible, para que el disponible no quede negativo.
+- **Saldos:** lo ganado sale del libro (`ledger_entries`). Una parte se muestra disponible desde su `available_at`, aunque `ledger:release` le cambie el estado hasta una hora después (1.18); la comisión del organizador por un paquete sin repartir sigue pendiente (§3.4); pagado es lo que tiene estado `paid`. Las devoluciones restan: el ajuste de una devolución (1.15b) se libera a la vez que la parte que cancela, o de una vez si esa parte ya estaba disponible. Si esa parte ya se pagó, el disponible puede quedar negativo hasta que gane más (§3.4).
 - **Últimas ventas del fotógrafo:** cada foto suelta y cada paquete al que aportó fotos, con cuántas fotos suyas y lo que recibió. Sin el dorsal del paquete: identificaría a quien compró. El botón de subir lleva al evento suyo con la subida abierta.
 - **Galería del fotógrafo:** todas sus fotos vendidas, sueltas o en un paquete, una vez cada una con cuántas veces se vendió, la última vendida primero y por evento.
 - **Ranking:** lo ven los fotógrafos aprobados del evento. El organizador que además fotografía su evento no ve lo ganado por los demás (con la pestaña «Ventas» sabría de quién es cada cifra), y su ranking no desempata por lo ganado. Salen todos los aprobados, también los que no han subido fotos (y quien tenga fotos aunque ya no esté aprobado), ordenados por fotos vendidas, luego por lo ganado y luego por fotos subidas. Las fotos subidas son las de su cupo (`event_photographers.photos_count`). Cada puesto lleva fotos subidas, vendidas y lo ganado; quien lo mira ve su nombre y los demás salen como «Fotógrafo N», con N su puesto.
@@ -658,9 +671,18 @@ Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acces
 - Identificación de dorsales: las fotos no identificadas de cualquier evento
 - Deportes (crear, renombrar, desactivar)
 - Eventos
-- Ventas por evento, con todo el detalle (1.18)
-- Finanzas: libro contable y liquidaciones
-- Configuración global: comisión de plataforma, tope de comisión del organizador, días de retención
+- Ventas por evento, con todo el detalle (1.18b)
+- Finanzas: libro contable y liquidaciones (1.18)
+- Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y días de retención
+
+**Detalles de Finanzas (1.18)**
+
+- **Es el panel del admin:** `/dashboard` lo lleva ahí, y es lo primero de su menú. El admin que también es fotógrafo tiene su panel de ventas en `/dashboard` y Finanzas en el menú.
+- **Saldos:** los de todos y los de cada fotógrafo u organizador: pendiente (en retención), disponible, en liquidación (reservado en un borrador) y pagado. Primero quien tiene más por liquidar; quien no tiene cuenta de pago o no está verificado se marca.
+- **Por transferir:** las liquidaciones preparadas que falta registrar.
+- **Libro contable (cuadre):** lo cobrado en las órdenes registradas es igual a la comisión de la pasarela, más las partes del libro (plataforma, organizadores, fotógrafos y paquetes sin repartir), más las devoluciones de paquetes sin fotos. Si no cuadra, lo dice con la diferencia. Las órdenes pagadas que todavía no se registran (segundos después del pago, o con `sales:settle`) se cuentan aparte.
+- **El libro de cada persona:** su documento, su cuenta de pago completa (el número y el documento se copian con un toque, para hacer la transferencia), la liquidación preparada, las pagadas y cada parte del libro con su evento, su orden y su estado. Es la única pantalla que muestra la cuenta de pago completa. Un admin ve su propio libro, pero no las acciones de su liquidación.
+- **Liquidaciones:** el historial, primero las que falta transferir.
 
 ## 9. Pagos
 
@@ -673,7 +695,7 @@ Un paquete sin fotos que se devolvió (`resolution = refund`, 1.15b) no da acces
 - **Reglas:**
     - la orden queda pagada solo si se cobró su total exacto, en pesos (centavos × 100); si no, se registra para devolverlo a mano;
     - un intento aprobado ya no cambia; uno rechazado sí puede aprobarse, porque lo que manda es que se cobró;
-    - un pago aprobado de una orden ya pagada (dos pestañas) se registra para devolverlo a mano; la 1.18 los muestra. Una orden con un pago aprobado que no la pagó ya no deja pagar y le dice al comprador que lo revisamos;
+    - un pago aprobado de una orden ya pagada (dos pestañas) se registra para devolverlo a mano; la 1.18b los muestra. Una orden con un pago aprobado que no la pagó ya no deja pagar y le dice al comprador que lo revisamos;
     - un PENDING que llega después del resultado de su transacción no cambia nada;
     - al pagarse, la orden dispara `OrderPaid`, del que salen los derechos y el reparto (1.15).
 - **Vencimiento:** una orden sin pagar vence a las 24 horas (`order_expiry_hours`, `orders:expire` cada hora). Si después se aprueba un pago, igual queda pagada: el dinero ya se cobró. Por eso una orden vencida conserva la persona de su paquete por cara (sin datos faciales, 1.11b).
@@ -759,8 +781,8 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Un correo al cerrar la subida al comprador de un paquete sin fotos, con los pasos y el plazo. Los términos de uso (1.19) ya lo prometen: poner el plazo en el texto y cambiar su versión.
     - El selfie (1.12b) ya se ofrece en los resultados del dorsal sin fotos: falta unir la persona que encuentre al paquete comprado y repartirlo con sus fotos.
     - Elegir hasta 20 fotos sin identificar (`entitlement_photos`) y repartirlo con ellas.
-    - Pedir la devolución: lo pagado menos la comisión de la plataforma sobre lo pagado. La devolución es a mano (1.18) y su parte del libro se ajusta.
-    - Hecho: el correo con el enlace firmado, la página del paquete con los tres pasos, el reparto al resolverlo, la devolución con el ajuste del libro, la resolución sola cuando aparecen fotos y el vencimiento (§3.3, «Detalles (1.15b)»). La 1.18 muestra las devoluciones pedidas (`resolution = refund`) para hacerlas a mano.
+    - Pedir la devolución: lo pagado menos la comisión de la plataforma sobre lo pagado. La devolución es a mano (1.18b) y su parte del libro se ajusta.
+    - Hecho: el correo con el enlace firmado, la página del paquete con los tres pasos, el reparto al resolverlo, la devolución con el ajuste del libro, la resolución sola cuando aparecen fotos y el vencimiento (§3.3, «Detalles (1.15b)»). La 1.18b muestra las devoluciones pedidas (`resolution = refund`) para hacerlas a mano.
 - [x] 1.16 Mis compras: login por enlace mágico, historial de eventos comprados y descargas con URL temporal firmada
     - Las cuentas creadas en el checkout (1.13) no tienen contraseña, ni correo verificado, y tienen un nombre provisional (lo que va antes de la @). El enlace mágico verifica el correo; el nombre lo cambia la persona en su cuenta.
     - Hecho: el enlace para entrar sin contraseña (también en el correo de compra), «Mis compras» con el estado de cada paquete, la descarga del original con la fórmula de acceso, las descargas en la orden pagada y crear contraseña sin la actual (§4.3, «Detalles de Mis compras»).
@@ -773,10 +795,13 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.17b Mis fotos por evento (§8)
     - El fotógrafo ve las fotos que subió a cada evento, solo las suyas y solo para verlas: los dorsales los identifican el organizador y el admin (§12, decisión 16).
     - Hecho: «Mis fotos» en el menú, con apartados por estado, búsqueda por dorsal y la foto ampliada con lupa; enlaces desde el evento y el subidor (§8, «Detalles de Mis fotos»).
-- [ ] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
+- [x] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
+    - Hecho: Finanzas como panel del admin, con los saldos, el cuadre del libro y el libro de cada persona; las liquidaciones en dos pasos con el correo al beneficiario, solo a verificados y nunca la propia; la comisión de un paquete retenida hasta repartirlo; `ledger:release` cada hora; y los días de retención en Comisiones (§3.4, §8 «Detalles de Finanzas»).
+- [ ] 1.18b Admin: ventas por evento y devoluciones a mano
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
     - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).
     - Las devoluciones de paquetes sin fotos (`entitlements.resolution = refund`, con `refund_amount`), para hacerlas a mano y marcarlas hechas (1.15b). El libro ya se ajustó al pedirlas.
+    - Al marcar hecha una devolución (un pago sobrante o un paquete sin fotos), le llega un correo al comprador.
 - [x] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
     - Términos para compradores: el riesgo de la preventa y la devolución de un paquete sin fotos, menos la comisión de la plataforma (§3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).
@@ -836,7 +861,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 2. ~~Si la comisión de la pasarela se descuenta antes del reparto o la absorbe la plataforma.~~ **Resuelta (§3.2):** se descuenta antes del reparto, como dicen los términos para fotógrafos y organizadores. Si la absorbiera la plataforma, una foto de $10.000 al 15% le dejaría unos $350 después de la pasarela, sin cubrir Rekognition ni el almacenamiento. Wompi no la informa, así que se calcula con la tarifa del contrato: 2,65% + $700 + IVA por transacción.
 3. ~~Pasarela del MVP y cómo llega el dinero a los fotógrafos.~~ **Resuelta (§3.4 y §9):** Wompi, y todo se cobra en la cuenta de la plataforma; el admin les paga a fotógrafos y organizadores con lo que dice el libro contable. Falta decidir si se liquida cada semana o cada mes (con la decisión 5), y validar con el contador el dinero de terceros (decisión 4).
 4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
-5. Días de retención antes de que el saldo quede disponible.
+5. Días de retención antes de que el saldo quede disponible. El admin los cambia en Comisiones (1.18); se empieza con 8. Falta fijar el valor con el contador y la pasarela (ventana de contracargos).
 6. Cuánto tiempo se guardan los originales después del evento.
 7. ~~¿Compra como invitado o cuenta obligatoria?~~ **Resuelta:** no hay compra anónima. Cada compra crea o vincula una cuenta por correo; el comprador entra con enlace mágico y puede definir contraseña después.
 8. Nombre y dominio de la plataforma.
@@ -866,4 +891,4 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Selfie sin casilla:** subirlo es autorizar, con cuenta o sin ella (§6). Al crear una cuenta se aceptan los términos; sin aceptarlos no hay registro.
     - **Menores:** no hay restricción de edad para tener cuenta, comprar ni subir un selfie: todo participante descarga sus fotos. La autorización de los padres o acudientes la obtiene el organizador en la inscripción.
     - **Uso promocional:** la plataforma puede usar fotos de un evento para promocionarlo en su página y en sus redes, también en anuncios pagados, con el crédito del fotógrafo cuando el formato lo permita.
-    - **Qué ve cada uno de las ventas** (1.17 y 1.18): ni el organizador ni los fotógrafos ven quién compró ni sus datos; el admin ve todo. Detalle en las tareas.
+    - **Qué ve cada uno de las ventas** (1.17 y 1.18b): ni el organizador ni los fotógrafos ven quién compró ni sus datos; el admin ve todo. Detalle en las tareas.

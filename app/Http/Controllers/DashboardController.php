@@ -13,8 +13,9 @@ use Inertia\Response;
 class DashboardController extends Controller
 {
     /**
-     * Cada rol ve su panel. Los fotógrafos ven sus ventas; el admin, su
-     * panel; el organizador, sus eventos, y el competidor, sus compras (1.16).
+     * Cada rol ve su panel. Los fotógrafos ven sus ventas; el admin, las
+     * finanzas (1.18); el organizador, sus eventos, y el competidor, sus
+     * compras (1.16).
      */
     public function __invoke(Request $request, GetPhotographerDashboard $photographerDashboard): Response|RedirectResponse
     {
@@ -26,7 +27,7 @@ class DashboardController extends Controller
         }
 
         if ($user->hasRole(Role::Admin)) {
-            return Inertia::render('dashboard', ['panel' => Role::Admin->value]);
+            return to_route('admin.finances.index');
         }
 
         if ($user->hasRole(Role::Organizer)) {

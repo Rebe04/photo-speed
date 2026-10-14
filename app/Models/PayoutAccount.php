@@ -18,8 +18,9 @@ use Illuminate\Support\Str;
 /**
  * Cuenta donde cobra un usuario (fotógrafo u organizador). Una por usuario.
  *
- * `details` va cifrado en la base de datos y nunca sale completo hacia el
- * navegador: las pantallas reciben summary(). El titular siempre es el mismo
+ * `details` va cifrado en la base de datos y solo sale completo hacia el
+ * navegador del admin, que hace las transferencias (destination(), 1.18):
+ * las demás pantallas reciben summary(). El titular siempre es el mismo
  * usuario; se guarda una copia de su nombre y documento al momento de
  * registrar la cuenta.
  *
@@ -79,6 +80,36 @@ class PayoutAccount extends Model
             'holderDocument' => DocumentType::from($details['holder_document_type'])->label()
                 .' ••••'.Str::substr($details['holder_document_number'], -4),
             'updatedAt' => $this->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Datos completos, solo para el admin: los necesita para hacer la
+     * transferencia (1.18). Sirven también para la copia que guarda cada
+     * liquidación (Payout::$destination).
+     *
+     * @param  array<string, string>  $details
+     * @return array{
+     *     method: string,
+     *     bank: string|null,
+     *     accountType: string|null,
+     *     number: string,
+     *     holderName: string,
+     *     holderDocument: string,
+     * }
+     */
+    public static function destination(PayoutMethod $method, array $details): array
+    {
+        $isBank = $method === PayoutMethod::BankTransfer;
+
+        return [
+            'method' => $method->value,
+            'bank' => $isBank ? Banks::name($details['bank']) : null,
+            'accountType' => $isBank ? BankAccountType::from($details['account_type'])->value : null,
+            'number' => $isBank ? $details['account_number'] : $details['phone'],
+            'holderName' => $details['holder_name'],
+            'holderDocument' => DocumentType::from($details['holder_document_type'])->label()
+                .' '.$details['holder_document_number'],
         ];
     }
 

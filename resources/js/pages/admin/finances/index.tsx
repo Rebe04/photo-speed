@@ -1,0 +1,364 @@
+import { Head, Link } from '@inertiajs/react';
+import type { InertiaLinkProps } from '@inertiajs/react';
+import {
+    ChevronRight,
+    CircleAlert,
+    CircleCheck,
+    History,
+    Wallet,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import { BalanceFigures } from '@/components/finances/balance-figures';
+import { Button } from '@/components/ui/button';
+import { formatCop, formatShortDate } from '@/lib/format';
+import { show as beneficiary } from '@/routes/admin/finances/beneficiaries';
+import { index } from '@/routes/admin/finances';
+import { index as payouts } from '@/routes/admin/payouts';
+import type { FinancePagination, LedgerBalances } from '@/types';
+
+type FinancesProps = {
+    /** El cuadre del libro (GetFinances::book). */
+    book: {
+        collected: number;
+        gateway: number;
+        platform: number;
+        organizers: number;
+        photographers: number;
+        unassigned: number;
+        refunds: number;
+        /** Cero si cuadra. */
+        difference: number;
+        /** Órdenes pagadas que OrderPaid todavía no registra en el libro. */
+        unrecordedOrders: number;
+    };
+    totals: LedgerBalances;
+    drafts: {
+        id: number;
+        amount: number;
+        createdAt: string | null;
+        beneficiary: { id: number; name: string };
+    }[];
+    beneficiaries: {
+        id: number;
+        name: string;
+        email: string;
+        isPhotographer: boolean;
+        isOrganizer: boolean;
+        hasPayoutAccount: boolean;
+        /** Verificado en cada rol del que tiene partes: si no, no se le liquida. */
+        verified: boolean;
+        balances: LedgerBalances;
+    }[];
+    pagination: FinancePagination;
+};
+
+/**
+ * Finanzas del admin (GetFinances, tarea 1.18): las liquidaciones que falta
+ * transferir, los saldos de fotógrafos y organizadores, primero quien tiene
+ * más por liquidar, y el cuadre del libro contable.
+ */
+export default function Finances({
+    book,
+    totals,
+    drafts,
+    beneficiaries,
+    pagination,
+}: FinancesProps) {
+    return (
+        <>
+            <Head title="Finanzas" />
+
+            <div className="flex w-full max-w-4xl flex-col gap-8 p-4 lg:p-6">
+                <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="grid gap-2">
+                        <h1 className="font-display text-3xl font-bold font-stretch-semi-expanded">
+                            Finanzas
+                        </h1>
+                        <p className="max-w-prose text-muted-foreground">
+                            Lo que ganó cada fotógrafo y organizador, y lo que
+                            ya se le pagó. Cada parte se puede liquidar cuando
+                            cumple los días de retención.
+                        </p>
+                    </div>
+                    <Button asChild variant="outline" className="h-11 sm:h-9">
+                        <Link href={payouts()}>
+                            <History />
+                            Liquidaciones
+                        </Link>
+                    </Button>
+                </header>
+
+                {drafts.length > 0 && (
+                    <section className="grid gap-3">
+                        <h2 className="flex items-baseline gap-2 text-lg font-semibold">
+                            Por transferir
+                            <span className="text-exif text-muted-foreground">
+                                {drafts.length}
+                            </span>
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Liquidaciones preparadas: haz la transferencia y
+                            registra su referencia.
+                        </p>
+                        <ul className="grid gap-3 sm:grid-cols-2">
+                            {drafts.map((draft) => (
+                                <li key={draft.id}>
+                                    <RowLink
+                                        href={beneficiary(draft.beneficiary.id)}
+                                    >
+                                        <div className="grid min-w-0 flex-1 gap-1">
+                                            <p className="truncate font-medium">
+                                                {draft.beneficiary.name}
+                                            </p>
+                                            {draft.createdAt && (
+                                                <p className="text-exif text-muted-foreground">
+                                                    Preparada el{' '}
+                                                    {formatShortDate(
+                                                        draft.createdAt,
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <p className="text-figure text-xl font-medium">
+                                            {formatCop(draft.amount)}
+                                        </p>
+                                    </RowLink>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
+                <section aria-label="Saldos de todos" className="grid gap-3">
+                    <h2 className="text-lg font-semibold">Saldos</h2>
+                    <BalanceFigures balances={totals} />
+                </section>
+
+                <section className="grid gap-3">
+                    <h2 className="text-lg font-semibold">
+                        Fotógrafos y organizadores
+                    </h2>
+                    {beneficiaries.length === 0 ? (
+                        <EmptyState
+                            icon={Wallet}
+                            title="Todavía no hay ventas"
+                            description="Cuando se pague la primera orden, aquí vas a ver lo que le toca a cada fotógrafo y organizador."
+                        />
+                    ) : (
+                        <ul className="grid gap-3">
+                            {beneficiaries.map((person) => (
+                                <li key={person.id}>
+                                    <BeneficiaryRow person={person} />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+
+                    {pagination.lastPage > 1 && (
+                        <nav aria-label="Páginas" className="flex gap-2">
+                            {pagination.prevUrl && (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="h-11 sm:h-9"
+                                >
+                                    <Link href={pagination.prevUrl}>
+                                        Anterior
+                                    </Link>
+                                </Button>
+                            )}
+                            {pagination.nextUrl && (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="h-11 sm:h-9"
+                                >
+                                    <Link href={pagination.nextUrl}>
+                                        Siguiente
+                                    </Link>
+                                </Button>
+                            )}
+                        </nav>
+                    )}
+                </section>
+
+                <BookSection book={book} />
+            </div>
+        </>
+    );
+}
+
+function RowLink({
+    href,
+    children,
+}: {
+    href: NonNullable<InertiaLinkProps['href']>;
+    children: ReactNode;
+}) {
+    return (
+        <Link
+            href={href}
+            className="flex items-center gap-4 rounded-lg border bg-card p-4 transition-colors duration-(--motion-instant) hover:bg-accent"
+        >
+            {children}
+            <ChevronRight
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground"
+            />
+        </Link>
+    );
+}
+
+function BeneficiaryRow({
+    person,
+}: {
+    person: FinancesProps['beneficiaries'][number];
+}) {
+    const roles = [
+        person.isPhotographer && 'Fotógrafo',
+        person.isOrganizer && 'Organizador',
+    ].filter(Boolean);
+    const { available, reserved, pending } = person.balances;
+
+    return (
+        <RowLink href={beneficiary(person.id)}>
+            <div className="grid min-w-0 flex-1 gap-1">
+                <p className="truncate font-medium">{person.name}</p>
+                <p className="truncate text-sm text-muted-foreground">
+                    {[roles.join(' y '), person.email].join(' · ')}
+                </p>
+                {(!person.hasPayoutAccount || !person.verified) && (
+                    <p className="flex items-center gap-1.5 text-sm text-warning-foreground">
+                        <CircleAlert aria-hidden className="size-4 shrink-0" />
+                        {[
+                            !person.verified && 'Sin verificar',
+                            !person.hasPayoutAccount && 'Sin cuenta de pago',
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                    </p>
+                )}
+            </div>
+            <div className="grid justify-items-end gap-0.5 text-right">
+                <p className="text-figure text-xl font-medium">
+                    {formatCop(available)}
+                </p>
+                <p className="text-xs text-muted-foreground">disponible</p>
+                {(reserved !== 0 || pending !== 0) && (
+                    <p className="text-xs text-muted-foreground">
+                        {reserved !== 0 && (
+                            <>
+                                <span className="text-figure">
+                                    {formatCop(reserved)}
+                                </span>{' '}
+                                en liquidación
+                            </>
+                        )}
+                        {reserved !== 0 && pending !== 0 && ' · '}
+                        {pending !== 0 && (
+                            <>
+                                <span className="text-figure">
+                                    {formatCop(pending)}
+                                </span>{' '}
+                                pendiente
+                            </>
+                        )}
+                    </p>
+                )}
+            </div>
+        </RowLink>
+    );
+}
+
+/**
+ * El cuadre: lo cobrado se reparte entre la pasarela, las partes del libro y
+ * las devoluciones. Una diferencia es un error que hay que revisar.
+ */
+function BookSection({ book }: { book: FinancesProps['book'] }) {
+    const rows = [
+        { label: 'Pasarela de pagos', value: book.gateway },
+        { label: 'Plataforma', value: book.platform },
+        { label: 'Organizadores', value: book.organizers },
+        { label: 'Fotógrafos', value: book.photographers },
+        {
+            label: 'Paquetes sin repartir',
+            value: book.unassigned,
+            hint: 'Se reparten entre sus fotógrafos al cerrar la subida.',
+        },
+        {
+            label: 'Devoluciones de paquetes sin fotos',
+            value: book.refunds,
+        },
+    ];
+    const balanced = book.difference === 0;
+
+    return (
+        <section className="grid gap-3">
+            <h2 className="text-lg font-semibold">Libro contable</h2>
+            <div className="grid gap-4 rounded-lg border bg-card p-4">
+                <dl className="grid gap-2">
+                    <div className="flex items-baseline justify-between gap-4">
+                        <dt className="font-medium">Cobrado</dt>
+                        <dd className="text-figure text-lg font-medium">
+                            {formatCop(book.collected)}
+                        </dd>
+                    </div>
+                    {rows.map((row) => (
+                        <div
+                            key={row.label}
+                            className="flex items-baseline justify-between gap-4 text-sm"
+                        >
+                            <dt className="text-muted-foreground">
+                                {row.label}
+                                {row.hint && (
+                                    <span className="block text-xs">
+                                        {row.hint}
+                                    </span>
+                                )}
+                            </dt>
+                            <dd className="text-figure">
+                                {formatCop(row.value)}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                <p
+                    className={
+                        balanced
+                            ? 'flex items-center gap-2 text-sm text-success-foreground'
+                            : 'flex items-center gap-2 text-sm text-destructive-foreground'
+                    }
+                >
+                    {balanced ? (
+                        <CircleCheck aria-hidden className="size-4 shrink-0" />
+                    ) : (
+                        <CircleAlert aria-hidden className="size-4 shrink-0" />
+                    )}
+                    {balanced ? (
+                        'El libro cuadra con lo cobrado.'
+                    ) : (
+                        <span>
+                            El libro no cuadra por{' '}
+                            <span className="text-figure">
+                                {formatCop(book.difference)}
+                            </span>
+                            . Hay que revisarlo.
+                        </span>
+                    )}
+                </p>
+                {book.unrecordedOrders > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        {book.unrecordedOrders === 1
+                            ? 'Una orden pagada todavía no está en el libro: se registra en unos minutos.'
+                            : `${book.unrecordedOrders} órdenes pagadas todavía no están en el libro: se registran en unos minutos.`}
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+Finances.layout = {
+    breadcrumbs: [{ title: 'Finanzas', href: index() }],
+};

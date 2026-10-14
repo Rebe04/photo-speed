@@ -24,10 +24,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $amount pesos colombianos enteros; una devolución resta
  * @property LedgerEntryStatus $status
  * @property CarbonImmutable $available_at desde cuándo se puede liquidar (§3.4)
+ * @property int|null $payout_id la liquidación que la paga, o el borrador que la reservó (1.18)
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read OrderItem $orderItem
  * @property-read User|null $beneficiary
+ * @property-read Payout|null $payout
  */
 #[Fillable(['beneficiary_type', 'beneficiary_id', 'amount', 'status', 'available_at'])]
 class LedgerEntry extends Model
@@ -46,6 +48,14 @@ class LedgerEntry extends Model
     public function beneficiary(): BelongsTo
     {
         return $this->belongsTo(User::class, 'beneficiary_id');
+    }
+
+    /**
+     * @return BelongsTo<Payout, $this>
+     */
+    public function payout(): BelongsTo
+    {
+        return $this->belongsTo(Payout::class);
     }
 
     /**

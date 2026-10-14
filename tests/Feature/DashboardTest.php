@@ -28,18 +28,15 @@ test('photographers see their sales dashboard with real figures', function () {
             ->where('uploadUrl', null));
 });
 
-test('admins see the empty state of their panel', function (array $roles, string $panel) {
+test('admins land on the finances', function (array $roles) {
     $user = User::factory()->create()->assignRole($roles);
 
     $this->actingAs($user)
         ->get(route('dashboard'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('dashboard')
-            ->where('panel', $panel));
+        ->assertRedirect(route('admin.finances.index'));
 })->with([
-    'admin' => [[Role::Admin], 'admin'],
-    'admin who also organizes' => [[Role::Admin, Role::Organizer], 'admin'],
+    'admin' => [[Role::Admin]],
+    'admin who also organizes' => [[Role::Admin, Role::Organizer]],
 ]);
 
 test('organizers land on their events', function () {

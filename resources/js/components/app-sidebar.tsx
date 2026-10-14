@@ -7,9 +7,9 @@ import {
     Images,
     Hash,
     GalleryHorizontalEnd,
+    Landmark,
     Medal,
     Percent,
-    ShieldCheck,
     ShoppingBag,
     UserCheck,
     Wallet,
@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard, home as homeRoute } from '@/routes';
 import { index as adminBibs } from '@/routes/admin/bibs';
+import { index as finances } from '@/routes/admin/finances';
 import { index as sports } from '@/routes/admin/sports';
 import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as verifications } from '@/routes/admin/verifications';
@@ -42,18 +43,24 @@ import type { NavItem, RoleName } from '@/types';
 
 /**
  * El panel se llama como lo que el usuario hace ahí (DashboardController).
- * Para quien solo organiza, el panel son sus eventos, y para el competidor,
- * sus compras. Todos compran: «Mis compras» está para todos (1.16), y
- * quien no es fotógrafo puede pedir el rol en «Vender mis fotos» (1.3b).
+ * Para el admin, el panel son las finanzas (1.18); para quien solo
+ * organiza, sus eventos, y para el competidor, sus compras. Todos compran:
+ * «Mis compras» está para todos (1.16), y quien no es fotógrafo puede pedir
+ * el rol en «Vender mis fotos» (1.3b).
  */
 function mainNavItems(roles: RoleName[]): NavItem[] {
     const isAdmin = roles.includes('admin');
     const isOrganizer = roles.includes('organizer');
     const isPhotographer = roles.includes('photographer');
+    const financesItem: NavItem = {
+        title: 'Finanzas',
+        href: finances(),
+        icon: Landmark,
+    };
     const panel: NavItem | null = isPhotographer
         ? { title: 'Mis ventas', href: dashboard(), icon: Wallet }
         : isAdmin
-          ? { title: 'Administración', href: dashboard(), icon: ShieldCheck }
+          ? financesItem
           : null;
 
     return [
@@ -96,6 +103,8 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
             : []),
         ...(isAdmin
             ? [
+                  // El admin que también es fotógrafo tiene su panel de ventas arriba.
+                  ...(isPhotographer ? [financesItem] : []),
                   {
                       title: 'Verificaciones',
                       href: verifications(),

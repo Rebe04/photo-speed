@@ -16,6 +16,7 @@ function settingsForm(array $overrides = []): array
         'max_organizer_fee_bps' => '800',
         'min_photo_fee' => '1500',
         'min_package_fee' => '4500',
+        'balance_hold_days' => '8',
         ...$overrides,
     ];
 }
@@ -27,7 +28,8 @@ test('the migration leaves the initial fees', function () {
         ->and($settings->platform_fee_bps)->toBe(1500)
         ->and($settings->max_organizer_fee_bps)->toBe(800)
         ->and($settings->min_photo_fee)->toBe(1500)
-        ->and($settings->min_package_fee)->toBe(4500);
+        ->and($settings->min_package_fee)->toBe(4500)
+        ->and($settings->balance_hold_days)->toBe(8);
 });
 
 test('the admin sees the global fees', function () {
@@ -36,12 +38,12 @@ test('the admin sees the global fees', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/settings')
-            ->where('settings', ['platformFeeBps' => 1500, 'maxOrganizerFeeBps' => 800, 'minPhotoFee' => 1500, 'minPackageFee' => 4500]));
+            ->where('settings', ['platformFeeBps' => 1500, 'maxOrganizerFeeBps' => 800, 'minPhotoFee' => 1500, 'minPackageFee' => 4500, 'balanceHoldDays' => 8]));
 });
 
 test('the admin changes the global fees', function () {
     $this->actingAs($this->admin)
-        ->put(route('admin.settings.update'), settingsForm(['platform_fee_bps' => '1250', 'max_organizer_fee_bps' => '1000', 'min_photo_fee' => '2000', 'min_package_fee' => '6000']))
+        ->put(route('admin.settings.update'), settingsForm(['platform_fee_bps' => '1250', 'max_organizer_fee_bps' => '1000', 'min_photo_fee' => '2000', 'min_package_fee' => '6000', 'balance_hold_days' => '15']))
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('admin.settings.edit'));
 
@@ -50,7 +52,8 @@ test('the admin changes the global fees', function () {
     expect($settings->platform_fee_bps)->toBe(1250)
         ->and($settings->max_organizer_fee_bps)->toBe(1000)
         ->and($settings->min_photo_fee)->toBe(2000)
-        ->and($settings->min_package_fee)->toBe(6000);
+        ->and($settings->min_package_fee)->toBe(6000)
+        ->and($settings->balance_hold_days)->toBe(15);
 });
 
 test('invalid fees are refused', function (array $payload, string $field) {
@@ -66,6 +69,9 @@ test('invalid fees are refused', function (array $payload, string $field) {
     'nothing left for photographers' => [['platform_fee_bps' => '6000', 'max_organizer_fee_bps' => '4000'], 'max_organizer_fee_bps'],
     'missing minimum photo fee' => [['min_photo_fee' => ''], 'min_photo_fee'],
     'negative minimum package fee' => [['min_package_fee' => '-1'], 'min_package_fee'],
+    'missing hold days' => [['balance_hold_days' => ''], 'balance_hold_days'],
+    'negative hold days' => [['balance_hold_days' => '-1'], 'balance_hold_days'],
+    'too many hold days' => [['balance_hold_days' => '121'], 'balance_hold_days'],
     // Con 1%, una comisión mínima de $60.000 exige fotos de $6.000.000.
     'minimum price over the maximum' => [['platform_fee_bps' => '100', 'min_photo_fee' => '60000'], 'min_photo_fee'],
 ]);

@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  * Paso 3 del paquete sin fotos (docs/ESPECIFICACION.md §3.3, tarea 1.15b):
  * el comprador pide la devolución. Se le devuelve lo pagado menos la
  * comisión de la plataforma calculada sobre lo pagado; la de la pasarela la
- * asume la plataforma. El admin la hace a mano (1.18).
+ * asume la plataforma. El admin la hace a mano (1.18b).
  *
  * El libro se ajusta en el momento: la parte sin asignar de los fotógrafos
  * se quita, el organizador pierde la suya (una fila que resta) y la

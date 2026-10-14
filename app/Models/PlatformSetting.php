@@ -8,17 +8,19 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Configuración global de la plataforma, en una sola fila que crea la
- * migración. La edita el admin (Admin → Comisiones).
+ * migración. La edita el admin (Admin → Comisiones): comisiones y días de
+ * retención.
  *
  * @property int $id
  * @property int $platform_fee_bps
  * @property int $max_organizer_fee_bps
  * @property int $min_photo_fee
  * @property int $min_package_fee
+ * @property int $balance_hold_days días antes de que la parte de una venta se pueda liquidar (§3.4)
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['platform_fee_bps', 'max_organizer_fee_bps', 'min_photo_fee', 'min_package_fee'])]
+#[Fillable(['platform_fee_bps', 'max_organizer_fee_bps', 'min_photo_fee', 'min_package_fee', 'balance_hold_days'])]
 class PlatformSetting extends Model
 {
     /** El precio mínimo nunca baja de aquí, aunque la comisión mínima sea 0. */
@@ -54,6 +56,7 @@ class PlatformSetting extends Model
             'max_organizer_fee_bps' => 'integer',
             'min_photo_fee' => 'integer',
             'min_package_fee' => 'integer',
+            'balance_hold_days' => 'integer',
         ];
     }
 }

@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Log;
  *   ya había vencido: el dinero ya se cobró. Su comisión de la pasarela se
  *   calcula con la tarifa del contrato, porque Wompi no la informa (1.15).
  * - Un segundo pago aprobado de una orden ya pagada se deja anotado para
- *   devolverlo a mano (1.18). La página de la orden lo dice y no deja pagar
+ *   devolverlo a mano (1.18b). La página de la orden lo dice y no deja pagar
  *   otra vez.
  * - Un PENDING que llega después del resultado de su transacción no cambia
  *   nada.
