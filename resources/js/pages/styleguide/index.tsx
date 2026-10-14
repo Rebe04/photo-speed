@@ -46,6 +46,7 @@ import { PayoutAccountSummary } from '@/components/payout-account-summary';
 import { PayoutMethodPicker } from '@/components/payout-method-picker';
 import { PercentInput } from '@/components/percent-input';
 import { PhotoDropzone } from '@/components/photo-dropzone';
+import { MyPhotoCard } from '@/components/photo/my-photo-card';
 import { CartToast, useCartToast } from '@/components/public/cart-toast';
 import { PackagePrice } from '@/components/public/package-price';
 import { PhotoGrid } from '@/components/public/photo-grid';
@@ -76,6 +77,7 @@ import organizerBibs from '@/routes/organizer/events/bibs';
 import type { PayoutMethod } from '@/types';
 import type { BibReviewPhoto } from '@/types/bibs';
 import type { EventPhoto, Picture } from '@/types/media';
+import type { MyPhoto } from '@/types/photos';
 
 type StyleguideProps = {
     demo: boolean;
@@ -110,6 +112,50 @@ const fallbackBibPhotos: BibReviewPhoto[] = [
         ],
     },
 ];
+
+/**
+ * Un ejemplo de MyPhotoCard por estado, con las fotos de la identificación
+ * de dorsales: la primera identificada con sus dorsales y la segunda sin
+ * identificar; las otras dos, en proceso y con error, no tienen miniatura.
+ */
+function myPhotoExamples(source: BibReviewPhoto[]): MyPhoto[] {
+    const asMyPhoto = (
+        photo: BibReviewPhoto,
+        identified: boolean,
+    ): MyPhoto => ({
+        id: photo.id,
+        name: photo.name,
+        state: identified ? 'identified' : 'unidentified',
+        takenAt: photo.takenAt,
+        width: photo.width,
+        height: photo.height,
+        thumb: photo.thumbUrl
+            ? { src: photo.thumbUrl, width: 400, height: 400 }
+            : null,
+        zoomUrl: photo.zoomUrl,
+        bibs: identified
+            ? photo.bibs
+                  .filter((bib) => bib.status !== 'rejected')
+                  .map(({ id, number, bbox }) => ({ id, number, bbox }))
+            : [],
+    });
+    const [first, second = first] = source;
+    const pending = {
+        takenAt: '2026-10-04T07:31:02-05:00',
+        width: null,
+        height: null,
+        thumb: null,
+        zoomUrl: null,
+        bibs: [],
+    };
+
+    return [
+        asMyPhoto(first, true),
+        { ...asMyPhoto(second, false), id: -1 },
+        { ...pending, id: -2, name: 'DSC04907.JPG', state: 'processing' },
+        { ...pending, id: -3, name: 'DSC04911.JPG', state: 'failed' },
+    ];
+}
 
 const swatches = [
     ['background', 'bg-background'],
@@ -1204,6 +1250,29 @@ export default function Styleguide({
                                     routes={organizerBibs}
                                     bibRange={[1, 3000]}
                                 />
+                            ))}
+                        </ul>
+                    </Section>
+
+                    <Section id="mis-fotos" title="Mis fotos del fotógrafo">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            MyPhotoCard (tarea 1.17b): una foto que el fotógrafo
+                            subió, solo para verla. Va entera, con los recuadros
+                            de sus dorsales confirmados, y se amplía con lupa.
+                            Sin dorsal lleva su estado con ícono y texto: sin
+                            identificar, en proceso o con error. No dice cuántas
+                            veces se vendió (§12, decisión 22).
+                        </p>
+                        <ul className="mt-6 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
+                            {myPhotoExamples(
+                                bibPhotos ?? fallbackBibPhotos,
+                            ).map((photo) => (
+                                <li key={photo.id} className="min-w-0">
+                                    <MyPhotoCard
+                                        photo={photo}
+                                        className="h-full"
+                                    />
+                                </li>
                             ))}
                         </ul>
                     </Section>
