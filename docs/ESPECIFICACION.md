@@ -29,6 +29,7 @@ Un mismo usuario puede tener varios roles.
 - El rol `organizer` nunca se asigna al registrarse. Se pide desde Ajustes → «Organizar eventos» y el admin lo aprueba (ver 2.2).
 - Al registrarse solo se asigna el rol. El perfil, la verificación y los datos de pago del fotógrafo se completan después (ver 2.2).
 - Crear una cuenta, al registrarse o en el checkout, exige aceptar los términos de uso, que incluyen el uso del selfie, y la política de tratamiento de datos (§6, tarea 1.19). Se guarda qué versión y cuándo (`users.terms_version`, `terms_accepted_at`). Quien se registra como fotógrafo acepta también los términos para fotógrafos (la casilla es la misma), y se guardan aparte (`users.photographer_terms_version`, `photographer_terms_accepted_at`).
+- La casilla declara que quien crea la cuenta es mayor de edad o es el padre, la madre o el acudiente del menor; la de fotógrafo y la de organizador, que es mayor de 18 años (§6, «Páginas legales», tarea 1.19b).
 - Una cuenta que ya existe pide el rol `photographer` en Ajustes → «Vender mis fotos» (también en el menú lateral), aceptando los términos para fotógrafos: recibe el rol de inmediato, como al registrarse, y sigue la postulación (2.2). Tarea 1.3b.
 - Los compradores no necesitan registrarse antes de comprar: el checkout crea o vincula su cuenta por correo (ver §12, decisión 7). Por eso `users.password` es nullable.
 
@@ -450,13 +451,20 @@ Para los dos:
     - **Pendiente en los textos,** hasta resolver las decisiones de la §12. Hoy los textos son neutros en estos puntos; al resolver cada una se actualiza el texto y su versión:
         - si la comisión de la pasarela se descuenta antes del reparto (decisión 2; hoy lo dicen como la §3.2);
         - los días de retención del saldo y cada cuánto se paga a fotógrafos y organizadores (decisiones 3 y 5; hoy dicen «unos días» y «en la cuenta que registraste»);
-        - quién recibe el dinero, los impuestos y si los precios los incluyen (decisión 4; hoy dicen que la plataforma vende las fotos «por medio de la plataforma»);
+        - quién recibe el dinero, los impuestos y si los precios los incluyen (decisión 4; hoy dicen que la plataforma vende las fotos «por medio de la plataforma»). La 1.19b los pasa al modelo de intermediario, que el contador valida antes de vender;
         - el nombre de la plataforma (decisión 8).
     - **Reglas que trajeron los textos** (anotadas para las tareas que las implementan):
         - si lo que se descarga no corresponde a la vista previa o el archivo está dañado, se entrega el archivo correcto o se devuelve lo pagado por esa foto (garantía de la Ley 1480);
         - si una venta se devuelve o el comprador revierte el pago, la parte del fotógrafo y del organizador también se devuelve (1.15 y 1.18);
         - un cambio de los textos que afecte a los usuarios se avisa por correo antes de que rija (para la política de datos lo exige la ley). Falta el proceso: a quién se avisa y con cuánta anticipación.
     - **Decisión 22** (§12): la autorización de los participantes va en la inscripción de la carrera y todos la dan; el uso promocional de las fotos del evento y qué ve cada uno de las ventas están en los textos.
+    - **Lo que se tomó de los textos de Fotop** (octubre de 2026, decisiones 4, 6, 22 y 23). Los textos de Fotop se rigen por la ley brasileña (LGPD), así que se tomaron como referencia y se adaptaron a la ley colombiana. Lo implementan la 1.19b y la 1.19c:
+        - **Menores de edad:** no crean cuenta, ni compran, ni suben un selfie por sí mismos: lo hacen su mamá, su papá o su acudiente. Las casillas de aceptación y el aviso del selfie lo dicen: «declaras que eres mayor de edad o que eres el padre, la madre o el acudiente del menor». En Colombia un menor no contrata solo (Código Civil), y su selfie, que es un dato sensible, necesita la autorización de su representante (artículo 12 del Decreto 1377 de 2013). Fotop pide 18 años para usar la plataforma, y que un menor la use asistido o representado por sus responsables legales.
+        - **Fotógrafos y organizadores:** son mayores de 18 años. Lo dicen sus términos y la casilla con que los aceptan.
+        - **Intermediario:** el fotógrafo vende sus fotos por medio de la plataforma. La plataforma cobra en su nombre, retiene su comisión y la del organizador antes de pagarle, y cada fotógrafo y organizador responde por sus impuestos. Así lo hace Fotop. El contador lo valida antes de vender, con la facturación electrónica (decisión 4). El abogado revisa si aplica el artículo 53 de la Ley 1480 (portales de contacto: dar los datos del vendedor al consumidor que reclama).
+        - **Fotos compradas:** se pueden descargar durante 2 años desde la fecha del evento; después se pueden borrar (decisión 6). La plataforma no es un servicio de copias de seguridad: el comprador descarga y guarda su copia.
+        - **Retracto:** 5 días hábiles desde el pago, si no se ha descargado ninguna foto de la orden. Se devuelve todo lo pagado (decisión 23, tarea 1.19c).
+        - **Reclamos por una foto:** quien sale en una foto y no quiere que se venda, o el autor de una foto que otro subió, escribe al correo del responsable con el enlace de la foto. El admin la oculta si el reclamo es fundado. La foto oculta no sale en el evento ni se vende, y quien ya la compró la conserva (lo dicen los términos para fotógrafos).
     - **Antes de vender:**
         - un abogado revisa los cuatro textos (decisión 17). En especial, que la autorización del reconocimiento facial sea condición para inscribirse: el artículo 6 del Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015) dice que ninguna actividad se puede condicionar a entregar datos sensibles y que hay que informar que no es obligatorio autorizarlos. Los textos ya no dicen que sea facultativa;
         - se activa en AWS la exclusión de los servicios de IA («AI services opt-out policy» de AWS Organizations), para que Rekognition no guarde ni use los selfies ni las caras: los textos dicen que el selfie no se guarda (1.20).
@@ -698,6 +706,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - **Conciliación:** `payments:reconcile` (cada 10 minutos) le pregunta a Wompi por los intentos pendientes de hace más de 5 minutos y hasta 7 días, por si un aviso se perdió. Un intento que nunca llegó a Wompi se cierra (`expired`) una hora después de vencer su página, ya consultado.
 - **Doble clic en «Confirmar orden»:** las confirmaciones de una misma sesión van de a una (bloqueo de sesión de la ruta), y la segunda lleva a la orden que creó la primera.
 - **La comisión de la pasarela** (`orders.gateway_fee`): Wompi no la informa en la transacción, así que se calcula con la tarifa del contrato al pagarse la orden y se descuenta antes del reparto (§3.2, decisión 2).
+- **Retracto (1.19c, decisión 23):** el comprador puede deshacer una orden pagada durante los 5 días hábiles siguientes al pago (de lunes a viernes, sin festivos de Colombia), si no ha descargado ninguna de sus fotos. Se le devuelve todo lo pagado, sin descuentos (artículo 47 de la Ley 1480), así que la plataforma asume la comisión de la pasarela. La orden pierde sus derechos de descarga y se reversa su reparto. Por eso la parte del fotógrafo y del organizador no queda disponible antes de que venza el retracto, aunque los días de retención sean menos. Los detalles se definen en el plan de la 1.19c.
 
 ## 10. Infraestructura
 
@@ -707,7 +716,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - **Colas:** Redis gestionado o en el droplet.
 - **Rekognition:** región `us-east-1`, con un usuario IAM propio por entorno (local y producción) y permisos solo de Rekognition: lectura de texto, caras y colecciones.
 - **Monitoreo:** Sentry o Flare para errores, y Horizon para las colas.
-- **Backups:** diarios de la base de datos. Los originales de fotos se retienen N meses después del evento (por decidir).
+- **Backups:** diarios de la base de datos. Las fotos se guardan 2 años desde la fecha del evento y después se pueden borrar (§12, decisión 6; el comando es la tarea 2.12).
 
 ## 11. Plan de trabajo
 
@@ -810,6 +819,17 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Publicarlos en `/terminos`: el aviso del selfie ya enlaza ahí (`SelfieNotice`, `FaceDataErasureController`, `SelfieSearch`). La versión que guarda `face_consents` sale de `config('photospeed.terms_version')`: cambiarla con cada versión de los términos.
     - Términos para organizadores, que se aceptan al solicitar el rol: el organizador informa y obtiene en la inscripción de la carrera la autorización de los participantes para el reconocimiento facial, también la de los padres o acudientes de los menores, y responde por ello (§6). Se revisan con asesoría jurídica.
     - Hecho: las cuatro páginas, la aceptación en el registro y en la solicitud de organizador, y los enlaces del pie (§6, «Páginas legales»). Lo que sigue pendiente en los textos está anotado ahí.
+- [ ] 1.19b Textos legales con lo tomado de Fotop (§6, «Páginas legales»)
+    - Menores: la declaración en las casillas del registro y del checkout, en el aviso del selfie y en «Borrar mis datos». Mayores de 18 años en la casilla de fotógrafo y en la solicitud de organizador.
+    - El modelo de intermediario en los cuatro textos (decisión 4), las fotos disponibles 2 años (decisión 6) y el canal de reclamos por una foto.
+    - El admin oculta una foto, y la vuelve a mostrar (`PhotoStatus::Hidden`, que hoy nada asigna).
+    - Una versión nueva de los textos (`terms_version`).
+- [ ] 1.19c Retracto: deshacer una orden pagada (§9, decisión 23)
+    - Registrar las descargas, para saber si una orden ya se descargó.
+    - Pedir el retracto y devolver la orden: se quitan los derechos de descarga y se reversa el reparto, y al comprador le llega un correo. La devolución en Wompi es a mano, como en la 1.18b.
+    - Calcular los días hábiles con los festivos de Colombia (Ley Emiliani y los que dependen de la Semana Santa).
+    - La parte del fotógrafo y del organizador queda disponible cuando vencen los días de retención y el retracto, lo que pase último.
+    - El texto del retracto en los términos de uso.
 - [ ] 1.20 Despliegue en Forge, workers, backups y monitoreo
     - Wompi: abrir la cuenta de comercio, poner las llaves de producción (`WOMPI_*`, `PHOTOSPEED_PAYMENT_GATEWAY=wompi`) y registrar en su dashboard la URL de eventos `{APP_URL}/webhooks/pagos`, una por ambiente. Confirmar la tarifa del contrato. Probar un pago real con Nequi, PSE y tarjeta, y su devolución a mano.
     - En el ambiente de pruebas de Wompi, pagar la misma orden en dos pestañas y confirmar que el segundo pago aparece en Devoluciones (1.18b), que se puede devolver desde el panel de Wompi o por transferencia, y que al registrar la referencia le llega el correo al comprador. Confirmar en el contrato si las devoluciones de tarjeta se hacen desde el panel.
@@ -848,6 +868,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Las métricas de las colas (Horizon) pasan a su panel. Hoy `/horizon` lo ve el rol `admin` (`HorizonServiceProvider`).
     - Antes de implementarla se resuelve la §12, decisión 10.
 - [ ] 2.11 Descargar todas las fotos de un evento en un ZIP desde «Mis compras» (1.16), armado en la cola
+- [ ] 2.12 Borrar las fotos de los eventos de hace más de 2 años (§12, decisión 6). Se hace antes de que el primer evento los cumpla, y antes se avisa a quienes las compraron.
 
 ### Fase 3
 
@@ -862,9 +883,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 1. ~~Porcentaje de la plataforma y tope de comisión del organizador.~~ **Resuelta:** valores iniciales de 15% para la plataforma y 8% de tope para el organizador, editables por el admin (§3.1). El fotógrafo recibe al menos el 77% del neto.
 2. ~~Si la comisión de la pasarela se descuenta antes del reparto o la absorbe la plataforma.~~ **Resuelta (§3.2):** se descuenta antes del reparto, como dicen los términos para fotógrafos y organizadores. Si la absorbiera la plataforma, una foto de $10.000 al 15% le dejaría unos $350 después de la pasarela, sin cubrir Rekognition ni el almacenamiento. Wompi no la informa, así que se calcula con la tarifa del contrato: 2,65% + $700 + IVA por transacción.
 3. ~~Pasarela del MVP y cómo llega el dinero a los fotógrafos.~~ **Resuelta (§3.4 y §9):** Wompi, y todo se cobra en la cuenta de la plataforma; el admin les paga a fotógrafos y organizadores con lo que dice el libro contable. Falta decidir si se liquida cada semana o cada mes (con la decisión 5), y validar con el contador el dinero de terceros (decisión 4).
-4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). Validar con contador antes de vender.
+4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). **Modelo elegido (octubre de 2026):** la plataforma actúa como intermediaria, como Fotop. El fotógrafo vende sus fotos por medio de ella, la plataforma cobra en su nombre y retiene su comisión y la del organizador, y cada uno responde por sus impuestos (§6, «Páginas legales»). Falta que el contador lo valide antes de vender, con la facturación electrónica.
 5. Días de retención antes de que el saldo quede disponible. El admin los cambia en Comisiones (1.18); se empieza con 8. Falta fijar el valor con el contador y la pasarela (ventana de contracargos).
-6. Cuánto tiempo se guardan los originales después del evento.
+6. ~~Cuánto tiempo se guardan los originales después del evento.~~ **Resuelta:** 2 años desde la fecha del evento, como Fotop. Después se pueden borrar (tarea 2.12). Los términos le piden al comprador descargar y guardar su copia.
 7. ~~¿Compra como invitado o cuenta obligatoria?~~ **Resuelta:** no hay compra anónima. Cada compra crea o vincula una cuenta por correo; el comprador entra con enlace mágico y puede definir contraseña después.
 8. Nombre y dominio de la plataforma.
 9. Cuándo pasa un evento a `closed` (¿al llegar `sales_end_at`? ¿lo cierra el organizador o el admin?) y qué deja de permitir.
@@ -891,6 +912,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 22. ~~Textos legales (1.19), antes de vender.~~ **Resuelta:**
     - **Caras de los participantes:** la autorización va en la inscripción de la carrera y todos la dan: quien no autoriza no se inscribe (así funciona Fotop). Después puede borrar su cara en «Borrar mis datos» y seguir encontrando sus fotos por dorsal. El abogado revisa este punto (§6, «Páginas legales»).
     - **Selfie sin casilla:** subirlo es autorizar, con cuenta o sin ella (§6). Al crear una cuenta se aceptan los términos; sin aceptarlos no hay registro.
-    - **Menores:** no hay restricción de edad para tener cuenta, comprar ni subir un selfie: todo participante descarga sus fotos. La autorización de los padres o acudientes la obtiene el organizador en la inscripción.
+    - **Menores:** ~~no hay restricción de edad para tener cuenta, comprar ni subir un selfie~~. **Cambió en octubre de 2026, como Fotop:** el menor no crea cuenta, ni compra, ni sube un selfie por sí mismo; lo hace su mamá, su papá o su acudiente, y las casillas lo declaran (1.19b). Fotógrafos y organizadores son mayores de 18 años. La autorización de los padres o acudientes para las fotos y las caras la sigue obteniendo el organizador en la inscripción.
     - **Uso promocional:** la plataforma puede usar fotos de un evento para promocionarlo en su página y en sus redes, también en anuncios pagados, con el crédito del fotógrafo cuando el formato lo permita.
     - **Qué ve cada uno de las ventas** (1.17 y 1.18b): ni el organizador ni los fotógrafos ven quién compró ni sus datos; el admin ve todo. Detalle en las tareas.
+23. ~~Retracto del comprador.~~ **Resuelta:** 5 días hábiles desde el pago, si no ha descargado ninguna foto de la orden, como Fotop (allá son 7 días corridos, por la ley brasileña). Se devuelve todo lo pagado (§9, tarea 1.19c). El abogado confirma que la regla de la descarga se ajusta a la Ley 1480.
