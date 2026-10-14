@@ -37,8 +37,8 @@ type PhotoViewerProps = {
     cartState: (photo: EventPhoto) => PhotoCartState;
     onAdd: (photo: EventPhoto) => void;
     /**
-     * Reemplaza el botón de compra: elegir la foto en vez de comprarla (el
-     * paquete sin fotos, 1.15b).
+     * Reemplaza el botón de compra: PhotoGrid sin carrito solo muestra las
+     * fotos.
      */
     action?: (photo: EventPhoto) => ReactNode;
 };

@@ -2,7 +2,6 @@
 
 namespace App\Actions\Sales;
 
-use App\Actions\Packages\SettleEmptyPackages;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Models\Event;
@@ -19,8 +18,6 @@ use Throwable;
  *   OrderPaid se perdió (RecordSale).
  * - Los paquetes de los eventos que ya cerraron la subida y terminaron de
  *   procesar sus fotos (SettlePackage).
- * - Los paquetes que quedaron sin fotos: los que encontraron sus fotos y los
- *   que pasaron el plazo (SettleEmptyPackages, 1.15b).
  */
 class SettleSales
 {
@@ -30,11 +27,10 @@ class SettleSales
     public function __construct(
         private RecordSale $record,
         private SettlePackage $settle,
-        private SettleEmptyPackages $empty,
     ) {}
 
     /**
-     * @return array{orders: int, packages: int, identified: int, expired: int}
+     * @return array{orders: int, packages: int}
      */
     public function handle(): array
     {
@@ -69,7 +65,7 @@ class SettleSales
                 }
             });
 
-        return ['orders' => $orders, 'packages' => $packages, ...$this->empty->handle()];
+        return ['orders' => $orders, 'packages' => $packages];
     }
 
     /**

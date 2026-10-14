@@ -52,7 +52,7 @@ class RecordSale
             $new = $order->items->whereNull('entitlement');
 
             foreach ($new as $item) {
-                $item->entitlement()->create([
+                $entitlement = $item->entitlement()->create([
                     'buyer_id' => $order->buyer_id,
                     'buyer_email' => $order->buyer_email,
                     'event_id' => $order->event_id,
@@ -61,6 +61,10 @@ class RecordSale
                     'bib_number' => $item->bib_number,
                     'face_person_id' => $item->face_person_id,
                 ]);
+
+                // Las fotos que el paquete cubría al confirmar la orden: el
+                // comprador las conserva (§3.3, 1.15c).
+                $entitlement->photos()->attach($item->photos()->pluck('photos.id'));
 
                 $split = Revenue::split($item->price, $fees[$item->id], $event->platformFeeBps(), $event->rules->organizer_fee_bps ?? 0);
                 $photo = $item->type === OrderItemType::Photo;

@@ -15,12 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-    formatBps,
-    formatCop,
-    formatDateTime,
-    formatEventDate,
-} from '@/lib/format';
+import { formatBps, formatCop, formatEventDate } from '@/lib/format';
 import { edit, index } from '@/routes/organizer/events';
 import { edit as editRules } from '@/routes/organizer/events/rules';
 import type {
@@ -94,9 +89,6 @@ export default function EventRulesPage({
 
     const [packagePrice, setPackagePrice] = useState(
         rules?.packagePrice ?? null,
-    );
-    const [presalePrice, setPresalePrice] = useState(
-        rules?.presalePackagePrice ?? null,
     );
     const [organizerFeeBps, setOrganizerFeeBps] = useState(
         rules?.organizerFeeBps ?? null,
@@ -182,7 +174,7 @@ export default function EventRulesPage({
 
                             <Fieldset
                                 legend="Preventa del paquete"
-                                hint="Opcional. Mientras dure, el paquete se vende a este precio, aunque todavía no haya fotos. Al cerrar, rige el precio normal."
+                                hint="Opcional. Abre sola con la primera foto del evento y dura hasta que cierra la subida: mientras los fotógrafos siguen subiendo, el paquete sale más barato. Solo lo compra quien ya tiene fotos. Después rige el precio normal."
                             >
                                 <Field
                                     id="presale_package_price"
@@ -197,7 +189,6 @@ export default function EventRulesPage({
                                             rules?.presalePackagePrice ??
                                             undefined
                                         }
-                                        onValueChange={setPresalePrice}
                                         placeholder="35.000"
                                         aria-describedby="presale_package_price-hint"
                                         aria-invalid={
@@ -208,61 +199,6 @@ export default function EventRulesPage({
                                         className="h-11 sm:h-9 sm:max-w-56"
                                     />
                                 </Field>
-                                {presalePrice !== null && (
-                                    <div className="grid gap-6 sm:grid-cols-2">
-                                        <Field
-                                            id="presale_starts_at"
-                                            label="Abre"
-                                            hint="Vacío: al publicar el evento."
-                                            error={errors.presale_starts_at}
-                                        >
-                                            <Input
-                                                id="presale_starts_at"
-                                                name="presale_starts_at"
-                                                type="datetime-local"
-                                                defaultValue={
-                                                    rules?.presaleStartsAt ?? ''
-                                                }
-                                                aria-describedby="presale_starts_at-hint"
-                                                aria-invalid={
-                                                    errors.presale_starts_at
-                                                        ? true
-                                                        : undefined
-                                                }
-                                                className="h-11 font-mono tabular-nums sm:h-9"
-                                            />
-                                        </Field>
-                                        <Field
-                                            id="presale_ends_at"
-                                            label="Cierra"
-                                            hint={
-                                                event.startsAt
-                                                    ? `Vacío: al iniciar el evento, el ${formatDateTime(event.startsAt)} Puede ser más tarde, hasta el día límite de subida.`
-                                                    : 'Obligatorio: el evento aún no tiene hora de inicio.'
-                                            }
-                                            error={errors.presale_ends_at}
-                                        >
-                                            <Input
-                                                id="presale_ends_at"
-                                                name="presale_ends_at"
-                                                type="datetime-local"
-                                                defaultValue={
-                                                    rules?.presaleEndsAt ?? ''
-                                                }
-                                                required={
-                                                    event.startsAt === null
-                                                }
-                                                aria-describedby="presale_ends_at-hint"
-                                                aria-invalid={
-                                                    errors.presale_ends_at
-                                                        ? true
-                                                        : undefined
-                                                }
-                                                className="h-11 font-mono tabular-nums sm:h-9"
-                                            />
-                                        </Field>
-                                    </div>
-                                )}
                             </Fieldset>
 
                             <Fieldset

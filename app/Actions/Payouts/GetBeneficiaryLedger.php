@@ -33,8 +33,6 @@ class GetBeneficiaryLedger
 
         $entries = LedgerEntry::query()
             ->where('beneficiary_id', $user->id)
-            ->select('ledger_entries.*')
-            ->selectRaw(LedgerBalances::held().' as held')
             ->with(['orderItem:id,order_id,type', 'orderItem.order:id,event_id', 'orderItem.order.event:id,name'])
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE);
@@ -111,16 +109,14 @@ class GetBeneficiaryLedger
     }
 
     /**
-     * Como lo cuenta LedgerBalances: pendiente, retenida hasta repartir su
-     * paquete (cuenta como pendiente), disponible, en una liquidación
-     * preparada o pagada.
+     * Como lo cuenta LedgerBalances: pendiente, disponible, en una
+     * liquidación preparada o pagada.
      */
     private static function state(LedgerEntry $entry): string
     {
         return match (true) {
             $entry->status === LedgerEntryStatus::Paid => 'paid',
             $entry->payout_id !== null => 'reserved',
-            (bool) $entry->getAttribute('held') => 'held',
             $entry->available_at->isFuture() => 'pending',
             default => 'available',
         };

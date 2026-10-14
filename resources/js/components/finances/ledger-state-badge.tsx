@@ -1,10 +1,4 @@
-import {
-    CircleCheck,
-    Clock,
-    Hourglass,
-    PackageOpen,
-    Wallet,
-} from 'lucide-react';
+import { CircleCheck, Clock, Hourglass, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { LedgerEntryState } from '@/types';
@@ -13,11 +7,6 @@ const states = {
     pending: {
         label: 'Pendiente',
         icon: Clock,
-        className: 'text-muted-foreground',
-    },
-    held: {
-        label: 'Hasta repartir el paquete',
-        icon: PackageOpen,
         className: 'text-muted-foreground',
     },
     available: {

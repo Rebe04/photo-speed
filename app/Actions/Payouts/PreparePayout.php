@@ -8,7 +8,6 @@ use App\Enums\PayoutStatus;
 use App\Models\LedgerEntry;
 use App\Models\Payout;
 use App\Models\User;
-use App\Support\LedgerBalances;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,10 +18,6 @@ use Illuminate\Validation\ValidationException;
  * fotógrafo y como organizador, y fija el monto y la cuenta a la que se
  * transfiere. Así el monto no cambia mientras el admin hace la
  * transferencia, aunque se liberen otras partes.
- *
- * Los ajustes de una devolución (montos negativos, 1.15b) entran igual: si
- * la parte que cancelan ya se pagó, se descuentan de esta. Si el total no
- * es positivo, no hay nada que pagar y las partes esperan a la siguiente.
  *
  * Solo se liquida a quien está verificado en cada rol del que tiene partes
  * (fotógrafo verificado, organizador aprobado): la verificación comprueba
@@ -86,8 +81,7 @@ class PreparePayout
 
     /**
      * Las partes del usuario que ya cumplieron su retención y no están en
-     * ninguna liquidación. La comisión de un paquete sin repartir espera
-     * (LedgerBalances::held()).
+     * ninguna liquidación.
      *
      * @return Builder<LedgerEntry>
      */
@@ -98,8 +92,7 @@ class PreparePayout
             ->whereIn('beneficiary_type', [BeneficiaryType::Photographer, BeneficiaryType::Organizer])
             ->whereNull('payout_id')
             ->where('status', '!=', LedgerEntryStatus::Paid)
-            ->where('available_at', '<=', now())
-            ->whereRaw('not '.LedgerBalances::held());
+            ->where('available_at', '<=', now());
     }
 
     /**

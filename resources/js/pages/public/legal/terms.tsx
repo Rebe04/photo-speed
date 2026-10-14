@@ -8,7 +8,7 @@ import {
     LegalLink,
     LegalSection,
 } from '@/components/legal/legal-document';
-import { formatBps, formatCop } from '@/lib/format';
+import { formatCop } from '@/lib/format';
 import legal from '@/routes/legal';
 import faceDataErasure from '@/routes/face-data-erasure';
 import type { LegalPageProps } from '@/types/legal';
@@ -18,7 +18,7 @@ const sections = [
     { id: 'plataforma', title: 'Cómo funciona PhotoSpeed' },
     { id: 'cuenta', title: 'Tu cuenta' },
     { id: 'compras', title: 'Compras y precios' },
-    { id: 'preventa', title: 'La preventa y el paquete sin fotos' },
+    { id: 'preventa', title: 'El paquete y la preventa' },
     { id: 'entrega', title: 'Entrega de tus fotos' },
     { id: 'devoluciones', title: 'Devoluciones' },
     { id: 'licencia', title: 'Qué puedes hacer con tus fotos' },
@@ -30,8 +30,8 @@ const sections = [
 ];
 
 /**
- * Términos y condiciones de uso (tarea 1.19): cuentas, compras, la preventa
- * y el paquete sin fotos (§3.3) y el selfie (§6). Se aceptan al crear la
+ * Términos y condiciones de uso (tarea 1.19): cuentas, compras, el paquete
+ * y la preventa (§3.1 y §3.3) y el selfie (§6). Se aceptan al crear la
  * cuenta y, sin cuenta, al subir un selfie.
  */
 export default function Terms({
@@ -39,11 +39,8 @@ export default function Terms({
     operator,
     fees,
     faceDataRetentionDays,
-    emptyPackageDays,
     sessionHours,
 }: LegalPageProps) {
-    const platformFee = formatBps(fees.platformBps);
-
     return (
         <>
             <Head title="Términos de uso" />
@@ -201,58 +198,33 @@ export default function Terms({
                     </ul>
                 </LegalSection>
 
-                <LegalSection
-                    id="preventa"
-                    title="La preventa y el paquete sin fotos"
-                >
+                <LegalSection id="preventa" title="El paquete y la preventa">
                     <p>
-                        Algunos eventos venden el paquete en preventa, más
-                        barato, antes de que haya fotos. Ese precio tiene un
-                        riesgo: puede que ningún fotógrafo te capture. Si al
-                        cerrar la subida de fotos del evento tu paquete no tiene
-                        ninguna foto, en preventa o no, te ayudamos así:
+                        El paquete reúne todas tus fotos de un evento: las de tu
+                        dorsal o, si te buscaste con un selfie, las de tu cara.
+                        Solo se vende cuando ya tienes al menos una foto en el
+                        evento, así que siempre sabes qué estás comprando.
                     </p>
-                    <ol>
+                    <ul>
                         <li>
-                            Te pedimos un selfie para buscarte por
-                            reconocimiento facial, si lo autorizas.
+                            Las fotos que ves al confirmar tu orden quedan en tu
+                            paquete, aunque después corrijamos el dorsal de
+                            alguna. Las que los fotógrafos suban después con tu
+                            dorsal, o donde salga tu cara, se suman solas hasta
+                            que cierra la subida de fotos del evento.
                         </li>
                         <li>
-                            Si aun así no apareces, puedes revisar las fotos sin
-                            identificar del evento y elegir hasta 20 en las que
-                            sales. Quedan en tu paquete.
+                            Algunos eventos venden el paquete en preventa, más
+                            barato. La preventa abre con la primera foto del
+                            evento y dura hasta que cierra la subida de fotos:
+                            compras mientras los fotógrafos siguen subiendo. Al
+                            cerrar, el paquete vuelve a su precio normal.
                         </li>
                         <li>
-                            Si tampoco hay fotos tuyas, te devolvemos lo que
-                            pagaste menos la comisión de PhotoSpeed de ese
-                            evento, calculada sobre lo que pagaste (hoy el{' '}
-                            {platformFee} en los eventos nuevos), porque el
-                            servicio sí se prestó. La comisión de la pasarela de
-                            pagos no se te descuenta.
+                            Las fotos sueltas se venden siempre a su precio
+                            normal, también durante la preventa.
                         </li>
-                    </ol>
-                    <p>
-                        Cuando cierre la subida te avisamos por correo, con el
-                        enlace a tu paquete. Tienes {emptyPackageDays} días
-                        desde el cierre de la subida para hacer estos pasos y
-                        pedir la devolución. Lo que elijas es definitivo: con
-                        eso repartimos lo que pagaste entre los fotógrafos. Si
-                        dentro del plazo aparecen fotos con tu dorsal, quedan en
-                        tu paquete y ya no hay devolución. Si el plazo pasa sin
-                        que hagas nada, pierdes el derecho a la devolución; las
-                        fotos tuyas que aparezcan después siguen entrando en tu
-                        paquete.
-                    </p>
-                    <p>
-                        Si pides la devolución, tu paquete se cancela: ya no te
-                        da acceso a ninguna foto, aunque aparezcan después. La
-                        devolución la hacemos a mano y te escribimos al correo
-                        de tu compra para coordinarla.
-                    </p>
-                    <p>
-                        Las fotos sueltas se venden siempre a su precio normal,
-                        también durante la preventa.
-                    </p>
+                    </ul>
                 </LegalSection>
 
                 <LegalSection id="entrega" title="Entrega de tus fotos">
@@ -285,13 +257,6 @@ export default function Terms({
                             o el archivo está dañado, escríbenos: te entregamos
                             el archivo correcto y, si no es posible, te
                             devolvemos lo que pagaste por esa foto.
-                        </li>
-                        <li>
-                            El paquete sin fotos tiene su propia devolución (ver{' '}
-                            <LegalLink href="#preventa">
-                                La preventa y el paquete sin fotos
-                            </LegalLink>
-                            ).
                         </li>
                         <li>
                             Nada de esto limita los derechos que te da el
@@ -423,9 +388,9 @@ export default function Terms({
                         <li>
                             No podemos garantizar que todos los participantes
                             salgan en las fotos, ni que la identificación
-                            automática acierte siempre. Por eso existen la
-                            revisión de la foto antes de comprar y la devolución
-                            del paquete sin fotos.
+                            automática acierte siempre. Por eso ves las fotos
+                            antes de comprar, y el paquete solo se vende cuando
+                            ya tienes fotos.
                         </li>
                         <li>
                             Hacemos lo posible por que la plataforma esté

@@ -133,8 +133,6 @@ export default function EventShow({
                                     Las fotos aparecen aquí después de la
                                     carrera, a medida que los fotógrafos las
                                     suben.
-                                    {event.presaleEndsAt &&
-                                        ' Mientras tanto, busca tu dorsal para asegurar tu paquete en preventa.'}
                                 </p>
                             )}
                         </div>

@@ -1,6 +1,5 @@
 <?php
 
-use App\Actions\Packages\RefundEmptyPackage;
 use App\Actions\Sales\RecordSale;
 use App\Actions\Sales\SettlePackage;
 use App\Enums\BeneficiaryType;
@@ -29,7 +28,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * que el admin ve quién compró (§12, decisión 22).
  */
 
-// El correo del paquete sin fotos no hace falta aquí.
+// El correo de la compra no hace falta aquí.
 beforeEach(fn () => Notification::fake());
 
 function panelEvent(): Event
@@ -370,12 +369,8 @@ test('the organizer sees uploads and sales of each photographer and their own co
     $buyer = User::factory()->create(['email' => 'comprador@example.com']);
     panelSale($event, [$anaPhotos->first()], $buyer);
     $package = panelSale($event, ['612'], $buyer);
-    // Un paquete que queda sin fotos y se devuelve: le resta al organizador (1.15b).
-    $empty = panelSale($event, ['999'], $buyer);
     $event->rules->forceFill(['upload_deadline' => now()->subHour()])->save();
     panelSettle($package);
-    panelSettle($empty);
-    app(RefundEmptyPackage::class)->handle($empty->items()->sole()->entitlement);
     $commission = (int) LedgerEntry::query()->where('beneficiary_type', BeneficiaryType::Organizer)->sum('amount');
 
     $response = $this->actingAs($event->organizer)
@@ -392,7 +387,6 @@ test('the organizer sees uploads and sales of each photographer and their own co
             ])
             ->where('totals', ['uploaded' => 5, 'sold' => 4])
             ->where('packagesPending', false)
-            // La devolución se libera con la parte que cancela: nada queda disponible en negativo.
             ->where('commission', [
                 'pending' => $commission,
                 'available' => 0,

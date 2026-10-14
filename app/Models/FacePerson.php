@@ -23,7 +23,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Event $event
  * @property-read Collection<int, FaceDetection> $faceDetections
  * @property-read Collection<int, OrderItem> $orderItems
- * @property-read Collection<int, Entitlement> $entitlements
  */
 class FacePerson extends Model
 {
@@ -57,17 +56,6 @@ class FacePerson extends Model
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);
-    }
-
-    /**
-     * Derechos de paquete con esta persona: los paquetes por cara y los
-     * paquetes sin fotos que el selfie le unió (1.15b). Tampoco se borra.
-     *
-     * @return HasMany<Entitlement, $this>
-     */
-    public function entitlements(): HasMany
-    {
-        return $this->hasMany(Entitlement::class);
     }
 
     /**

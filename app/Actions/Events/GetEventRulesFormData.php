@@ -2,7 +2,6 @@
 
 namespace App\Actions\Events;
 
-use App\Http\Requests\Organizer\EventRulesRequest;
 use App\Models\Event;
 
 /**
@@ -30,8 +29,6 @@ class GetEventRulesFormData
                 'photoPrice' => $rules->photo_price,
                 'packagePrice' => $rules->package_price,
                 'presalePackagePrice' => $rules->presale_package_price,
-                'presaleStartsAt' => $rules->presale_starts_at?->format(EventRulesRequest::DATETIME_FORMAT),
-                'presaleEndsAt' => $rules->presale_ends_at?->format(EventRulesRequest::DATETIME_FORMAT),
                 'organizerFeeBps' => $rules->organizer_fee_bps,
                 'enrollmentMode' => $rules->enrollment_mode->value,
                 'enrollmentDeadline' => $rules->enrollment_deadline?->toDateString(),

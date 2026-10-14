@@ -192,9 +192,8 @@ class DemoSeeder extends Seeder
         $rules->fill([
             'photo_price' => 12000,
             'package_price' => 45000,
-            // Preventa desde la publicación hasta las 8 p. m. del día del evento.
+            // Preventa: abre con la primera foto y cierra con la subida (1.15c).
             'presale_package_price' => 35000,
-            'presale_ends_at' => $event->event_date->setTime(20, 0),
             'organizer_fee_bps' => 500,
             'enrollment_mode' => EnrollmentMode::Open,
             'max_photographers' => 8,

@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Orders\CreateOrder;
+use App\Actions\Orders\PriceCart;
 use App\Enums\EventStatus;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
@@ -19,6 +21,7 @@ use App\Policies\OrderPolicy;
 use App\Support\SelfieMatch;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -115,14 +118,16 @@ function quote(TestResponse $summary): string
 }
 
 /**
+ * Un evento con preventa y la subida abierta hasta mañana. La preventa abre
+ * con su primera foto lista (§3.1, 1.15c).
+ *
  * @param  array<string, mixed>  $rules
  */
 function presaleEvent(array $rules = []): Event
 {
     return Event::factory()->published([
         'presale_package_price' => 35000,
-        'presale_starts_at' => now()->subDay(),
-        'presale_ends_at' => now()->addDay(),
+        'upload_deadline' => now()->addDay(),
         ...$rules,
     ])->create(['status' => EventStatus::Selling]);
 }
@@ -155,6 +160,7 @@ test('during the presale only the package takes the presale price', function () 
     $event = presaleEvent();
     $enrollment = EventPhotographer::factory()->create(['event_id' => $event->id]);
     $photo = photoWithBib($enrollment, '42');
+    photoWithBib($enrollment, '7');
 
     checkout($event, [photoItem($photo), bibPackageItem('7')])
         ->assertInertia(fn (Assert $page) => $page
@@ -163,31 +169,41 @@ test('during the presale only the package takes the presale price', function () 
             ->where('total', 47000));
 });
 
-test('a bib package without photos is sold only while the presale is open', function () {
+test('a bib package without photos is not sold, not even in the presale', function () {
     $event = presaleEvent();
+    $enrollment = EventPhotographer::factory()->create(['event_id' => $event->id]);
+    photoWithBib($enrollment, '42');
+
+    expect($event->isPresaleOpen())->toBeTrue();
 
     checkout($event, [bibPackageItem('#0077')])
         ->assertInertia(fn (Assert $page) => $page
-            ->where('lines.0.bib', '77')
-            ->where('lines.0.price', 35000));
-
-    $this->travelTo(now()->addDays(2));
-
-    checkout($event, [bibPackageItem('77')])
-        ->assertInertia(fn (Assert $page) => $page
             ->where('lines', [])
-            ->where('removed.0.id', 'package-77')
-            ->where('removed.0.bib', '77')
+            ->where('removed.0.id', 'package-#0077')
             ->where('removed.0.reason', 'Todavía no hay fotos con el dorsal 77.'));
 });
 
-test('in the presale, a bib outside the range of the event has no package', function () {
-    $event = presaleEvent(['bib_min' => 1, 'bib_max' => 3000]);
+test('the order keeps the photos each package covered when it was confirmed', function () {
+    $covered = photoWithBib($this->enrollment, '7');
+    photoWithBib($this->enrollment, '8');
+    $summary = checkout($this->event, [bibPackageItem('7')]);
 
-    checkout($event, [bibPackageItem('9999')])
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('lines', [])
-            ->where('removed.0.reason', 'El dorsal 9999 no está en el rango de este evento.'));
+    $this->post(route('events.checkout.confirm', $this->event), ['email' => 'ana@example.com', 'terms' => '1', 'quote' => quote($summary)])
+        ->assertSessionHasNoErrors();
+
+    expect(Order::query()->sole()->items()->sole()->photos()->pluck('photos.id')->all())->toBe([$covered->id]);
+});
+
+test('a package that ran out of photos after it was priced is not ordered', function () {
+    $photo = photoWithBib($this->enrollment, '7');
+    $cart = app(PriceCart::class)->handle($this->event, [bibPackageItem('7')], null);
+    $photo->forceFill(['status' => PhotoStatus::Hidden])->save();
+
+    expect(fn () => app(CreateOrder::class)->handle($this->event, $cart, null, 'ana@example.com'))
+        ->toThrow(ValidationException::class, 'Tu carrito cambió. Revísalo antes de confirmar.');
+
+    expect(Order::query()->exists())->toBeFalse()
+        ->and(User::query()->where('email', 'ana@example.com')->exists())->toBeFalse();
 });
 
 test('photos that are not for sale leave the cart with the reason', function () {
@@ -415,12 +431,13 @@ test('without a session the email and the terms are required', function (array $
 ]);
 
 test('if the cart changed since the summary, it is shown again before charging', function () {
-    $event = presaleEvent(['presale_ends_at' => now()->addHour()]);
+    $event = presaleEvent(['upload_deadline' => now()->addHour()]);
+    photoWithBib(EventPhotographer::factory()->create(['event_id' => $event->id]), '7');
     $users = User::query()->count();
     $summary = checkout($event, [bibPackageItem('7')])
         ->assertInertia(fn (Assert $page) => $page->where('total', 35000));
 
-    // La preventa cerró con el resumen abierto, y el dorsal no tiene fotos.
+    // La subida cerró con el resumen abierto, y con ella la preventa.
     $this->travelTo(now()->addHours(2));
 
     $this->post(route('events.checkout.confirm', $event), ['email' => 'ana@example.com', 'terms' => '1', 'quote' => quote($summary)])

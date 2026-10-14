@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CoverStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
+use App\Enums\PhotoStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -100,43 +101,38 @@ class Event extends Model
     }
 
     /**
-     * Apertura de la preventa del paquete: la que fijó el organizador o, si
-     * no fijó ninguna, la publicación del evento. Null sin preventa o
-     * mientras el evento sea borrador.
+     * Si el evento tiene preventa del paquete: el organizador le puso precio
+     * (§3.1). Cuándo rige no lo elige él (1.15c).
      */
-    public function presaleStartsAt(): ?CarbonImmutable
+    public function hasPresale(): bool
     {
-        if ($this->rules?->presale_package_price === null) {
-            return null;
-        }
-
-        return $this->rules->presale_starts_at ?? $this->published_at;
+        return $this->rules?->presale_package_price !== null;
     }
 
     /**
-     * Cierre de la preventa: el que fijó el organizador o, si no fijó
-     * ninguno, la hora de inicio del evento. Null sin preventa.
+     * Cierre de la preventa: el cierre de la subida (§3.1, 1.15c). Mientras
+     * los fotógrafos siguen subiendo, el paquete está incompleto. Null sin
+     * preventa.
      */
     public function presaleEndsAt(): ?CarbonImmutable
     {
-        if ($this->rules?->presale_package_price === null) {
-            return null;
-        }
-
-        return $this->rules->presale_ends_at ?? $this->startsAt();
+        return $this->hasPresale() ? $this->uploadClosesAt() : null;
     }
 
+    /**
+     * La preventa abre sola con la primera foto lista del evento y cierra
+     * con la subida (§3.1, 1.15c). Como un paquete solo se vende a quien ya
+     * tiene fotos (§3.3), nadie la compra sin fotos.
+     */
     public function isPresaleOpen(?CarbonImmutable $at = null): bool
     {
         $at ??= now();
-        $startsAt = $this->presaleStartsAt();
         $endsAt = $this->presaleEndsAt();
 
         return ! $this->isDraft()
-            && $startsAt !== null
             && $endsAt !== null
-            && $at->greaterThanOrEqualTo($startsAt)
-            && $at->lessThan($endsAt);
+            && $at->lessThan($endsAt)
+            && $this->photos()->where('status', PhotoStatus::Ready)->exists();
     }
 
     /**
@@ -228,17 +224,6 @@ class Event extends Model
     public function uploadClosesAt(): ?CarbonImmutable
     {
         return $this->rules?->upload_deadline;
-    }
-
-    /**
-     * Hasta cuándo el comprador de un paquete sin fotos puede buscarse con
-     * un selfie, elegir fotos sin identificar o pedir la devolución (§3.3,
-     * 1.15b): los días de `photospeed.empty_package_days` desde el cierre de
-     * la subida.
-     */
-    public function emptyPackageDeadline(): ?CarbonImmutable
-    {
-        return $this->uploadClosesAt()?->addDays((int) config('photospeed.empty_package_days'));
     }
 
     /**

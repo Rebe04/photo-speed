@@ -3,10 +3,8 @@
 namespace App\Models;
 
 use App\Enums\OrderItemType;
-use App\Enums\PackageResolution;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,11 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * Un derecho de descarga (docs/ESPECIFICACION.md §3.3 y §7, tarea 1.15):
  * uno por cada ítem de una orden pagada. Una foto suelta, o el paquete de
  * un dorsal o de una persona; qué fotos cubre un paquete lo dice la fórmula
- * de acceso (PackagePhotos).
- *
- * Un paquete que quedó sin fotos al repartirse espera a que el comprador lo
- * resuelva (§3.3, 1.15b): con el selfie queda también con su persona, así
- * que puede tener dorsal y persona a la vez.
+ * de acceso (PackagePhotos). Nunca queda sin fotos: conserva las que
+ * cubría al confirmar la orden (§3.3, 1.15c).
  *
  * @property int $id
  * @property int $buyer_id
@@ -31,9 +26,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string|null $bib_number
  * @property int|null $face_person_id
  * @property int $order_item_id
- * @property PackageResolution|null $resolution cómo se resolvió el paquete sin fotos (1.15b)
- * @property CarbonImmutable|null $resolved_at
- * @property int|null $refund_amount lo que se le devuelve al comprador: lo pagado menos la comisión de la plataforma
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User $buyer
@@ -87,8 +79,9 @@ class Entitlement extends Model
     }
 
     /**
-     * Las fotos de un paquete por cara, copiadas antes de borrar sus caras
-     * (1.11d): sin ellas el comprador las perdería.
+     * Fotos que el paquete conserva aunque cambien sus dorsales o sus caras:
+     * las que cubría al confirmar la orden (1.15c) y las de un paquete por
+     * cara, copiadas antes de borrar sus caras (1.11d).
      *
      * @return BelongsToMany<Photo, $this>
      */
@@ -98,45 +91,12 @@ class Entitlement extends Model
     }
 
     /**
-     * Paquetes que quedaron sin fotos al repartirse y nadie ha resuelto
-     * todavía (§3.3, 1.15b): su parte de los fotógrafos sigue sin asignar.
-     *
-     * @param  Builder<self>  $query
-     */
-    public function scopeAwaitingPhotos(Builder $query): void
-    {
-        $query->where('type', OrderItemType::Package)
-            ->whereNull('resolution')
-            ->whereHas('orderItem', fn (Builder $item) => $item->whereNotNull('settled_at')->whereDoesntHave('snapshots'));
-    }
-
-    public function isAwaitingPhotos(): bool
-    {
-        return $this->type === OrderItemType::Package
-            && $this->resolution === null
-            && $this->orderItem->settled_at !== null
-            && ! $this->orderItem->snapshots()->exists();
-    }
-
-    /**
-     * Si es un paquete que quedó sin fotos, resuelto o no: el que tiene la
-     * página del paquete sin fotos (1.15b).
-     */
-    public function wasEmptyPackage(): bool
-    {
-        return $this->resolution !== null || $this->isAwaitingPhotos();
-    }
-
-    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
             'type' => OrderItemType::class,
-            'resolution' => PackageResolution::class,
-            'resolved_at' => 'datetime',
-            'refund_amount' => 'integer',
         ];
     }
 }
