@@ -1,5 +1,11 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Check, Circle, Trophy, Upload } from 'lucide-react';
+import {
+    Check,
+    Circle,
+    GalleryHorizontalEnd,
+    Trophy,
+    Upload,
+} from 'lucide-react';
 import EnrollmentController from '@/actions/App/Http/Controllers/Photographer/EnrollmentController';
 import PhotoUploadController from '@/actions/App/Http/Controllers/Photographer/PhotoUploadController';
 import { FeeSplit } from '@/components/fee-split';
@@ -28,6 +34,7 @@ import {
 import { cn } from '@/lib/utils';
 import { edit as editPayoutAccount } from '@/routes/payout-account';
 import { index, ranking, show } from '@/routes/photographer/events';
+import { index as myPhotos } from '@/routes/photographer/photos';
 import { edit as editPhotographerProfile } from '@/routes/photographer-profile';
 import type { EnrollmentMode, EnrollmentStatus } from '@/types/events';
 import type { Picture } from '@/types/media';
@@ -260,6 +267,17 @@ function EnrollmentPanel({
                         <Link href={ranking(event.slug)}>
                             <Trophy aria-hidden />
                             Ranking del evento
+                        </Link>
+                    </Button>
+                    <Button
+                        asChild
+                        size="lg"
+                        variant="outline"
+                        className="h-11"
+                    >
+                        <Link href={myPhotos({ query: { event: event.id } })}>
+                            <GalleryHorizontalEnd aria-hidden />
+                            Mis fotos
                         </Link>
                     </Button>
                 </div>

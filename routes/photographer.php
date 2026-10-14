@@ -3,6 +3,7 @@
 use App\Http\Controllers\Photographer\EnrollmentController;
 use App\Http\Controllers\Photographer\EventController;
 use App\Http\Controllers\Photographer\EventRankingController;
+use App\Http\Controllers\Photographer\PhotoController;
 use App\Http\Controllers\Photographer\PhotoUploadController;
 use App\Http\Controllers\Photographer\SoldPhotoController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,9 @@ Route::middleware(['auth', 'verified', 'role:photographer'])
         Route::get('events', [EventController::class, 'index'])->name('events.index');
         Route::get('events/{event:slug}', [EventController::class, 'show'])->name('events.show');
         Route::get('events/{event:slug}/ranking', [EventRankingController::class, 'show'])->name('events.ranking');
+
+        // Las fotos que subió a cada evento, solo para verlas (1.17b).
+        Route::get('photos', [PhotoController::class, 'index'])->name('photos.index');
 
         // Sus fotos vendidas, sueltas o en un paquete (1.17).
         Route::get('sales/photos', [SoldPhotoController::class, 'index'])->name('sales.photos');

@@ -29,9 +29,11 @@ import { formatBps, formatCameraTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type organizerBibs from '@/routes/organizer/events/bibs';
 import type {
+    BibPhotoView,
     BibReviewFilter,
     BibReviewPhoto,
     BibReviewProps,
+    BoxedBib,
     PhotoBib,
 } from '@/types/bibs';
 
@@ -567,7 +569,7 @@ function IconAction({
  * no se marcan. Con la lupa, `scale` compensa el zoom para que el trazo y
  * el número conserven su tamaño.
  */
-function BibBoxes({ bibs, scale = 1 }: { bibs: PhotoBib[]; scale?: number }) {
+function BibBoxes({ bibs, scale = 1 }: { bibs: BoxedBib[]; scale?: number }) {
     return bibs.map(({ id, number, status, bbox }) =>
         bbox === null || status === 'rejected' ? null : (
             <FrameCorners
@@ -602,9 +604,17 @@ function BibBoxes({ bibs, scale = 1 }: { bibs: PhotoBib[]; scale?: number }) {
 /**
  * La foto entera, sin recortar (el dorsal puede estar en una orilla), en
  * una caja 4:3 con su proporción. Al tocarla se amplía la versión para OCR,
- * con lupa (BibPhotoZoom).
+ * con lupa (BibPhotoZoom). También la usa «Mis fotos» del fotógrafo (1.17b),
+ * solo para verla.
  */
-function BibPhotoThumb({ photo }: { photo: BibReviewPhoto }) {
+export function BibPhotoThumb({
+    photo,
+    children,
+}: {
+    photo: BibPhotoView;
+    /** Lo que va sobre la caja cuando no hay miniatura (en proceso, error). */
+    children?: ReactNode;
+}) {
     const ratio =
         photo.width && photo.height ? photo.width / photo.height : 3 / 2;
     const thumb = (
@@ -627,6 +637,7 @@ function BibPhotoThumb({ photo }: { photo: BibReviewPhoto }) {
                     <BibBoxes bibs={photo.bibs} />
                 </div>
             )}
+            {children}
         </div>
     );
 
