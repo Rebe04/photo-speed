@@ -561,8 +561,14 @@ orders                id, buyer_id, buyer_email (respaldo), event_id,
                       subtotal, gateway, gateway_reference, gateway_fee, paid_at
 payments              id, order_id, gateway, reference unique, transaction_id,
                       status (enum: pending|approved|declined|voided|error|expired),
-                      amount, method, payload, expires_at, checked_at
+                      amount, charged_cents nullable, charged_currency nullable, method, payload,
+                      expires_at, checked_at,
+                      surplus_reason (enum: duplicate|amount) nullable, refund_due_at nullable,
+                      refunded_at nullable, refunded_by nullable, refund_reference nullable
                       -- cada intento de pago (1.14); unique(gateway, transaction_id)
+                      -- charged_*: lo que la pasarela dice que cobró al aprobarlo, en centavos (1.18b)
+                      -- surplus_reason y refund_due_at: aprobado sin pagar su orden, por devolver a mano;
+                      -- refunded_*: la devolución ya hecha, con su referencia (1.18b)
 order_items           id, order_id, type (enum: photo|package),
                       photo_id nullable, bib_number nullable, face_person_id nullable, price,
                       settled_at nullable
@@ -653,7 +659,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Deportes (crear, renombrar, desactivar)
 - Eventos
 - Ventas por evento, con todo el detalle (1.18b)
-- Finanzas: libro contable y liquidaciones (1.18)
+- Finanzas: libro contable, liquidaciones y devoluciones de pagos sobrantes (1.18 y 1.18b)
 - Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y días de retención
 
 **Detalles de Finanzas (1.18)**
@@ -664,6 +670,15 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - **Libro contable (cuadre):** lo cobrado en las órdenes registradas es igual a la comisión de la pasarela, más las partes del libro (plataforma, organizadores, fotógrafos y paquetes sin repartir). Si no cuadra, lo dice con la diferencia. Las órdenes pagadas que todavía no se registran (segundos después del pago, o con `sales:settle`) se cuentan aparte.
 - **El libro de cada persona:** su documento, su cuenta de pago completa (el número y el documento se copian con un toque, para hacer la transferencia), la liquidación preparada, las pagadas y cada parte del libro con su evento, su orden y su estado. Es la única pantalla que muestra la cuenta de pago completa. Un admin ve su propio libro, pero no las acciones de su liquidación.
 - **Liquidaciones:** el historial, primero las que falta transferir.
+
+**Detalles de Ventas y Devoluciones (1.18b)**
+
+- **Ventas:** va en el menú del admin, debajo de su panel. Los eventos con alguna orden pagada, el de la venta más reciente primero, con lo cobrado, las órdenes y los pagos por devolver. Cada evento muestra su reparto como el cuadre de Finanzas (pasarela, plataforma, organizador, fotógrafos y paquetes sin repartir) y sus órdenes pagadas con el comprador, la más reciente primero. Se buscan por correo o nombre del comprador, por número de orden o por dorsal de un paquete.
+- **La orden:** el comprador (correo, el correo con que compró si cambió, celular), cada foto suelta con su fotógrafo, cada paquete con las fotos que cubría al confirmarla y su reparto entre fotógrafos (si ya se hizo), las partes del libro de cada ítem con su estado y los intentos de pago, con cuál la pagó. Es la única pantalla que muestra quién compró (§12, decisión 22).
+- **Devoluciones:** en Finanzas, los pagos aprobados que no pagaron su orden (§9), primero los que falta devolver, el más viejo primero. Cada uno con el motivo (pago repetido u otro monto), lo cobrado, el medio, la transacción de la pasarela, el comprador con su celular y la orden. Finanzas avisa cuántos faltan.
+- **Devolver:** se devuelve todo lo cobrado, también la comisión de la pasarela: ese dinero nunca entró al libro y el libro no cambia. El admin la hace a mano (en el panel de Wompi o por transferencia) y registra la referencia y el día, entre el cobro y hoy. Se registra una sola vez y al comprador le llega un correo con el monto, el motivo y la referencia. Nadie registra la devolución de su propia compra: la registra otro admin, como las liquidaciones.
+- **El comprador:** en la orden pagada ve que recibimos un pago repetido y que se lo devolvemos, y después que se lo devolvimos. Una orden que se cobró por otro monto no se puede volver a pagar, ni después de la devolución: la página dice que se le devolvió y que arme el carrito de nuevo.
+- **Devolver una orden pagada completa** (una queja, con la orden en `refunded` y su parte del libro anulada) no está en el MVP.
 
 ## 9. Pagos
 
@@ -676,7 +691,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - **Reglas:**
     - la orden queda pagada solo si se cobró su total exacto, en pesos (centavos × 100); si no, se registra para devolverlo a mano;
     - un intento aprobado ya no cambia; uno rechazado sí puede aprobarse, porque lo que manda es que se cobró;
-    - un pago aprobado de una orden ya pagada (dos pestañas) se registra para devolverlo a mano; la 1.18b los muestra. Una orden con un pago aprobado que no la pagó ya no deja pagar y le dice al comprador que lo revisamos;
+    - un pago aprobado de una orden ya pagada (dos pestañas), o de otro monto, queda marcado para devolverlo a mano (`refund_due_at`); el admin lo ve en Devoluciones (1.18b, §8). Una orden con un pago aprobado que no la pagó ya no deja pagar y le dice al comprador que lo revisamos;
     - un PENDING que llega después del resultado de su transacción no cambia nada;
     - al pagarse, la orden dispara `OrderPaid`, del que salen los derechos y el reparto (1.15).
 - **Vencimiento:** una orden sin pagar vence a las 24 horas (`order_expiry_hours`, `orders:expire` cada hora). Si después se aprueba un pago, igual queda pagada: el dinero ya se cobró. Por eso una orden vencida conserva la persona de su paquete por cara (sin datos faciales, 1.11b).
@@ -783,10 +798,11 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Hecho: «Mis fotos» en el menú, con apartados por estado, búsqueda por dorsal y la foto ampliada con lupa; enlaces desde el evento y el subidor (§8, «Detalles de Mis fotos»).
 - [x] 1.18 Admin: libro contable, saldos disponibles y registro manual de liquidaciones
     - Hecho: Finanzas como panel del admin, con los saldos, el cuadre del libro y el libro de cada persona; las liquidaciones en dos pasos con el correo al beneficiario, solo a verificados y nunca la propia; `ledger:release` cada hora; y los días de retención en Comisiones (§3.4, §8 «Detalles de Finanzas»).
-- [ ] 1.18b Admin: ventas por evento y devoluciones de pagos sobrantes
+- [x] 1.18b Admin: ventas por evento y devoluciones de pagos sobrantes
     - Ventas por evento con todo el detalle (comprador, fotos, reparto), para tener control si algo pasa (§12, decisión 22).
     - Los pagos aprobados que no pagaron su orden (un segundo pago de la misma orden, o un monto distinto, §9), para devolverlos a mano. Hoy solo quedan en el log (`critical`).
     - Al marcar hecha la devolución de un pago sobrante, le llega un correo al comprador.
+    - Hecho: Ventas en el menú del admin (eventos, órdenes con búsqueda y el detalle de cada orden), los pagos sobrantes marcados al aprobarse (el `critical` sigue para el monitoreo de la 1.20), Devoluciones en Finanzas con el registro, el correo y el aviso en la orden del comprador. Se devuelve todo lo cobrado y la orden cobrada por otro monto no se vuelve a pagar (§8, «Detalles de Ventas y Devoluciones»).
 - [x] 1.19 Páginas legales (tratamiento de datos, términos para fotógrafos, compradores y organizadores)
     - Términos para compradores: la preventa (la 1.15c la cambió: solo se vende con fotos, §3.3).
     - Tratamiento de datos: los dos tratamientos de rostros (las caras de las fotos del evento y el selfie), la transferencia internacional a AWS y el borrado (§6).

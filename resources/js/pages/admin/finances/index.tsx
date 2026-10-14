@@ -5,6 +5,7 @@ import {
     CircleAlert,
     CircleCheck,
     History,
+    Undo2,
     Wallet,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -15,6 +16,7 @@ import { formatCop, formatShortDate } from '@/lib/format';
 import { show as beneficiary } from '@/routes/admin/finances/beneficiaries';
 import { index } from '@/routes/admin/finances';
 import { index as payouts } from '@/routes/admin/payouts';
+import { index as refunds } from '@/routes/admin/refunds';
 import type { FinancePagination, LedgerBalances } from '@/types';
 
 type FinancesProps = {
@@ -38,6 +40,8 @@ type FinancesProps = {
         createdAt: string | null;
         beneficiary: { id: number; name: string };
     }[];
+    /** Pagos sobrantes que falta devolver a mano (1.18b). */
+    pendingRefunds: number;
     beneficiaries: {
         id: number;
         name: string;
@@ -61,6 +65,7 @@ export default function Finances({
     book,
     totals,
     drafts,
+    pendingRefunds,
     beneficiaries,
     pagination,
 }: FinancesProps) {
@@ -80,13 +85,49 @@ export default function Finances({
                             cumple los días de retención.
                         </p>
                     </div>
-                    <Button asChild variant="outline" className="h-11 sm:h-9">
-                        <Link href={payouts()}>
-                            <History />
-                            Liquidaciones
-                        </Link>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 sm:h-9"
+                        >
+                            <Link href={payouts()}>
+                                <History />
+                                Liquidaciones
+                            </Link>
+                        </Button>
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 sm:h-9"
+                        >
+                            <Link href={refunds()}>
+                                <Undo2 />
+                                Devoluciones
+                            </Link>
+                        </Button>
+                    </div>
                 </header>
+
+                {pendingRefunds > 0 && (
+                    <RowLink href={refunds()}>
+                        <Undo2
+                            aria-hidden
+                            className="size-5 shrink-0 text-warning-foreground"
+                        />
+                        <div className="grid min-w-0 flex-1 gap-1">
+                            <p className="font-medium">
+                                {pendingRefunds === 1
+                                    ? '1 pago por devolver'
+                                    : `${pendingRefunds} pagos por devolver`}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                                La pasarela los aprobó sin pagar su orden.
+                                Devuélvelos y registra la referencia.
+                            </p>
+                        </div>
+                    </RowLink>
+                )}
 
                 {drafts.length > 0 && (
                     <section className="grid gap-3">

@@ -7,7 +7,7 @@ import { PurchasedPackages } from '@/components/public/purchased-packages';
 import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
-import { formatCop, formatDateTime } from '@/lib/format';
+import { formatCop, formatDateTime, formatShortDate } from '@/lib/format';
 import events from '@/routes/events';
 import { show as purchasedEvent } from '@/routes/purchases';
 import type { PublicEvent } from '@/types/media';
@@ -43,6 +43,7 @@ const REFUSED = ['declined', 'voided', 'error'];
  */
 export default function OrderPage({ event, order, purchase }: OrderPageProps) {
     const preparing = purchase !== null && !purchase.ready;
+    const refundedUnpaid = order.chargedUnpaid && allRefunded(order);
     const { start, stop } = usePoll(
         POLL_MS,
         { only: ['order', 'purchase'] },
@@ -82,6 +83,15 @@ export default function OrderPage({ event, order, purchase }: OrderPageProps) {
                 </header>
 
                 <OrderStatusNotice order={order} purchase={purchase} />
+
+                {order.status === 'paid' &&
+                    order.surplusPayments.map((surplus, index) => (
+                        <ExtraPaymentNotice
+                            key={index}
+                            surplus={surplus}
+                            email={order.buyerEmail}
+                        />
+                    ))}
 
                 {purchase?.ready && (
                     <>
@@ -144,20 +154,63 @@ export default function OrderPage({ event, order, purchase }: OrderPageProps) {
                     </Form>
                 )}
 
-                {order.status === 'expired' && !order.paymentInProgress && (
-                    <Button
-                        asChild
-                        size="lg"
-                        variant="outline"
-                        className="h-12 text-base"
-                    >
-                        <Link href={events.show(event.slug)}>
-                            Volver al evento
-                        </Link>
-                    </Button>
-                )}
+                {(order.status === 'expired' || refundedUnpaid) &&
+                    !order.paymentInProgress && (
+                        <Button
+                            asChild
+                            size="lg"
+                            variant="outline"
+                            className="h-12 text-base"
+                        >
+                            <Link href={events.show(event.slug)}>
+                                Volver al evento
+                            </Link>
+                        </Button>
+                    )}
             </div>
         </>
+    );
+}
+
+/** Se cobró sin pagar la orden y ya se devolvió todo lo cobrado (1.18b). */
+function allRefunded(order: Order): boolean {
+    return (
+        order.surplusPayments.length > 0 &&
+        order.surplusPayments.every((surplus) => surplus.refundedAt !== null)
+    );
+}
+
+/**
+ * Un segundo pago de la orden ya pagada (dos pestañas): se devuelve a mano
+ * y el comprador lo sabe aquí y por correo (1.18b).
+ */
+function ExtraPaymentNotice({
+    surplus,
+    email,
+}: {
+    surplus: Order['surplusPayments'][number];
+    email: string;
+}) {
+    const amount = surplus.amount !== null && (
+        <span className="text-figure">{formatCop(surplus.amount)}</span>
+    );
+
+    if (surplus.refundedAt) {
+        return (
+            <StatusNotice tone="success" title="Te devolvimos el pago repetido">
+                Esta orden ya estaba pagada y recibimos otro pago
+                {amount && <> de {amount}</>}. Te lo devolvimos el{' '}
+                {formatShortDate(surplus.refundedAt)}.
+            </StatusNotice>
+        );
+    }
+
+    return (
+        <StatusNotice tone="warning" title="Recibimos un pago repetido">
+            Esta orden ya estaba pagada y recibimos otro pago
+            {amount && <> de {amount}</>}. Te lo devolvemos y te escribimos a{' '}
+            <span className="text-foreground">{email}</span> cuando esté hecho.
+        </StatusNotice>
     );
 }
 
@@ -197,6 +250,20 @@ function OrderStatusNotice({
                         ellas cuando quieras, en Mis compras.
                     </>
                 )}
+            </StatusNotice>
+        );
+    }
+
+    if (order.chargedUnpaid && allRefunded(order)) {
+        const last = order.surplusPayments[order.surplusPayments.length - 1];
+
+        return (
+            <StatusNotice tone="warning" title="Te devolvimos tu pago">
+                Recibimos un pago que no coincidía con esta orden y te lo
+                devolvimos
+                {last.refundedAt && ` el ${formatShortDate(last.refundedAt)}`}.
+                La orden no quedó pagada: si todavía quieres tus fotos, arma tu
+                carrito de nuevo en el evento.
             </StatusNotice>
         );
     }

@@ -33,6 +33,8 @@ import { FeeSplit } from '@/components/fee-split';
 import { BalanceFigures } from '@/components/finances/balance-figures';
 import { LedgerStateBadge } from '@/components/finances/ledger-state-badge';
 import { PayoutDestination } from '@/components/finances/payout-destination';
+import { SalesFigures } from '@/components/finances/sales-figures';
+import { SurplusPaymentCard } from '@/components/finances/surplus-payment-card';
 import { IdentityFields } from '@/components/identity-fields';
 import { OperatorDetails } from '@/components/legal/legal-contact';
 import {
@@ -1080,7 +1082,10 @@ export default function Styleguide({
                             o de todos; LedgerStateBadge, cómo cuenta cada parte
                             del libro; PayoutDestination, la cuenta de pago
                             completa a la que el admin transfiere, con el número
-                            y el documento para copiar.
+                            y el documento para copiar. En Ventas (tarea 1.18b),
+                            SalesFigures es lo cobrado en un evento y su
+                            reparto, y SurplusPaymentCard un pago que no pagó su
+                            orden, por devolver o ya devuelto.
                         </p>
                         <div className="mt-6 grid max-w-3xl gap-6">
                             <BalanceFigures
@@ -1116,6 +1121,58 @@ export default function Styleguide({
                                         number: '3001234567',
                                         holderName: 'Esteban Benítez',
                                         holderDocument: 'CC 1098765432',
+                                    }}
+                                />
+                            </div>
+                            <SalesFigures
+                                sales={{
+                                    orders: 148,
+                                    collected: 6_412_000,
+                                    gateway: 262_180,
+                                    platform: 922_470,
+                                    organizer: 491_980,
+                                    photographers: 4_215_370,
+                                    unassigned: 520_000,
+                                    pendingRefunds: 1,
+                                }}
+                            />
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <SurplusPaymentCard
+                                    canRefund
+                                    payment={{
+                                        id: 1,
+                                        reason: 'duplicate',
+                                        charged: {
+                                            cents: 4_500_000,
+                                            currency: 'COP',
+                                        },
+                                        method: 'NEQUI',
+                                        gateway: 'wompi',
+                                        transactionId: '12345-1668624561-38705',
+                                        reference: '512-01jcx8w2c4',
+                                        dueAt: '2026-10-12T09:14:00-05:00',
+                                        refundedAt: null,
+                                        refundReference: null,
+                                        refundedBy: null,
+                                    }}
+                                />
+                                <SurplusPaymentCard
+                                    canRefund
+                                    payment={{
+                                        id: 2,
+                                        reason: 'amount',
+                                        charged: {
+                                            cents: 2_000_000,
+                                            currency: 'COP',
+                                        },
+                                        method: 'PSE',
+                                        gateway: 'wompi',
+                                        transactionId: '12345-1668624999-11042',
+                                        reference: '498-01jcw1m9r7',
+                                        dueAt: '2026-10-08T18:40:00-05:00',
+                                        refundedAt: '2026-10-10T12:00:00-05:00',
+                                        refundReference: 'TRF 88213',
+                                        refundedBy: 'Esteban Benítez',
                                     }}
                                 />
                             </div>

@@ -4,6 +4,7 @@ namespace App\Actions\Payments;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\SurplusReason;
 use App\Events\OrderPaid;
 use App\Models\Order;
 use App\Models\Payment;
@@ -23,9 +24,10 @@ use Illuminate\Support\Facades\Log;
  * - La orden queda pagada solo si se cobró lo que vale, en pesos. También si
  *   ya había vencido: el dinero ya se cobró. Su comisión de la pasarela se
  *   calcula con la tarifa del contrato, porque Wompi no la informa (1.15).
- * - Un segundo pago aprobado de una orden ya pagada se deja anotado para
- *   devolverlo a mano (1.18b). La página de la orden lo dice y no deja pagar
- *   otra vez.
+ * - Un pago aprobado que no paga su orden (un segundo pago de una orden ya
+ *   pagada, o un monto distinto) queda marcado para devolverlo a mano: el
+ *   admin lo ve en Devoluciones (1.18b). La página de la orden lo dice y no
+ *   deja pagar otra vez.
  * - Un PENDING que llega después del resultado de su transacción no cambia
  *   nada.
  */
@@ -76,6 +78,9 @@ class ApplyPaymentUpdate
                 'status' => $update->status,
                 'method' => $update->method,
                 'payload' => $update->payload,
+                ...$update->status === PaymentStatus::Approved
+                    ? ['charged_cents' => $update->amountInCents, 'charged_currency' => $update->currency]
+                    : [],
             ])->save();
 
             if ($update->status === PaymentStatus::Approved) {
@@ -95,6 +100,7 @@ class ApplyPaymentUpdate
                 'charged' => $update->amountInCents,
                 'currency' => $update->currency,
             ]);
+            $this->markSurplus($payment, SurplusReason::Amount);
 
             return;
         }
@@ -104,6 +110,7 @@ class ApplyPaymentUpdate
                 'order' => $order->id,
                 'payment' => $payment->id,
             ]);
+            $this->markSurplus($payment, SurplusReason::Duplicate);
 
             return;
         }
@@ -117,5 +124,10 @@ class ApplyPaymentUpdate
         ])->save();
 
         OrderPaid::dispatch($order);
+    }
+
+    private function markSurplus(Payment $payment, SurplusReason $reason): void
+    {
+        $payment->forceFill(['surplus_reason' => $reason, 'refund_due_at' => now()])->save();
     }
 }

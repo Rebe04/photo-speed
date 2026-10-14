@@ -152,3 +152,25 @@ const megabytesFormat = new Intl.NumberFormat('es-CO', {
 export function formatMegabytes(bytes: number): string {
     return `${megabytesFormat.format(bytes / 1024 / 1024)} MB`;
 }
+
+/** Hoy en Colombia, como «2026-10-12», para un campo de fecha. */
+export function todayInBogota(): string {
+    return new Date().toLocaleDateString('en-CA', {
+        timeZone: 'America/Bogota',
+    });
+}
+
+/**
+ * Lo que cobró la pasarela, en centavos: «$45.000» si fue en pesos, o con
+ * su moneda si no («USD 45,00»).
+ */
+export function formatCharged(charged: {
+    cents: number;
+    currency: string;
+}): string {
+    if (charged.currency === 'COP') {
+        return formatCop(Math.floor(charged.cents / 100));
+    }
+
+    return `${charged.currency} ${percentFormat.format(charged.cents / 100)}`;
+}

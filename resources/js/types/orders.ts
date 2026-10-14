@@ -53,6 +53,12 @@ export type Order = {
     canPay: boolean;
     /** Se cobró un pago que no pagó la orden: no se paga otra vez. */
     chargedUnpaid: boolean;
+    /**
+     * Los pagos aprobados que no pagaron la orden (un segundo pago, otro
+     * monto), que se devuelven a mano (1.18b). `amount` es null si no se
+     * cobró en pesos.
+     */
+    surplusPayments: { amount: number | null; refundedAt: string | null }[];
     /** El banco está aprobando un pago: la página se actualiza sola. */
     paymentInProgress: boolean;
     /** El último intento de pago y su medio (NEQUI, PSE, CARD...). */

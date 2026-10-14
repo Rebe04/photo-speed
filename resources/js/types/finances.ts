@@ -12,7 +12,7 @@ export type LedgerBalances = {
     paid: number;
 };
 
-/** Cómo cuenta una parte del libro (GetBeneficiaryLedger::state). */
+/** Cómo cuenta una parte del libro (LedgerBalances::state). */
 export type LedgerEntryState = 'pending' | 'available' | 'reserved' | 'paid';
 
 /** Cuenta de pago completa, solo para el admin (PayoutAccount::destination). */
@@ -33,4 +33,57 @@ export type FinancePagination = {
     lastPage: number;
     prevUrl: string | null;
     nextUrl: string | null;
+};
+
+/** Por qué un pago aprobado no pagó su orden (App\Enums\SurplusReason). */
+export type SurplusReason = 'duplicate' | 'amount';
+
+/**
+ * Un pago aprobado que no pagó su orden, para devolverlo a mano
+ * (GetSurplusPayments::present, tarea 1.18b).
+ */
+export type SurplusPayment = {
+    id: number;
+    reason: SurplusReason;
+    /** Lo que la pasarela dice que cobró, en centavos. */
+    charged: { cents: number; currency: string };
+    /** El medio, como lo dice la pasarela (NEQUI, PSE, CARD...). */
+    method: string | null;
+    gateway: string;
+    /** La transacción en la pasarela: con ella se busca en su panel. */
+    transactionId: string | null;
+    /** Nuestra referencia del intento. */
+    reference: string;
+    /** ISO 8601: cuándo se cobró sin pagar la orden. */
+    dueAt: string | null;
+    refundedAt: string | null;
+    refundReference: string | null;
+    refundedBy: string | null;
+};
+
+/** El evento en Ventas (GetSalesEvents::summary). */
+export type SalesEvent = {
+    id: number;
+    name: string;
+    slug: string;
+    /** «2026-11-15». */
+    date: string;
+    city: string;
+    organizer: string;
+};
+
+/**
+ * Las cifras de ventas de un evento (App\Support\EventSales): órdenes
+ * pagadas, lo cobrado y cómo se repartió, como el cuadre de Finanzas.
+ */
+export type EventSalesFigures = {
+    orders: number;
+    collected: number;
+    gateway: number;
+    platform: number;
+    organizer: number;
+    photographers: number;
+    unassigned: number;
+    /** Pagos sobrantes de sus órdenes que falta devolver. */
+    pendingRefunds: number;
 };

@@ -6,6 +6,8 @@ use App\Http\Controllers\Admin\OrganizerReviewController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\PhotographerVerificationController;
 use App\Http\Controllers\Admin\PlatformSettingsController;
+use App\Http\Controllers\Admin\RefundController;
+use App\Http\Controllers\Admin\SalesController;
 use App\Http\Controllers\Admin\SportController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Bibs\PhotoBibController;
@@ -36,6 +38,13 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::post('finances/beneficiaries/{user}/payouts', [PayoutController::class, 'store'])->name('payouts.store');
         Route::post('payouts/{payout}/pay', [PayoutController::class, 'pay'])->name('payouts.pay');
         Route::delete('payouts/{payout}', [PayoutController::class, 'destroy'])->name('payouts.destroy');
+
+        // Ventas por evento y devoluciones de pagos sobrantes (1.18b).
+        Route::get('sales', [SalesController::class, 'index'])->name('sales.index');
+        Route::get('sales/events/{event}', [SalesController::class, 'event'])->name('sales.events.show');
+        Route::get('orders/{order}', [SalesController::class, 'order'])->name('orders.show');
+        Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
+        Route::post('payments/{payment}/refund', [RefundController::class, 'store'])->name('payments.refund');
 
         Route::get('settings', [PlatformSettingsController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [PlatformSettingsController::class, 'update'])->name('settings.update');

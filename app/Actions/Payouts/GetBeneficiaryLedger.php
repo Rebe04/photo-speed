@@ -95,7 +95,7 @@ class GetBeneficiaryLedger
                 'itemType' => $entry->orderItem->type->value,
                 'role' => $entry->beneficiary_type->value,
                 'amount' => $entry->amount,
-                'state' => self::state($entry),
+                'state' => LedgerBalances::state($entry),
                 'availableAt' => $entry->available_at->toIso8601String(),
                 'payoutId' => $entry->payout_id,
             ], $entries->items())),
@@ -106,19 +106,5 @@ class GetBeneficiaryLedger
                 'nextUrl' => $entries->nextPageUrl(),
             ],
         ];
-    }
-
-    /**
-     * Como lo cuenta LedgerBalances: pendiente, disponible, en una
-     * liquidación preparada o pagada.
-     */
-    private static function state(LedgerEntry $entry): string
-    {
-        return match (true) {
-            $entry->status === LedgerEntryStatus::Paid => 'paid',
-            $entry->payout_id !== null => 'reserved',
-            $entry->available_at->isFuture() => 'pending',
-            default => 'available',
-        };
     }
 }
