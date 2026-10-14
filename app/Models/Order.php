@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Support\BusinessDays;
 use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $gateway_reference
  * @property int|null $gateway_fee
  * @property CarbonImmutable|null $paid_at
+ * @property CarbonImmutable|null $withdrawn_at el comprador la deshizo (retracto, 1.19c)
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User $buyer
@@ -36,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, Payment> $payments
  * @property-read Collection<int, Entitlement> $entitlements
  * @property-read Payment|null $latestPayment
+ * @property-read Collection<int, PhotoDownload> $downloads
  */
 #[Fillable(['buyer_id', 'buyer_email', 'event_id', 'status', 'subtotal'])]
 class Order extends Model
@@ -96,6 +99,16 @@ class Order extends Model
     }
 
     /**
+     * Las fotos que se descargaron con ella (1.19c).
+     *
+     * @return HasMany<PhotoDownload, $this>
+     */
+    public function downloads(): HasMany
+    {
+        return $this->hasMany(PhotoDownload::class);
+    }
+
+    /**
      * Sin pagar, vence a las `photospeed.order_expiry_hours` de creada.
      */
     public function expiresAt(): CarbonImmutable
@@ -112,6 +125,26 @@ class Order extends Model
     }
 
     /**
+     * Hasta cuándo se puede deshacer la orden pagada (retracto, §9): el final
+     * del último día hábil del plazo después del pago, en Colombia.
+     */
+    public function withdrawalEndsAt(): CarbonImmutable
+    {
+        return BusinessDays::add(CarbonImmutable::parse($this->paid_at ?? now()), (int) config('photospeed.withdrawal_business_days'))->endOfDay();
+    }
+
+    /**
+     * Se puede deshacer: pagada, en plazo y sin ninguna foto descargada. Lo
+     * vuelve a comprobar WithdrawOrder, con la orden bloqueada.
+     */
+    public function canBeWithdrawn(): bool
+    {
+        return $this->status === OrderStatus::Paid
+            && $this->withdrawalEndsAt()->isFuture()
+            && ! $this->downloads()->exists();
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -121,6 +154,7 @@ class Order extends Model
             'subtotal' => 'integer',
             'gateway_fee' => 'integer',
             'paid_at' => 'datetime',
+            'withdrawn_at' => 'datetime',
         ];
     }
 }

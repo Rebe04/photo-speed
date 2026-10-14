@@ -13,7 +13,8 @@ use Illuminate\Notifications\Notification;
 
 /**
  * Al comprador, cuando el admin registra la devolución de un pago que no
- * pagó su orden (§9, tarea 1.18b): cuánto, por qué y la referencia.
+ * pagó su orden (§9, tarea 1.18b) o de una orden que deshizo (retracto,
+ * 1.19c): cuánto, por qué y la referencia.
  */
 class SurplusPaymentRefunded extends Notification implements ShouldQueueAfterCommit
 {
@@ -43,9 +44,11 @@ class SurplusPaymentRefunded extends Notification implements ShouldQueueAfterCom
                 'order' => $order->id,
                 'event' => $order->event->name,
             ]))
-            ->line($payment->surplus_reason === SurplusReason::Duplicate
-                ? __('The order was already paid, so that payment was extra. Your photos are still yours.')
-                : __('The payment did not match the order total, so the order was not paid with it.'))
+            ->line(match ($payment->surplus_reason) {
+                SurplusReason::Duplicate => __('The order was already paid, so that payment was extra. Your photos are still yours.'),
+                SurplusReason::Withdrawal => __('You undid the purchase within the withdrawal period, so we refunded everything you paid.'),
+                default => __('The payment did not match the order total, so the order was not paid with it.'),
+            })
             ->line(__('Date: :date. Reference: :reference.', [
                 'date' => $payment->refunded_at?->translatedFormat('j \d\e F \d\e Y'),
                 'reference' => $payment->refund_reference,

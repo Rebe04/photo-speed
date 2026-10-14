@@ -9,6 +9,7 @@ use App\Http\Controllers\LocalMediaDownloadController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\Orders\OrderDownloadController;
 use App\Http\Controllers\Orders\OrderPaymentController;
+use App\Http\Controllers\Orders\OrderWithdrawalController;
 use App\Http\Controllers\Payments\FakeCheckoutController;
 use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\PublicEvents\CheckoutController;
@@ -45,6 +46,8 @@ Route::controller(CheckoutController::class)->prefix('eventos/{event:slug}')->na
 Route::get('ordenes/{order}', [OrderController::class, 'show'])->name('orders.show');
 Route::post('ordenes/{order}/pagar', OrderPaymentController::class)->middleware('throttle:payment')->name('orders.pay');
 Route::get('ordenes/{order}/fotos/{photo}/descargar', OrderDownloadController::class)->name('orders.download');
+// Retracto (§9, 1.19c): deshacer la orden pagada.
+Route::post('ordenes/{order}/retracto', OrderWithdrawalController::class)->name('orders.withdraw');
 
 // Entrar sin contraseña (1.16), con sesión o sin ella: el enlace puede ser
 // de otra cuenta. La cuenta se busca después de revisar la firma.

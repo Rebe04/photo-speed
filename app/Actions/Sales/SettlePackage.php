@@ -4,9 +4,11 @@ namespace App\Actions\Sales;
 
 use App\Enums\BeneficiaryType;
 use App\Enums\OrderItemType;
+use App\Enums\OrderStatus;
 use App\Enums\PhotoStatus;
 use App\Models\Event;
 use App\Models\LedgerEntry;
+use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Photo;
 use App\Support\PackagePhotos;
@@ -41,9 +43,12 @@ class SettlePackage
     public function handle(OrderItem $item): void
     {
         DB::transaction(function () use ($item): void {
+            // Primero la orden, como al deshacerla (WithdrawOrder): una
+            // orden deshecha ya no se reparte.
+            $order = Order::query()->whereKey($item->order_id)->lockForUpdate()->firstOrFail();
             $item = OrderItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
 
-            if ($item->type !== OrderItemType::Package || $item->settled_at !== null || $item->entitlement === null) {
+            if ($order->status !== OrderStatus::Paid || $item->type !== OrderItemType::Package || $item->settled_at !== null || $item->entitlement === null) {
                 return;
             }
 

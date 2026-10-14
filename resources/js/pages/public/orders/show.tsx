@@ -3,6 +3,7 @@ import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import OrderPaymentController from '@/actions/App/Http/Controllers/Orders/OrderPaymentController';
 import { OrderLines } from '@/components/public/order-lines';
+import { OrderWithdrawal } from '@/components/public/order-withdrawal';
 import { PurchasedPackages } from '@/components/public/purchased-packages';
 import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
 import { StatusNotice } from '@/components/status-notice';
@@ -39,7 +40,8 @@ const REFUSED = ['declined', 'voided', 'error'];
  * con el precio que quedó fijo al crearla, y su pago. «Pagar» lleva a la
  * página de la pasarela, que vuelve aquí. Mientras el banco aprueba (un PSE,
  * un Nequi), la página se actualiza sola. Ya pagada, deja descargar sus
- * fotos (1.16); mientras se preparan, también se actualiza sola.
+ * fotos (1.16); mientras se preparan, también se actualiza sola. Al final,
+ * discreto, el retracto mientras se pueda (1.19c).
  */
 export default function OrderPage({ event, order, purchase }: OrderPageProps) {
     const preparing = purchase !== null && !purchase.ready;
@@ -154,7 +156,17 @@ export default function OrderPage({ event, order, purchase }: OrderPageProps) {
                     </Form>
                 )}
 
-                {(order.status === 'expired' || refundedUnpaid) &&
+                {order.withdrawal && purchase?.ready && (
+                    <OrderWithdrawal
+                        orderId={order.id}
+                        total={order.subtotal}
+                        endsAt={order.withdrawal.endsAt}
+                    />
+                )}
+
+                {(order.status === 'expired' ||
+                    refundedUnpaid ||
+                    order.withdrawn) &&
                     !order.paymentInProgress && (
                         <Button
                             asChild
@@ -292,6 +304,28 @@ function OrderStatusNotice({
             <StatusNotice tone="warning" title="La orden venció">
                 Pasó el plazo para pagarla. Si todavía quieres tus fotos, arma
                 tu carrito de nuevo en el evento.
+            </StatusNotice>
+        );
+    }
+
+    if (order.withdrawn) {
+        const amount = (
+            <span className="text-figure">
+                {formatCop(order.withdrawn.amount)}
+            </span>
+        );
+
+        return order.withdrawn.refundedAt ? (
+            <StatusNotice tone="success" title="Te devolvimos tu pago">
+                Deshiciste esta compra el {formatShortDate(order.withdrawn.at)}{' '}
+                y te devolvimos {amount} el{' '}
+                {formatShortDate(order.withdrawn.refundedAt)}.
+            </StatusNotice>
+        ) : (
+            <StatusNotice tone="warning" title="Deshiciste esta compra">
+                Te devolvemos {amount} por el mismo medio de pago, en máximo 30
+                días, y te escribimos a {email} cuando esté hecho. Las fotos de
+                esta orden ya no están disponibles.
             </StatusNotice>
         );
     }

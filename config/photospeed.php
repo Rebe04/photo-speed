@@ -101,7 +101,7 @@ return [
     |
     */
 
-    'terms_version' => '2026-10-20',
+    'terms_version' => '2026-10-21',
 
     /*
     |--------------------------------------------------------------------------
@@ -142,6 +142,21 @@ return [
     'order_expiry_hours' => 24,
 
     'checkout_minutes' => 30,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retracto
+    |--------------------------------------------------------------------------
+    |
+    | El comprador deshace una orden pagada hasta el final del último de
+    | estos días hábiles después del pago (de lunes a viernes, sin festivos de
+    | Colombia), si no descargó ninguna de sus fotos. Se le devuelve todo lo
+    | pagado (§9, decisión 23, tarea 1.19c). La parte del fotógrafo y del
+    | organizador no queda disponible antes de que venza.
+    |
+    */
+
+    'withdrawal_business_days' => 5,
 
     /*
     |--------------------------------------------------------------------------

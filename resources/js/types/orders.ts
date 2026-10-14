@@ -63,5 +63,19 @@ export type Order = {
     paymentInProgress: boolean;
     /** El último intento de pago y su medio (NEQUI, PSE, CARD...). */
     lastPayment: { status: PaymentStatus; method: string | null } | null;
+    /**
+     * Pagada, todavía se puede deshacer (retracto, 1.19c): hasta `endsAt`
+     * (ISO 8601), si no descarga ninguna foto. Si no, null.
+     */
+    withdrawal: { endsAt: string } | null;
+    /**
+     * La deshizo el comprador: cuándo, lo que se le devuelve y cuándo se le
+     * devolvió (ISO 8601, null mientras tanto).
+     */
+    withdrawn: {
+        at: string;
+        amount: number;
+        refundedAt: string | null;
+    } | null;
     lines: OrderLine[];
 };

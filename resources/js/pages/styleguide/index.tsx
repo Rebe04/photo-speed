@@ -60,6 +60,7 @@ import { PhotographerFiguresList } from '@/components/sales/photographer-figures
 import { SoldPhotoCard } from '@/components/sales/sold-photo-card';
 import { SelfieNotice } from '@/components/public/selfie-notice';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
+import { OrderWithdrawal } from '@/components/public/order-withdrawal';
 import { PackageOffer } from '@/components/public/package-offer';
 import { SelfiePicker } from '@/components/public/selfie-picker';
 import { SelfieSearch } from '@/components/public/selfie-search';
@@ -1292,6 +1293,26 @@ export default function Styleguide({
                                     hiddenBy: 'Esteban Benítez',
                                     reason: 'La corredora pidió por correo que no se venda (10 de octubre).',
                                 }}
+                            />
+                        </div>
+                    </Section>
+
+                    <Section id="retracto" title="Retracto">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            OrderWithdrawal (página de la orden pagada, tarea
+                            1.19c): discreto, al final de la página, como un
+                            enlace de texto. El diálogo explica las condiciones
+                            antes de confirmar. Aquí el formulario no envía
+                            nada.
+                        </p>
+                        <div
+                            className="mt-6 max-w-lg"
+                            onSubmitCapture={(event) => event.preventDefault()}
+                        >
+                            <OrderWithdrawal
+                                orderId={1042}
+                                total={45000}
+                                endsAt="2026-10-21T23:59:59-05:00"
                             />
                         </div>
                     </Section>

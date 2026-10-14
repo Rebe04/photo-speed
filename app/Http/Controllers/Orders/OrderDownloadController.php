@@ -19,6 +19,6 @@ class OrderDownloadController extends Controller
     {
         Gate::authorize('downloadPhoto', [$order, $photo]);
 
-        return redirect()->away($download->handle($photo));
+        return redirect()->away($download->handle($photo, $order->buyer_id));
     }
 }

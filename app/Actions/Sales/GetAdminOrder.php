@@ -18,7 +18,8 @@ use App\Support\PhotoThumb;
  * orden con todo el detalle, para tener control si algo pasa (§12, decisión
  * 22). El comprador, cada ítem con sus fotos (las que cubría el paquete al
  * confirmarla y su reparto, si ya se hizo), las partes del libro de cada
- * ítem y los intentos de pago, con las devoluciones de los sobrantes.
+ * ítem y los intentos de pago, con las devoluciones de los sobrantes. Si
+ * el comprador la deshizo (retracto, 1.19c), cuándo: sus partes ya no están.
  */
 class GetAdminOrder
 {
@@ -56,6 +57,7 @@ class GetAdminOrder
                 'gatewayReference' => $order->gateway_reference,
                 'createdAt' => $order->created_at?->toIso8601String(),
                 'paidAt' => $order->paid_at?->toIso8601String(),
+                'withdrawnAt' => $order->withdrawn_at?->toIso8601String(),
             ],
             'buyer' => [
                 'id' => $order->buyer->id,

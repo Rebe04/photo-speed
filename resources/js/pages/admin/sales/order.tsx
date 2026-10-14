@@ -29,6 +29,8 @@ type OrderDetailProps = {
         gatewayReference: string | null;
         createdAt: string | null;
         paidAt: string | null;
+        /** El comprador la deshizo (retracto, 1.19c): sus partes del libro se borraron. */
+        withdrawnAt: string | null;
     };
     buyer: {
         id: number;
@@ -160,6 +162,18 @@ export default function OrderDetail({
                                     Pagada
                                 </dt>
                                 <dd>{formatDateTime(order.paidAt)}</dd>
+                            </>
+                        )}
+                        {order.withdrawnAt && (
+                            <>
+                                <dt className="text-muted-foreground">
+                                    Retracto
+                                </dt>
+                                <dd>
+                                    {formatDateTime(order.withdrawnAt)}: sus
+                                    partes del libro se anularon y se le
+                                    devuelve todo.
+                                </dd>
                             </>
                         )}
                         <dt className="text-muted-foreground">Total</dt>

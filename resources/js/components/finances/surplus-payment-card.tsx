@@ -30,6 +30,10 @@ const reasons: Record<SurplusReason, { label: string; hint: string }> = {
         label: 'Otro monto',
         hint: 'Cobró un monto distinto al total: la orden no quedó pagada.',
     },
+    withdrawal: {
+        label: 'Retracto',
+        hint: 'El comprador deshizo la orden pagada: se devuelve todo, también la comisión de la pasarela.',
+    },
 };
 
 /** Los medios de Wompi, como los conoce el comprador. */
@@ -43,7 +47,8 @@ const methods: Record<string, string> = {
 };
 
 /**
- * Un pago aprobado que no pagó su orden (tarea 1.18b): por qué, cuánto se
+ * Un pago aprobado que no pagó su orden (tarea 1.18b), o el de una orden
+ * que el comprador deshizo (retracto, 1.19c): por qué, cuánto se
  * cobró y con qué, para encontrarlo en el panel de la pasarela y devolverlo
  * a mano. Ya devuelto, cuándo, quién y con qué referencia. `children` va
  * debajo del encabezado: el comprador y la orden, en la lista de

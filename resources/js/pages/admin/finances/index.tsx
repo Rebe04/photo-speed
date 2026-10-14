@@ -32,6 +32,8 @@ type FinancesProps = {
         difference: number;
         /** Órdenes pagadas que OrderPaid todavía no registra en el libro. */
         unrecordedOrders: number;
+        /** Órdenes deshechas (retracto, 1.19c) y la comisión de la pasarela que asumió la plataforma. */
+        withdrawals: { orders: number; gatewayFees: number };
     };
     totals: LedgerBalances;
     drafts: {
@@ -383,6 +385,18 @@ function BookSection({ book }: { book: FinancesProps['book'] }) {
                         </span>
                     )}
                 </p>
+                {book.withdrawals.orders > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        {book.withdrawals.orders === 1
+                            ? 'Una orden deshecha (retracto)'
+                            : `${book.withdrawals.orders} órdenes deshechas (retracto)`}{' '}
+                        no cuentan en lo cobrado. Su comisión de la pasarela,{' '}
+                        <span className="text-figure">
+                            {formatCop(book.withdrawals.gatewayFees)}
+                        </span>
+                        , la asumió la plataforma.
+                    </p>
+                )}
                 {book.unrecordedOrders > 0 && (
                     <p className="text-sm text-muted-foreground">
                         {book.unrecordedOrders === 1

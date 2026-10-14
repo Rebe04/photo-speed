@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\DB;
  *
  * - La comisión de la pasarela de la orden se reparte entre sus ítems según
  *   su precio y se descuenta antes del reparto (§12, decisión 2).
+ * - Cada parte queda disponible a los días de retención o al vencer el
+ *   retracto, lo que pase último (§3.4 y §9).
  * - Las comisiones de la plataforma y del organizador son las del evento al
  *   pagar: quedan fijas en el libro aunque el organizador cambie la suya.
  * - Foto suelta: el resto es del dueño de la foto.
@@ -47,7 +49,9 @@ class RecordSale
             $order->load(['items.photo', 'items.entitlement', 'event.rules']);
             $event = $order->event;
             $fees = Revenue::allocateFee($order->items->pluck('price', 'id')->all(), $order->gateway_fee ?? Revenue::gatewayFee($order->subtotal));
-            $availableAt = ($order->paid_at ?? now())->addDays(PlatformSetting::current()->balance_hold_days);
+            // Disponible a los días de retención, pero nunca antes de que
+            // venza el retracto: una orden deshecha anula sus partes (1.19c).
+            $availableAt = ($order->paid_at ?? now())->addDays(PlatformSetting::current()->balance_hold_days)->max($order->withdrawalEndsAt());
             $packages = [];
             $new = $order->items->whereNull('entitlement');
 
