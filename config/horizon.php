@@ -98,6 +98,9 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        // Las fotos de un evento grande llegan en ráfagas: unos minutos de
+        // espera son normales, más de 10 piden otro worker (docs/deploy-forge.md).
+        'redis:images' => 600,
     ],
 
     /*
@@ -235,8 +238,10 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            // Procesos de imágenes de este servidor: en un servidor solo de
+            // workers se suben (docs/deploy-forge.md, «Workers de imágenes»).
             'supervisor-images' => [
-                'maxProcesses' => 4,
+                'maxProcesses' => (int) env('HORIZON_IMAGES_PROCESSES', 4),
             ],
         ],
 

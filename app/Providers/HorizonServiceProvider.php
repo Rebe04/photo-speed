@@ -17,9 +17,13 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
     {
         parent::boot();
 
-        // Horizon::routeSmsNotificationsTo('15556667777');
-        // Horizon::routeMailNotificationsTo('example@example.com');
-        // Horizon::routeSlackNotificationsTo('slack-webhook-url', '#channel');
+        // Las colas que esperan más de lo fijado en `waits` (config/horizon.php)
+        // se avisan al mismo correo que los `critical` del log (1.20).
+        $email = config('photospeed.alerts_email');
+
+        if (is_string($email) && $email !== '') {
+            Horizon::routeMailNotificationsTo($email);
+        }
     }
 
     /**

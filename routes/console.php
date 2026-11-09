@@ -17,6 +17,15 @@ Schedule::command('photos:requeue-stuck')->everyTenMinutes()->withoutOverlapping
 // Datos faciales de los eventos que cumplieron su plazo (docs/ESPECIFICACION.md §6).
 Schedule::command('faces:delete-expired')->dailyAt('03:00')->withoutOverlapping()->onOneServer();
 
+// Respaldo de la base en Spaces, los viejos que sobran y el aviso si el último
+// tiene más de un día (config/backup.php, 1.20). Solo en producción.
+Schedule::command('backup:clean')->dailyAt('01:30')->environments('production')->withoutOverlapping()->onOneServer();
+Schedule::command('backup:run', ['--only-db'])->dailyAt('02:00')->environments('production')->withoutOverlapping()->onOneServer();
+Schedule::command('backup:monitor')->dailyAt('08:00')->environments('production')->onOneServer();
+
+// Originales y portadas que se subieron y nunca se confirmaron (docs/ESPECIFICACION.md §5, 1.20).
+Schedule::command('uploads:prune')->dailyAt('04:30')->withoutOverlapping()->onOneServer();
+
 // Pagos cuyo aviso de la pasarela no llegó, y órdenes sin pagar (docs/ESPECIFICACION.md §9).
 Schedule::command('payments:reconcile')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('orders:expire')->hourly()->withoutOverlapping()->onOneServer();
