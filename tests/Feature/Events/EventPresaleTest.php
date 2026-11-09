@@ -6,14 +6,16 @@ use App\Enums\Role;
 use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\Photo;
+use App\Models\PhotographerProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * La preventa del paquete (§3.1, tareas 1.6b y 1.15c): el organizador solo
- * decide si hay preventa y su precio. Abre con la primera foto lista del
- * evento y cierra con la subida.
+ * La preventa del paquete (§3.1, tareas 1.6b, 1.15c y 1.21): el organizador
+ * decide si hay preventa, su precio y, si quiere, la hora en que cierra.
+ * Abre con la primera foto lista del evento y cierra a esa hora o, sin
+ * hora, con la subida.
  */
 
 /**
@@ -55,19 +57,121 @@ beforeEach(function () {
         ->create(['event_date' => '2026-11-15', 'start_time' => '06:00']);
 });
 
-test('the organizer only sets the presale price', function () {
+test('the organizer sets the presale price and, optionally, when it closes', function () {
     $this->actingAs($this->organizer)
         ->put(route('organizer.events.rules.update', $this->event), presaleRules())
         ->assertSessionHasNoErrors();
 
-    expect($this->event->fresh()->rules->presale_package_price)->toBe(35000);
+    $rules = $this->event->fresh()->rules;
+
+    expect($rules->presale_package_price)->toBe(35000)
+        ->and($rules->presale_ends_at)->toBeNull();
 
     $this->actingAs($this->organizer)
         ->get(route('organizer.events.rules.edit', $this->event))
         ->assertInertia(fn (Assert $page) => $page
             ->where('rules.presalePackagePrice', 35000)
-            ->missing('rules.presaleStartsAt')
-            ->missing('rules.presaleEndsAt'));
+            ->where('rules.presaleEndsAt', null)
+            ->missing('rules.presaleStartsAt'));
+
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), presaleRules(['presale_ends_at' => '2026-11-15T20:00']))
+        ->assertSessionHasNoErrors();
+
+    expect($this->event->fresh()->rules->presale_ends_at->toIso8601String())->toBe('2026-11-15T20:00:00-05:00');
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.rules.edit', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('rules.presaleEndsAt', '2026-11-15T20:00'));
+});
+
+test('the presale can close any moment from the start of the event to the upload deadline', function (string $endsAt) {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), presaleRules(['presale_ends_at' => $endsAt]))
+        ->assertSessionHasNoErrors();
+
+    expect($this->event->fresh()->rules->presale_ends_at->format('Y-m-d\TH:i'))->toBe($endsAt);
+})->with([
+    'at the start of the event' => '2026-11-15T06:00',
+    'the night of the event' => '2026-11-15T20:00',
+    'the last minute of the upload' => '2026-11-16T23:59',
+]);
+
+test('a presale end time outside that range is refused', function (array $overrides, string $message) {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), presaleRules($overrides))
+        ->assertSessionHasErrors(['presale_ends_at' => $message]);
+
+    expect($this->event->fresh()->rules)->toBeNull();
+})->with([
+    'before the start of the event' => [['presale_ends_at' => '2026-11-15T05:59'], 'La preventa no puede cerrar antes de que empiece el evento.'],
+    'after the upload deadline' => [['presale_ends_at' => '2026-11-17T00:00'], 'La preventa no puede cerrar después del cierre de la subida.'],
+    'after a closer upload deadline' => [['presale_ends_at' => '2026-11-16T08:00', 'upload_deadline' => '2026-11-15'], 'La preventa no puede cerrar después del cierre de la subida.'],
+    'not a date and time' => [['presale_ends_at' => '2026-11-15'], 'El campo cierre de la preventa debe coincidir con el formato Y-m-d\TH:i.'],
+]);
+
+test('without a presale price the end time is not kept', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), presaleRules([
+            'presale_package_price' => '',
+            'presale_ends_at' => '2026-11-14T08:00',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $event = $this->event->fresh();
+
+    expect($event->rules->presale_ends_at)->toBeNull()
+        ->and($event->presaleEndsAt())->toBeNull();
+});
+
+test('the package price switches exactly at the presale end time', function () {
+    $this->actingAs($this->organizer)->put(
+        route('organizer.events.rules.update', $this->event),
+        presaleRules(['presale_ends_at' => '2026-11-15T20:00']),
+    );
+    $event = $this->event->fresh();
+    $event->forceFill(['status' => EventStatus::Published, 'published_at' => now()])->save();
+    presalePhoto($event);
+
+    // Los fotógrafos siguen subiendo hasta el 16 a medianoche.
+    expect($event->presaleEndsAt()->toIso8601String())->toBe('2026-11-15T20:00:00-05:00')
+        ->and($event->uploadClosesAt()->toIso8601String())->toBe('2026-11-16T23:59:59-05:00')
+        ->and($event->packagePriceAt(bogota('2026-11-15 19:59:59')))->toBe(35000)
+        ->and($event->isPresaleOpen(bogota('2026-11-15 20:00')))->toBeFalse()
+        ->and($event->packagePriceAt(bogota('2026-11-15 20:00')))->toBe(45000)
+        ->and($event->acceptsUploadsAt(bogota('2026-11-15 20:00')))->toBeTrue();
+});
+
+test('the presale never outlasts the upload, even if the upload deadline moves before it', function () {
+    $this->actingAs($this->organizer)->put(
+        route('organizer.events.rules.update', $this->event),
+        presaleRules(['presale_ends_at' => '2026-11-16T20:00']),
+    );
+    $event = $this->event->fresh();
+
+    // Una fecha límite de subida que se movió por fuera del formulario.
+    $event->rules->update(['upload_deadline' => bogota('2026-11-15')->endOfDay()]);
+    $event->refresh();
+
+    expect($event->presaleEndsAt()->toIso8601String())->toBe('2026-11-15T23:59:59-05:00');
+});
+
+test('the photographer sees when the presale closes', function () {
+    $this->actingAs($this->organizer)->put(
+        route('organizer.events.rules.update', $this->event),
+        presaleRules(['presale_ends_at' => '2026-11-15T20:00']),
+    );
+    $this->event->forceFill(['status' => EventStatus::Published, 'published_at' => now()])->save();
+
+    $photographer = PhotographerProfile::factory()->verified()->create()->user
+        ->assignRole([Role::Athlete, Role::Photographer]);
+
+    $this->actingAs($photographer)
+        ->get(route('photographer.events.show', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('rules.presalePackagePrice', 35000)
+            ->where('rules.presaleEndsAt', '2026-11-15T20:00:00-05:00'));
 });
 
 test('the presale is optional', function () {

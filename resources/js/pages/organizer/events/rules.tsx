@@ -90,10 +90,24 @@ export default function EventRulesPage({
     const [packagePrice, setPackagePrice] = useState(
         rules?.packagePrice ?? null,
     );
+    const [presalePrice, setPresalePrice] = useState(
+        rules?.presalePackagePrice ?? null,
+    );
+    const [uploadDeadline, setUploadDeadline] = useState(
+        rules?.uploadDeadline ?? '',
+    );
     const [organizerFeeBps, setOrganizerFeeBps] = useState(
         rules?.organizerFeeBps ?? null,
     );
     const [guidelines, setGuidelines] = useState(rules?.guidelines ?? '');
+
+    // La preventa cierra entre el inicio del evento y el cierre de la subida.
+    // Las horas llegan en hora de Colombia, igual que el campo.
+    const presaleEndsMin =
+        event.startsAt?.slice(0, 16) ?? `${event.eventDate}T00:00`;
+    const presaleEndsMax = uploadDeadline
+        ? `${uploadDeadline}T23:59`
+        : undefined;
 
     return (
         <>
@@ -174,31 +188,60 @@ export default function EventRulesPage({
 
                             <Fieldset
                                 legend="Preventa del paquete"
-                                hint="Opcional. Abre sola con la primera foto del evento y dura hasta que cierra la subida: mientras los fotógrafos siguen subiendo, el paquete sale más barato. Solo lo compra quien ya tiene fotos. Después rige el precio normal."
+                                hint="Opcional. Abre sola con la primera foto del evento y dura hasta la hora que elijas o, si no eliges ninguna, hasta que cierra la subida: mientras los fotógrafos siguen subiendo, el paquete sale más barato. Solo lo compra quien ya tiene fotos. Después rige el precio normal."
                             >
-                                <Field
-                                    id="presale_package_price"
-                                    label="Precio de preventa"
-                                    hint={`Menor que el paquete, desde ${formatCop(fees.minimumPrices.package)} y no menos que una foto suelta. Vacío: sin preventa.`}
-                                    error={errors.presale_package_price}
-                                >
-                                    <MoneyInput
+                                <div className="grid gap-6 sm:grid-cols-2">
+                                    <Field
                                         id="presale_package_price"
-                                        name="presale_package_price"
-                                        defaultValue={
-                                            rules?.presalePackagePrice ??
-                                            undefined
-                                        }
-                                        placeholder="35.000"
-                                        aria-describedby="presale_package_price-hint"
-                                        aria-invalid={
-                                            errors.presale_package_price
-                                                ? true
-                                                : undefined
-                                        }
-                                        className="h-11 sm:h-9 sm:max-w-56"
-                                    />
-                                </Field>
+                                        label="Precio de preventa"
+                                        hint={`Menor que el paquete, desde ${formatCop(fees.minimumPrices.package)} y no menos que una foto suelta. Vacío: sin preventa.`}
+                                        error={errors.presale_package_price}
+                                    >
+                                        <MoneyInput
+                                            id="presale_package_price"
+                                            name="presale_package_price"
+                                            defaultValue={
+                                                rules?.presalePackagePrice ??
+                                                undefined
+                                            }
+                                            onValueChange={setPresalePrice}
+                                            placeholder="35.000"
+                                            aria-describedby="presale_package_price-hint"
+                                            aria-invalid={
+                                                errors.presale_package_price
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 sm:h-9"
+                                        />
+                                    </Field>
+                                    <Field
+                                        id="presale_ends_at"
+                                        label="Cierre de la preventa"
+                                        hint="Opcional. Si lo dejas vacío, la preventa dura hasta el cierre de la subida."
+                                        error={errors.presale_ends_at}
+                                    >
+                                        {/* Sin precio de preventa no hay preventa que cerrar: deshabilitado, no se envía. */}
+                                        <Input
+                                            id="presale_ends_at"
+                                            name="presale_ends_at"
+                                            type="datetime-local"
+                                            min={presaleEndsMin}
+                                            max={presaleEndsMax}
+                                            defaultValue={
+                                                rules?.presaleEndsAt ?? ''
+                                            }
+                                            disabled={presalePrice === null}
+                                            aria-describedby="presale_ends_at-hint"
+                                            aria-invalid={
+                                                errors.presale_ends_at
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
+                                </div>
                             </Fieldset>
 
                             <Fieldset
@@ -412,8 +455,11 @@ export default function EventRulesPage({
                                             name="upload_deadline"
                                             type="date"
                                             min={event.eventDate}
-                                            defaultValue={
-                                                rules?.uploadDeadline ?? ''
+                                            value={uploadDeadline}
+                                            onChange={(e) =>
+                                                setUploadDeadline(
+                                                    e.target.value,
+                                                )
                                             }
                                             required
                                             aria-invalid={

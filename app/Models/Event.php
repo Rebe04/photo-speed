@@ -102,7 +102,7 @@ class Event extends Model
 
     /**
      * Si el evento tiene preventa del paquete: el organizador le puso precio
-     * (§3.1). Cuándo rige no lo elige él (1.15c).
+     * (§3.1). Cuándo abre no lo elige él (1.15c); cuándo cierra, sí (1.21).
      */
     public function hasPresale(): bool
     {
@@ -110,19 +110,30 @@ class Event extends Model
     }
 
     /**
-     * Cierre de la preventa: el cierre de la subida (§3.1, 1.15c). Mientras
-     * los fotógrafos siguen subiendo, el paquete está incompleto. Null sin
-     * preventa.
+     * Cierre de la preventa (§3.1, 1.21): la hora que fijó el organizador o,
+     * si no fijó ninguna, el cierre de la subida (1.15c). Nunca después de la
+     * subida, aunque la fecha límite se haya movido antes de esa hora. Null
+     * sin preventa.
      */
     public function presaleEndsAt(): ?CarbonImmutable
     {
-        return $this->hasPresale() ? $this->uploadClosesAt() : null;
+        if (! $this->hasPresale()) {
+            return null;
+        }
+
+        $uploadClosesAt = $this->uploadClosesAt();
+        $endsAt = $this->rules?->presale_ends_at;
+
+        return $endsAt !== null && ($uploadClosesAt === null || $endsAt->lessThan($uploadClosesAt))
+            ? $endsAt
+            : $uploadClosesAt;
     }
 
     /**
-     * La preventa abre sola con la primera foto lista del evento y cierra
-     * con la subida (§3.1, 1.15c). Como un paquete solo se vende a quien ya
-     * tiene fotos (§3.3), nadie la compra sin fotos.
+     * La preventa abre sola con la primera foto lista del evento y cierra a
+     * la hora que fijó el organizador o con la subida (§3.1, 1.15c, 1.21).
+     * Como un paquete solo se vende a quien ya tiene fotos (§3.3), nadie la
+     * compra sin fotos.
      */
     public function isPresaleOpen(?CarbonImmutable $at = null): bool
     {

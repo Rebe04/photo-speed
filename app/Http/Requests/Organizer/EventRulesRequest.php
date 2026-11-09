@@ -21,6 +21,9 @@ class EventRulesRequest extends FormRequest
 
     public const int MAX_GUIDELINES = 5000;
 
+    /** Formato de un campo `datetime-local` de HTML, en hora de Colombia. */
+    public const string DATETIME_LOCAL = 'Y-m-d\TH:i';
+
     private ?int $approvedPhotographers = null;
 
     /** @var array{photo: int, package: int}|null */
@@ -39,6 +42,8 @@ class EventRulesRequest extends FormRequest
         $this->merge([
             'watermark_text' => $watermark === '' ? null : $watermark,
             'guidelines' => $guidelines === '' ? null : $guidelines,
+            // Sin precio de preventa no hay preventa que cerrar.
+            'presale_ends_at' => $this->filled('presale_package_price') ? $this->input('presale_ends_at') : null,
         ]);
     }
 
@@ -49,6 +54,9 @@ class EventRulesRequest extends FormRequest
     {
         $price = fn (string $field): array => ['integer', 'min:'.$this->minimumPrice($field), 'max:'.self::MAX_PRICE];
         $eventDate = $this->event()->event_date->toDateString();
+        // Sin hora de inicio, desde el comienzo del día del evento.
+        $presaleFrom = ($this->event()->startsAt() ?? $this->event()->event_date->startOfDay())->format(self::DATETIME_LOCAL);
+        $uploadDeadline = $this->uploadDeadlineInput();
 
         return [
             'photo_price' => ['required', ...$price('photo_price')],
@@ -57,14 +65,20 @@ class EventRulesRequest extends FormRequest
                 'gt:photo_price',
             )],
             // Preventa del paquete, opcional: más barata que el paquete, pero
-            // no menos que una foto suelta. Abre con la primera foto y cierra
-            // con la subida (1.15c): no tiene fechas.
+            // no menos que una foto suelta. Abre con la primera foto (1.15c).
             'presale_package_price' => ['nullable', ...$price('presale_package_price'), Rule::when(
                 is_numeric($this->input('package_price')),
                 'lt:package_price',
             ), Rule::when(
                 is_numeric($this->input('photo_price')),
                 'gte:photo_price',
+            )],
+            // Cierre de la preventa, opcional (1.21): cualquier momento entre
+            // el inicio del evento y el cierre de la subida, en hora de
+            // Colombia. Vacío: cierra con la subida.
+            'presale_ends_at' => ['nullable', 'bail', 'date_format:'.self::DATETIME_LOCAL, 'after_or_equal:'.$presaleFrom, Rule::when(
+                $uploadDeadline !== null,
+                'before_or_equal:'.$uploadDeadline.'T23:59',
             )],
             'organizer_fee_bps' => ['required', 'integer', 'min:0', 'max:'.$this->event()->organizerFeeCapBps()],
             'enrollment_mode' => ['required', Rule::enum(EnrollmentMode::class)],
@@ -101,6 +115,8 @@ class EventRulesRequest extends FormRequest
             'package_price.gt' => __('The package must cost more than a single photo.'),
             'presale_package_price.lt' => __('The presale price must be lower than the package price.'),
             'presale_package_price.gte' => __('The presale price cannot be lower than a single photo.'),
+            'presale_ends_at.after_or_equal' => __('The presale cannot close before the event starts.'),
+            'presale_ends_at.before_or_equal' => __('The presale cannot close after the upload deadline.'),
             'max_photographers.min' => $this->approvedPhotographers() > 1
                 ? __(':count photographers are already approved. The limit cannot be lower.', ['count' => $this->approvedPhotographers()])
                 : __('The limit must be at least :min.', ['min' => max(1, $this->approvedPhotographers())]),
@@ -113,9 +129,10 @@ class EventRulesRequest extends FormRequest
     }
 
     /**
-     * Las fechas límite cubren el día entero, en hora de Colombia.
+     * Las fechas límite cubren el día entero, en hora de Colombia. El cierre
+     * de la preventa llega con fecha y hora de Colombia, al minuto.
      *
-     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, organizer_fee_bps: int, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
+     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
      */
     public function rulesData(): array
     {
@@ -123,6 +140,9 @@ class EventRulesRequest extends FormRequest
             'photo_price' => $this->integer('photo_price'),
             'package_price' => $this->integer('package_price'),
             'presale_package_price' => $this->filled('presale_package_price') ? $this->integer('presale_package_price') : null,
+            'presale_ends_at' => $this->filled('presale_ends_at')
+                ? CarbonImmutable::createFromFormat('!'.self::DATETIME_LOCAL, $this->string('presale_ends_at')->toString(), config('app.timezone'))
+                : null,
             'organizer_fee_bps' => $this->integer('organizer_fee_bps'),
             'enrollment_mode' => $this->enum('enrollment_mode', EnrollmentMode::class) ?? EnrollmentMode::Open,
             'enrollment_deadline' => $this->endOfDay('enrollment_deadline'),
@@ -135,6 +155,21 @@ class EventRulesRequest extends FormRequest
             'watermark_text' => $this->filled('watermark_text') ? $this->string('watermark_text')->toString() : null,
             'guidelines' => $this->filled('guidelines') ? $this->string('guidelines')->toString() : null,
         ];
+    }
+
+    /**
+     * La fecha límite de subida recibida (AAAA-MM-DD), si es una fecha
+     * válida. Si no, su propia regla ya da el error.
+     */
+    private function uploadDeadlineInput(): ?string
+    {
+        $date = $this->input('upload_deadline');
+
+        return is_string($date)
+            && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $parts) === 1
+            && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
+            ? $date
+            : null;
     }
 
     private function endOfDay(string $key): ?CarbonImmutable

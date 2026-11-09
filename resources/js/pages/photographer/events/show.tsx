@@ -196,7 +196,7 @@ export default function PhotographerEventPage({
                                     rules.presaleEndsAt && (
                                         <Detail
                                             label="Preventa del paquete"
-                                            value={`${formatCop(rules.presalePackagePrice)}, desde la primera foto hasta el cierre de la subida (${formatDateTime(rules.presaleEndsAt)})`}
+                                            value={`${formatCop(rules.presalePackagePrice)}, desde la primera foto hasta el ${formatDateTime(rules.presaleEndsAt)}`}
                                         />
                                     )}
                             </dl>

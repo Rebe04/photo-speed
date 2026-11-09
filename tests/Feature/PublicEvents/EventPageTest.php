@@ -198,6 +198,30 @@ test('during the presale the package shows its presale price until the upload cl
             ->where('event.presaleEndsAt', null));
 });
 
+test('with a presale end time the package goes back to its price at that time', function () {
+    $this->event->update(['event_date' => '2026-11-15', 'start_time' => '06:00']);
+    $this->event->rules->update([
+        'presale_package_price' => 35000,
+        'presale_ends_at' => colombiaTime('2026-11-15 20:00'),
+        'upload_deadline' => colombiaTime('2026-11-16 23:59:59'),
+    ]);
+    publicPhoto($this->enrollment, ['612' => ['confirmed']]);
+    $this->travelTo(colombiaTime('2026-11-15 19:59'));
+
+    $this->get(route('events.results', [$this->event, 'dorsal' => '612']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('event.packagePrice', 35000)
+            ->where('event.presaleEndsAt', '2026-11-15T20:00:00-05:00'));
+
+    // Los fotógrafos siguen subiendo, pero el paquete ya va a su precio normal.
+    $this->travelTo(colombiaTime('2026-11-15 20:00'));
+
+    $this->get(route('events.results', [$this->event, 'dorsal' => '612']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('event.packagePrice', 45000)
+            ->where('event.presaleEndsAt', null));
+});
+
 test('after the end of sales the photos are still shown but marked as no longer for sale', function () {
     $photo = publicPhoto($this->enrollment, ['612' => ['confirmed']]);
     $this->event->rules->update(['sales_end_at' => colombiaTime('2026-10-20')->endOfDay()]);
