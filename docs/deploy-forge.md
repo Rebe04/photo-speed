@@ -151,11 +151,37 @@ confirmados comparten el suyo.
 
 ## 5. Correo (Amazon SES)
 
-- [ ] En SES (us-east-1), verificar el dominio con los registros DKIM en el DNS. Agregar también SPF y DMARC.
-- [ ] Pedir la salida del sandbox («Request production access»). Tarda uno o dos días: pedirla al empezar. Mientras
-      tanto, solo llegan correos a direcciones verificadas.
-- [ ] Crear credenciales **SMTP** en SES (crean un usuario IAM propio) y ponerlas en `MAIL_USERNAME` y `MAIL_PASSWORD`.
-      No se usa el mailer `ses` de Laravel, porque tomaría las llaves `AWS_*`, que son solo de Rekognition.
+Toda cuenta de AWS empieza en el **sandbox** de SES, sin hacer nada: es el modo de prueba. En el sandbox solo se le
+puede escribir a direcciones verificadas una por una, y como mucho 200 correos al día. Los compradores entran a «Mis
+compras» con un enlace que llega por correo, así que **no se puede vender en el sandbox**. Salir de él es un formulario
+que AWS revisa a mano, en uno o dos días: pedirlo al empezar.
+
+Todo en la consola de AWS, con la región **US East (N. Virginia) us-east-1** elegida arriba a la derecha:
+
+- [ ] **Verificar el dominio**: Amazon SES → **Identities** → **Create identity** → **Domain**. Escribir el dominio,
+      dejar **Easy DKIM** con RSA 2048 y crear. SES muestra tres registros **CNAME**: agregarlos en el DNS del dominio.
+      La identidad pasa a **Verified** cuando el DNS se propaga (minutos u horas).
+- [ ] **DMARC**: en el DNS, un registro TXT `_dmarc` con `v=DMARC1; p=none; rua=mailto:<PHOTOSPEED_ALERTS_EMAIL>`. El
+      SPF lo cumple SES con su propio dominio de envío, y DKIM alinea el remitente.
+- [ ] **Salir del sandbox**: Amazon SES → **Account dashboard** → **Request production access**. En el formulario:
+    - **Mail type**: Transactional.
+    - **Website URL**: `https://<dominio>` (conviene que ya esté arriba, con los textos legales).
+    - **Use case description**, en inglés, por ejemplo:
+
+    > PhotoSpeed is a marketplace for photos of local sporting events in Colombia. We only send transactional email to
+    > our own users: account verification, passwordless sign-in links, order and payment receipts, download links for
+    > purchased photos and refund notices. Recipients are users who registered or bought on the site; we do not send
+    > marketing email or use purchased lists. We expect fewer than 1,000 emails a day. Bounces and complaints are
+    > handled by removing the address. Our privacy policy is at https://<dominio>/privacidad.
+    - Aceptar las condiciones y enviar. La respuesta llega por correo y al **Support Center** de AWS. Si piden más
+      datos, se responde en el mismo caso.
+
+- [ ] Mientras tanto, para probar: **Identities** → **Create identity** → **Email address**, con cada correo de prueba
+      (el del admin, el de avisos). Llega un enlace para confirmarlo. Solo esas direcciones reciben correo.
+- [ ] Crear credenciales **SMTP**: Amazon SES → **SMTP settings** → **Create SMTP credentials**. Crea un usuario IAM
+      propio y muestra el usuario y la contraseña **una sola vez**: descargarlos y ponerlos en `MAIL_USERNAME` y
+      `MAIL_PASSWORD`. No son las llaves de acceso de AWS. No se usa el mailer `ses` de Laravel, porque tomaría las
+      llaves `AWS_*`, que son solo de Rekognition.
 
 ## 6. Respaldos
 
@@ -240,10 +266,32 @@ activarlos cuando empiecen las ventas.
     Sus claves van en `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY`. Cada evento tiene su colección,
     `{prefijo}-{APP_ENV}-event-{id}`, así que local y producción no se mezclan aunque usen la misma cuenta.
 
-- [ ] **Exclusión de los servicios de IA**: en AWS Organizations (crear la organización con la cuenta, es gratis),
-      activar las «AI services opt-out policies» y adjuntar a la raíz una política que excluya todos los servicios
-      (`"default": {"opt_out_policy": {"@@assign": "optOut"}}`). Los textos legales dicen que AWS no guarda ni usa los
-      selfies.
+- [ ] **Exclusión de los servicios de IA**. Sin ella, AWS puede guardar las imágenes que recibe Rekognition para
+      mejorar sus servicios, y los textos legales dicen que no guarda ni usa los selfies. Es gratis y se hace una vez,
+      entrando con el usuario raíz de la cuenta (el correo con que se creó):
+    1. Buscar **AWS Organizations** en la consola → **Create an organization**. La cuenta queda como cuenta de
+       administración; no cambia nada más. Si AWS pide verificar el correo, llega un enlace.
+    2. En el menú de la izquierda, **Policies** → **AI services opt-out policies** → **Enable AI services opt-out
+       policies**.
+    3. **Create policy**. Nombre: `optout-todos`. En el editor JSON, reemplazar todo por:
+
+        ```json
+        {
+            "services": {
+                "default": {
+                    "opt_out_policy": {
+                        "@@assign": "optOut"
+                    }
+                }
+            }
+        }
+        ```
+
+        y **Create policy**.
+
+    4. Abrir la política → pestaña **Targets** → **Attach** → marcar **Root** → **Attach policy**.
+    5. Comprobar: **AWS accounts** → la cuenta → pestaña **Policies** → **AI services opt-out policies** → **View
+       effective policy**. Tiene que decir `"default": {"opt_out_policy": "optOut"}`.
 - [ ] En **Service Quotas → Amazon Rekognition**, revisar las llamadas por segundo de `DetectText`, `IndexFaces`,
       `SearchFaces` y `SearchFacesByImage`. Pedir más si las mediciones lo piden.
 - [ ] Una alerta de presupuesto en AWS Budgets. Referencia: unos USD 0,004 por foto, con dorsales y caras.
