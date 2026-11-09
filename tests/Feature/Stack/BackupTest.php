@@ -3,6 +3,12 @@
 use Illuminate\Console\Scheduling\Schedule;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Enums\Encryption;
+use Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification;
+use Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification;
 
 /*
  * Respaldo diario de la base en Spaces (config/backup.php, tarea 1.20). El
@@ -21,9 +27,27 @@ test('only the database is backed up, encrypted, to its own bucket', function ()
         ->and(config('filesystems.disks.backups.bucket'))->not->toBe(config('filesystems.disks.spaces.bucket'));
 });
 
-test('the failures are mailed to the alerts address', function () {
+test('the failures are mailed to the alerts address and the successes are not', function () {
     expect(config('backup.notifications.mail.to'))->toBeArray()
-        ->and(array_values(config('backup.notifications.notifications')))->each->toBe(['mail']);
+        ->and(config('backup.notifications.notifications'))->toBe([
+            BackupHasFailedNotification::class => ['mail'],
+            UnhealthyBackupWasFoundNotification::class => ['mail'],
+            CleanupHasFailedNotification::class => ['mail'],
+            BackupWasSuccessfulNotification::class => [],
+            HealthyBackupWasFoundNotification::class => [],
+            CleanupWasSuccessfulNotification::class => [],
+        ]);
+});
+
+test('every notification of the package has its channels, or sending it breaks the backup', function () {
+    // BaseNotification::via() lee la clave de cada clase sin valor por
+    // defecto: una que falte rompe `backup:run` después de subir el zip.
+    $classes = collect(glob(base_path('vendor/spatie/laravel-backup/src/Notifications/Notifications/*.php')))
+        ->map(fn (string $path): string => 'Spatie\\Backup\\Notifications\\Notifications\\'.basename($path, '.php'));
+
+    expect($classes)->not->toBeEmpty()
+        ->and(array_keys(Config::fromArray(config('backup'))->notifications->notifications))
+        ->toEqualCanonicalizing($classes->all());
 });
 
 test('the backups are scheduled only in production', function () {
