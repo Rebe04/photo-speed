@@ -5,7 +5,7 @@ del `.env` se corre `php artisan app:preflight --connect` en el servidor: revisa
 Redis y los dos buckets.
 
 Costo de referencia al mes: Forge USD 19, droplet USD 24, Spaces USD 5 (250 GB y 1 TB de salida,
-para los dos buckets). Rekognition y SES se pagan por uso.
+para los dos buckets), Resend USD 0 a 20 (sección 5). Rekognition se paga por uso.
 
 ## 1. Servidor
 
@@ -98,11 +98,11 @@ AWS_SECRET_ACCESS_KEY=
 AWS_DEFAULT_REGION=us-east-1
 AWS_REKOGNITION_COLLECTION=photo-speed
 
-# Correo (SES por SMTP)
+# Correo (Resend por SMTP)
 MAIL_MAILER=smtp
-MAIL_HOST=email-smtp.us-east-1.amazonaws.com
+MAIL_HOST=smtp.resend.com
 MAIL_PORT=587
-MAIL_USERNAME=
+MAIL_USERNAME=resend
 MAIL_PASSWORD=
 MAIL_FROM_ADDRESS=hola@<dominio>
 MAIL_FROM_NAME="${APP_NAME}"
@@ -149,13 +149,25 @@ Los originales subidos que nunca se confirman (el fotógrafo cerró la pestaña 
 `uploads:prune` después de un día. Una regla de ciclo de vida de Spaces no sirve: filtra por prefijo, y los
 confirmados comparten el suyo.
 
-## 5. Correo (Amazon SES)
+## 5. Correo (Resend)
 
-- [ ] En SES (us-east-1), verificar el dominio con los registros DKIM en el DNS. Agregar también SPF y DMARC.
-- [ ] Pedir la salida del sandbox («Request production access»). Tarda uno o dos días: pedirla al empezar. Mientras
-      tanto, solo llegan correos a direcciones verificadas.
-- [ ] Crear credenciales **SMTP** en SES (crean un usuario IAM propio) y ponerlas en `MAIL_USERNAME` y `MAIL_PASSWORD`.
-      No se usa el mailer `ses` de Laravel, porque tomaría las llaves `AWS_*`, que son solo de Rekognition.
+Los correos (verificación de la cuenta, enlaces para entrar a «Mis compras», compras listas, devoluciones, avisos al
+admin) salen por SMTP con el mailer `smtp` de Laravel, sin paquetes extra. Cambiar de proveedor es cambiar el `.env`.
+
+Resend envía a cualquier dirección desde que el dominio queda verificado: no hay sandbox ni revisión manual. El plan
+gratis tiene un tope de 100 correos al día (3.000 al mes); el día de un evento lo pasan los enlaces de «Mis compras» y
+las compras. **Antes de abrir las ventas, pasar al plan Pro** (USD 20 al mes, 50.000 correos, sin tope diario). Revisar
+los valores en resend.com/pricing.
+
+- [ ] **Verificar el dominio**: Resend → **Domains** → **Add Domain**, con el dominio. Resend muestra los registros
+      para el DNS: un **MX** y un **TXT** (SPF) en el subdominio `send`, y un **TXT** de DKIM en `resend._domainkey`.
+      Agregarlos y pulsar **Verify DNS Records**. El dominio pasa a **Verified** cuando el DNS se propaga (minutos u
+      horas).
+- [ ] **DMARC**: en el DNS, un registro TXT `_dmarc` con `v=DMARC1; p=none; rua=mailto:<PHOTOSPEED_ALERTS_EMAIL>`.
+- [ ] **Llave**: Resend → **API Keys** → **Create API Key**, con permiso **Sending access** y solo para el dominio. Se
+      muestra **una sola vez**: va en `MAIL_PASSWORD`. El usuario es siempre `resend`.
+- [ ] Probar: registrar una cuenta en el sitio y revisar que llegue el correo de verificación. En Resend → **Emails**
+      se ve cada correo enviado, si se entregó o rebotó: sirve cuando un comprador dice que no le llegó el enlace.
 
 ## 6. Respaldos
 
@@ -240,10 +252,32 @@ activarlos cuando empiecen las ventas.
     Sus claves van en `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY`. Cada evento tiene su colección,
     `{prefijo}-{APP_ENV}-event-{id}`, así que local y producción no se mezclan aunque usen la misma cuenta.
 
-- [ ] **Exclusión de los servicios de IA**: en AWS Organizations (crear la organización con la cuenta, es gratis),
-      activar las «AI services opt-out policies» y adjuntar a la raíz una política que excluya todos los servicios
-      (`"default": {"opt_out_policy": {"@@assign": "optOut"}}`). Los textos legales dicen que AWS no guarda ni usa los
-      selfies.
+- [ ] **Exclusión de los servicios de IA**. Sin ella, AWS puede guardar las imágenes que recibe Rekognition para
+      mejorar sus servicios, y los textos legales dicen que no guarda ni usa los selfies. Es gratis y se hace una vez,
+      entrando con el usuario raíz de la cuenta (el correo con que se creó):
+    1. Buscar **AWS Organizations** en la consola → **Create an organization**. La cuenta queda como cuenta de
+       administración; no cambia nada más. Si AWS pide verificar el correo, llega un enlace.
+    2. En el menú de la izquierda, **Policies** → **AI services opt-out policies** → **Enable AI services opt-out
+       policies**.
+    3. **Create policy**. Nombre: `optout-todos`. En el editor JSON, reemplazar todo por:
+
+        ```json
+        {
+            "services": {
+                "default": {
+                    "opt_out_policy": {
+                        "@@assign": "optOut"
+                    }
+                }
+            }
+        }
+        ```
+
+        y **Create policy**.
+
+    4. Abrir la política → pestaña **Targets** → **Attach** → marcar **Root** → **Attach policy**.
+    5. Comprobar: **AWS accounts** → la cuenta → pestaña **Policies** → **AI services opt-out policies** → **View
+       effective policy**. Tiene que decir `"default": {"opt_out_policy": "optOut"}`.
 - [ ] En **Service Quotas → Amazon Rekognition**, revisar las llamadas por segundo de `DetectText`, `IndexFaces`,
       `SearchFaces` y `SearchFacesByImage`. Pedir más si las mediciones lo piden.
 - [ ] Una alerta de presupuesto en AWS Budgets. Referencia: unos USD 0,004 por foto, con dorsales y caras.
