@@ -857,7 +857,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - El texto del retracto en los términos de uso.
     - Hecho: los festivos y el plazo (`BusinessDays`, `withdrawal_business_days`), las descargas en `photo_downloads`, «Deshacer la compra» discreto al final de la orden pagada, la orden `refunded` con sus partes del libro borradas y su pago en Devoluciones con el motivo «Retracto», los correos, la línea de Finanzas, las partes disponibles después del retracto y la sección «Retracto» de los términos (§9, «Retracto»). Versión `2026-10-21`.
 - [x] 1.20 Despliegue en Forge, workers, backups y monitoreo
-    - El código que pide el despliegue y la guía `docs/deploy-forge.md`, en el orden en que se hace. Lo que se hace en los paneles (Forge, Spaces, SES, Wompi, AWS) y las mediciones quedan en la 1.20b.
+    - El código que pide el despliegue y la guía `docs/deploy-forge.md`, en el orden en que se hace. Lo que se hace en los paneles (Forge, Spaces, Resend, Wompi, AWS) y las mediciones quedan en la 1.20b.
     - Hecho:
         - `uploads:prune`, cada día: borra los originales que llevan más de un día sin foto en los eventos con la subida abierta o cerrada hace menos de una semana, y las portadas subidas que no se procesaron (§5).
         - Los `critical` del log llegan por correo a `PHOTOSPEED_ALERTS_EMAIL`, como mucho uno igual cada 10 minutos, aunque la transacción que los registró se revierta. Al mismo correo llegan las colas de Horizon que esperan de más (la de imágenes, después de 10 minutos).
@@ -865,7 +865,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - Los procesos de imágenes de Horizon se fijan con `HORIZON_IMAGES_PROCESSES`. La guía explica cómo sumar workers para un evento grande.
         - `app:preflight` revisa la configuración de producción (con `--connect`, también la base, Redis y los buckets).
 - [ ] 1.20b Puesta en producción (en los paneles, con la guía `docs/deploy-forge.md`)
-    - Crear el servidor y el sitio en Forge, con subidas de PHP de al menos 21 MB (el selfie llega del celular sin reducir, hasta 20 MB, `Selfie::MAX_KB`), Spaces (los dos buckets, CORS y llaves), SES (salir del sandbox), el monitor de `/up` y las alertas del droplet. `app:preflight --connect` sin errores.
+    - Crear el servidor y el sitio en Forge, con subidas de PHP de al menos 21 MB (el selfie llega del celular sin reducir, hasta 20 MB, `Selfie::MAX_KB`), Spaces (los dos buckets, CORS y llaves), el correo con Resend (el dominio verificado y el plan Pro antes de vender), el monitor de `/up` y las alertas del droplet. `app:preflight --connect` sin errores.
     - Correr el primer respaldo y probar una restauración en una base aparte.
     - Wompi: abrir la cuenta de comercio, poner las llaves de producción (`WOMPI_*`, `PHOTOSPEED_PAYMENT_GATEWAY=wompi`) y registrar en su dashboard la URL de eventos `{APP_URL}/webhooks/pagos`, una por ambiente. Confirmar la tarifa del contrato. Probar un pago real con Nequi, PSE y tarjeta, y su devolución a mano.
     - En el ambiente de pruebas de Wompi, pagar la misma orden en dos pestañas y confirmar que el segundo pago aparece en Devoluciones (1.18b), que se puede devolver desde el panel de Wompi o por transferencia, y que al registrar la referencia le llega el correo al comprador. Confirmar en el contrato si las devoluciones de tarjeta se hacen desde el panel.

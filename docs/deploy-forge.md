@@ -5,7 +5,7 @@ del `.env` se corre `php artisan app:preflight --connect` en el servidor: revisa
 Redis y los dos buckets.
 
 Costo de referencia al mes: Forge USD 19, droplet USD 24, Spaces USD 5 (250 GB y 1 TB de salida,
-para los dos buckets). Rekognition y SES se pagan por uso.
+para los dos buckets), Resend USD 0 a 20 (sección 5). Rekognition se paga por uso.
 
 ## 1. Servidor
 
@@ -98,11 +98,11 @@ AWS_SECRET_ACCESS_KEY=
 AWS_DEFAULT_REGION=us-east-1
 AWS_REKOGNITION_COLLECTION=photo-speed
 
-# Correo (SES por SMTP)
+# Correo (Resend por SMTP)
 MAIL_MAILER=smtp
-MAIL_HOST=email-smtp.us-east-1.amazonaws.com
+MAIL_HOST=smtp.resend.com
 MAIL_PORT=587
-MAIL_USERNAME=
+MAIL_USERNAME=resend
 MAIL_PASSWORD=
 MAIL_FROM_ADDRESS=hola@<dominio>
 MAIL_FROM_NAME="${APP_NAME}"
@@ -149,39 +149,25 @@ Los originales subidos que nunca se confirman (el fotógrafo cerró la pestaña 
 `uploads:prune` después de un día. Una regla de ciclo de vida de Spaces no sirve: filtra por prefijo, y los
 confirmados comparten el suyo.
 
-## 5. Correo (Amazon SES)
+## 5. Correo (Resend)
 
-Toda cuenta de AWS empieza en el **sandbox** de SES, sin hacer nada: es el modo de prueba. En el sandbox solo se le
-puede escribir a direcciones verificadas una por una, y como mucho 200 correos al día. Los compradores entran a «Mis
-compras» con un enlace que llega por correo, así que **no se puede vender en el sandbox**. Salir de él es un formulario
-que AWS revisa a mano, en uno o dos días: pedirlo al empezar.
+Los correos (verificación de la cuenta, enlaces para entrar a «Mis compras», compras listas, devoluciones, avisos al
+admin) salen por SMTP con el mailer `smtp` de Laravel, sin paquetes extra. Cambiar de proveedor es cambiar el `.env`.
 
-Todo en la consola de AWS, con la región **US East (N. Virginia) us-east-1** elegida arriba a la derecha:
+Resend envía a cualquier dirección desde que el dominio queda verificado: no hay sandbox ni revisión manual. El plan
+gratis tiene un tope de 100 correos al día (3.000 al mes); el día de un evento lo pasan los enlaces de «Mis compras» y
+las compras. **Antes de abrir las ventas, pasar al plan Pro** (USD 20 al mes, 50.000 correos, sin tope diario). Revisar
+los valores en resend.com/pricing.
 
-- [ ] **Verificar el dominio**: Amazon SES → **Identities** → **Create identity** → **Domain**. Escribir el dominio,
-      dejar **Easy DKIM** con RSA 2048 y crear. SES muestra tres registros **CNAME**: agregarlos en el DNS del dominio.
-      La identidad pasa a **Verified** cuando el DNS se propaga (minutos u horas).
-- [ ] **DMARC**: en el DNS, un registro TXT `_dmarc` con `v=DMARC1; p=none; rua=mailto:<PHOTOSPEED_ALERTS_EMAIL>`. El
-      SPF lo cumple SES con su propio dominio de envío, y DKIM alinea el remitente.
-- [ ] **Salir del sandbox**: Amazon SES → **Account dashboard** → **Request production access**. En el formulario:
-    - **Mail type**: Transactional.
-    - **Website URL**: `https://<dominio>` (conviene que ya esté arriba, con los textos legales).
-    - **Use case description**, en inglés, por ejemplo:
-
-    > PhotoSpeed is a marketplace for photos of local sporting events in Colombia. We only send transactional email to
-    > our own users: account verification, passwordless sign-in links, order and payment receipts, download links for
-    > purchased photos and refund notices. Recipients are users who registered or bought on the site; we do not send
-    > marketing email or use purchased lists. We expect fewer than 1,000 emails a day. Bounces and complaints are
-    > handled by removing the address. Our privacy policy is at https://<dominio>/privacidad.
-    - Aceptar las condiciones y enviar. La respuesta llega por correo y al **Support Center** de AWS. Si piden más
-      datos, se responde en el mismo caso.
-
-- [ ] Mientras tanto, para probar: **Identities** → **Create identity** → **Email address**, con cada correo de prueba
-      (el del admin, el de avisos). Llega un enlace para confirmarlo. Solo esas direcciones reciben correo.
-- [ ] Crear credenciales **SMTP**: Amazon SES → **SMTP settings** → **Create SMTP credentials**. Crea un usuario IAM
-      propio y muestra el usuario y la contraseña **una sola vez**: descargarlos y ponerlos en `MAIL_USERNAME` y
-      `MAIL_PASSWORD`. No son las llaves de acceso de AWS. No se usa el mailer `ses` de Laravel, porque tomaría las
-      llaves `AWS_*`, que son solo de Rekognition.
+- [ ] **Verificar el dominio**: Resend → **Domains** → **Add Domain**, con el dominio. Resend muestra los registros
+      para el DNS: un **MX** y un **TXT** (SPF) en el subdominio `send`, y un **TXT** de DKIM en `resend._domainkey`.
+      Agregarlos y pulsar **Verify DNS Records**. El dominio pasa a **Verified** cuando el DNS se propaga (minutos u
+      horas).
+- [ ] **DMARC**: en el DNS, un registro TXT `_dmarc` con `v=DMARC1; p=none; rua=mailto:<PHOTOSPEED_ALERTS_EMAIL>`.
+- [ ] **Llave**: Resend → **API Keys** → **Create API Key**, con permiso **Sending access** y solo para el dominio. Se
+      muestra **una sola vez**: va en `MAIL_PASSWORD`. El usuario es siempre `resend`.
+- [ ] Probar: registrar una cuenta en el sitio y revisar que llegue el correo de verificación. En Resend → **Emails**
+      se ve cada correo enviado, si se entregó o rebotó: sirve cuando un comprador dice que no le llegó el enlace.
 
 ## 6. Respaldos
 
