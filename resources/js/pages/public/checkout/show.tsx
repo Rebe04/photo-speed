@@ -10,7 +10,7 @@ import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatDeadline } from '@/lib/format';
+import { formatDateTime, formatDeadline } from '@/lib/format';
 import events from '@/routes/events';
 import legal from '@/routes/legal';
 import type { PublicEvent } from '@/types/media';
@@ -97,7 +97,7 @@ export default function Checkout({
                             <p className="text-sm text-muted-foreground">
                                 El paquete va con el precio de preventa, que
                                 dura hasta el{' '}
-                                {formatDeadline(event.presaleEndsAt)}.
+                                {formatDateTime(event.presaleEndsAt)}.
                             </p>
                         )}
 

@@ -113,6 +113,8 @@
     "Add the start time of the event.": "Escribe la hora de inicio del evento.",
     "The presale price must be lower than the package price.": "El precio de preventa tiene que ser menor que el del paquete.",
     "The presale price cannot be lower than a single photo.": "El precio de preventa no puede ser menor que el de una foto suelta.",
+    "The presale cannot close before the event starts.": "La preventa no puede cerrar antes de que empiece el evento.",
+    "The presale cannot close after the upload deadline.": "La preventa no puede cerrar después del cierre de la subida.",
     "Only photographers approved in this event can upload photos.": "Solo los fotógrafos aprobados en este evento pueden subir fotos.",
     "You reached the photo limit for this event.": "Ya llegaste al máximo de fotos de este evento.",
     "You can upload :count more photo to this event.|You can upload :count more photos to this event.": "Puedes subir :count foto más a este evento.|Puedes subir :count fotos más a este evento.",

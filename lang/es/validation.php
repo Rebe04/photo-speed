@@ -241,6 +241,7 @@ return [
         'is_active' => 'activo',
         'photo_price' => 'precio por foto',
         'package_price' => 'precio del paquete',
+        'presale_ends_at' => 'cierre de la preventa',
         'organizer_fee_bps' => 'comisión del organizador',
         'platform_fee_bps' => 'comisión de la plataforma',
         'max_organizer_fee_bps' => 'tope de la comisión del organizador',

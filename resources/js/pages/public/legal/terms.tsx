@@ -231,9 +231,10 @@ export default function Terms({
                         <li>
                             Algunos eventos venden el paquete en preventa, más
                             barato. La preventa abre con la primera foto del
-                            evento y dura hasta que cierra la subida de fotos:
-                            compras mientras los fotógrafos siguen subiendo. Al
-                            cerrar, el paquete vuelve a su precio normal.
+                            evento y cierra en la fecha y hora que fija el
+                            organizador o, si no fija ninguna, cuando cierra la
+                            subida de fotos. La ves junto al precio del paquete.
+                            Al cerrar, el paquete vuelve a su precio normal.
                         </li>
                         <li>
                             Las fotos sueltas se venden siempre a su precio
