@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\QueuedResetPassword;
 use Illuminate\Support\Facades\Notification;
 
 test('a user can exist without a password', function () {
@@ -28,7 +28,7 @@ test('a user without a password can set one through the password reset flow', fu
 
     $this->post(route('password.email'), ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
+    Notification::assertSentTo($user, QueuedResetPassword::class, function (QueuedResetPassword $notification) use ($user) {
         $this->post(route('password.update'), [
             'token' => $notification->token,
             'email' => $user->email,

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\DocumentType;
 use App\Enums\Role;
+use App\Notifications\QueuedResetPassword;
+use App\Notifications\QueuedVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -141,6 +143,23 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return (bool) $this->photographerProfile?->isVerified()
             || (bool) $this->organizerProfile?->isApproved();
+    }
+
+    /**
+     * Los correos de la cuenta van en la cola, como los demás avisos: Laravel
+     * los envía en el request y un SMTP que no responde lo deja colgado.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new QueuedVerifyEmail);
+    }
+
+    /**
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new QueuedResetPassword($token));
     }
 
     /**

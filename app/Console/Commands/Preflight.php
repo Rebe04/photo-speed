@@ -66,6 +66,9 @@ class Preflight extends Command
 
         return [
             'Ambiente de producción' => config('app.env') === 'production' ? null : 'APP_ENV no es production.',
+            // Sin llave, cada página responde 500 aunque lo demás esté bien.
+            'Llave de la aplicación' => blank(config('app.key')) ? 'APP_KEY está vacía: genérala con php artisan key:generate --show.' : null,
+            'Textos en español' => config('app.locale') === 'es' ? null : 'APP_LOCALE no es es: la validación y los correos salen en otro idioma.',
             'Sin modo de depuración' => config('app.debug') ? 'APP_DEBUG está encendido: muestra errores con datos internos.' : null,
             'URL con HTTPS' => str_starts_with((string) config('app.url'), 'https://') ? null : 'APP_URL no empieza por https://.',
             'Colas, caché y sesiones en Redis' => $this->missing([

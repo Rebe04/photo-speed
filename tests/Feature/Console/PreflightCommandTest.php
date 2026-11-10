@@ -7,6 +7,7 @@ function productionConfig(): void
 {
     config([
         'app.env' => 'production',
+        'app.locale' => 'es',
         'app.debug' => false,
         'app.url' => 'https://fotos.example.com',
         'queue.default' => 'redis',
@@ -63,6 +64,8 @@ test('each missing piece fails with what to fix', function (array $config, strin
         ->expectsOutputToContain('Hay 1 problemas por resolver.')
         ->assertFailed();
 })->with([
+    'app key' => [['app.key' => ''], 'APP_KEY está vacía'],
+    'locale' => [['app.locale' => 'en'], 'APP_LOCALE no es es'],
     'debug' => [['app.debug' => true], 'APP_DEBUG está encendido'],
     'http' => [['app.url' => 'http://fotos.example.com'], 'APP_URL no empieza por https://'],
     'sync queue' => [['queue.default' => 'sync'], 'QUEUE_CONNECTION no usa redis'],
