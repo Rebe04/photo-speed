@@ -6,6 +6,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\Role;
 use App\Models\User;
+use App\Rules\Turnstile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,8 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
             'account_type' => ['required', Rule::enum(Role::class)->only(Role::selfAssignable())],
             'terms' => ['accepted'],
+            // Protección contra bots (1.22).
+            Turnstile::FIELD => [new Turnstile],
         ], [
             'terms.accepted' => __('Accept the terms to continue.'),
         ])->validate();

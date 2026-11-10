@@ -18,6 +18,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Detrás del proxy de Cloudflare (1.22), la IP del visitante llega en
+        // X-Forwarded-For y el esquema en X-Forwarded-Proto. Solo se les cree
+        // si la conexión viene de Cloudflare. X-Forwarded-Host no: el
+        // visitante lo podría mandar y cambiar las URLs que arma la app. La
+        // configuración todavía no está cargada aquí: se lee el archivo.
+        $cloudflare = require __DIR__.'/../config/cloudflare.php';
+
+        $middleware->trustProxies(
+            at: [...$cloudflare['ipv4'], ...$cloudflare['ipv6']],
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         // El aviso de la pasarela de pagos trae su propia firma (1.14).

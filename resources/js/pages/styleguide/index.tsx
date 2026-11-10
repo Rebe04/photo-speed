@@ -66,6 +66,7 @@ import { SelfiePicker } from '@/components/public/selfie-picker';
 import { SelfieSearch } from '@/components/public/selfie-search';
 import { StatusNotice } from '@/components/status-notice';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -772,6 +773,24 @@ export default function Styleguide({
                                     busca)
                                 </p>
                                 <SelfieSearch className="mt-3 max-w-xs" />
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    Protección contra bots · Turnstile
+                                </p>
+                                <div className="mt-3 flex max-w-xs flex-col gap-3">
+                                    <Turnstile action="styleguide" />
+                                    <p className="text-sm text-muted-foreground">
+                                        Va justo antes del botón del registro,
+                                        la búsqueda por selfie, «borrar mis
+                                        datos» y «entrar con correo». Casi nadie
+                                        la ve: Cloudflare solo la muestra si
+                                        necesita que la persona confirme. Sin
+                                        TURNSTILE_SITE_KEY y
+                                        TURNSTILE_SECRET_KEY en el .env no
+                                        aparece.
+                                    </p>
+                                </div>
                             </div>
                             <div>
                                 <p className="text-exif text-muted-foreground">

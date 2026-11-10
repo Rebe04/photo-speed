@@ -3,6 +3,7 @@
 namespace App\Http\Requests\PublicEvents;
 
 use App\Models\Event;
+use App\Rules\Turnstile;
 use App\Support\Selfie;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -27,7 +28,11 @@ class SearchSelfieRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['selfie' => Selfie::rules()];
+        // Turnstile (1.22) se revisa aquí, antes de que el controlador llame a Rekognition.
+        return [
+            'selfie' => Selfie::rules(),
+            Turnstile::FIELD => [new Turnstile($this->ip())],
+        ];
     }
 
     /**

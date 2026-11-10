@@ -539,10 +539,10 @@ test('a draft has no cart, summary or order', function () {
     $this->post(route('events.checkout.confirm', $draft), ['email' => 'ana@example.com', 'terms' => '1', 'quote' => 'x'])->assertNotFound();
 });
 
-test('confirming is limited to 10 times per hour from the same IP', function () {
+test('confirming is limited to 60 times per hour from the same IP', function () {
     photoWithBib($this->enrollment, '7');
 
-    foreach (range(1, 10) as $attempt) {
+    foreach (range(1, 60) as $attempt) {
         $this->post(route('events.checkout.confirm', $this->event), ['email' => 'ana@example.com', 'quote' => 'x']);
     }
 
@@ -551,13 +551,21 @@ test('confirming is limited to 10 times per hour from the same IP', function () 
 });
 
 test('with a session the limit counts per account, not per IP', function () {
-    foreach (range(1, 10) as $attempt) {
+    foreach (range(1, 60) as $attempt) {
         $this->post(route('events.checkout.confirm', $this->event), ['email' => 'ana@example.com', 'quote' => 'x']);
     }
 
-    $this->actingAs(User::factory()->create())
+    $user = User::factory()->create();
+
+    foreach (range(1, 10) as $attempt) {
+        $this->actingAs($user)
+            ->post(route('events.checkout.confirm', $this->event), ['quote' => 'x'])
+            ->assertSessionHasErrors(['cart' => 'Tu carrito está vacío.']);
+    }
+
+    $this->actingAs($user)
         ->post(route('events.checkout.confirm', $this->event), ['quote' => 'x'])
-        ->assertSessionHasErrors(['cart' => 'Tu carrito está vacío.']);
+        ->assertSessionHasErrors(['cart' => 'Lo intentaste muchas veces. Inténtalo de nuevo en una hora.']);
 });
 
 test('an order is seen only by its buyer or by whoever created it in this browser', function () {

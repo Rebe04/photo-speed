@@ -114,6 +114,10 @@ WOMPI_PRIVATE_KEY=
 WOMPI_EVENTS_SECRET=
 WOMPI_INTEGRITY_SECRET=
 
+# Protección contra bots (Cloudflare Turnstile, sección 11)
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+
 # Responsable de los datos (páginas legales)
 PHOTOSPEED_LEGAL_NAME=
 PHOTOSPEED_LEGAL_DOCUMENT=
@@ -317,3 +321,99 @@ de subirla.
     Para apagarlo, se borra el servidor en Forge.
 
 Si la cola de imágenes espera más de 10 minutos, llega el aviso de Horizon: es la señal para el paso 1 o el 2.
+
+## 11. Cloudflare con proxy (protección contra bots)
+
+Hasta la 1.22 el DNS iba en Cloudflare con la nube gris (solo DNS): los visitantes llegan directo al droplet, porque la
+aplicación no confiaba en los proxies. Con el proxy (nube naranja) pasan antes por Cloudflare, que frena ataques y bots.
+La aplicación ya está lista (tarea 1.22):
+
+- Lee la IP del visitante de `X-Forwarded-For` y el esquema de `X-Forwarded-Proto`, solo si la conexión viene de los
+  rangos de Cloudflare (`config/cloudflare.php`). Así los límites por IP ven a cada comprador, y nadie que entre directo
+  al servidor puede hacerse pasar por otra IP.
+- Pide **Turnstile** en el registro, la búsqueda por selfie, «borrar mis datos» y «entrar con correo» (no en el pago).
+  Casi nadie lo ve: Cloudflare solo muestra la casilla si duda. Sin las dos llaves no se pide. Si Cloudflare no
+  responde, el formulario pasa y queda un aviso en el log: una caída suya no frena las ventas.
+- Los límites por IP aguantan un festival, con cientos de corredores detrás de la misma IP:
+
+| Formulario          | Límite por hora                      |
+| ------------------- | ------------------------------------ |
+| Búsqueda por selfie | 100 por IP                           |
+| «Borrar mis datos»  | 30 por IP                            |
+| «Entrar con correo» | 5 por correo y 100 por IP            |
+| Confirmar la orden  | 10 por cuenta; sin sesión, 60 por IP |
+| Pagar               | 20 por cuenta; sin sesión, 60 por IP |
+
+Se hace en este orden. Los pasos 2 a 4 van seguidos, en el mismo rato.
+
+- [ ] **1. Turnstile**: Cloudflare → **Turnstile** → **Add widget**. Nombre `PhotoSpeed`, hostnames `photospeed.com.co`
+      y `www.photospeed.com.co`, modo **Managed**. Copiar la **Site Key** en `TURNSTILE_SITE_KEY` y la **Secret Key**
+      en `TURNSTILE_SECRET_KEY` (Forge → sitio → **Environment**), **Deploy now** (la configuración queda en caché)
+      y correr `php artisan app:preflight --connect`. Probar a crear una cuenta y a buscar con un selfie. Funciona
+      también con la nube gris.
+- [ ] **2. Certificado de origen**: Cloudflare → **SSL/TLS** → **Origin Server** → **Create Certificate**: RSA, hostnames
+      `*.photospeed.com.co` y `photospeed.com.co`, 15 años. La llave privada se muestra **una sola vez**. En Forge →
+      sitio → **SSL**, instalarlo como certificado existente (el certificado y la llave privada), **sin activarlo
+      todavía**: solo Cloudflare lo reconoce, y un navegador que llegue directo al servidor vería un error. No borrar
+      el de Let's Encrypt: es el de la vuelta atrás (paso 8).
+- [ ] **3. SSL/TLS**: modo **Full (strict)**: Cloudflare se conecta al servidor por HTTPS y revisa el certificado (el
+      de Let's Encrypt también le sirve). **SSL/TLS → Edge Certificates**: **Always Use HTTPS** encendido.
+- [ ] **4. El proxy**: Cloudflare → **DNS**, la nube naranja (**Proxied**) solo en `@` y `www`. Los MX y TXT (Resend,
+      DKIM, DMARC, Email Routing) siguen en DNS only: el correo no pasa por el proxy. Enseguida, en Forge → sitio →
+      **SSL**, activar el certificado de origen.
+- [ ] **5. Seguridad** en Cloudflare:
+    - **Bot Fight Mode apagado** (**Security → Bots**). En el plan gratis no se le puede quitar ninguna ruta, y puede
+      bloquear los avisos de Wompi a `/webhooks/pagos`, que llegan de servidor a servidor, sin navegador. Turnstile ya
+      cuida los formularios.
+    - **Security Level**: Medium.
+    - Una **regla personalizada del WAF** (**Security → WAF → Custom rules**), la primera de la lista, que nunca desafíe
+      a Wompi ni al monitor de disponibilidad. Acción **Skip**, con todo lo que ofrezca saltar (las demás reglas, el
+      Security Level, la revisión del navegador). Expresión:
+
+        ```text
+        (http.request.uri.path eq "/webhooks/pagos") or (http.request.uri.path eq "/up")
+        ```
+
+    - Opcional: una regla que bloquee los escáneres de WordPress y PHP, que llegan solos a cualquier sitio. La
+      aplicación no tiene esas rutas. Acción **Block**:
+
+        ```text
+        (http.request.uri.path contains "/wp-") or (http.request.uri.path contains "xmlrpc") or (http.request.uri.path contains ".env")
+        ```
+
+- [ ] **6. Cerrar el servidor a todo lo que no sea Cloudflare**. La IP del droplet estuvo en el DNS público con la nube
+      gris y queda en los históricos de DNS: quien la tenga puede saltarse Cloudflare y llegarle directo.
+    - En Forge → servidor → **Network**, abrir los puertos 80 y 443 solo para cada rango de `config/cloudflare.php` (15
+      de IPv4 y 7 de IPv6) y borrar las reglas de 80 y 443 abiertas a todos. El 22 (SSH) se deja como está: Forge
+      entra por ahí.
+    - Si el panel no acepta rangos, desde el servidor:
+
+        ```bash
+        for ip in $(curl -s https://www.cloudflare.com/ips-v4) $(curl -s https://www.cloudflare.com/ips-v6); do
+            sudo ufw allow proto tcp from "$ip" to any port 80,443 comment cloudflare
+        done
+        sudo ufw status numbered   # y borrar las de 80 y 443 desde «Anywhere»: sudo ufw delete <número>
+        ```
+
+    - Para deshacerlo, si algo deja de llegar: volver a abrir el 80 y el 443 a todos (en **Network** o con
+      `sudo ufw allow 80,443/tcp`). Si Cloudflare cambia sus rangos (avisa antes), se actualizan aquí y en
+      `config/cloudflare.php`.
+
+- [ ] **7. Revisar**:
+    - El sitio abre y el candado muestra el certificado de Cloudflare, no el de origen.
+    - `curl -sI https://photospeed.com.co | grep -iE '^(server|cf-ray)'` muestra `server: cloudflare` y un `cf-ray`.
+    - Un pago en el sandbox de Wompi se confirma solo, sin esperar a `payments:reconcile`: el aviso llegó. En
+      **Security → Events** no hay nada bloqueado en `/webhooks/pagos`.
+    - UptimeRobot sigue en verde.
+    - Los límites ven la IP real: buscar con un selfie desde el celular, con los datos móviles, y en el servidor
+      `php artisan tinker --execute="echo App\Models\FaceConsent::latest('id')->value('ip');"`. Tiene que ser la IP
+      del celular (la que muestra «cuál es mi IP» en el navegador), no una de Cloudflare (`104.16…`, `172.64…`,
+      `162.158…`). El log de nginx sí muestra las de Cloudflare: nginx no lee esas cabeceras, la aplicación sí.
+    - **Turnstile** → el widget: las visitas y los desafíos resueltos aparecen en sus estadísticas.
+- **8. Emergencias**:
+    - **Un ataque**: Cloudflare → **Overview** de la zona → **Under Attack Mode**. Desafía a cada visitante unos
+      segundos antes de entrar. La regla del paso 5 deja pasar a Wompi; si aun así un aviso no llega,
+      `payments:reconcile` confirma el pago en 10 minutos. Apagarlo cuando pase.
+    - **Volver a la nube gris**, si el proxy rompe algo, en este orden: abrir de nuevo el 80 y el 443 a todos (paso 6),
+      activar en Forge el certificado de Let's Encrypt (si venció, sacar uno nuevo después del último paso) y poner la
+      nube gris en `@` y `www`. Turnstile sigue funcionando sin el proxy.

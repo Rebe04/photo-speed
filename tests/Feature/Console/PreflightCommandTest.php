@@ -40,6 +40,8 @@ function productionConfig(): void
         'backup.backup.password' => 'secreto',
         'logging.channels.stack.channels' => ['daily'],
         'logging.channels.single.level' => 'info',
+        'services.turnstile.site_key' => '0x4AAAAAAAsite',
+        'services.turnstile.secret_key' => '0x4AAAAAAAsecret',
     ]);
 }
 
@@ -73,6 +75,8 @@ test('each missing piece fails with what to fix', function (array $config, strin
     'alerts' => [['photospeed.alerts_email' => null], 'PHOTOSPEED_ALERTS_EMAIL no es un correo'],
     'backup password' => [['backup.backup.password' => null], 'falta BACKUP_ARCHIVE_PASSWORD'],
     'rekognition' => [['services.rekognition.secret' => null], 'falta AWS_SECRET_ACCESS_KEY'],
+    'turnstile site key' => [['services.turnstile.site_key' => null], 'Protección contra bots: falta TURNSTILE_SITE_KEY'],
+    'turnstile secret key' => [['services.turnstile.secret_key' => ''], 'Protección contra bots: falta TURNSTILE_SECRET_KEY'],
 ]);
 
 test('the sandbox keys of Wompi are a warning, not an error', function () {

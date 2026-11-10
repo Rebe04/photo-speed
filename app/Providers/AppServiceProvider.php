@@ -95,28 +95,36 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
+    /**
+     * Los topes por IP son para un festival (1.22): cientos de corredores
+     * salen por la misma IP del wifi del evento o de su operador móvil, y
+     * Turnstile ya frena a los bots. Detrás de Cloudflare la IP es la del
+     * visitante (bootstrap/app.php).
+     */
     protected function configureRateLimiting(): void
     {
         // Cada selfie busca en las colecciones de todos los eventos con caras (1.11d).
-        RateLimiter::for('face-data-erasure', fn (Request $request): Limit => Limit::perHour(10)
+        RateLimiter::for('face-data-erasure', fn (Request $request): Limit => Limit::perHour(30)
             ->by($request->ip())
             ->response(fn () => back()->withErrors(['selfie' => __('You tried too many times. Try again in an hour.')])));
 
         // Cada selfie busca en la colección de un evento (1.12b).
-        RateLimiter::for('selfie-search', fn (Request $request): Limit => Limit::perHour(20)
+        RateLimiter::for('selfie-search', fn (Request $request): Limit => Limit::perHour(100)
             ->by($request->ip())
             ->response(fn () => back()->withErrors(['selfie' => __('You tried too many times. Try again in an hour.')])));
 
-        // Cada orden sin sesión puede crear una cuenta con cualquier correo
-        // (1.13). Con sesión cuenta por cuenta, para no frenar a los demás
-        // compradores de la misma red.
+        // Con sesión cuenta por cuenta, para no frenar a los demás compradores
+        // de la misma red; sin ella, por IP.
+        $perUserOrIp = fn (Request $request, int $perUser, int $perIp): Limit => $request->user() !== null
+            ? Limit::perHour($perUser)->by('user:'.$request->user()->id)
+            : Limit::perHour($perIp)->by('ip:'.$request->ip());
+
         // Cada «Pagar» crea un intento en la pasarela (1.14).
-        RateLimiter::for('payment', fn (Request $request): Limit => Limit::perHour(20)
-            ->by($request->user() !== null ? 'user:'.$request->user()->id : 'ip:'.$request->ip())
+        RateLimiter::for('payment', fn (Request $request): Limit => $perUserOrIp($request, 20, 60)
             ->response(fn () => back()->withErrors(['payment' => __('You tried too many times. Try again in an hour.')])));
 
-        RateLimiter::for('checkout', fn (Request $request): Limit => Limit::perHour(10)
-            ->by($request->user() !== null ? 'user:'.$request->user()->id : 'ip:'.$request->ip())
+        // Cada orden sin sesión puede crear una cuenta con cualquier correo (1.13).
+        RateLimiter::for('checkout', fn (Request $request): Limit => $perUserOrIp($request, 10, 60)
             ->response(fn () => back()->withErrors(['cart' => __('You tried too many times. Try again in an hour.')])));
 
         // Cada pedido envía un correo (1.16): pocos por correo, para no
@@ -125,7 +133,7 @@ class AppServiceProvider extends ServiceProvider
             fn (Limit $limit): Limit => $limit->response(fn () => back()->withErrors(['email' => __('You tried too many times. Try again in an hour.')])),
             [
                 Limit::perHour(5)->by('email:'.Str::lower(trim($request->string('email')->toString()))),
-                Limit::perHour(20)->by('ip:'.$request->ip()),
+                Limit::perHour(100)->by('ip:'.$request->ip()),
             ],
         ));
     }

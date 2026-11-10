@@ -293,11 +293,14 @@ test('a draft event has no selfie search', function () {
     $this->get(route('events.selfie.show', $draft))->assertNotFound();
 });
 
-test('it allows twenty searches an hour from the same address', function () {
-    for ($i = 0; $i < 20; $i++) {
-        $this->rekognition->finds();
-        $this->post(route('events.selfie.store', $this->event), ['selfie' => searchSelfie()])->assertSessionHasNoErrors();
+test('it allows a hundred searches an hour from the same address', function () {
+    // Cada intento cuenta, también el que no pasa la validación (1.22: el festival).
+    for ($i = 0; $i < 99; $i++) {
+        $this->post(route('events.selfie.store', $this->event))->assertSessionHasErrors('selfie');
     }
+
+    $this->rekognition->finds();
+    $this->post(route('events.selfie.store', $this->event), ['selfie' => searchSelfie()])->assertSessionHasNoErrors();
 
     $this->post(route('events.selfie.store', $this->event), ['selfie' => searchSelfie()])
         ->assertSessionHasErrors(['selfie' => 'Lo intentaste muchas veces. Inténtalo de nuevo en una hora.']);
