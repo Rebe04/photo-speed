@@ -28,21 +28,24 @@ export function SelfieSearch({
     const [processing, setProcessing] = useState(false);
     // Protección contra bots (1.22): el token va con el selfie.
     const turnstile = useRef<TurnstileHandle>(null);
-    const token = useRef('');
 
-    const search = (file: File) => {
+    const search = async (file: File) => {
         if (!action) {
             return;
         }
 
+        // Se busca apenas se elige la foto: si Turnstile no ha terminado su
+        // revisión (en el celular tarda unos segundos), se espera el token.
+        setProcessing(true);
+        const token = (await turnstile.current?.token()) ?? '';
+
         router.post(
             action,
-            { selfie: file, [TURNSTILE_FIELD]: token.current },
+            { selfie: file, [TURNSTILE_FIELD]: token },
             {
                 forceFormData: true,
                 // Solo al fallar: los resultados abren arriba.
                 preserveScroll: 'errors',
-                onStart: () => setProcessing(true),
                 onFinish: () => {
                     setProcessing(false);
                     turnstile.current?.reset();
@@ -71,18 +74,12 @@ export function SelfieSearch({
                     const file = event.target.files?.[0];
 
                     if (file) {
-                        search(file);
+                        void search(file);
                     }
                 }}
             />
             <div>
-                <Turnstile
-                    ref={turnstile}
-                    action="selfie-search"
-                    onToken={(value) => {
-                        token.current = value;
-                    }}
-                />
+                <Turnstile ref={turnstile} action="selfie-search" />
                 <Button
                     type="button"
                     variant="outline"

@@ -1,5 +1,11 @@
 import { usePage } from '@inertiajs/react';
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useImperativeHandle,
+    useRef,
+    useState,
+} from 'react';
 import type { Ref } from 'react';
 import InputError from '@/components/input-error';
 import { cn } from '@/lib/utils';
@@ -70,7 +76,17 @@ function loadTurnstile(): Promise<TurnstileApi> {
 export type TurnstileHandle = {
     /** Pide un token nuevo: cada uno sirve para un solo envío. */
     reset: () => void;
+    /**
+     * El token, apenas Cloudflare lo entregue: en el celular la revisión
+     * invisible tarda unos segundos, y un envío inmediato saldría sin él.
+     * Vacío si no llega en TOKEN_WAIT_MS (el servidor pide intentarlo de
+     * nuevo) o si no hay llave.
+     */
+    token: () => Promise<string>;
 };
+
+/** Lo que se espera el token antes de enviar sin él. */
+const TOKEN_WAIT_MS = 15_000;
 
 /**
  * Protección contra bots de Cloudflare Turnstile (tarea 1.22). Casi nadie la
@@ -98,6 +114,9 @@ export function Turnstile({
     const container = useRef<HTMLDivElement>(null);
     const widget = useRef<string | null>(null);
     const tokenListener = useRef(onToken);
+    // El token vigente y quienes lo esperan (token() antes de que llegue).
+    const current = useRef('');
+    const waiting = useRef<((token: string) => void)[]>([]);
     // Solo ocupa lugar cuando Cloudflare le pide algo a la persona.
     const [interactive, setInteractive] = useState(false);
 
@@ -105,19 +124,43 @@ export function Turnstile({
         tokenListener.current = onToken;
     });
 
+    const receive = useCallback((token: string) => {
+        current.current = token;
+        tokenListener.current?.(token);
+
+        if (token !== '') {
+            waiting.current.splice(0).forEach((resolve) => resolve(token));
+        }
+    }, []);
+
     useImperativeHandle(
         ref,
         () => ({
             reset: () => {
-                tokenListener.current?.('');
+                receive('');
                 setInteractive(false);
 
                 if (widget.current !== null) {
                     window.turnstile?.reset(widget.current);
                 }
             },
+            token: () => {
+                if (!siteKey || current.current !== '') {
+                    return Promise.resolve(current.current);
+                }
+
+                return new Promise<string>((resolve) => {
+                    waiting.current.push(resolve);
+                    window.setTimeout(() => {
+                        waiting.current = waiting.current.filter(
+                            (waiter) => waiter !== resolve,
+                        );
+                        resolve(current.current);
+                    }, TOKEN_WAIT_MS);
+                });
+            },
         }),
-        [],
+        [siteKey, receive],
     );
 
     useEffect(() => {
@@ -143,9 +186,9 @@ export function Turnstile({
                         language: 'es',
                         appearance: 'interaction-only',
                         size: 'flexible',
-                        callback: (token) => tokenListener.current?.(token),
-                        'expired-callback': () => tokenListener.current?.(''),
-                        'error-callback': () => tokenListener.current?.(''),
+                        callback: (token) => receive(token),
+                        'expired-callback': () => receive(''),
+                        'error-callback': () => receive(''),
                         'before-interactive-callback': () =>
                             setInteractive(true),
                         'after-interactive-callback': () =>
@@ -164,7 +207,7 @@ export function Turnstile({
                 widget.current = null;
             }
         };
-    }, [siteKey, action]);
+    }, [siteKey, action, receive]);
 
     if (!siteKey) {
         return null;
