@@ -3,8 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Event;
+use App\Models\HomeImage;
 use App\Models\Photo;
 use App\Support\EventCover;
+use App\Support\HomeImages;
 use App\Support\Media;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -77,7 +79,23 @@ class PruneUnconfirmedUploads extends Command
             $covers += count($stale);
         });
 
-        $this->components->info(sprintf('Se borraron %d originales y %d portadas sin confirmar.', $originals, $covers));
+        // Fotos del inicio (1.24): el original se queda mientras alguna foto lo use.
+        $homeImages = 0;
+
+        foreach (array_chunk($this->staleFiles($disk, HomeImages::DIRECTORY.'/originals', $before), self::CHUNK) as $paths) {
+            $used = HomeImage::query()->whereIn('original_path', $paths)->pluck('original_path')->all();
+            $orphans = array_values(array_diff($paths, $used));
+
+            $disk->delete($orphans);
+            $homeImages += count($orphans);
+        }
+
+        $this->components->info(sprintf(
+            'Se borraron %d originales, %d portadas y %d fotos del inicio sin confirmar.',
+            $originals,
+            $covers,
+            $homeImages,
+        ));
 
         return self::SUCCESS;
     }

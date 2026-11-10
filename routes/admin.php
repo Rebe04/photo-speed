@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BibReviewController;
 use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\HiddenPhotoController;
+use App\Http\Controllers\Admin\HomeContentController;
 use App\Http\Controllers\Admin\OrganizerReviewController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\PhotographerVerificationController;
@@ -54,6 +55,17 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::get('settings', [PlatformSettingsController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [PlatformSettingsController::class, 'update'])->name('settings.update');
+
+        // Gestor de contenidos del inicio (1.24).
+        Route::get('home-content', [HomeContentController::class, 'edit'])->name('home-content.edit');
+        Route::post('home-content/upload-url', [HomeContentController::class, 'uploadUrl'])
+            ->middleware('throttle:30,1')
+            ->name('home-content.upload-url');
+        Route::post('home-content/images', [HomeContentController::class, 'store'])->name('home-content.images.store');
+        Route::patch('home-content/images/{homeImage}', [HomeContentController::class, 'update'])->name('home-content.images.update');
+        Route::put('home-content/images/{homeImage}/crop', [HomeContentController::class, 'crop'])->name('home-content.images.crop');
+        Route::post('home-content/images/{homeImage}/move', [HomeContentController::class, 'move'])->name('home-content.images.move');
+        Route::delete('home-content/images/{homeImage}', [HomeContentController::class, 'destroy'])->name('home-content.images.destroy');
 
         // Identificación de dorsales (1.11), en cualquier evento. Las mismas acciones están en routes/organizer.php.
         Route::get('bibs', [BibReviewController::class, 'index'])->name('bibs.index');

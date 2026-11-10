@@ -24,6 +24,8 @@ import {
 } from '@/components/motion/shutter-transition';
 import { SpeedReveal } from '@/components/motion/speed-reveal';
 import { CoverPreview } from '@/components/cover-uploader';
+import { defaultCropBox, ImageCropper } from '@/components/image-cropper';
+import type { CropBox } from '@/components/image-cropper';
 import { EmptyState } from '@/components/empty-state';
 import { EnrollmentStatusBadge } from '@/components/enrollment-status-badge';
 import { EventStatusBadge } from '@/components/event-status-badge';
@@ -224,6 +226,36 @@ function PhotoDropzoneDemo() {
                     suben)
                 </p>
             )}
+        </div>
+    );
+}
+
+/** ImageCropper con su propio estado, como en el gestor del inicio (1.24). */
+function CropperDemo({
+    picture,
+    aspect,
+}: {
+    picture: Picture;
+    aspect?: number;
+}) {
+    const [box, setBox] = useState<CropBox | null>(
+        aspect
+            ? defaultCropBox(aspect, picture.width, picture.height)
+            : [0.37, 0.6, 0.25, 0.2],
+    );
+
+    return (
+        <div className="grid gap-2">
+            <ImageCropper
+                src={picture.src}
+                alt={picture.alt}
+                value={box}
+                onChange={setBox}
+                aspect={aspect}
+            />
+            <p className="text-exif font-mono text-muted-foreground tabular-nums">
+                {box?.map((value) => value.toFixed(3)).join(' · ')}
+            </p>
         </div>
     );
 }
@@ -715,6 +747,22 @@ export default function Styleguide({
                                     />
                                 </div>
                             </div>
+                            {hero && (
+                                <div>
+                                    <p className="text-exif text-muted-foreground">
+                                        Recorte · ImageCropper (2:3 del hero y
+                                        libre para marcar el dorsal, gestor del
+                                        inicio)
+                                    </p>
+                                    <div className="mt-3 grid gap-6 sm:grid-cols-2">
+                                        <CropperDemo
+                                            picture={hero}
+                                            aspect={2 / 3}
+                                        />
+                                        <CropperDemo picture={hero} />
+                                    </div>
+                                </div>
+                            )}
                             <div>
                                 <p className="text-exif text-muted-foreground">
                                     Celular y documento · IdentityFields

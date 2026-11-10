@@ -235,5 +235,19 @@
     "Alert in :app: :message": "Alerta en :app: :message",
     "The application logged a :level message at :time:": "La aplicación registró un mensaje :level el :time:",
     "The same message is not sent again for :minutes minutes. Every occurrence stays in the log.": "El mismo mensaje no se vuelve a enviar en :minutes minutos. Cada vez que ocurre queda en el log.",
-    "Confirm you are not a robot and try again.": "Confirma que no eres un robot e inténtalo de nuevo."
+    "Confirm you are not a robot and try again.": "Confirma que no eres un robot e inténtalo de nuevo.",
+    "The photo can weigh up to :size MB.": "La foto puede pesar hasta :size MB.",
+    "The photo must be a JPG, PNG or WebP file.": "La foto tiene que ser JPG, PNG o WebP.",
+    "Moments can have up to :count photos.": "«Instantes» puede tener hasta :count fotos.",
+    "This photo cannot be cropped.": "Esta foto no se puede recortar.",
+    "The crop must fit inside the photo.": "El recorte tiene que quedar dentro de la foto.",
+    "The crop must keep the proportion of its section.": "El recorte tiene que conservar la proporción de su sección.",
+    "The crop is too small: it must be at least :width px wide.": "El recorte es muy pequeño: tiene que medir al menos :width px de ancho.",
+    "The bib box must fit inside the photo.": "El recuadro del dorsal tiene que quedar dentro de la foto.",
+    "description": "descripción",
+    "author": "autor",
+    "We are processing the photo. It will be ready in a moment.": "Estamos procesando la foto. Estará lista en un momento.",
+    "Photo details saved.": "Datos de la foto guardados.",
+    "We are applying the crop. It will be ready in a moment.": "Estamos aplicando el recorte. Estará listo en un momento.",
+    "Photo removed from the home page.": "Foto quitada del inicio."
 }
