@@ -153,6 +153,7 @@ Detalles:
 - **Portada:** se sube del navegador directo a Spaces con URL prefirmada, como las fotos. Un job encolado (cola `images`) genera las versiones WebP públicas en varios anchos. Lleva crédito obligatorio («Foto: Nombre», ver `docs/BRAND.md` §8).
 - **Slug:** sale del nombre más el año de la fecha (`media-maraton-del-meta-2026`), con sufijo si ya existe. Se recalcula mientras el evento está en borrador y queda fijo al publicar, para no romper los enlaces. La página pública vive en `/eventos/{slug}` (tarea 1.12).
 - **Hora de inicio** (`start_time`, hora de Colombia): obligatoria: desde esa hora se suben las fotos (§4.2). Los eventos creados antes de pedirla la completan al editarlos o para publicar.
+- **Dorsales (tarea 1.23, §12 decisión 24):** la casilla «Este evento usa dorsales» (`events.uses_bibs`) viene marcada. Si el evento no tiene dorsales (un festival), el organizador la desmarca: no se leen dorsales (§5), no hay búsqueda por dorsal, pestaña «Dorsales» ni rango de dorsales en las reglas, y el competidor encuentra sus fotos con un selfie y compra fotos sueltas o el paquete de su cara (§3.3). Se puede cambiar en cualquier momento: la lectura de dorsales sigue el valor al procesar cada foto, y las páginas lo siguen de inmediato. Los dorsales y el rango ya guardados se conservan.
 - **Publicar** exige nombre, deporte, fecha, hora de inicio, ciudad, lugar, portada procesada y su crédito, y las reglas configuradas (§3.1).
 - **Después de publicar** se puede editar todo menos el slug. Un evento publicado no se despublica ni se borra; solo se borran los borradores.
 - El paso a `closed` está pendiente (ver §12).
@@ -228,6 +229,7 @@ Detalles de la página pública (tarea 1.12):
 - **Fotos no identificadas** (§4.3): 24 por página, en el orden en que se tomaron, también las revisadas sin dorsal visible. Se compran sueltas.
 - **Lo que llega al navegador:** solo las vistas previas con marca de agua, con el crédito del fotógrafo (su nombre público). Nunca el thumb (no lleva marca), la versión para OCR ni el original.
 - **Página del evento:** fotos listas, fotógrafos con fotos, fotos sin identificar con enlace a su apartado, y 12 fotos de muestra. La búsqueda por selfie se agrega en la 1.12b.
+- **Evento sin dorsales (1.23, §4.1):** no hay buscador por dorsal ni la cifra de fotos sin identificar. «Buscar con un selfie» es la acción principal (botón lleno, con el mismo aviso y Turnstile), y el enlace «Ver todas las fotos del evento» lleva al apartado de no identificadas, que muestra todas las fotos listas del evento, con el título «Todas las fotos del evento», 24 por página como siempre. `/eventos/{slug}/resultados` vuelve a la página del evento.
 - **Inicio:** los 24 eventos públicos de fecha más reciente, con enlace a su página; el contador suma las fotos listas y los eventos públicos, y «Así de rápido» toma el precio de foto más bajo.
 - **Carrito:** hasta la 1.13 vive en el navegador y es de un solo evento, porque cada orden es de un evento: agregar algo de otro evento empieza un carrito nuevo, y se avisa. El botón de pagar queda desactivado.
 
@@ -320,6 +322,7 @@ Detalles de `DetectBibsJob` (tarea 1.10):
 - **Rango:** con `bib_min` y `bib_max` se descarta lo que cae fuera. Sin rango se aceptan números de hasta 6 cifras, para no tomar años, horas o teléfonos de los pendones.
 - **Un dorsal por foto:** si el mismo número aparece dos veces, se guarda una sola con su lectura más confiable.
 - **Resultado:** la foto queda en `ready`, también si no se leyó ningún dorsal (es una foto no identificada, §4.3, hasta que el organizador o el admin la identifican en la 1.11). La confianza se guarda en puntos básicos y el recuadro (`bbox`) en proporciones de la imagen (0 a 1). La primera foto lista pasa el evento a `selling` (§4.1).
+- **Evento sin dorsales (1.23):** no llama a Rekognition. La foto pasa a `ready` sin dorsales, como una donde no se leyó ninguno, y sigue a `IndexFacesJob` por el mismo camino, también desde el rescate de fotos atascadas. La identificación por cara (1.11c) corre igual y, sin lecturas, no pone dorsales: cada persona queda unida solo por su cara.
 - **Reintentos:** reemplaza las lecturas `ocr` de la foto y nunca toca los dorsales puestos a mano (`manual`, por el organizador o el admin); si ya pusieron ese número, manda el suyo. Si Rekognition no responde, se reintenta 3 veces; al agotarse la foto se queda en `processed` (es válida) y el rescate de fotos atascadas la vuelve a encolar (1.10b).
 
 Rescate de fotos atascadas (tarea 1.10b):
@@ -331,7 +334,7 @@ Rescate de fotos atascadas (tarea 1.10b):
 
 Detalles de la identificación de dorsales (tarea 1.11):
 
-- **Quién:** el organizador en sus eventos (pestaña «Dorsales» del evento, `/organizer/events/{evento}/bibs`) y el admin en cualquiera (Admin → Dorsales, `/admin/bibs`, primero los eventos con más fotos pendientes). El fotógrafo no (§12, decisión 16). Un borrador no tiene fotos. Solo se trabaja sobre fotos en `ready`.
+- **Quién:** el organizador en sus eventos (pestaña «Dorsales» del evento, `/organizer/events/{evento}/bibs`) y el admin en cualquiera (Admin → Dorsales, `/admin/bibs`, primero los eventos con más fotos pendientes). El fotógrafo no (§12, decisión 16). Un borrador no tiene fotos, y un evento sin dorsales (1.23) no tiene pestaña ni aparece en la lista del admin: sus rutas responden 404. Solo se trabaja sobre fotos en `ready`.
 - **Varios dorsales por foto:** una foto puede tener a varios competidores (dos amigos abrazados para la foto), cada uno con su dorsal confirmado. Aparece al buscar cualquiera de ellos y cada uno la puede comprar (§4.3).
 - **Apartados:** «Con sugerencia» (fotos con alguna lectura `suggested` por resolver, también si ya tienen otro dorsal confirmado: el OCR pudo leer bien a un competidor y dudar con el otro), «Sin sugerencia» (no identificadas sin nada por resolver: el OCR no leyó nada o ya se descartó lo que sugirió), «Sin dorsal visible» (revisadas sin dorsal) y «Todas» (todas las fotos listas, también las identificadas, para corregir un dorsal o agregar el de otro competidor que el OCR no vio). Los dos primeros son las fotos pendientes. Sin apartado elegido abre en «Con sugerencia» y, si está vacío, en «Sin sugerencia». Las fotos van en el orden en que se tomaron, 24 por página.
 - **Acciones:** confirmar una lectura sugerida (conserva su origen y su confianza), descartarla (`rejected`), agregar un dorsal a mano y corregir una lectura. Una lectura descartada se puede volver a confirmar, y un dorsal confirmado (también uno del OCR) se puede descartar. Corregir descarta la lectura y agrega el número correcto, que hereda su recuadro. El dorsal a mano se normaliza como el del OCR (`BibNumber`), queda `confirmed` con origen `manual` y sin confianza, y DetectBibsJob nunca lo reemplaza. Si el número ya estaba en la foto (sugerido o descartado), se reusa su fila; si ya estaba confirmado, se avisa.
@@ -502,11 +505,12 @@ events                id, organizer_id, name, slug (unique), sport_id, event_dat
                       cover_path nullable, cover_width, cover_height, cover_credit,
                       cover_status (enum: processing|ready|failed) nullable, cover_upload_path,
                       status (enum: draft|published|selling|closed), published_at,
-                      has_minors (bool),
+                      has_minors (bool), uses_bibs (bool, default true),
                       bibs_identification_requested_at, bibs_identified_at,
                       faces_deleted_at, face_collection_deleted_at
                       -- cover_path es la base de las versiones WebP ({cover_path}-{ancho}.webp)
                       -- has_minors: informativo, ya no desactiva el reconocimiento facial (§6)
+                      -- uses_bibs: sin dorsales no se leen ni se buscan; se busca por selfie (§4.1, 1.23)
                       -- bibs_identification_*: rescate de la identificación por cara (§5.1, 1.11c)
                       -- faces_deleted_at: cuándo empezó el borrado de sus datos faciales; face_collection_deleted_at: cuándo se confirmó el de su colección (§6, 1.11d)
 event_rules           event_id (unique), photo_price, package_price,
@@ -887,6 +891,9 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [x] 1.22 Cloudflare con proxy y protección contra bots
     - Para el primer festival: ver la IP real de cada visitante detrás del proxy de Cloudflare, frenar a los bots en los formularios públicos que cuestan (Rekognition, correos, cuentas) y subir los límites por IP, porque cientos de corredores comparten la IP del wifi del evento o de su operador móvil.
     - Hecho: la app confía en `X-Forwarded-For` y `X-Forwarded-Proto` solo desde los rangos de Cloudflare (`config/cloudflare.php`, `bootstrap/app.php`); Turnstile (`App\Rules\Turnstile`, el campo `cf-turnstile-response` y el componente `Turnstile`) en el registro, la búsqueda por selfie, «borrar mis datos» y «entrar con correo», revisado antes de Rekognition y del correo. Sin las llaves no se pide, y si Cloudflare no responde deja pasar con un aviso en el log; `app:preflight` exige `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`. Los límites por hora: búsqueda por selfie 100 por IP, «borrar mis datos» 30, «entrar con correo» 5 por correo y 100 por IP, confirmar la orden 10 por cuenta o 60 por IP, pagar 20 por cuenta o 60 por IP. Falta hacer los pasos en los paneles de Cloudflare y Forge, en orden: `docs/deploy-forge.md`, sección 11 (2026-11-09).
+- [x] 1.23 Eventos sin dorsales (§4.1, §12 decisión 24)
+    - Para el primer festival, que no tiene dorsales: el organizador desmarca «Este evento usa dorsales» y el competidor encuentra sus fotos con un selfie, y compra fotos sueltas o el paquete de su cara.
+    - Hecho: `events.uses_bibs` (migración nueva, `true` en los eventos que ya existen) y la casilla en el formulario del evento; `DetectBibsJob` no llama a Rekognition sin dorsales y deja la foto en `ready` para registrar sus caras, también desde `photos:requeue-stuck`; en la página pública no hay buscador por dorsal, el selfie es la acción principal y «Ver todas las fotos del evento» lleva al apartado de no identificadas con todas las fotos listas; `/eventos/{slug}/resultados` vuelve a la página del evento; sin pestaña «Dorsales» (sus rutas responden 404), sin el evento en Admin → Dorsales y sin el rango de dorsales en las reglas (se conserva el guardado); en «Mis fotos» las fotos quedan «Lista», sin los apartados ni la búsqueda por dorsal (2026-11-09).
 
 ### Fase 2
 
@@ -961,3 +968,4 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Uso promocional:** la plataforma puede usar fotos de un evento para promocionarlo en su página y en sus redes, también en anuncios pagados, con el crédito del fotógrafo cuando el formato lo permita.
     - **Qué ve cada uno de las ventas** (1.17 y 1.18b): ni el organizador ni los fotógrafos ven quién compró ni sus datos; el admin ve todo. Detalle en las tareas.
 23. ~~Retracto del comprador.~~ **Resuelta:** 5 días hábiles desde el pago, si no ha descargado ninguna foto de la orden, como Fotop (allá son 7 días corridos, por la ley brasileña). Se devuelve todo lo pagado (§9, tarea 1.19c). El abogado confirma que la regla de la descarga se ajusta a la Ley 1480.
+24. ~~Evento sin dorsales.~~ **Resuelta (noviembre de 2026, §4.1, tarea 1.23):** pasó con el primer festival, que no tiene dorsales. El organizador decide si el evento usa dorsales; sin ellos no se leen ni se buscan, y el competidor encuentra sus fotos con un selfie y compra fotos sueltas o el paquete de su cara (§3.3, decisión 19). Sin dorsales, la persona se une solo por la cara: algunas fotos de la misma persona (de perfil, con gafas, lejos) pueden quedar aparte, en «Más fotos donde podrías salir», y se compran sueltas. El apartado de no identificadas muestra todas las fotos del evento para revisarlas.

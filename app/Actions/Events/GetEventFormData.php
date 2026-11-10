@@ -44,6 +44,7 @@ class GetEventFormData
             'venue' => $event->venue,
             'coverCredit' => $event->cover_credit,
             'hasMinors' => $event->has_minors,
+            'usesBibs' => $event->uses_bibs,
             'status' => $event->status->value,
             'publishedAt' => $event->published_at?->toIso8601String(),
             'cover' => EventCover::picture($event),

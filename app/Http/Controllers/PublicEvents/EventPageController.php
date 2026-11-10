@@ -8,13 +8,15 @@ use App\Actions\PublicEvents\SearchPhotosByBib;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PublicEvents\SearchBibRequest;
 use App\Models\Event;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
  * Páginas públicas del evento (1.12), con cuenta o sin ella: el evento con
- * su buscador, los resultados por dorsal y las fotos no identificadas.
+ * su buscador, los resultados por dorsal y las fotos no identificadas (en
+ * un evento sin dorsales, todas sus fotos, 1.23).
  */
 class EventPageController extends Controller
 {
@@ -35,8 +37,13 @@ class EventPageController extends Controller
             ->withViewData('preloadImage', $cover !== null ? [...$cover, 'sizes' => self::COVER_SIZES] : null);
     }
 
-    public function results(SearchBibRequest $request, Event $event, SearchPhotosByBib $search): Response
+    public function results(SearchBibRequest $request, Event $event, SearchPhotosByBib $search): Response|RedirectResponse
     {
+        // Sin dorsales (1.23) no hay qué buscar: la página del evento ofrece el selfie.
+        if (! $event->uses_bibs) {
+            return to_route('events.show', $event);
+        }
+
         return Inertia::render('public/events/results', $search->handle($event, $request->bibNumber()));
     }
 

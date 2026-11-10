@@ -54,11 +54,13 @@ class EventPolicy
     /**
      * Identificar dorsales (1.11): el organizador en sus eventos y el admin
      * en cualquiera. El fotógrafo no, aunque las fotos sean suyas (§12,
-     * decisión 16). Un borrador no tiene fotos.
+     * decisión 16). Un borrador no tiene fotos, y un evento sin dorsales
+     * (1.23) no tiene qué identificar: sus dorsales guardados se conservan
+     * por si los vuelve a usar.
      */
     public function identifyBibs(User $user, Event $event): Response
     {
-        if ($event->isDraft()) {
+        if ($event->isDraft() || ! $event->uses_bibs) {
             return Response::denyAsNotFound();
         }
 

@@ -39,6 +39,8 @@ class GetEventEnrollments
                 'name' => $event->name,
                 'status' => $event->status->value,
                 'eventDate' => $event->event_date->toDateString(),
+                // Sin dorsales no hay pestaña «Dorsales» (1.23).
+                'usesBibs' => $event->uses_bibs,
             ],
             'enrollment' => [
                 'mode' => $event->rules?->enrollment_mode->value,

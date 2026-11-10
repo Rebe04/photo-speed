@@ -8,7 +8,8 @@ use App\Models\Event;
 
 /**
  * Props de la identificación de dorsales del admin (tarea 1.11): los eventos
- * con fotos listas, primero los que tienen más fotos pendientes.
+ * con fotos listas, primero los que tienen más fotos pendientes. Los
+ * eventos sin dorsales (1.23) no están: no tienen qué identificar.
  */
 class GetBibReviewEvents
 {
@@ -21,6 +22,7 @@ class GetBibReviewEvents
     {
         $events = Event::query()
             ->where('status', '!=', EventStatus::Draft)
+            ->where('uses_bibs', true)
             ->whereHas('photos', fn ($photos) => $photos->where('status', PhotoStatus::Ready))
             ->with('organizer.organizerProfile')
             ->withCount([

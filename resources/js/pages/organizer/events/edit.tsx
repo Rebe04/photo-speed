@@ -94,6 +94,7 @@ export default function EditEvent({ event, sports }: EditEventProps) {
                     eventId={event.id}
                     current="details"
                     status={event.status}
+                    usesBibs={event.usesBibs}
                     rulesMissing={event.missingForPublication.includes('rules')}
                 />
 

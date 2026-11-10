@@ -85,6 +85,12 @@ export type PublicEvent = {
     /** Ya pasó el fin de ventas: las fotos se ven pero no se venden. */
     salesEnded: boolean;
     photoCount: number;
+    /**
+     * Sin dorsales (1.23) no hay búsqueda por dorsal: se busca con un selfie
+     * y el apartado de no identificadas muestra todas las fotos del evento.
+     */
+    usesBibs: boolean;
+    /** Fotos sin dorsal confirmado; sin dorsales, todas las fotos listas. */
     unidentifiedCount: number;
     /** Se ofrece la búsqueda por selfie: hay fotos y el evento conserva sus caras (§6). */
     selfieSearch: boolean;

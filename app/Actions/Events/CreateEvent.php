@@ -13,7 +13,7 @@ class CreateEvent
     public function __construct(private readonly GenerateEventSlug $generateSlug) {}
 
     /**
-     * @param  array{name: string, sport_id: int, event_date: string, start_time: string, city: string, venue: string, cover_credit: string|null, has_minors: bool}  $data
+     * @param  array{name: string, sport_id: int, event_date: string, start_time: string, city: string, venue: string, cover_credit: string|null, has_minors: bool, uses_bibs: bool}  $data
      */
     public function handle(User $organizer, array $data): Event
     {

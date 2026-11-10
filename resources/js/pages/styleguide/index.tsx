@@ -119,8 +119,9 @@ const fallbackBibPhotos: BibReviewPhoto[] = [
 
 /**
  * Un ejemplo de MyPhotoCard por estado, con las fotos de la identificación
- * de dorsales: la primera identificada con sus dorsales y la segunda sin
- * identificar; las otras dos, en proceso y con error, no tienen miniatura.
+ * de dorsales: la primera identificada con sus dorsales, la segunda sin
+ * identificar y la tercera lista en un evento sin dorsales (1.23); las otras
+ * dos, en proceso y con error, no tienen miniatura.
  */
 function myPhotoExamples(source: BibReviewPhoto[]): MyPhoto[] {
     const asMyPhoto = (
@@ -156,6 +157,8 @@ function myPhotoExamples(source: BibReviewPhoto[]): MyPhoto[] {
     return [
         asMyPhoto(first, true),
         { ...asMyPhoto(second, false), id: -1 },
+        // En un evento sin dorsales (1.23): lista, sin «sin identificar».
+        { ...asMyPhoto(second, false), id: -4, state: 'ready' },
         { ...pending, id: -2, name: 'DSC04907.JPG', state: 'processing' },
         { ...pending, id: -3, name: 'DSC04911.JPG', state: 'failed' },
     ];
@@ -776,6 +779,16 @@ export default function Styleguide({
                             </div>
                             <div>
                                 <p className="text-exif text-muted-foreground">
+                                    SelfieSearch primary: la acción principal en
+                                    un evento sin dorsales (1.23)
+                                </p>
+                                <SelfieSearch
+                                    primary
+                                    className="mt-3 max-w-xs"
+                                />
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
                                     Protección contra bots · Turnstile
                                 </p>
                                 <div className="mt-3 flex max-w-xs flex-col gap-3">
@@ -1370,8 +1383,9 @@ export default function Styleguide({
                             subió, solo para verla. Va entera, con los recuadros
                             de sus dorsales confirmados, y se amplía con lupa.
                             Sin dorsal lleva su estado con ícono y texto: sin
-                            identificar, en proceso o con error. No dice cuántas
-                            veces se vendió (§12, decisión 22).
+                            identificar, lista (en un evento sin dorsales), en
+                            proceso o con error. No dice cuántas veces se vendió
+                            (§12, decisión 22).
                         </p>
                         <ul className="mt-6 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
                             {myPhotoExamples(

@@ -12,6 +12,7 @@ import {
     formatDeadline,
     formatEventDate,
 } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import events from '@/routes/events';
 import type { EventPhoto, PublicEvent } from '@/types/media';
 
@@ -25,7 +26,9 @@ type EventShowProps = {
 
 /**
  * Página pública del evento (EventPageController@show): el buscador por
- * dorsal es la acción principal, con la búsqueda por selfie debajo.
+ * dorsal es la acción principal, con la búsqueda por selfie debajo. En un
+ * evento sin dorsales (1.23) el selfie es la acción principal y el enlace
+ * lleva a todas las fotos del evento.
  */
 export default function EventShow({
     event,
@@ -72,7 +75,12 @@ export default function EventShow({
                             {event.venue} · {event.city}
                         </p>
 
-                        <dl className="mt-6 grid grid-cols-3 gap-4 border-y border-border py-4">
+                        <dl
+                            className={cn(
+                                'mt-6 grid gap-4 border-y border-border py-4',
+                                event.usesBibs ? 'grid-cols-3' : 'grid-cols-2',
+                            )}
+                        >
                             <div>
                                 <dt className="text-exif text-muted-foreground">
                                     Fotos
@@ -96,18 +104,20 @@ export default function EventShow({
                                     />
                                 </dd>
                             </div>
-                            <div>
-                                <dt className="text-exif text-muted-foreground">
-                                    Sin identificar
-                                </dt>
-                                <dd className="mt-1 text-2xl">
-                                    <NumberRoll
-                                        value={event.unidentifiedCount}
-                                        format="thousands"
-                                        rollOnMount
-                                    />
-                                </dd>
-                            </div>
+                            {event.usesBibs && (
+                                <div>
+                                    <dt className="text-exif text-muted-foreground">
+                                        Sin identificar
+                                    </dt>
+                                    <dd className="mt-1 text-2xl">
+                                        <NumberRoll
+                                            value={event.unidentifiedCount}
+                                            format="thousands"
+                                            rollOnMount
+                                        />
+                                    </dd>
+                                </div>
+                            )}
                         </dl>
                         {photographers.length > 0 && (
                             <p className="mt-3 text-sm text-muted-foreground">
@@ -136,24 +146,37 @@ export default function EventShow({
                                 </p>
                             )}
                         </div>
-                        <BibSearch
-                            action={events.results.url(event.slug)}
-                            range={event.bibRange}
-                        />
-                        {event.selfieSearch && (
+                        {event.usesBibs ? (
                             <>
-                                <p
-                                    aria-hidden
-                                    className="-my-2 flex items-center gap-3 text-exif text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-                                >
-                                    o
-                                </p>
+                                <BibSearch
+                                    action={events.results.url(event.slug)}
+                                    range={event.bibRange}
+                                />
+                                {event.selfieSearch && (
+                                    <>
+                                        <p
+                                            aria-hidden
+                                            className="-my-2 flex items-center gap-3 text-exif text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                                        >
+                                            o
+                                        </p>
+                                        <SelfieSearch
+                                            action={SelfieSearchController.store.url(
+                                                event.slug,
+                                            )}
+                                        />
+                                    </>
+                                )}
+                            </>
+                        ) : (
+                            event.selfieSearch && (
                                 <SelfieSearch
+                                    primary
                                     action={SelfieSearchController.store.url(
                                         event.slug,
                                     )}
                                 />
-                            </>
+                            )
                         )}
 
                         {event.salesEnded ? (
@@ -187,8 +210,9 @@ export default function EventShow({
                                 href={events.unidentified(event.slug)}
                                 className="-my-2 inline-flex min-h-11 items-center gap-2 text-sm text-foreground/85 hover:text-foreground"
                             >
-                                ¿Tu dorsal no se ve? Revisa las fotos sin
-                                identificar
+                                {event.usesBibs
+                                    ? '¿Tu dorsal no se ve? Revisa las fotos sin identificar'
+                                    : 'Ver todas las fotos del evento'}
                                 <ArrowRight
                                     aria-hidden
                                     className="size-4 shrink-0"

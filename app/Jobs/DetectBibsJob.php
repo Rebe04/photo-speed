@@ -27,6 +27,11 @@ use RuntimeException;
  * del OCR sin tocar los dorsales puestos a mano. Si Rekognition
  * no responde después de los reintentos, la foto se queda en `processed` (es
  * válida) y `photos:requeue-stuck` la vuelve a encolar.
+ *
+ * Un evento sin dorsales (1.23) no llama a Rekognition: la foto queda en
+ * `ready` sin dorsales y sigue a IndexFacesJob, por el mismo camino.
+ *
+ * @phpstan-import-type BibReading from BibReader
  */
 #[DeleteWhenMissingModels]
 class DetectBibsJob implements ShouldBeUnique, ShouldQueue
@@ -62,22 +67,10 @@ class DetectBibsJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        // La versión para OCR: sin marca de agua y nunca el original de alta
-        // resolución. Pesa alrededor de 1 MB, bajo el límite de 5 MB en bytes.
-        $image = $photo->ocr_path !== null ? Media::disk()->get($photo->ocr_path) : null;
-
-        if ($image === null) {
-            throw new RuntimeException("The OCR version of photo {$photo->id} could not be read.");
-        }
-
-        $result = $rekognition->detectText([
-            'Image' => ['Bytes' => $image],
-            'Filters' => ['WordFilter' => ['MinConfidence' => BibReader::SUGGESTED_BPS / 100]],
-        ]);
-
-        /** @var list<array<string, mixed>> $detections */
-        $detections = $result['TextDetections'] ?? [];
-        $bibs = BibReader::read($detections, $photo->event->rules?->bib_min, $photo->event->rules?->bib_max);
+        // Un evento sin dorsales (1.23) no llama al OCR: la foto pasa a
+        // `ready` sin dorsales, igual que una donde no se leyó ninguno, y
+        // sigue a sus caras.
+        $bibs = $photo->event->uses_bibs ? $this->readBibs($rekognition, $photo) : [];
 
         $ready = DB::transaction(function () use ($photo, $bibs): bool {
             // Con la foto bloqueada: si dos copias del job terminan a la vez, la segunda ya la ve lista.
@@ -115,5 +108,32 @@ class DetectBibsJob implements ShouldBeUnique, ShouldQueue
         if ($ready) {
             IndexFacesJob::dispatch($photo);
         }
+    }
+
+    /**
+     * Los dorsales que lee Rekognition DetectText en la versión para OCR,
+     * dentro del rango del evento.
+     *
+     * @return list<BibReading>
+     */
+    private function readBibs(RekognitionClient $rekognition, Photo $photo): array
+    {
+        // La versión para OCR: sin marca de agua y nunca el original de alta
+        // resolución. Pesa alrededor de 1 MB, bajo el límite de 5 MB en bytes.
+        $image = $photo->ocr_path !== null ? Media::disk()->get($photo->ocr_path) : null;
+
+        if ($image === null) {
+            throw new RuntimeException("The OCR version of photo {$photo->id} could not be read.");
+        }
+
+        $result = $rekognition->detectText([
+            'Image' => ['Bytes' => $image],
+            'Filters' => ['WordFilter' => ['MinConfidence' => BibReader::SUGGESTED_BPS / 100]],
+        ]);
+
+        /** @var list<array<string, mixed>> $detections */
+        $detections = $result['TextDetections'] ?? [];
+
+        return BibReader::read($detections, $photo->event->rules?->bib_min, $photo->event->rules?->bib_max);
     }
 }

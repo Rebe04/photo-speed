@@ -236,6 +236,7 @@ return [
         'venue' => 'lugar',
         'cover_credit' => 'crédito de la portada',
         'has_minors' => 'participan menores',
+        'uses_bibs' => 'usa dorsales',
         'content_type' => 'tipo de archivo',
         'size' => 'peso del archivo',
         'is_active' => 'activo',

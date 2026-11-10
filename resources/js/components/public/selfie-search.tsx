@@ -13,13 +13,19 @@ import { cn } from '@/lib/utils';
  * busca de una vez; el aviso queda a la vista antes de tocar el botón. Sin
  * `capture`: en el celular también deja elegir una foto de la carrera, que
  * compara mejor que una de otro día.
+ *
+ * En un evento sin dorsales (1.23) es la acción principal: `primary` le da
+ * el botón lleno del buscador por dorsal.
  */
 export function SelfieSearch({
     action,
+    primary = false,
     className,
 }: {
     /** URL de SelfieSearchController@store. Sin ella no busca (en /styleguide). */
     action?: string;
+    /** El botón lleno, cuando no hay buscador por dorsal. */
+    primary?: boolean;
     className?: string;
 }) {
     const id = useId();
@@ -82,9 +88,12 @@ export function SelfieSearch({
                 <Turnstile ref={turnstile} action="selfie-search" />
                 <Button
                     type="button"
-                    variant="outline"
+                    variant={primary ? 'default' : 'outline'}
                     size="lg"
-                    className="h-12 w-full bg-transparent text-base"
+                    className={cn(
+                        'h-12 w-full text-base',
+                        !primary && 'bg-transparent',
+                    )}
                     disabled={processing}
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? `${id}-error` : `${id}-notice`}
