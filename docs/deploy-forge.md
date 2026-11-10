@@ -81,12 +81,10 @@ El scheduler corre:
 
 ### DNS en Cloudflare
 
-- [x] Un registro **A** `@` y un **A** o **CNAME** `www` hacia la IP del droplet, en **DNS only** (nube gris), sin el
-      proxy de Cloudflare:
-    - Forge saca el certificado de Let's Encrypt contra el servidor;
-    - los límites por IP de la aplicación (`AppServiceProvider`) verían las IP de Cloudflare y no las de los
-      compradores, porque la aplicación no confía en sus proxies;
-    - los avisos de Wompi llegan directo al servidor.
+- [x] Un registro **A** `@` y un **A** o **CNAME** `www` hacia la IP del droplet. Se empieza en **DNS only** (nube
+      gris), así Forge saca el certificado de Let's Encrypt contra el servidor. Después se pasa al proxy de Cloudflare
+      (nube naranja) con la sección 11: desde la 1.22 la aplicación confía en los rangos de Cloudflare y ve la IP real
+      de cada comprador.
 
 ## 3. Variables de entorno
 
