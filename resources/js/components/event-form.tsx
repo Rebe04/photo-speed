@@ -200,7 +200,9 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
                         id="has_minors-hint"
                         className="text-sm text-muted-foreground"
                     >
-                        En este evento no se podrá buscar fotos con selfie.
+                        La búsqueda por selfie sigue activa. Como organizador,
+                        te encargas de que la inscripción de cada menor lleve la
+                        autorización de sus padres o acudientes.
                     </p>
                 </div>
             </div>
