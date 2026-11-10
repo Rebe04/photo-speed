@@ -78,7 +78,9 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    // En español aunque el .env no lo diga: en producción faltó APP_LOCALE y
+    // la validación salió en inglés (tarea 1.20).
+    'locale' => env('APP_LOCALE', 'es'),
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
