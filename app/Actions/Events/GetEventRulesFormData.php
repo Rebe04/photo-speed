@@ -25,6 +25,8 @@ class GetEventRulesFormData
                 'eventDate' => $event->event_date->toDateString(),
                 // ISO 8601; null si falta la hora de inicio.
                 'startsAt' => $event->startsAt()?->toIso8601String(),
+                // Sin dorsales no se pide su rango ni hay pestaña «Dorsales» (1.23).
+                'usesBibs' => $event->uses_bibs,
             ],
             'rules' => $rules === null ? null : [
                 'photoPrice' => $rules->photo_price,

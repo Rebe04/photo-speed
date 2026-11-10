@@ -33,6 +33,8 @@ export type EditableEvent = {
     venue: string;
     coverCredit: string | null;
     hasMinors: boolean;
+    /** Sin dorsales, el competidor busca sus fotos con un selfie (1.23). */
+    usesBibs: boolean;
     status: EventStatus;
     publishedAt: string | null;
     cover: Picture | null;

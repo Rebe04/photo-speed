@@ -45,6 +45,15 @@ class EventRulesRequest extends FormRequest
             // Sin precio de preventa no hay preventa que cerrar.
             'presale_ends_at' => $this->filled('presale_package_price') ? $this->input('presale_ends_at') : null,
         ]);
+
+        // Sin dorsales (1.23) el formulario no muestra su rango: se conserva
+        // el guardado, por si el evento los vuelve a usar.
+        if (! $this->event()->uses_bibs) {
+            $this->merge([
+                'bib_min' => $this->event()->rules?->bib_min,
+                'bib_max' => $this->event()->rules?->bib_max,
+            ]);
+        }
     }
 
     /**

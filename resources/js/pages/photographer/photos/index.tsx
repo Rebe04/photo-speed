@@ -80,6 +80,9 @@ const filters: {
     },
 ];
 
+/** Apartados que dependen de los dorsales: no van en un evento sin ellos (1.23). */
+const byBib: MyPhotoFilter[] = ['identified', 'unidentified'];
+
 /**
  * «Mis fotos» (GetPhotographerPhotos, tarea 1.17b): las fotos que el
  * fotógrafo subió a cada evento, solo las suyas y solo para verlas. Los
@@ -183,13 +186,18 @@ function EventPhotos({
 }: EventProps) {
     const current = filters.find((item) => item.key === filter) ?? filters[0];
     const eventQuery = { event: event.id };
-    // Los apartados vacíos sobran, salvo «Todas» y el que está abierto.
+    const opened = (key: MyPhotoFilter) => bib === null && key === filter;
+    // Los apartados vacíos sobran, salvo «Todas» y el que está abierto. Sin
+    // dorsales (1.23) tampoco van los de identificadas y sin identificar.
     const visibleFilters = filters.filter(
         (item) =>
-            item.key === 'all' ||
-            counts[item.key] > 0 ||
-            (bib === null && item.key === filter),
+            (event.usesBibs || !byBib.includes(item.key) || opened(item.key)) &&
+            (item.key === 'all' || counts[item.key] > 0 || opened(item.key)),
     );
+    const hint =
+        !event.usesBibs && current.key === 'processing'
+            ? 'Las estamos preparando. Suelen estar listas en unos minutos.'
+            : current.hint;
 
     return (
         <div className="grid gap-6">
@@ -208,7 +216,9 @@ function EventPhotos({
                         </span>
                     </p>
 
-                    <BibSearch eventId={event.id} bib={bib} />
+                    {event.usesBibs && (
+                        <BibSearch eventId={event.id} bib={bib} />
+                    )}
 
                     {bib === null && (
                         <div className="grid gap-3">
@@ -253,9 +263,9 @@ function EventPhotos({
                                 </ul>
                             </nav>
                             <p className="max-w-prose text-sm text-muted-foreground">
-                                {current.hint} Los dorsales los identifican el
-                                organizador y el admin: si ves uno equivocado,
-                                avísale al organizador.
+                                {hint}
+                                {event.usesBibs &&
+                                    ' Los dorsales los identifican el organizador y el admin: si ves uno equivocado, avísale al organizador.'}
                             </p>
                         </div>
                     )}

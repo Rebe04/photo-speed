@@ -44,6 +44,10 @@ class GetPublicEvent
      * preventa y `regularPackagePrice` el normal (§3.1); las fotos sueltas
      * siempre van a su precio normal (§4.3).
      *
+     * Sin dorsales (1.23) no se busca por dorsal y el apartado de fotos no
+     * identificadas muestra todas las fotos del evento: `unidentifiedCount`
+     * son todas las fotos listas.
+     *
      * @return array<string, mixed>
      */
     public function summary(Event $event): array
@@ -71,7 +75,10 @@ class GetPublicEvent
             'salesEndAt' => $rules->sales_end_at?->toIso8601String(),
             'salesEnded' => $event->salesEnded(),
             'photoCount' => $photoCount,
-            'unidentifiedCount' => Photo::query()->whereBelongsTo($event)->unidentified()->count(),
+            'usesBibs' => $event->uses_bibs,
+            'unidentifiedCount' => $event->uses_bibs
+                ? Photo::query()->whereBelongsTo($event)->unidentified()->count()
+                : $photoCount,
             // Sin fotos no hay a quién encontrar, y sin caras no hay dónde buscar (§6, 1.11d).
             'selfieSearch' => $photoCount > 0 && ! $event->facesDeleted(),
         ];

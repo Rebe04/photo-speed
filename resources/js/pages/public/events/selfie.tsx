@@ -181,20 +181,23 @@ export default function SelfieResults({
                     <div className="mt-6 flex max-w-md flex-col gap-6">
                         <p className="text-foreground/85">
                             No te encontramos en las fotos de este evento.
-                            Prueba con otra foto donde se vea bien tu cara, o
-                            busca tu dorsal.
+                            Prueba con otra foto donde se vea bien tu cara
+                            {event.usesBibs ? ', o busca tu dorsal.' : '.'}
                         </p>
                         {event.selfieSearch && (
                             <SelfieSearch
+                                primary={!event.usesBibs}
                                 action={SelfieSearchController.store.url(
                                     event.slug,
                                 )}
                             />
                         )}
-                        <BibSearch
-                            action={events.results.url(event.slug)}
-                            range={event.bibRange}
-                        />
+                        {event.usesBibs && (
+                            <BibSearch
+                                action={events.results.url(event.slug)}
+                                range={event.bibRange}
+                            />
+                        )}
                     </div>
                 )}
 
@@ -247,7 +250,9 @@ export default function SelfieResults({
                         href={events.unidentified(event.slug)}
                         className="mt-8 inline-flex min-h-11 items-center gap-2 text-sm text-foreground/85 hover:text-foreground"
                     >
-                        ¿Faltan fotos tuyas? Revisa las fotos sin identificar
+                        {event.usesBibs
+                            ? '¿Faltan fotos tuyas? Revisa las fotos sin identificar'
+                            : '¿Faltan fotos tuyas? Revisa todas las fotos del evento'}
                         <ArrowRight aria-hidden className="size-4 shrink-0" />
                     </Link>
                 )}

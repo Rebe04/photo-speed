@@ -57,6 +57,8 @@ type RulesPageProps = {
         eventDate: string;
         /** ISO 8601; null si el evento no tiene hora de inicio. */
         startsAt: string | null;
+        /** Sin dorsales no se pide su rango (1.23). */
+        usesBibs: boolean;
     };
     rules: EventRules | null;
     fees: EventFees;
@@ -125,6 +127,7 @@ export default function EventRulesPage({
                     eventId={event.id}
                     current="rules"
                     status={event.status}
+                    usesBibs={event.usesBibs}
                     rulesMissing={rules === null}
                 />
 
@@ -496,57 +499,64 @@ export default function EventRulesPage({
                                 </div>
                             </Fieldset>
 
-                            <Fieldset
-                                legend="Dorsales"
-                                hint="El rango de números del evento. Ayuda a descartar lecturas erróneas; déjalo vacío si aún no lo sabes."
-                            >
-                                <div className="grid grid-cols-2 gap-6">
-                                    <Field
-                                        id="bib_min"
-                                        label="Primero"
-                                        error={errors.bib_min}
-                                    >
-                                        <Input
+                            {/* Sin dorsales el servidor conserva el rango guardado (1.23). */}
+                            {event.usesBibs && (
+                                <Fieldset
+                                    legend="Dorsales"
+                                    hint="El rango de números del evento. Ayuda a descartar lecturas erróneas; déjalo vacío si aún no lo sabes."
+                                >
+                                    <div className="grid grid-cols-2 gap-6">
+                                        <Field
                                             id="bib_min"
-                                            name="bib_min"
-                                            type="number"
-                                            inputMode="numeric"
-                                            min={0}
-                                            max={999999}
-                                            defaultValue={rules?.bibMin ?? ''}
-                                            placeholder="1"
-                                            aria-invalid={
-                                                errors.bib_min
-                                                    ? true
-                                                    : undefined
-                                            }
-                                            className="h-11 font-mono tabular-nums sm:h-9"
-                                        />
-                                    </Field>
-                                    <Field
-                                        id="bib_max"
-                                        label="Último"
-                                        error={errors.bib_max}
-                                    >
-                                        <Input
+                                            label="Primero"
+                                            error={errors.bib_min}
+                                        >
+                                            <Input
+                                                id="bib_min"
+                                                name="bib_min"
+                                                type="number"
+                                                inputMode="numeric"
+                                                min={0}
+                                                max={999999}
+                                                defaultValue={
+                                                    rules?.bibMin ?? ''
+                                                }
+                                                placeholder="1"
+                                                aria-invalid={
+                                                    errors.bib_min
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 font-mono tabular-nums sm:h-9"
+                                            />
+                                        </Field>
+                                        <Field
                                             id="bib_max"
-                                            name="bib_max"
-                                            type="number"
-                                            inputMode="numeric"
-                                            min={0}
-                                            max={999999}
-                                            defaultValue={rules?.bibMax ?? ''}
-                                            placeholder="3000"
-                                            aria-invalid={
-                                                errors.bib_max
-                                                    ? true
-                                                    : undefined
-                                            }
-                                            className="h-11 font-mono tabular-nums sm:h-9"
-                                        />
-                                    </Field>
-                                </div>
-                            </Fieldset>
+                                            label="Último"
+                                            error={errors.bib_max}
+                                        >
+                                            <Input
+                                                id="bib_max"
+                                                name="bib_max"
+                                                type="number"
+                                                inputMode="numeric"
+                                                min={0}
+                                                max={999999}
+                                                defaultValue={
+                                                    rules?.bibMax ?? ''
+                                                }
+                                                placeholder="3000"
+                                                aria-invalid={
+                                                    errors.bib_max
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 font-mono tabular-nums sm:h-9"
+                                            />
+                                        </Field>
+                                    </div>
+                                </Fieldset>
+                            )}
 
                             <Field
                                 id="watermark_text"

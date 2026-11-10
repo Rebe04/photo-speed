@@ -44,6 +44,8 @@ class GetEventSales
                 'id' => $event->id,
                 'name' => $event->name,
                 'status' => $event->status->value,
+                // Sin dorsales no hay pestaña «Dorsales» (1.23).
+                'usesBibs' => $event->uses_bibs,
             ],
             'packagesPending' => PhotoSales::packagesPending($event->id),
             'photographers' => $photographers->all(),

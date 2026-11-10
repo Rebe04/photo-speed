@@ -36,7 +36,16 @@ class EventFactory extends Factory
             'venue' => 'Parque '.fake()->lastName(),
             'status' => EventStatus::Draft,
             'has_minors' => false,
+            'uses_bibs' => true,
         ];
+    }
+
+    /**
+     * Sin dorsales: el competidor busca sus fotos con un selfie (1.23).
+     */
+    public function withoutBibs(): static
+    {
+        return $this->state(fn (): array => ['uses_bibs' => false]);
     }
 
     /**

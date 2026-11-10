@@ -24,6 +24,12 @@ const states: Record<
         icon: CircleDashed,
         className: 'text-muted-foreground',
     },
+    // En un evento sin dorsales (1.23).
+    ready: {
+        label: 'Lista',
+        icon: CircleCheck,
+        className: 'text-success-foreground',
+    },
     processing: {
         label: 'En proceso',
         icon: Hourglass,

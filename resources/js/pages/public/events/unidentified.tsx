@@ -21,7 +21,8 @@ type UnidentifiedProps = {
 /**
  * Fotos no identificadas del evento (EventPageController@unidentified, §4.3):
  * las que no tienen ningún dorsal confirmado. El competidor revisa si sale
- * en alguna y la compra suelta.
+ * en alguna y la compra suelta. En un evento sin dorsales (1.23) son todas
+ * las fotos del evento.
  */
 export default function Unidentified({
     event,
@@ -30,6 +31,9 @@ export default function Unidentified({
 }: UnidentifiedProps) {
     const cart = useCart();
     const [confirmation, confirm] = useCartToast();
+    const title = event.usesBibs
+        ? 'Fotos sin identificar'
+        : 'Todas las fotos del evento';
 
     const cartState = (photo: EventPhoto): PhotoCartState => {
         if (event.salesEnded) {
@@ -46,7 +50,7 @@ export default function Unidentified({
             id: `photo-${photo.id}`,
             kind: 'photo',
             photo: photo.id,
-            label: `Foto sin identificar${time ? ` · ${time}` : ''}`,
+            label: `${event.usesBibs ? 'Foto sin identificar' : 'Foto'}${time ? ` · ${time}` : ''}`,
             price: event.photoPrice,
             event: event.slug,
             thumb: photo.image,
@@ -61,7 +65,7 @@ export default function Unidentified({
     return (
         // El arrastre del visor necesita domMax (ver results.tsx).
         <LazyMotion features={domMax}>
-            <Head title={`Fotos sin identificar · ${event.name}`} />
+            <Head title={`${title} · ${event.name}`} />
 
             <div className="mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-10 lg:pt-10">
                 <Link
@@ -74,12 +78,12 @@ export default function Unidentified({
 
                 <header className="mt-2 flex max-w-2xl flex-col gap-2">
                     <h1 className="font-display text-4xl leading-none font-extrabold uppercase font-stretch-semi-expanded sm:text-5xl">
-                        Fotos sin identificar
+                        {title}
                     </h1>
                     <p className="text-foreground/85">
-                        Fotos en las que todavía no identificamos ningún dorsal:
-                        de lado, tapado por el brazo o de espaldas. Revisa si
-                        sales en alguna.
+                        {event.usesBibs
+                            ? 'Fotos en las que todavía no identificamos ningún dorsal: de lado, tapado por el brazo o de espaldas. Revisa si sales en alguna.'
+                            : 'Todas las fotos de este evento, en el orden en que se tomaron. Revisa si sales en alguna, o búscate con un selfie en la página del evento.'}
                     </p>
                     {event.salesEnded && (
                         <p className="text-sm text-muted-foreground">
@@ -94,8 +98,16 @@ export default function Unidentified({
                 {photos.length === 0 ? (
                     <EmptyState
                         icon={Images}
-                        title="Todas las fotos tienen dorsal"
-                        description="Busca tu número de dorsal en la página del evento para ver tus fotos."
+                        title={
+                            event.usesBibs
+                                ? 'Todas las fotos tienen dorsal'
+                                : 'Todavía no hay fotos'
+                        }
+                        description={
+                            event.usesBibs
+                                ? 'Busca tu número de dorsal en la página del evento para ver tus fotos.'
+                                : 'Las fotos aparecen aquí a medida que los fotógrafos las suben.'
+                        }
                         actions={
                             <Button
                                 asChild
@@ -103,7 +115,9 @@ export default function Unidentified({
                                 className="h-11 bg-transparent"
                             >
                                 <Link href={events.show(event.slug)}>
-                                    Buscar mi dorsal
+                                    {event.usesBibs
+                                        ? 'Buscar mi dorsal'
+                                        : 'Volver al evento'}
                                 </Link>
                             </Button>
                         }

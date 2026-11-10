@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property EventStatus $status
  * @property CarbonImmutable|null $published_at
  * @property bool $has_minors
+ * @property bool $uses_bibs si se leen dorsales; sin ellos se busca por selfie (1.23)
  * @property CarbonImmutable|null $bibs_identification_requested_at cuándo se pidió la identificación por cara (1.11c)
  * @property CarbonImmutable|null $bibs_identified_at cuándo empezó la última que terminó
  * @property CarbonImmutable|null $faces_deleted_at cuándo empezó el borrado de sus datos faciales (1.11d)
@@ -52,7 +53,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, Photo> $photos
  * @property-read Collection<int, FacePerson> $facePeople
  */
-#[Fillable(['name', 'sport_id', 'event_date', 'start_time', 'city', 'venue', 'cover_credit', 'has_minors'])]
+#[Fillable(['name', 'sport_id', 'event_date', 'start_time', 'city', 'venue', 'cover_credit', 'has_minors', 'uses_bibs'])]
 class Event extends Model
 {
     /** @use HasFactory<EventFactory> */
@@ -64,6 +65,7 @@ class Event extends Model
     protected $attributes = [
         'status' => 'draft',
         'has_minors' => false,
+        'uses_bibs' => true,
     ];
 
     /**
@@ -394,6 +396,7 @@ class Event extends Model
             'status' => EventStatus::class,
             'published_at' => 'datetime',
             'has_minors' => 'boolean',
+            'uses_bibs' => 'boolean',
             'bibs_identification_requested_at' => 'datetime',
             'bibs_identified_at' => 'datetime',
             'faces_deleted_at' => 'datetime',

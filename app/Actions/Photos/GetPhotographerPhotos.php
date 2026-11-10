@@ -96,12 +96,14 @@ class GetPhotographerPhotos
                 'slug' => $event->slug,
                 'date' => $event->event_date->toDateString(),
                 'uploadOpen' => $photographer->can('uploadPhotos', $event) && $event->acceptsUploadsAt(),
+                // Sin dorsales (1.23) las fotos no se clasifican por dorsal.
+                'usesBibs' => $event->uses_bibs,
             ],
             'filter' => $filter->value,
             'bib' => $bib,
             'counts' => $counts,
             'duplicates' => $mine()->where('status', PhotoStatus::Duplicate)->count(),
-            'photos' => array_values(array_map($this->photo(...), $photos->items())),
+            'photos' => array_values(array_map(fn (Photo $photo): array => $this->photo($photo, $event->uses_bibs), $photos->items())),
             'pagination' => [
                 'currentPage' => $photos->currentPage(),
                 'lastPage' => $photos->lastPage(),
@@ -158,9 +160,12 @@ class GetPhotographerPhotos
     }
 
     /**
+     * Una foto lista sin dorsal es «sin identificar», salvo en un evento
+     * sin dorsales (1.23): ahí solo está lista.
+     *
      * @return array<string, mixed>
      */
-    private function photo(Photo $photo): array
+    private function photo(Photo $photo, bool $usesBibs): array
     {
         $bibs = $photo->bibDetections
             ->sortBy(fn (BibDetection $detection): int => (int) $detection->bib_number)
@@ -170,7 +175,11 @@ class GetPhotographerPhotos
             'id' => $photo->id,
             'name' => $photo->original_name,
             'state' => match ($photo->status) {
-                PhotoStatus::Ready => $bibs->isEmpty() ? 'unidentified' : 'identified',
+                PhotoStatus::Ready => match (true) {
+                    $bibs->isNotEmpty() => 'identified',
+                    $usesBibs => 'unidentified',
+                    default => 'ready',
+                },
                 PhotoStatus::Failed => 'failed',
                 default => 'processing',
             },

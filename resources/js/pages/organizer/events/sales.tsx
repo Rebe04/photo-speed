@@ -13,7 +13,7 @@ import type { EventStatus } from '@/types/events';
 import type { Balances, PhotographerFigures } from '@/types/sales';
 
 type EventSalesProps = {
-    event: { id: number; name: string; status: EventStatus };
+    event: { id: number; name: string; status: EventStatus; usesBibs: boolean };
     /** Hay paquetes pagados que todavía no se reparten entre sus fotógrafos. */
     packagesPending: boolean;
     /** Con nombre, sin lo que gana cada uno (§12, decisión 22). */
@@ -51,6 +51,7 @@ export default function EventSales({
                     eventId={event.id}
                     current="sales"
                     status={event.status}
+                    usesBibs={event.usesBibs}
                 />
 
                 <section aria-labelledby="commission" className="grid gap-3">

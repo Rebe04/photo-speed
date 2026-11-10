@@ -165,6 +165,27 @@ export function EventForm({ sports, errors, event, cover }: EventFormProps) {
 
             <div className="flex items-start gap-3">
                 <Checkbox
+                    id="uses_bibs"
+                    name="uses_bibs"
+                    // Un evento nuevo usa dorsales; se puede cambiar cuando sea (1.23).
+                    defaultChecked={event?.usesBibs ?? true}
+                    aria-describedby="uses_bibs-hint"
+                    className="mt-0.5"
+                />
+                <div className="grid gap-1">
+                    <Label htmlFor="uses_bibs">Este evento usa dorsales</Label>
+                    <p
+                        id="uses_bibs-hint"
+                        className="text-sm text-muted-foreground"
+                    >
+                        Si no hay dorsales, los competidores encuentran sus
+                        fotos con un selfie.
+                    </p>
+                </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+                <Checkbox
                     id="has_minors"
                     name="has_minors"
                     defaultChecked={event?.hasMinors}

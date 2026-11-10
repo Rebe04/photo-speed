@@ -31,6 +31,7 @@ class EventRequest extends FormRequest
         $this->merge([
             'cover_credit' => $this->filled('cover_credit') ? trim((string) $this->input('cover_credit')) : null,
             'has_minors' => $this->boolean('has_minors'),
+            'uses_bibs' => $this->boolean('uses_bibs'),
         ]);
     }
 
@@ -56,11 +57,14 @@ class EventRequest extends FormRequest
             'venue' => ['required', 'string', 'max:120'],
             'cover_credit' => ['nullable', 'string', 'max:80'],
             'has_minors' => ['boolean'],
+            // Se puede cambiar en cualquier momento: la lectura de dorsales
+            // sigue el valor al procesar cada foto (1.23).
+            'uses_bibs' => ['boolean'],
         ];
     }
 
     /**
-     * @return array{name: string, sport_id: int, event_date: string, start_time: string, city: string, venue: string, cover_credit: string|null, has_minors: bool}
+     * @return array{name: string, sport_id: int, event_date: string, start_time: string, city: string, venue: string, cover_credit: string|null, has_minors: bool, uses_bibs: bool}
      */
     public function eventData(): array
     {
@@ -73,6 +77,7 @@ class EventRequest extends FormRequest
             'venue' => $this->string('venue')->trim()->toString(),
             'cover_credit' => $this->filled('cover_credit') ? $this->string('cover_credit')->toString() : null,
             'has_minors' => $this->boolean('has_minors'),
+            'uses_bibs' => $this->boolean('uses_bibs'),
         ];
     }
 

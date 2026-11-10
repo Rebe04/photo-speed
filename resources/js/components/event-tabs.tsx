@@ -11,6 +11,8 @@ type EventTabsProps = {
     eventId: number;
     current: 'details' | 'rules' | 'photographers' | 'bibs' | 'sales';
     status: EventStatus;
+    /** Sin dorsales no hay pestaña «Dorsales» (1.23). */
+    usesBibs?: boolean;
     /** Marca la pestaña de reglas mientras falten para publicar. */
     rulesMissing?: boolean;
 };
@@ -18,12 +20,14 @@ type EventTabsProps = {
 /**
  * Secciones de un evento en edición: sus datos (con la portada y el botón
  * de publicar), sus reglas, los fotógrafos inscritos y, desde que se
- * publica, la identificación de dorsales de sus fotos y sus ventas.
+ * publica, la identificación de dorsales de sus fotos (si los usa) y sus
+ * ventas.
  */
 export function EventTabs({
     eventId,
     current,
     status,
+    usesBibs = true,
     rulesMissing,
 }: EventTabsProps) {
     const tabs = [
@@ -37,7 +41,15 @@ export function EventTabs({
         ...(status === 'draft'
             ? []
             : [
-                  { key: 'bibs', label: 'Dorsales', href: bibs(eventId) },
+                  ...(usesBibs
+                      ? [
+                            {
+                                key: 'bibs',
+                                label: 'Dorsales',
+                                href: bibs(eventId),
+                            } as const,
+                        ]
+                      : []),
                   { key: 'sales', label: 'Ventas', href: sales(eventId) },
               ]),
     ] as const;

@@ -10,8 +10,11 @@ export type MyPhotoFilter =
     | 'processing'
     | 'failed';
 
-/** En qué va la foto: lista con o sin dorsal, en el pipeline o con error. */
-export type MyPhotoState = Exclude<MyPhotoFilter, 'all'>;
+/**
+ * En qué va la foto: lista con o sin dorsal, en el pipeline o con error.
+ * En un evento sin dorsales (1.23) una foto lista es `ready`.
+ */
+export type MyPhotoState = Exclude<MyPhotoFilter, 'all'> | 'ready';
 
 /** Una foto del fotógrafo (GetPhotographerPhotos::photo). */
 export type MyPhoto = {
@@ -45,6 +48,8 @@ export type MyPhotosProps = {
               date: string;
               /** Puede subir fotos ahora. */
               uploadOpen: boolean;
+              /** Sin dorsales no se clasifican por dorsal (1.23). */
+              usesBibs: boolean;
           };
           filter: MyPhotoFilter;
           /** Dorsal buscado, normalizado; null sin búsqueda. */
