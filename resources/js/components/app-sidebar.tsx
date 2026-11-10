@@ -9,6 +9,7 @@ import {
     Hash,
     GalleryHorizontalEnd,
     Landmark,
+    LayoutTemplate,
     Medal,
     Percent,
     ReceiptText,
@@ -32,6 +33,7 @@ import {
 import { dashboard, home as homeRoute } from '@/routes';
 import { index as adminBibs } from '@/routes/admin/bibs';
 import { index as finances } from '@/routes/admin/finances';
+import { edit as homeContent } from '@/routes/admin/home-content';
 import { index as hiddenPhotos } from '@/routes/admin/photos/hidden';
 import { index as adminSales } from '@/routes/admin/sales';
 import { index as sports } from '@/routes/admin/sports';
@@ -122,6 +124,11 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                       icon: EyeOff,
                   },
                   { title: 'Deportes', href: sports(), icon: Medal },
+                  {
+                      title: 'Inicio',
+                      href: homeContent(),
+                      icon: LayoutTemplate,
+                  },
                   {
                       title: 'Comisiones',
                       href: platformSettings(),

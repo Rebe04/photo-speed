@@ -47,7 +47,7 @@ test('it deletes the originals that were never confirmed after a day', function 
     $thumb = uploadedAt(EventPhoto::thumbPath(EventPhoto::derivativeBase($orphan)), $old);
 
     $this->artisan('uploads:prune')
-        ->expectsOutputToContain('Se borraron 1 originales y 0 portadas sin confirmar.')
+        ->expectsOutputToContain('Se borraron 1 originales, 0 portadas y 0 fotos del inicio sin confirmar.')
         ->assertSuccessful();
 
     Storage::disk(Media::diskName())->assertMissing($orphan);
@@ -90,7 +90,7 @@ test('it deletes the cover uploads that were left behind', function () {
     $variant = uploadedAt(EventCover::variantPath(EventCover::directory($event).'/abc', 720), now()->subDays(30));
 
     $this->artisan('uploads:prune')
-        ->expectsOutputToContain('Se borraron 0 originales y 1 portadas sin confirmar.')
+        ->expectsOutputToContain('Se borraron 0 originales, 1 portadas y 0 fotos del inicio sin confirmar.')
         ->assertSuccessful();
 
     Storage::disk(Media::diskName())->assertMissing($old);
