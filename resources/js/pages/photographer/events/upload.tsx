@@ -96,8 +96,12 @@ export default function PhotographerUploadPage({
             unload.preventDefault();
         };
         window.addEventListener('beforeunload', onBeforeUnload);
-        const removeVisitGuard = router.on('before', () =>
-            window.confirm(LEAVE_WARNING),
+        // Los <Link prefetch> también disparan 'before' al pasar el cursor:
+        // esos no salen de la página, solo se pregunta en una visita de verdad.
+        const removeVisitGuard = router.on(
+            'before',
+            (visit) =>
+                visit.detail.visit.prefetch || window.confirm(LEAVE_WARNING),
         );
 
         return () => {
