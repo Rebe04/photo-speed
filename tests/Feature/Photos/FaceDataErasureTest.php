@@ -373,13 +373,13 @@ test('an image that cannot be read says so', function () {
     expect($this->rekognition->commands)->toBe([]);
 });
 
-test('it allows ten tries an hour from the same address', function () {
-    foreach (range(1, 10) as $try) {
+test('it allows thirty tries an hour from the same address', function () {
+    foreach (range(1, 30) as $try) {
         $this->post(route('face-data-erasure.store'), ['selfie' => selfie(40, 40)])->assertSessionHasNoErrors();
     }
 
     $this->post(route('face-data-erasure.store'), ['selfie' => selfie(40, 40)])
         ->assertSessionHasErrors(['selfie' => 'Lo intentaste muchas veces. Inténtalo de nuevo en una hora.']);
 
-    expect(FaceConsent::query()->count())->toBe(10);
+    expect(FaceConsent::query()->count())->toBe(30);
 });

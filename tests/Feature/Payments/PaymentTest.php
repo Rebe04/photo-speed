@@ -6,6 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Events\OrderPaid;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\User;
 use App\Payments\PaymentGateway;
 use App\Payments\PaymentUpdate;
 use App\Policies\OrderPolicy;
@@ -72,6 +73,25 @@ test('nobody pays an order they cannot see', function () {
     $this->post(route('orders.pay', $order))->assertNotFound();
 
     expect(Payment::query()->count())->toBe(0);
+});
+
+test('paying is limited to 60 times an hour per IP without a session and 20 per account', function () {
+    $order = Order::factory()->create();
+    $tooMany = ['payment' => 'Lo intentaste muchas veces. Inténtalo de nuevo en una hora.'];
+
+    foreach (range(1, 60) as $attempt) {
+        $this->post(route('orders.pay', $order))->assertNotFound();
+    }
+
+    $this->post(route('orders.pay', $order))->assertSessionHasErrors($tooMany);
+
+    $user = User::factory()->create();
+
+    foreach (range(1, 20) as $attempt) {
+        $this->actingAs($user)->post(route('orders.pay', $order))->assertNotFound();
+    }
+
+    $this->actingAs($user)->post(route('orders.pay', $order))->assertSessionHasErrors($tooMany);
 });
 
 test('a paid or expired order is not paid again', function (array $state) {

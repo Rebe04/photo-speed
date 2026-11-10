@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Rules\Turnstile;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -43,6 +44,9 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $request->user()?->getRoleNames() ?? [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // La llave pública de Turnstile (1.22), o null si no se pide. Va
+            // aquí y no en Vite: cambiarla no obliga a compilar de nuevo.
+            'turnstileSiteKey' => Turnstile::siteKey(),
         ];
     }
 }

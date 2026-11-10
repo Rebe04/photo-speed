@@ -1,8 +1,11 @@
 import { Form, Head } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
+import { useRef } from 'react';
 import LoginLinkController from '@/actions/App/Http/Controllers/Auth/LoginLinkController';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
+import { Turnstile } from '@/components/turnstile';
+import type { TurnstileHandle } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +16,8 @@ import { login } from '@/routes';
  * 1.16). La respuesta es la misma exista o no la cuenta.
  */
 export default function LoginLink({ status }: { status?: string }) {
+    const turnstile = useRef<TurnstileHandle>(null);
+
     return (
         <>
             <Head title="Entrar con tu correo" />
@@ -24,7 +29,10 @@ export default function LoginLink({ status }: { status?: string }) {
             )}
 
             <div className="space-y-6">
-                <Form {...LoginLinkController.store.form()}>
+                <Form
+                    {...LoginLinkController.store.form()}
+                    onFinish={() => turnstile.current?.reset()}
+                >
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
@@ -43,16 +51,22 @@ export default function LoginLink({ status }: { status?: string }) {
                                 <InputError message={errors.email} />
                             </div>
 
-                            <Button
-                                className="mt-6 h-11 w-full"
-                                disabled={processing}
-                                data-test="login-link-button"
-                            >
-                                {processing && (
-                                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                                )}
-                                Enviarme el enlace
-                            </Button>
+                            <div className="mt-6">
+                                <Turnstile
+                                    ref={turnstile}
+                                    action="login-link"
+                                />
+                                <Button
+                                    className="h-11 w-full"
+                                    disabled={processing}
+                                    data-test="login-link-button"
+                                >
+                                    {processing && (
+                                        <LoaderCircle className="h-4 w-4 animate-spin" />
+                                    )}
+                                    Enviarme el enlace
+                                </Button>
+                            </div>
                         </>
                     )}
                 </Form>

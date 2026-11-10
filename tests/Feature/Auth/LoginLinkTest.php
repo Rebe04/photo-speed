@@ -76,6 +76,18 @@ test('the same email can ask for a few links an hour', function () {
     Notification::assertSentToTimes($user, LoginLinkNotice::class, 5);
 });
 
+test('the same address can ask for a hundred links an hour', function () {
+    Notification::fake();
+
+    // Un festival (1.22): muchos corredores detrás de la misma IP.
+    foreach (range(1, 100) as $runner) {
+        $this->post(route('login-link.store'), ['email' => "corredor{$runner}@example.com"])->assertSessionHasNoErrors();
+    }
+
+    $this->post(route('login-link.store'), ['email' => 'otro@example.com'])
+        ->assertSessionHasErrors(['email' => 'Lo intentaste muchas veces. Inténtalo de nuevo en una hora.']);
+});
+
 test('opening the link only shows a button: it does not sign in or spend the link', function () {
     $user = User::factory()->withoutPassword()->unverified()->create();
     $url = requestLoginLink($user);

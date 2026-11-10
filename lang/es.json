@@ -234,5 +234,6 @@
     "You undid the purchase within the withdrawal period, so we refunded everything you paid.": "Deshiciste la compra dentro del plazo del retracto, así que te devolvimos todo lo que pagaste.",
     "Alert in :app: :message": "Alerta en :app: :message",
     "The application logged a :level message at :time:": "La aplicación registró un mensaje :level el :time:",
-    "The same message is not sent again for :minutes minutes. Every occurrence stays in the log.": "El mismo mensaje no se vuelve a enviar en :minutes minutos. Cada vez que ocurre queda en el log."
+    "The same message is not sent again for :minutes minutes. Every occurrence stays in the log.": "El mismo mensaje no se vuelve a enviar en :minutes minutos. Cada vez que ocurre queda en el log.",
+    "Confirm you are not a robot and try again.": "Confirma que no eres un robot e inténtalo de nuevo."
 }

@@ -1,10 +1,13 @@
 import { Form, Head } from '@inertiajs/react';
+import { useRef } from 'react';
 import AccountTypePicker from '@/components/account-type-picker';
 import type { AccountType } from '@/components/account-type-picker';
 import InputError from '@/components/input-error';
 import { TermsCheckbox, TermsLink } from '@/components/legal/terms-checkbox';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
+import { Turnstile } from '@/components/turnstile';
+import type { TurnstileHandle } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,6 +22,8 @@ type Props = {
 };
 
 export default function Register({ passwordRules, defaultAccountType }: Props) {
+    const turnstile = useRef<TurnstileHandle>(null);
+
     return (
         <>
             <Head title="Crear cuenta" />
@@ -26,6 +31,7 @@ export default function Register({ passwordRules, defaultAccountType }: Props) {
                 {...store.form()}
                 resetOnSuccess={['password', 'password_confirmation']}
                 disableWhileProcessing
+                onFinish={() => turnstile.current?.reset()}
                 className="flex flex-col gap-6"
             >
                 {({ processing, errors }) => (
@@ -117,14 +123,17 @@ export default function Register({ passwordRules, defaultAccountType }: Props) {
                                 edad).
                             </TermsCheckbox>
 
-                            <Button
-                                type="submit"
-                                className="mt-2 w-full"
-                                data-test="register-user-button"
-                            >
-                                {processing && <Spinner />}
-                                Crear cuenta
-                            </Button>
+                            <div className="mt-2">
+                                <Turnstile ref={turnstile} action="register" />
+                                <Button
+                                    type="submit"
+                                    className="w-full"
+                                    data-test="register-user-button"
+                                >
+                                    {processing && <Spinner />}
+                                    Crear cuenta
+                                </Button>
+                            </div>
                         </div>
 
                         <div className="text-center text-sm text-muted-foreground">

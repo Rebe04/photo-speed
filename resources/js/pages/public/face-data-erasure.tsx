@@ -1,11 +1,13 @@
 import { Form, Head, usePage } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import FaceDataErasureController from '@/actions/App/Http/Controllers/Faces/FaceDataErasureController';
 import InputError from '@/components/input-error';
 import { SelfieNotice } from '@/components/public/selfie-notice';
 import { SelfiePicker } from '@/components/public/selfie-picker';
 import { StatusNotice } from '@/components/status-notice';
+import { Turnstile } from '@/components/turnstile';
+import type { TurnstileHandle } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,6 +21,7 @@ export default function FaceDataErasure() {
     const erased = usePage().flash.faceDataErased === true;
     // Al terminar, el selfie elegido se descarta también de la pantalla.
     const [attempt, setAttempt] = useState(0);
+    const turnstile = useRef<TurnstileHandle>(null);
 
     return (
         <>
@@ -70,6 +73,7 @@ export default function FaceDataErasure() {
                     {...FaceDataErasureController.store.form()}
                     options={{ preserveScroll: true }}
                     onSuccess={() => setAttempt((value) => value + 1)}
+                    onFinish={() => turnstile.current?.reset()}
                     resetOnSuccess
                     className="flex flex-col gap-6 rounded-lg border border-border bg-card p-5"
                 >
@@ -116,17 +120,23 @@ export default function FaceDataErasure() {
                             </div>
 
                             <div className="flex flex-col gap-3">
-                                <Button
-                                    type="submit"
-                                    size="lg"
-                                    className="h-12 text-base"
-                                    disabled={processing}
-                                >
-                                    <Trash2 />
-                                    {processing
-                                        ? 'Buscando tu cara…'
-                                        : 'Borrar mis datos'}
-                                </Button>
+                                <div>
+                                    <Turnstile
+                                        ref={turnstile}
+                                        action="face-data-erasure"
+                                    />
+                                    <Button
+                                        type="submit"
+                                        size="lg"
+                                        className="h-12 w-full text-base"
+                                        disabled={processing}
+                                    >
+                                        <Trash2 />
+                                        {processing
+                                            ? 'Buscando tu cara…'
+                                            : 'Borrar mis datos'}
+                                    </Button>
+                                </div>
                                 <SelfieNotice purpose="buscar tu cara y borrarla" />
                             </div>
                         </>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Faces;
 
+use App\Rules\Turnstile;
 use App\Support\Selfie;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,9 +24,11 @@ class EraseFaceDataRequest extends FormRequest
      */
     public function rules(): array
     {
+        // Turnstile (1.22) se revisa aquí, antes de que el controlador llame a Rekognition.
         return [
             'selfie' => Selfie::rules(),
             'email' => ['nullable', 'string', 'email', 'max:255'],
+            Turnstile::FIELD => [new Turnstile($this->ip())],
         ];
     }
 

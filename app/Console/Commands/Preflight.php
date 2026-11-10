@@ -94,6 +94,8 @@ class Preflight extends Command
             'Responsable de los datos' => $this->blank(collect($legal)->mapWithKeys(fn ($value, $key) => ['PHOTOSPEED_LEGAL_'.Str::upper((string) $key) => $value])->all()),
             'Correo de avisos' => filter_var(config('photospeed.alerts_email'), FILTER_VALIDATE_EMAIL) ? null : 'PHOTOSPEED_ALERTS_EMAIL no es un correo.',
             'Respaldos' => $this->blank(['BACKUP_SPACES_BUCKET' => config('filesystems.disks.backups.bucket'), 'BACKUP_ARCHIVE_PASSWORD' => config('backup.backup.password')]),
+            // Sin las dos llaves, los formularios públicos no piden Turnstile (1.22).
+            'Protección contra bots' => $this->blank(['TURNSTILE_SITE_KEY' => config('services.turnstile.site_key'), 'TURNSTILE_SECRET_KEY' => config('services.turnstile.secret_key')]),
         ];
     }
 

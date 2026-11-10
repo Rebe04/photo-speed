@@ -2,6 +2,8 @@ import { router, usePage } from '@inertiajs/react';
 import { Camera, CircleAlert, LoaderCircle } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { SelfieNotice } from '@/components/public/selfie-notice';
+import { Turnstile, TURNSTILE_FIELD } from '@/components/turnstile';
+import type { TurnstileHandle } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +26,9 @@ export function SelfieSearch({
     const input = useRef<HTMLInputElement>(null);
     const error = usePage().props.errors?.selfie ?? null;
     const [processing, setProcessing] = useState(false);
+    // Protección contra bots (1.22): el token va con el selfie.
+    const turnstile = useRef<TurnstileHandle>(null);
+    const token = useRef('');
 
     const search = (file: File) => {
         if (!action) {
@@ -32,7 +37,7 @@ export function SelfieSearch({
 
         router.post(
             action,
-            { selfie: file },
+            { selfie: file, [TURNSTILE_FIELD]: token.current },
             {
                 forceFormData: true,
                 // Solo al fallar: los resultados abren arriba.
@@ -40,6 +45,7 @@ export function SelfieSearch({
                 onStart: () => setProcessing(true),
                 onFinish: () => {
                     setProcessing(false);
+                    turnstile.current?.reset();
 
                     // Para poder elegir la misma foto otra vez.
                     if (input.current) {
@@ -69,23 +75,34 @@ export function SelfieSearch({
                     }
                 }}
             />
-            <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                className="h-12 bg-transparent text-base"
-                disabled={processing}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? `${id}-error` : `${id}-notice`}
-                onClick={() => input.current?.click()}
-            >
-                {processing ? (
-                    <LoaderCircle className="animate-spin" />
-                ) : (
-                    <Camera />
-                )}
-                {processing ? 'Buscando tus fotos…' : 'Buscar con un selfie'}
-            </Button>
+            <div>
+                <Turnstile
+                    ref={turnstile}
+                    action="selfie-search"
+                    onToken={(value) => {
+                        token.current = value;
+                    }}
+                />
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    className="h-12 w-full bg-transparent text-base"
+                    disabled={processing}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? `${id}-error` : `${id}-notice`}
+                    onClick={() => input.current?.click()}
+                >
+                    {processing ? (
+                        <LoaderCircle className="animate-spin" />
+                    ) : (
+                        <Camera />
+                    )}
+                    {processing
+                        ? 'Buscando tus fotos…'
+                        : 'Buscar con un selfie'}
+                </Button>
+            </div>
 
             {error && (
                 <p
