@@ -108,6 +108,18 @@ test('a token Cloudflare rejects is refused before doing anything', function (st
         ->and(FaceConsent::query()->count())->toBe(0);
 })->with($forms);
 
+test('a refused token leaves its reason in the log, never the token', function () {
+    Log::spy();
+    turnstileSays(['success' => false, 'error-codes' => ['timeout-or-duplicate']]);
+    [$url, $data] = turnstileForm('selfie search', $this->event);
+
+    $this->post($url, $data)->assertSessionHasErrors(Turnstile::FIELD);
+    $this->post($url, [...$data, Turnstile::FIELD => 'used-token'])->assertSessionHasErrors(Turnstile::FIELD);
+
+    Log::shouldHaveReceived('info')->with('Turnstile: the form came without a valid token.', ['field' => Turnstile::FIELD])->once();
+    Log::shouldHaveReceived('info')->with('Turnstile rejected the token.', ['codes' => ['timeout-or-duplicate']])->once();
+});
+
 test('a valid token goes through, checked with the secret and the visitor IP', function (string $form) {
     turnstileSays(['success' => true]);
     $this->rekognition->finds();

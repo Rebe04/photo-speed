@@ -63,6 +63,9 @@ class Turnstile implements ValidationRule
         }
 
         if (! is_string($value) || $value === '' || strlen($value) > self::MAX_LENGTH) {
+            // Sin token: el navegador envió antes de que Turnstile terminara,
+            // o no cargó su script. Queda en el log para saber cuántos hay.
+            Log::info('Turnstile: the form came without a valid token.', ['field' => $attribute]);
             $fail(self::message());
 
             return;
@@ -127,6 +130,10 @@ class Turnstile implements ValidationRule
 
             return true;
         }
+
+        // Rechazado (un bot, un token vencido o ya usado): el motivo queda en
+        // el log para revisarlo si los compradores reclaman.
+        Log::info('Turnstile rejected the token.', ['codes' => $codes]);
 
         return false;
     }
