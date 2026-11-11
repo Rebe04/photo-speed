@@ -163,7 +163,7 @@ export function EventsSection({ events }: { events: EventSummary[] }) {
                 <EmptyState
                     icon={Calendar}
                     title="Todavía no hay eventos publicados"
-                    description="Cuando una carrera, una ruta o un partido publique sus fotos, lo vas a encontrar aquí y vas a poder buscarte con tu número de dorsal."
+                    description="Cuando una carrera, una ruta o un partido publique sus fotos, lo vas a encontrar aquí y vas a poder buscarte con tu número de dorsal o con un selfie."
                     actions={
                         isGuest && (
                             <Button
@@ -254,8 +254,9 @@ export function HowItWorks({
     photoPrice,
 }: {
     image?: Picture;
-    bib?: string;
-    /** Dónde está el dorsal en la foto, en fracciones: [izquierda, arriba, ancho, alto]. */
+    /** null: una foto sin dorsal, encontrada con un selfie (gestor del inicio, 1.24). */
+    bib?: string | null;
+    /** Dónde está el dorsal (o la cara, sin dorsal) en la foto, en fracciones: [izquierda, arriba, ancho, alto]. */
     bibBox?: BibBox | null;
     /** Precio más bajo de una foto suelta; sin él, el texto no da cifras. */
     photoPrice: number | null;
@@ -271,16 +272,16 @@ export function HowItWorks({
         },
         {
             icon: Camera,
-            title: 'Escribe tu dorsal',
-            text: 'Leemos el número de cada foto y te mostramos solo las tuyas.',
+            title: 'Escribe tu dorsal o sube un selfie',
+            text: 'Leemos el número de cada foto o reconocemos tu cara, y te mostramos solo las tuyas.',
         },
         {
             icon: ShoppingBag,
             title: 'Llévate tus fotos',
             text:
                 photoPrice === null
-                    ? 'Una foto suelta o todas las de tu dorsal en un paquete.'
-                    : `Una foto desde ${formatFigure(photoPrice, 'cop')} o todas las de tu dorsal en un paquete.`,
+                    ? 'Una foto suelta o todas las tuyas en un paquete.'
+                    : `Una foto desde ${formatFigure(photoPrice, 'cop')} o todas las tuyas en un paquete.`,
         },
     ];
 
@@ -357,10 +358,16 @@ export function HowItWorks({
                             )}
                         </div>
                         <figcaption className="mx-auto mt-3 flex max-w-md items-center justify-between gap-3 text-exif text-muted-foreground">
-                            <span>
-                                Dorsal leído:{' '}
-                                <span className="text-foreground">{bib}</span>
-                            </span>
+                            {bib ? (
+                                <span>
+                                    Dorsal leído:{' '}
+                                    <span className="text-foreground">
+                                        {bib}
+                                    </span>
+                                </span>
+                            ) : (
+                                <span>Encontrada con un selfie</span>
+                            )}
                             <PhotoCredit credit={image.credit} />
                         </figcaption>
                     </figure>

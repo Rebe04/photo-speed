@@ -35,7 +35,7 @@ class GetHomePageData
      * @return array{
      *     hero: array{image: array<string, mixed>, exposure: ?string, focal: list<float>, caption: ?string}|null,
      *     events: list<array<string, mixed>>,
-     *     how: array{image: array<string, mixed>, bib: string, bibBox: list<float>|null}|null,
+     *     how: array{image: array<string, mixed>, bib: string|null, bibBox: list<float>|null}|null,
      *     moments: list<array<string, mixed>>,
      *     stats: array{photos: int, events: int}|null,
      *     photoPrice: int|null,
@@ -100,7 +100,7 @@ class GetHomePageData
 
     /**
      * @param  Collection<int, HomeImage>  $managed
-     * @return array{image: array<string, mixed>, bib: string, bibBox: list<float>|null}|null
+     * @return array{image: array<string, mixed>, bib: string|null, bibBox: list<float>|null}|null
      */
     private function managedHow(Collection $managed): ?array
     {
@@ -113,7 +113,8 @@ class GetHomePageData
 
         return [
             'image' => $picture,
-            'bib' => (string) $how->bib,
+            // Sin dorsal, la página dice que se encontró con un selfie.
+            'bib' => $this->optionalString($how->bib),
             'bibBox' => $this->fractions($how->bib_box, 4),
         ];
     }

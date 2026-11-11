@@ -19,7 +19,8 @@ type WelcomeProps = {
         caption: string | null;
     } | null;
     events: EventSummary[];
-    how: { image: Picture; bib: string; bibBox: BibBox | null } | null;
+    /** bib null: una foto sin dorsal, encontrada con un selfie. */
+    how: { image: Picture; bib: string | null; bibBox: BibBox | null } | null;
     moments: Picture[];
     stats: { photos: number; events: number } | null;
     /** Precio más bajo de una foto suelta; null mientras no haya eventos. */

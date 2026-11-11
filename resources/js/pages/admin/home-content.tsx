@@ -140,7 +140,7 @@ export default function HomeContent({
                 <SingleSection
                     section="how"
                     title="Así de rápido"
-                    description="La foto del ejemplo de búsqueda. Se muestra cuadrada (1:1), con el dorsal que se busca."
+                    description="La foto del ejemplo de búsqueda. Se muestra cuadrada (1:1), con el dorsal que se lee o, si no tiene, encontrada con un selfie."
                     single={how}
                     limits={limits}
                     previewClass="aspect-square max-w-sm"
@@ -395,9 +395,7 @@ function Notices({
                     tone="warning"
                     title="Todavía no sale en el inicio"
                 >
-                    {image.section === 'how'
-                        ? 'Le falta la descripción, el autor o el dorsal.'
-                        : 'Le falta la descripción o el autor.'}
+                    Le falta la descripción o el autor.
                 </StatusNotice>
             )}
             {showsPrevious && (
@@ -494,8 +492,8 @@ function CropDialog({
                 </p>
                 {image.section === 'how' && image.bibBox && (
                     <p className="text-sm text-muted-foreground">
-                        Al recortar se borra el recuadro del dorsal: lo marcas
-                        de nuevo sobre la foto recortada.
+                        Al recortar se borra el recuadro: lo marcas de nuevo
+                        sobre la foto recortada.
                     </p>
                 )}
                 <InputError message={error ?? undefined} />
@@ -549,10 +547,11 @@ function BibBoxDialog({
             }}
         >
             <DialogContent className="sm:max-w-2xl">
-                <DialogTitle>Marcar el dorsal</DialogTitle>
+                <DialogTitle>Marcar el dorsal o la cara</DialogTitle>
                 <DialogDescription>
                     Arrastra sobre la foto para dibujar un recuadro alrededor
-                    del número. En el inicio, los corchetes se cierran sobre él.
+                    del número o, si la foto no tiene dorsal, de la cara. En el
+                    inicio, los corchetes se cierran sobre él.
                 </DialogDescription>
 
                 <ImageCropper
@@ -778,10 +777,10 @@ function DetailsForm({ image }: { image: HomeImage }) {
                             <TextField
                                 id={`${id}-bib`}
                                 name="bib"
-                                label="Dorsal que se ve en la foto"
+                                label="Dorsal que se ve en la foto (opcional)"
                                 defaultValue={image.bib}
                                 error={errors.bib}
-                                required
+                                hint="Sin dorsal, en el inicio dice «Encontrada con un selfie»."
                                 maxLength={10}
                                 inputMode="numeric"
                                 placeholder="2381"
@@ -808,14 +807,14 @@ function DetailsForm({ image }: { image: HomeImage }) {
                                 >
                                     <ScanLine aria-hidden />
                                     {bibBox
-                                        ? 'Cambiar el recuadro del dorsal'
-                                        : 'Marcar el dorsal'}
+                                        ? 'Cambiar el recuadro'
+                                        : 'Marcar el dorsal o la cara'}
                                 </Button>
                                 <p className="text-sm text-muted-foreground">
                                     {JSON.stringify(bibBox) !==
                                     JSON.stringify(image.bibBox)
                                         ? 'Guarda los datos para aplicar el recuadro.'
-                                        : 'Opcional: los corchetes se cierran sobre el número.'}
+                                        : 'Opcional: los corchetes se cierran sobre él.'}
                                 </p>
                             </div>
                             <InputError message={errors.bib_box} />

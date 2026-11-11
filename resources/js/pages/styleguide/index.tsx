@@ -525,8 +525,9 @@ export default function Styleguide({
                                     Cuerpo · Instrument Sans
                                 </p>
                                 <p className="mt-2 max-w-xl">
-                                    Busca con tu número de dorsal las fotos que
-                                    te tomaron fotógrafos de tu región.
+                                    Busca con tu número de dorsal o con un
+                                    selfie las fotos que te tomaron fotógrafos
+                                    de tu región.
                                 </p>
                             </div>
                             <div>

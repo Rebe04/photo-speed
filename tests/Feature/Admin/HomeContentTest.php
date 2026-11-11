@@ -298,7 +298,7 @@ test('the details are saved with what each section needs', function () {
     $how = HomeImage::factory()->how()->create(['alt' => null, 'bib' => null, 'bib_box' => null]);
 
     $this->actingAs($this->admin)
-        ->patch(route('admin.home-content.images.update', $how), ['alt' => '', 'credit_author' => 'Ana'])
+        ->patch(route('admin.home-content.images.update', $how), ['alt' => '', 'credit_author' => 'Ana', 'bib' => '23A'])
         ->assertSessionHasErrors(['alt', 'bib']);
 
     $this->actingAs($this->admin)
@@ -326,6 +326,25 @@ test('the details are saved with what each section needs', function () {
         ->assertSessionHasNoErrors();
 
     expect($how->fresh()->bib_box)->toBeNull();
+});
+
+test('a photo of «Así de rápido» without a bib is shown as found with a selfie', function () {
+    $how = HomeImage::factory()->how()->create(['bib' => '2381']);
+
+    $this->actingAs($this->admin)
+        ->patch(route('admin.home-content.images.update', $how), [
+            'alt' => 'Patinadora sonriendo en la curva', 'credit_author' => 'Ana Gómez', 'bib' => '', 'bib_box' => [0.4, 0.2, 0.2, 0.25],
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($how->fresh()->bib)->toBeNull()
+        ->and($how->fresh()->isPublishable())->toBeTrue();
+
+    $this->get(route('home'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('how.bib', null)
+            ->where('how.bibBox', [0.4, 0.2, 0.2, 0.25])
+            ->where('how.image.alt', 'Patinadora sonriendo en la curva'));
 });
 
 test('a bib box out of the photo is refused', function () {
