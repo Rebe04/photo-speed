@@ -18,6 +18,9 @@ class SendLoginLink
         // El registro no pasa el correo a minúsculas.
         $user = User::query()->whereRaw('lower(email) = ?', [Str::lower(trim($email))])->first();
 
-        $user?->notify(new LoginLinkNotice);
+        // A una cuenta deshabilitada (1.25) no se le envía: no podría entrar.
+        if ($user !== null && ! $user->isDisabled()) {
+            $user->notify(new LoginLinkNotice);
+        }
     }
 }

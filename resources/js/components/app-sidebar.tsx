@@ -15,6 +15,7 @@ import {
     ReceiptText,
     ShoppingBag,
     UserCheck,
+    Users,
     Wallet,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -38,6 +39,7 @@ import { index as hiddenPhotos } from '@/routes/admin/photos/hidden';
 import { index as adminSales } from '@/routes/admin/sales';
 import { index as sports } from '@/routes/admin/sports';
 import { edit as platformSettings } from '@/routes/admin/settings';
+import { index as adminUsers } from '@/routes/admin/users';
 import { index as verifications } from '@/routes/admin/verifications';
 import { index as organizerEvents } from '@/routes/organizer/events';
 import { index as photographerEvents } from '@/routes/photographer/events';
@@ -112,6 +114,7 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                   // El admin que también es fotógrafo tiene su panel de ventas arriba.
                   ...(isPhotographer ? [financesItem] : []),
                   { title: 'Ventas', href: adminSales(), icon: ReceiptText },
+                  { title: 'Usuarios', href: adminUsers(), icon: Users },
                   {
                       title: 'Verificaciones',
                       href: verifications(),
