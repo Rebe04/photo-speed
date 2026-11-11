@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\PlatformSettingsController;
 use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\SalesController;
 use App\Http\Controllers\Admin\SportController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Bibs\PhotoBibController;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,17 @@ Route::middleware(['auth', 'verified', 'role:admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('verifications', VerificationController::class)->name('verifications.index');
+
+        // Usuarios: lista, ficha y soporte (1.25). Las acciones que envían correos llevan límite.
+        Route::get('users', [UserController::class, 'index'])->name('users.index');
+        Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
+        Route::middleware('throttle:20,1')->group(function () {
+            Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])->name('users.password-reset');
+            Route::post('users/{user}/verification', [UserController::class, 'resendVerification'])->name('users.verification');
+            Route::post('users/{user}/disable', [UserController::class, 'disable'])->name('users.disable');
+            Route::post('users/{user}/enable', [UserController::class, 'enable'])->name('users.enable');
+        });
+        Route::delete('users/{user}/two-factor', [UserController::class, 'resetTwoFactor'])->name('users.two-factor.destroy');
 
         Route::post('organizers/{organizerProfile}/approve', [OrganizerReviewController::class, 'approve'])->name('organizers.approve');
         Route::post('organizers/{organizerProfile}/reject', [OrganizerReviewController::class, 'reject'])->name('organizers.reject');

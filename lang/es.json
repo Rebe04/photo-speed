@@ -249,5 +249,18 @@
     "We are processing the photo. It will be ready in a moment.": "Estamos procesando la foto. Estará lista en un momento.",
     "Photo details saved.": "Datos de la foto guardados.",
     "We are applying the crop. It will be ready in a moment.": "Estamos aplicando el recorte. Estará listo en un momento.",
-    "Photo removed from the home page.": "Foto quitada del inicio."
+    "Photo removed from the home page.": "Foto quitada del inicio.",
+    "Your account is disabled. Write to support if you think this is a mistake.": "Tu cuenta está deshabilitada. Escríbenos a soporte si crees que es un error.",
+    "Your account was disabled": "Tu cuenta fue deshabilitada",
+    "We disabled your :app account. You will not be able to sign in while it stays disabled.": "Deshabilitamos tu cuenta de :app. No podrás entrar mientras siga deshabilitada.",
+    "If you think this is a mistake, write to us at :email.": "Si crees que es un error, escríbenos a :email.",
+    "If you think this is a mistake, reply to this email.": "Si crees que es un error, responde este correo.",
+    "Your account is enabled again": "Tu cuenta está habilitada de nuevo",
+    "We enabled your :app account again. You can sign in as always.": "Habilitamos de nuevo tu cuenta de :app. Puedes entrar como siempre.",
+    "We sent :email a link to change the password.": "Le enviamos a :email un enlace para cambiar la contraseña.",
+    "A link was sent a moment ago. Wait a minute before sending another.": "Se envió un enlace hace un momento. Espera un minuto antes de enviar otro.",
+    "We sent the verification email again.": "Enviamos de nuevo el correo de verificación.",
+    "Two-factor authentication is off for this account.": "La verificación en dos pasos quedó desactivada en esta cuenta.",
+    "The account was disabled.": "La cuenta quedó deshabilitada.",
+    "The account was enabled again.": "La cuenta quedó habilitada de nuevo."
 }

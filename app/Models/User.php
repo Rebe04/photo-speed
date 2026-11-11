@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -48,6 +49,10 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $photographer_terms_accepted_at
  * @property-read Collection<int, Photo> $photos
  * @property-read Collection<int, Order> $orders
+ * @property Carbon|null $disabled_at la deshabilitó el admin (1.25): no puede entrar
+ * @property string|null $disabled_reason
+ * @property int|null $disabled_by
+ * @property-read User|null $disabledBy
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'document_type', 'document_number'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'phone', 'document_type', 'document_number'])]
@@ -121,6 +126,24 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * El admin que la deshabilitó (1.25).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function disabledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disabled_by');
+    }
+
+    /**
+     * Deshabilitada por el admin (1.25): no puede entrar (EnsureAccountIsEnabled).
+     */
+    public function isDisabled(): bool
+    {
+        return $this->disabled_at !== null;
+    }
+
+    /**
      * Solo los fotógrafos verificados por el admin se inscriben a eventos
      * (docs/ESPECIFICACION.md §2.2).
      */
@@ -176,6 +199,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'two_factor_confirmed_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'photographer_terms_accepted_at' => 'datetime',
+            'disabled_at' => 'datetime',
         ];
     }
 }
