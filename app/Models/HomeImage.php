@@ -61,12 +61,12 @@ class HomeImage extends Model
 
     /**
      * Tiene versiones públicas y los datos que exige el crédito (docs/BRAND.md
-     * §8): sin ellos no se muestra en el inicio.
+     * §8): sin ellos no se muestra en el inicio. El dorsal de «Así de rápido»
+     * es opcional: sin él, la foto se encontró con un selfie.
      */
     public function isPublishable(): bool
     {
         return $this->path !== null && $this->width !== null && $this->height !== null
-            && filled($this->alt) && filled($this->credit_author)
-            && ($this->section !== HomeSection::How || filled($this->bib));
+            && filled($this->alt) && filled($this->credit_author);
     }
 }

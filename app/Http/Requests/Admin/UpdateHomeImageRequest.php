@@ -35,7 +35,8 @@ class UpdateHomeImageRequest extends FormRequest
                 'exposure' => ['nullable', 'string', 'max:80'],
             ],
             HomeSection::How => [
-                'bib' => ['required', 'string', 'regex:/^\d{1,10}$/'],
+                // Sin dorsal (un festival), la foto se encontró con un selfie.
+                'bib' => ['nullable', 'string', 'regex:/^\d{1,10}$/'],
                 'bib_box' => ['nullable', 'array', 'list', 'size:4'],
                 'bib_box.*' => ['required', 'numeric', 'between:0,1'],
             ],
