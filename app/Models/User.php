@@ -144,6 +144,20 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Admin con el correo verificado en PHOTOSPEED_SUPER_ADMINS: puede
+     * aprobar lo suyo y deshabilitar a otros admins (config/photospeed.php).
+     */
+    public function isSuperAdmin(): bool
+    {
+        /** @var list<string> $emails */
+        $emails = config('photospeed.super_admins', []);
+
+        return $this->hasVerifiedEmail()
+            && in_array(mb_strtolower($this->email), $emails, true)
+            && $this->hasRole(Role::Admin);
+    }
+
+    /**
      * Solo los fotógrafos verificados por el admin se inscriben a eventos
      * (docs/ESPECIFICACION.md §2.2).
      */

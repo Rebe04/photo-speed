@@ -34,12 +34,12 @@ class PhotographerProfilePolicy
 
     /**
      * Verificar o rechazar una postulación enviada a revisión. Nadie revisa
-     * la suya, ni siquiera un admin.
+     * la suya, ni siquiera un admin; solo el superadmin (§2.2).
      */
     public function verify(User $user, PhotographerProfile $profile): bool
     {
         return $user->hasRole(Role::Admin)
-            && $profile->user_id !== $user->id
+            && ($profile->user_id !== $user->id || $user->isSuperAdmin())
             && $profile->isSubmitted();
     }
 }
