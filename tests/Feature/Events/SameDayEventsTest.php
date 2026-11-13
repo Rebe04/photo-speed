@@ -8,6 +8,8 @@ use App\Models\PhotographerProfile;
 use App\Models\Sport;
 use App\Models\User;
 use App\Notifications\EnrollmentApproved;
+use App\Notifications\EnrollmentRejected;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -127,6 +129,50 @@ test('only verified photographers are invited, to a published event with spots l
     $error($full, 'otro@example.com')->assertSessionHasErrors(['email' => __('This event has no photographer spots left.')]);
 
     expect(EventPhotographer::query()->count())->toBe(1);
+});
+
+test('the super admin removes an approved photographer after enrollment closed, with a reason on record', function () {
+    Log::spy();
+    $event = Event::factory()->for($this->super, 'organizer')->published()->create(['event_date' => '2026-11-13']);
+    $photographer = invitee();
+    $this->actingAs($this->super)->post(route('organizer.events.photographers.invite', $event), ['email' => 'foto@example.com']);
+    $enrollment = EventPhotographer::query()->sole();
+    $enrollment->forceFill(['photos_count' => 12])->save();
+
+    $this->actingAs($this->super)
+        ->post(route('organizer.events.photographers.reject', [$event, $enrollment]), ['reason' => ' '])
+        ->assertSessionHasErrors('reason');
+
+    $this->actingAs($this->super)
+        ->post(route('organizer.events.photographers.reject', [$event, $enrollment]), ['reason' => 'No llegó al evento.'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('organizer.events.photographers.index', $event));
+
+    expect($enrollment->fresh())
+        ->status->toBe(EnrollmentStatus::Rejected)
+        ->rejection_reason->toBe('No llegó al evento.')
+        ->and($photographer->can('uploadPhotos', $event->fresh()))->toBeFalse();
+
+    Notification::assertSentTo($photographer, EnrollmentRejected::class, fn (EnrollmentRejected $notification) => $notification->removed);
+    Log::shouldHaveReceived('notice')->with('Super admin removed a photographer after enrollment closed.', [
+        'admin_id' => $this->super->id,
+        'event_id' => $event->id,
+        'user_id' => $photographer->id,
+        'photos_count' => 12,
+        'reason' => 'No llegó al evento.',
+    ]);
+});
+
+test('after enrollment closed a plain organizer still cannot remove anyone', function () {
+    $organizer = User::factory()->create()->assignRole(Role::Organizer);
+    $event = Event::factory()->for($organizer, 'organizer')->published()->create(['event_date' => '2026-11-13']);
+    $enrollment = EventPhotographer::factory()->for($event)->for(invitee(), 'photographer')->create(['status' => EnrollmentStatus::Approved]);
+
+    $this->actingAs($organizer)
+        ->post(route('organizer.events.photographers.reject', [$event, $enrollment]), ['reason' => 'Prueba'])
+        ->assertSessionHasErrors(['enrollment' => __('Enrollment for this event is closed.')]);
+
+    expect($enrollment->fresh()->status)->toBe(EnrollmentStatus::Approved);
 });
 
 test('a plain organizer cannot invite photographers', function () {

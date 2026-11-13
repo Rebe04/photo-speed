@@ -59,7 +59,7 @@ class EventPhotographerController extends Controller
     {
         $wasApproved = $enrollment->status === EnrollmentStatus::Approved;
 
-        $reject->handle($enrollment, $request->validated('reason'));
+        $reject->handle($enrollment, $request->validated('reason'), $request->user());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $wasApproved
             ? __('Photographer removed from the event.')
