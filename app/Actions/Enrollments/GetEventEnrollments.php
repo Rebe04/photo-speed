@@ -63,6 +63,8 @@ class GetEventEnrollments
                 'canReview' => $organizer->can('review', $enrollment),
             ])->all()),
             'rulesMissing' => $event->rules === null,
+            // El superadmin invita aunque las inscripciones cerraron (InvitePhotographer).
+            'canInvite' => $organizer->can('invitePhotographers', $event),
         ];
     }
 }

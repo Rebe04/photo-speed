@@ -42,6 +42,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
                 'roles' => $request->user()?->getRoleNames() ?? [],
+                // Eventos de hoy e invitaciones a fotógrafos (config/photospeed.php).
+                'isSuperAdmin' => (bool) $request->user()?->isSuperAdmin(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // La llave pública de Turnstile (1.22), o null si no se pide. Va

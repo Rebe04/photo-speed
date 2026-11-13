@@ -1,5 +1,5 @@
 import { Form, Head, usePage } from '@inertiajs/react';
-import { BadgeCheck, Camera, Users } from 'lucide-react';
+import { BadgeCheck, Camera, UserPlus, Users } from 'lucide-react';
 import EventPhotographerController from '@/actions/App/Http/Controllers/Organizer/EventPhotographerController';
 import { EmptyState } from '@/components/empty-state';
 import { EnrollmentStatusBadge } from '@/components/enrollment-status-badge';
@@ -17,6 +17,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDeadline, formatShortDate } from '@/lib/format';
@@ -61,6 +62,8 @@ type PhotographersPageProps = {
     };
     photographers: Enrollment[];
     rulesMissing: boolean;
+    /** Solo el superadmin invita, aunque las inscripciones cerraron. */
+    canInvite: boolean;
 };
 
 /**
@@ -73,6 +76,7 @@ export default function EventPhotographersPage({
     enrollment,
     photographers,
     rulesMissing,
+    canInvite,
 }: PhotographersPageProps) {
     const isDraft = event.status === 'draft';
     const full = enrollment.spotsLeft === 0;
@@ -151,6 +155,8 @@ export default function EventPhotographersPage({
                             />
                         )}
 
+                        {canInvite && <InviteForm eventId={event.id} />}
+
                         {photographers.length === 0 ? (
                             <EmptyState
                                 icon={Camera}
@@ -177,6 +183,60 @@ export default function EventPhotographersPage({
                 )}
             </div>
         </>
+    );
+}
+
+/**
+ * Invitar a un fotógrafo verificado por su correo (InvitePhotographer):
+ * queda aprobado de una vez, aunque las inscripciones cerraron.
+ */
+function InviteForm({ eventId }: { eventId: number }) {
+    return (
+        <Form
+            {...EventPhotographerController.invite.form(eventId)}
+            options={{ preserveScroll: true }}
+            resetOnSuccess
+            className="grid gap-3 rounded-lg border bg-card p-4"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="invite-email">Invitar fotógrafo</Label>
+                        <p
+                            id="invite-email-hint"
+                            className="text-sm text-muted-foreground"
+                        >
+                            Escribe el correo de un fotógrafo verificado. Queda
+                            aprobado de una vez, aunque las inscripciones hayan
+                            cerrado, y le llega un correo.
+                        </p>
+                    </div>
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                        <Input
+                            id="invite-email"
+                            name="email"
+                            type="email"
+                            required
+                            maxLength={255}
+                            autoComplete="off"
+                            placeholder="fotografo@correo.com"
+                            aria-describedby="invite-email-hint"
+                            aria-invalid={errors.email ? true : undefined}
+                            className="h-11 sm:h-9"
+                        />
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="h-11 sm:h-9"
+                        >
+                            <UserPlus aria-hidden />
+                            Invitar
+                        </Button>
+                    </div>
+                    <InputError message={errors.email} />
+                </>
+            )}
+        </Form>
     );
 }
 

@@ -92,8 +92,12 @@ class EventRequest extends FormRequest
 
         $deadline = $this->enrollmentDeadline();
 
+        // El superadmin crea eventos de hoy: no reciben inscripciones, pero
+        // él invita a los fotógrafos (InvitePhotographer).
+        $fromDate = $this->user()->isSuperAdmin() ? 'after_or_equal:today' : 'after:today';
+
         // Las inscripciones tienen que cerrar antes del día del evento.
-        return $deadline === null ? ['after:today'] : ['after:today', 'after:'.$deadline];
+        return $deadline === null ? [$fromDate] : [$fromDate, 'after:'.$deadline];
     }
 
     /**
@@ -109,6 +113,7 @@ class EventRequest extends FormRequest
                     'date' => CarbonImmutable::parse($deadline)->format('d/m/Y'),
                 ])
                 : __('The event date must be from tomorrow on.'),
+            'event_date.after_or_equal' => __('The event date must be from today on.'),
         ];
     }
 

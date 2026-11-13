@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Organizer;
 
 use App\Actions\Enrollments\ApproveEnrollment;
 use App\Actions\Enrollments\GetEventEnrollments;
+use App\Actions\Enrollments\InvitePhotographer;
 use App\Actions\Enrollments\RejectEnrollment;
 use App\Enums\EnrollmentStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Organizer\InvitePhotographerRequest;
 use App\Http\Requests\Organizer\RejectEnrollmentRequest;
 use App\Models\Event;
 use App\Models\EventPhotographer;
@@ -40,6 +42,15 @@ class EventPhotographerController extends Controller
         $approve->handle($enrollment);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Photographer approved.')]);
+
+        return to_route('organizer.events.photographers.index', $event);
+    }
+
+    public function invite(InvitePhotographerRequest $request, Event $event, InvitePhotographer $invite): RedirectResponse
+    {
+        $invite->handle($event, $request->validated('email'));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Photographer invited. We emailed them.')]);
 
         return to_route('organizer.events.photographers.index', $event);
     }

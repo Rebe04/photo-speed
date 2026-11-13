@@ -26,6 +26,9 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
         Route::put('events/{event}/rules', [EventRulesController::class, 'update'])->name('events.rules.update');
 
         Route::get('events/{event}/photographers', [EventPhotographerController::class, 'index'])->name('events.photographers.index');
+        Route::post('events/{event}/photographers/invite', [EventPhotographerController::class, 'invite'])
+            ->middleware('throttle:20,1')
+            ->name('events.photographers.invite');
         Route::post('events/{event}/photographers/{enrollment}/approve', [EventPhotographerController::class, 'approve'])
             ->scopeBindings()
             ->name('events.photographers.approve');

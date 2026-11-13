@@ -15,6 +15,8 @@ export type RoleName = 'admin' | 'organizer' | 'photographer' | 'athlete';
 export type Auth = {
     user: User;
     roles: RoleName[];
+    /** Crea eventos de hoy e invita fotógrafos (PHOTOSPEED_SUPER_ADMINS). */
+    isSuperAdmin: boolean;
 };
 
 export type Passkey = {

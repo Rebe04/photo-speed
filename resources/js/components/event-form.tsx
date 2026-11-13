@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,10 +20,13 @@ const bogotaToday = new Intl.DateTimeFormat('en-CA', {
     day: '2-digit',
 });
 
-/** Mañana en Colombia, como AAAA-MM-DD (el formato de <input type="date">). */
-function tomorrowInBogota(): string {
+/**
+ * Hoy en Colombia más `days` días, como AAAA-MM-DD (el formato de
+ * <input type="date">).
+ */
+function dayInBogota(days: number): string {
     const today = new Date(`${bogotaToday.format(new Date())}T00:00:00Z`);
-    today.setUTCDate(today.getUTCDate() + 1);
+    today.setUTCDate(today.getUTCDate() + days);
 
     return today.toISOString().slice(0, 10);
 }
@@ -39,11 +43,13 @@ type EventFormProps = {
  * Campos del evento, para crear y editar (EventRequest). Va dentro del
  * <Form> de la página. La fecha es de mañana en adelante: las inscripciones
  * de fotógrafos cierran a más tardar el día antes. Un evento que ya pasó
- * conserva su fecha.
+ * conserva su fecha. El superadmin también crea eventos de hoy, a los que
+ * invita a los fotógrafos.
  */
 export function EventForm({ sports, errors, event, cover }: EventFormProps) {
-    const tomorrow = tomorrowInBogota();
-    const minDate = event && event.eventDate < tomorrow ? undefined : tomorrow;
+    const { isSuperAdmin } = usePage().props.auth;
+    const firstDay = dayInBogota(isSuperAdmin ? 0 : 1);
+    const minDate = event && event.eventDate < firstDay ? undefined : firstDay;
 
     return (
         <div className="grid gap-6">

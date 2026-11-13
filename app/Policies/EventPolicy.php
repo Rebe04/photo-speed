@@ -41,6 +41,15 @@ class EventPolicy
         return $user->hasRole(Role::Organizer) && $event->organizer_id === $user->id;
     }
 
+    /**
+     * Invitar fotógrafos a su evento, aunque las inscripciones ya cerraron
+     * (§4.2): solo el superadmin, para los eventos de PhotoSpeed del mismo día.
+     */
+    public function invitePhotographers(User $user, Event $event): bool
+    {
+        return $this->update($user, $event) && $user->isSuperAdmin();
+    }
+
     public function publish(User $user, Event $event): bool
     {
         return $this->update($user, $event) && $event->isDraft();
