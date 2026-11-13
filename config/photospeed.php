@@ -142,6 +142,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Superadmins
+    |--------------------------------------------------------------------------
+    |
+    | Correos de los admins que pueden saltarse «nadie revisa lo suyo»
+    | (docs/ESPECIFICACION.md §2.2): aprobar su propia solicitud de
+    | organizador o fotógrafo, manejar su propia liquidación y deshabilitar a
+    | otros admins. Separados por coma. Solo se cambia en el .env del
+    | servidor, nunca desde la app, y la cuenta además necesita el rol admin.
+    |
+    */
+
+    'super_admins' => array_values(array_filter(array_map(
+        static fn (string $email): string => mb_strtolower(trim($email)),
+        explode(',', (string) env('PHOTOSPEED_SUPER_ADMINS', '')),
+    ))),
+
+    /*
+    |--------------------------------------------------------------------------
     | Pasarela de pagos
     |--------------------------------------------------------------------------
     |

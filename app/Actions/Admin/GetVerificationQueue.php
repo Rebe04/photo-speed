@@ -25,10 +25,13 @@ class GetVerificationQueue
      */
     public function handle(User $admin): array
     {
+        // El superadmin también ve y aprueba lo suyo (§2.2).
+        $onlyOthers = ! $admin->isSuperAdmin();
+
         $organizers = OrganizerProfile::query()
             ->with('user')
             ->where('status', OrganizerProfileStatus::Pending)
-            ->where('user_id', '!=', $admin->id)
+            ->when($onlyOthers, fn ($query) => $query->where('user_id', '!=', $admin->id))
             ->oldest('updated_at')
             ->get()
             ->map(fn (OrganizerProfile $profile): array => [
@@ -43,7 +46,7 @@ class GetVerificationQueue
             ->with('user.payoutAccount')
             ->whereNull('verified_at')
             ->whereNotNull('submitted_at')
-            ->where('user_id', '!=', $admin->id)
+            ->when($onlyOthers, fn ($query) => $query->where('user_id', '!=', $admin->id))
             ->oldest('submitted_at')
             ->get()
             ->map(fn (PhotographerProfile $profile): array => [

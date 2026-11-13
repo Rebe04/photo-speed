@@ -13,6 +13,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,6 +39,10 @@ class PayoutController extends Controller
         $admin = $request->user();
         $prepare->handle($user, $admin);
 
+        if ($admin->is($user)) {
+            Log::notice('Super admin prepared their own payout.', ['user_id' => $admin->id]);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Payout prepared.')]);
 
         return to_route('admin.finances.beneficiaries.show', $user);
@@ -48,6 +53,10 @@ class PayoutController extends Controller
         /** @var User $admin */
         $admin = $request->user();
         $markPaid->handle($payout, $request->reference(), $request->paidAt(), $admin);
+
+        if ($payout->beneficiary_id === $admin->id) {
+            Log::notice('Super admin registered their own payout.', ['user_id' => $admin->id, 'payout_id' => $payout->id]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Payout registered. We emailed :name.', ['name' => $payout->beneficiary->name])]);
 

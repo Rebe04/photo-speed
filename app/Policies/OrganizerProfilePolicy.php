@@ -26,12 +26,13 @@ class OrganizerProfilePolicy
     }
 
     /**
-     * Aprobar o rechazar una solicitud pendiente que no sea la propia.
+     * Aprobar o rechazar una solicitud pendiente que no sea la propia. El
+     * superadmin también revisa la suya (§2.2).
      */
     public function review(User $user, OrganizerProfile $profile): bool
     {
         return $user->hasRole(Role::Admin)
-            && $profile->user_id !== $user->id
+            && ($profile->user_id !== $user->id || $user->isSuperAdmin())
             && $profile->isPending();
     }
 }
