@@ -1,5 +1,5 @@
 import { Form, Head, usePage } from '@inertiajs/react';
-import { BadgeCheck, Camera, Users } from 'lucide-react';
+import { BadgeCheck, Camera, UserPlus, Users } from 'lucide-react';
 import EventPhotographerController from '@/actions/App/Http/Controllers/Organizer/EventPhotographerController';
 import { EmptyState } from '@/components/empty-state';
 import { EnrollmentStatusBadge } from '@/components/enrollment-status-badge';
@@ -17,6 +17,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDeadline, formatShortDate } from '@/lib/format';
@@ -61,6 +62,8 @@ type PhotographersPageProps = {
     };
     photographers: Enrollment[];
     rulesMissing: boolean;
+    /** Solo el superadmin invita, aunque las inscripciones cerraron. */
+    canInvite: boolean;
 };
 
 /**
@@ -73,6 +76,7 @@ export default function EventPhotographersPage({
     enrollment,
     photographers,
     rulesMissing,
+    canInvite,
 }: PhotographersPageProps) {
     const isDraft = event.status === 'draft';
     const full = enrollment.spotsLeft === 0;
@@ -138,9 +142,9 @@ export default function EventPhotographersPage({
                                 tone="warning"
                                 title="Las inscripciones cerraron"
                             >
-                                Los fotógrafos aprobados ya cuentan con su
-                                lugar. Ya no puedes aprobar, rechazar ni
-                                retirar.
+                                {canInvite
+                                    ? 'Como superadmin, todavía puedes invitar fotógrafos y retirar a un aprobado, con un motivo que queda de registro.'
+                                    : 'Los fotógrafos aprobados ya cuentan con su lugar. Ya no puedes aprobar, rechazar ni retirar.'}
                             </StatusNotice>
                         )}
 
@@ -150,6 +154,8 @@ export default function EventPhotographersPage({
                                 title={errors.enrollment}
                             />
                         )}
+
+                        {canInvite && <InviteForm eventId={event.id} />}
 
                         {photographers.length === 0 ? (
                             <EmptyState
@@ -168,6 +174,12 @@ export default function EventPhotographersPage({
                                             enrollment.isOpen &&
                                             photographer.canReview
                                         }
+                                        canRemoveAfterClose={
+                                            !enrollment.isOpen &&
+                                            canInvite &&
+                                            photographer.canReview &&
+                                            photographer.status === 'approved'
+                                        }
                                         full={full}
                                     />
                                 ))}
@@ -177,6 +189,60 @@ export default function EventPhotographersPage({
                 )}
             </div>
         </>
+    );
+}
+
+/**
+ * Invitar a un fotógrafo verificado por su correo (InvitePhotographer):
+ * queda aprobado de una vez, aunque las inscripciones cerraron.
+ */
+function InviteForm({ eventId }: { eventId: number }) {
+    return (
+        <Form
+            {...EventPhotographerController.invite.form(eventId)}
+            options={{ preserveScroll: true }}
+            resetOnSuccess
+            className="grid gap-3 rounded-lg border bg-card p-4"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="invite-email">Invitar fotógrafo</Label>
+                        <p
+                            id="invite-email-hint"
+                            className="text-sm text-muted-foreground"
+                        >
+                            Escribe el correo de un fotógrafo verificado. Queda
+                            aprobado de una vez, aunque las inscripciones hayan
+                            cerrado, y le llega un correo.
+                        </p>
+                    </div>
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                        <Input
+                            id="invite-email"
+                            name="email"
+                            type="email"
+                            required
+                            maxLength={255}
+                            autoComplete="off"
+                            placeholder="fotografo@correo.com"
+                            aria-describedby="invite-email-hint"
+                            aria-invalid={errors.email ? true : undefined}
+                            className="h-11 sm:h-9"
+                        />
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="h-11 sm:h-9"
+                        >
+                            <UserPlus aria-hidden />
+                            Invitar
+                        </Button>
+                    </div>
+                    <InputError message={errors.email} />
+                </>
+            )}
+        </Form>
     );
 }
 
@@ -203,11 +269,14 @@ function EnrollmentCard({
     eventId,
     enrollment,
     canDecide,
+    canRemoveAfterClose,
     full,
 }: {
     eventId: number;
     enrollment: Enrollment;
     canDecide: boolean;
+    /** El superadmin retira a un aprobado después del cierre (RejectEnrollment). */
+    canRemoveAfterClose: boolean;
     /** Sin cupos: aprobar queda bloqueado. */
     full: boolean;
 }) {
@@ -245,6 +314,16 @@ function EnrollmentCard({
                 <p className="text-sm text-muted-foreground">
                     Motivo: {enrollment.rejectionReason}
                 </p>
+            )}
+
+            {canRemoveAfterClose && (
+                <div className="flex flex-wrap gap-2">
+                    <RejectDialog
+                        eventId={eventId}
+                        enrollment={enrollment}
+                        afterClose
+                    />
+                </div>
             )}
 
             {canDecide && (
@@ -296,13 +375,18 @@ function EnrollmentCard({
     );
 }
 
-/** Rechazar una solicitud o retirar a un aprobado, con motivo opcional. */
+/**
+ * Rechazar una solicitud o retirar a un aprobado, con motivo opcional.
+ * Después del cierre (solo el superadmin) el motivo es obligatorio.
+ */
 function RejectDialog({
     eventId,
     enrollment,
+    afterClose = false,
 }: {
     eventId: number;
     enrollment: Enrollment;
+    afterClose?: boolean;
 }) {
     const removing = enrollment.status === 'approved';
     const fieldId = `reason-${enrollment.id}`;
@@ -321,11 +405,26 @@ function RejectDialog({
                         : `Rechazar a ${enrollment.name}`}
                 </DialogTitle>
                 <DialogDescription>
-                    {removing
-                        ? 'Libera su cupo y le avisamos por correo. '
-                        : 'Le avisamos por correo. '}
-                    No podrá volver a inscribirse, pero tú puedes aprobarlo
-                    después mientras las inscripciones sigan abiertas.
+                    {afterClose ? (
+                        <>
+                            Libera su cupo y le avisamos por correo con el
+                            motivo. Las fotos que ya subió
+                            {enrollment.photosCount > 0
+                                ? ` (${enrollment.photosCount.toLocaleString('es-CO')})`
+                                : ''}{' '}
+                            siguen a la venta, pero no sube más. Queda registro
+                            de quién lo retiró y por qué.
+                        </>
+                    ) : (
+                        <>
+                            {removing
+                                ? 'Libera su cupo y le avisamos por correo. '
+                                : 'Le avisamos por correo. '}
+                            No podrá volver a inscribirse, pero tú puedes
+                            aprobarlo después mientras las inscripciones sigan
+                            abiertas.
+                        </>
+                    )}
                 </DialogDescription>
 
                 <Form
@@ -340,11 +439,14 @@ function RejectDialog({
                         <>
                             <div className="grid gap-2">
                                 <Label htmlFor={fieldId}>
-                                    Motivo (opcional)
+                                    {afterClose
+                                        ? 'Motivo'
+                                        : 'Motivo (opcional)'}
                                 </Label>
                                 <Textarea
                                     id={fieldId}
                                     name="reason"
+                                    required={afterClose}
                                     rows={3}
                                     maxLength={500}
                                     placeholder="Ya tenemos fotógrafos en esa zona del recorrido."

@@ -262,5 +262,10 @@
     "We sent the verification email again.": "Enviamos de nuevo el correo de verificación.",
     "Two-factor authentication is off for this account.": "La verificación en dos pasos quedó desactivada en esta cuenta.",
     "The account was disabled.": "La cuenta quedó deshabilitada.",
-    "The account was enabled again.": "La cuenta quedó habilitada de nuevo."
+    "The account was enabled again.": "La cuenta quedó habilitada de nuevo.",
+    "The event date must be from today on.": "La fecha del evento tiene que ser de hoy en adelante.",
+    "Publish the event before inviting photographers.": "Publica el evento antes de invitar fotógrafos.",
+    "There is no verified photographer with that email.": "No hay un fotógrafo verificado con ese correo.",
+    "That photographer is already in the event.": "Ese fotógrafo ya está en el evento.",
+    "Photographer invited. We emailed them.": "Invitamos al fotógrafo y le enviamos un correo."
 }
