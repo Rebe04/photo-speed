@@ -94,6 +94,23 @@ class FinalError extends Error {}
 /** El servidor rechazó el lote: aplica a todo lo que falta por subir. */
 class BatchRefused extends FinalError {}
 
+/**
+ * Cuánto esperar tras un 429: el `Retry-After` del servidor (en segundos),
+ * entre 1 s y 1 minuto; 10 s si no lo trae.
+ */
+function retryAfterMs(error: unknown): number {
+    const headers = (
+        error as { response?: { headers?: Record<string, string> } }
+    ).response?.headers;
+    const seconds = Number(
+        headers?.['retry-after'] ?? headers?.['Retry-After'],
+    );
+
+    return Number.isFinite(seconds) && seconds > 0
+        ? Math.min(Math.max(seconds, 1), 60) * 1000
+        : 10_000;
+}
+
 function wait(ms: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
         const timer = window.setTimeout(resolve, ms);
@@ -307,6 +324,15 @@ export class PhotoUploadQueue {
                     this.failUnsigned(error.message);
 
                     return;
+                }
+
+                // Demasiados pedidos seguidos: espera lo que pide el
+                // servidor y sigue, sin gastar un intento.
+                if (errorStatus(error) === 429) {
+                    this.update(id, { retrying: true });
+                    await wait(retryAfterMs(error), signal);
+
+                    continue;
                 }
 
                 const message = this.failure(error, job);

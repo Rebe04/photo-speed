@@ -332,3 +332,40 @@ test('photos belong to their event and their photographer', function () {
         ->and($loose->photographer->enrollments()->where('event_id', $loose->event_id)->exists())->toBeTrue()
         ->and(EventPhoto::isOriginalPathFor($loose->event_id, $loose->photographer_id, $loose->original_path))->toBeTrue();
 });
+
+test('confirming many photos does not use up the limit for new upload URLs', function () {
+    // Antes, un solo contador por usuario: cada ~60 confirmaciones el
+    // siguiente lote de URLs recibía un 429 y la subida se frenaba.
+    $enrollment = approvedEnrollment();
+    $this->actingAs($enrollment->photographer);
+
+    foreach (range(1, 70) as $i) {
+        $this->postJson(route('photographer.events.photos.store', $enrollment->event), ['path' => "nope-{$i}", 'name' => "IMG_{$i}.jpg"])
+            ->assertStatus(422);
+    }
+
+    $this->postJson(route('photographer.events.photos.upload-urls', $enrollment->event), ['files' => photoFiles(12)])
+        ->assertOk()
+        ->assertJsonCount(12, 'uploads');
+});
+
+test('the upload URLs have their own limit per photographer and say when to retry', function () {
+    $enrollment = approvedEnrollment();
+    $other = EventPhotographer::factory()->for($enrollment->event)->create();
+
+    foreach (range(1, 60) as $i) {
+        $this->actingAs($enrollment->photographer)
+            ->postJson(route('photographer.events.photos.upload-urls', $enrollment->event), ['files' => photoFiles(1)])
+            ->assertOk();
+    }
+
+    $this->actingAs($enrollment->photographer)
+        ->postJson(route('photographer.events.photos.upload-urls', $enrollment->event), ['files' => photoFiles(1)])
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After');
+
+    // Otro fotógrafo del mismo evento sigue subiendo.
+    $this->actingAs($other->photographer)
+        ->postJson(route('photographer.events.photos.upload-urls', $enrollment->event), ['files' => photoFiles(1)])
+        ->assertOk();
+});

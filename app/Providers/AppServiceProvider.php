@@ -103,6 +103,16 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureRateLimiting(): void
     {
+        // Subida de fotos (1.7): cada límite con su propio contador por
+        // fotógrafo. Un `throttle:N,M` sin nombre cuenta en un solo contador
+        // por usuario para todas las rutas, y las confirmaciones (una por
+        // foto) agotaban el de las URLs: la subida se frenaba cada ~60 fotos.
+        // Con estos, el tope es la conexión: 720 URLs y 600 fotos por minuto.
+        RateLimiter::for('photo-upload-urls', fn (Request $request): Limit => Limit::perMinute(60)
+            ->by('user:'.$request->user()?->id));
+        RateLimiter::for('photo-confirm', fn (Request $request): Limit => Limit::perMinute(600)
+            ->by('user:'.$request->user()?->id));
+
         // Cada selfie busca en las colecciones de todos los eventos con caras (1.11d).
         RateLimiter::for('face-data-erasure', fn (Request $request): Limit => Limit::perHour(30)
             ->by($request->ip())

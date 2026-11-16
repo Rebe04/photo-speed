@@ -26,7 +26,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('security.edit');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
-        ->middleware('throttle:6,1')
+        // El tercer valor es el prefijo: cada ruta con su contador.
+        ->middleware('throttle:6,1,password-update')
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
@@ -35,10 +36,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('settings/photographer', [PhotographerProfileController::class, 'update'])->name('photographer-profile.update');
     // Pedir el rol de fotógrafo y enviar la postulación a revisión (1.3b).
     Route::post('settings/photographer/role', [PhotographerApplicationController::class, 'become'])
-        ->middleware('throttle:6,1')
+        ->middleware('throttle:6,1,photographer-become')
         ->name('photographer-profile.become');
     Route::post('settings/photographer/application', [PhotographerApplicationController::class, 'submit'])
-        ->middleware('throttle:6,1')
+        ->middleware('throttle:6,1,photographer-submit')
         ->name('photographer-profile.submit');
 
     Route::get('settings/organizer', [OrganizerProfileController::class, 'edit'])->name('organizer-profile.edit');
@@ -48,7 +49,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(RequirePassword::class)->group(function () {
         Route::get('settings/payout', [PayoutAccountController::class, 'edit'])->name('payout-account.edit');
         Route::put('settings/payout', [PayoutAccountController::class, 'update'])
-            ->middleware('throttle:6,1')
+            ->middleware('throttle:6,1,payout-account-update')
             ->name('payout-account.update');
     });
 });
