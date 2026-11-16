@@ -18,7 +18,8 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
         Route::post('events/{event}/publish', [EventController::class, 'publish'])->name('events.publish');
 
         Route::post('events/{event}/cover/upload-url', [EventCoverController::class, 'uploadUrl'])
-            ->middleware('throttle:20,1')
+            // El tercer valor es el prefijo: cada ruta con su contador.
+            ->middleware('throttle:20,1,event-cover-upload')
             ->name('events.cover.upload-url');
         Route::post('events/{event}/cover', [EventCoverController::class, 'store'])->name('events.cover.store');
 
@@ -27,7 +28,7 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
 
         Route::get('events/{event}/photographers', [EventPhotographerController::class, 'index'])->name('events.photographers.index');
         Route::post('events/{event}/photographers/invite', [EventPhotographerController::class, 'invite'])
-            ->middleware('throttle:20,1')
+            ->middleware('throttle:20,1,photographer-invite')
             ->name('events.photographers.invite');
         Route::post('events/{event}/photographers/{enrollment}/approve', [EventPhotographerController::class, 'approve'])
             ->scopeBindings()

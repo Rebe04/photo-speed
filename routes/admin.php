@@ -27,7 +27,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         // Usuarios: lista, ficha y soporte (1.25). Las acciones que envían correos llevan límite.
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
-        Route::middleware('throttle:20,1')->group(function () {
+        // El tercer valor es el prefijo: cada ruta con su contador.
+        Route::middleware('throttle:20,1,admin-user-support')->group(function () {
             Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])->name('users.password-reset');
             Route::post('users/{user}/verification', [UserController::class, 'resendVerification'])->name('users.verification');
             Route::post('users/{user}/disable', [UserController::class, 'disable'])->name('users.disable');
@@ -71,7 +72,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         // Gestor de contenidos del inicio (1.24).
         Route::get('home-content', [HomeContentController::class, 'edit'])->name('home-content.edit');
         Route::post('home-content/upload-url', [HomeContentController::class, 'uploadUrl'])
-            ->middleware('throttle:30,1')
+            ->middleware('throttle:30,1,home-content-upload')
             ->name('home-content.upload-url');
         Route::post('home-content/images', [HomeContentController::class, 'store'])->name('home-content.images.store');
         Route::patch('home-content/images/{homeImage}', [HomeContentController::class, 'update'])->name('home-content.images.update');

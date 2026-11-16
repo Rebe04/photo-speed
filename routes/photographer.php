@@ -25,7 +25,8 @@ Route::middleware(['auth', 'verified', 'role:photographer'])
         Route::get('sales/photos', [SoldPhotoController::class, 'index'])->name('sales.photos');
 
         Route::post('events/{event:slug}/enrollment', [EnrollmentController::class, 'store'])
-            ->middleware('throttle:20,1')
+            // El tercer valor es el prefijo: cada ruta con su contador.
+            ->middleware('throttle:20,1,enrollment')
             ->name('events.enrollment.store');
         Route::delete('events/{event:slug}/enrollment', [EnrollmentController::class, 'destroy'])->name('events.enrollment.destroy');
 
@@ -33,9 +34,9 @@ Route::middleware(['auth', 'verified', 'role:photographer'])
         // confirmación por foto. Quién sube lo revisa EventPolicy::uploadPhotos.
         Route::get('events/{event:slug}/photos/upload', [PhotoUploadController::class, 'create'])->name('events.photos.create');
         Route::post('events/{event:slug}/photos/upload-urls', [PhotoUploadController::class, 'uploadUrls'])
-            ->middleware('throttle:60,1')
+            ->middleware('throttle:photo-upload-urls')
             ->name('events.photos.upload-urls');
         Route::post('events/{event:slug}/photos', [PhotoUploadController::class, 'store'])
-            ->middleware('throttle:600,1')
+            ->middleware('throttle:photo-confirm')
             ->name('events.photos.store');
     });
