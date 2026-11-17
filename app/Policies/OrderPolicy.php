@@ -48,6 +48,15 @@ class OrderPolicy
     }
 
     /**
+     * Registrar una orden pagada fuera de la pasarela (PlaceManualOrder):
+     * solo el superadmin, porque el dinero le llegó a él.
+     */
+    public function placeManual(User $user): bool
+    {
+        return $user->isSuperAdmin();
+    }
+
+    /**
      * Desde la orden pagada se descargan sus fotos, también sin sesión en el
      * navegador que la creó (1.16): solo lo que se pagó en ella.
      */

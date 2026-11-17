@@ -211,6 +211,8 @@ Detalles del subidor (tarea 1.8):
 4. El webhook de la pasarela confirma el pago. Se crean los derechos de acceso y los movimientos en el libro contable.
 5. Recibe un correo con el enlace a "Mis compras". Las descargas usan URLs temporales firmadas. En Fase 2 también llegan por WhatsApp.
 
+**Orden manual (solo el superadmin):** si un comprador no puede pagar en la plataforma y le paga directo al superadmin (transferencia, Nequi o efectivo), el superadmin busca sus fotos como lo haría el comprador (por dorsal o con su selfie), arma el carrito y en el resumen usa «Registrar pago manual»: el correo del comprador, cómo pagó, la referencia (opcional), el monto recibido (tiene que ser el total) y que el comprador aceptó los términos. La orden queda pagada a nombre de ese correo (la cuenta se crea o se vincula como en el checkout), con un pago `manual` aprobado y sin comisión de pasarela, y sigue el camino de siempre: derechos de descarga, reparto en el libro (la plataforma cobró, así que los fotógrafos reciben su parte en la liquidación) y el correo al comprador con sus fotos. El retracto y Devoluciones funcionan igual. Queda en el log. Los fotógrafos no hacen órdenes manuales: el dinero quedaría de su lado, con saldos negativos y paquetes de otros fotógrafos que cruzar.
+
 Cuándo se ve y se vende qué (§12, decisión 14):
 
 - **Las fotos se ven y se venden sueltas apenas existen:** desde que algún fotógrafo sube fotos y la búsqueda del competidor (por dorsal o por selfie) tiene resultados. No importa si la preventa está abierta.

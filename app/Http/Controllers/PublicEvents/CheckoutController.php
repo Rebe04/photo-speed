@@ -3,14 +3,17 @@
 namespace App\Http\Controllers\PublicEvents;
 
 use App\Actions\Orders\CreateOrder;
+use App\Actions\Orders\PlaceManualOrder;
 use App\Actions\Orders\PriceCart;
 use App\Actions\PublicEvents\GetPublicEvent;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PublicEvents\CartRequest;
 use App\Http\Requests\PublicEvents\CheckoutRequest;
+use App\Http\Requests\PublicEvents\ManualOrderRequest;
 use App\Models\Event;
 use App\Models\Order;
+use App\Models\User;
 use App\Policies\OrderPolicy;
 use App\Support\CartLine;
 use App\Support\OrderLine;
@@ -98,6 +101,44 @@ class CheckoutController extends Controller
         $request->session()->push(OrderPolicy::SESSION_KEY, $order->id);
 
         return to_route('orders.show', $order);
+    }
+
+    /**
+     * Orden manual del superadmin (PlaceManualOrder): el comprador le pagó
+     * fuera de la pasarela. Lleva al detalle de la orden en Ventas.
+     */
+    public function manual(ManualOrderRequest $request, Event $event, PriceCart $priceCart, PlaceManualOrder $placeManualOrder): RedirectResponse
+    {
+        $items = $this->items($request, $event);
+
+        if ($items === []) {
+            return to_route('events.show', $event)->withErrors(['cart' => __('Your cart is empty.')]);
+        }
+
+        $cart = $this->price($request, $event, $items, $priceCart, prune: false);
+
+        if ($cart->quote() !== $request->string('quote')->toString()) {
+            return to_route('events.checkout.show', $event)
+                ->withErrors(['quote' => __('Your cart changed. Check it before confirming.')]);
+        }
+
+        /** @var User $admin */
+        $admin = $request->user();
+        $order = $placeManualOrder->handle(
+            $event,
+            $cart,
+            $request->string('email')->toString(),
+            $request->paymentMethod(),
+            $request->input('reference'),
+            $request->integer('amount'),
+            $admin,
+        );
+
+        $request->session()->forget($this->sessionKey($event));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Manual order registered. We emailed the buyer their photos.')]);
+
+        return to_route('admin.orders.show', $order);
     }
 
     /**

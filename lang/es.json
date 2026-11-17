@@ -272,5 +272,8 @@
     "Some sales of this event are still being recorded. Try again in a few minutes.": "Todavía estamos registrando algunas ventas de este evento. Intenta en unos minutos.",
     "The photos of this event are still being processed, so the packages are not split yet. Try again in a few minutes.": "Las fotos de este evento todavía se están procesando, así que los paquetes aún no se reparten. Intenta en unos minutos.",
     "This event has nothing pending to settle.": "Este evento no tiene nada pendiente por liquidar.",
-    "Released :amount to settle. Prepare each payout in Finances.": "Quedaron :amount disponibles para liquidar. Prepara cada liquidación en Finanzas."
+    "Released :amount to settle. Prepare each payout in Finances.": "Quedaron :amount disponibles para liquidar. Prepara cada liquidación en Finanzas.",
+    "The amount received must be the order total.": "El monto recibido tiene que ser el total de la orden.",
+    "Confirm that the buyer accepted the terms.": "Confirma que el comprador aceptó los términos.",
+    "Manual order registered. We emailed the buyer their photos.": "Registramos la orden manual y le enviamos sus fotos al comprador."
 }
