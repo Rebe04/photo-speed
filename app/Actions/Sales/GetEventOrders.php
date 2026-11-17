@@ -2,10 +2,13 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Payouts\ReleaseEventBalances;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Models\Event;
 use App\Models\Order;
+use App\Models\Payout;
+use App\Models\User;
 use App\Support\BibNumber;
 use App\Support\EventSales;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,7 +26,7 @@ class GetEventOrders
     /**
      * @return array<string, mixed>
      */
-    public function handle(Event $event, string $search): array
+    public function handle(Event $event, string $search, User $admin): array
     {
         $event->loadMissing('organizer:id,name', 'organizer.organizerProfile:id,user_id,organization_name');
         $totals = Event::query()->whereKey($event->id)->select('events.id');
@@ -48,6 +51,7 @@ class GetEventOrders
             'event' => GetSalesEvents::summary($event),
             'sales' => EventSales::row($totals->first() ?? (object) []),
             'search' => $search,
+            'release' => $this->release($event, $admin),
             'orders' => array_values(array_map(fn (Order $order): array => [
                 'id' => $order->id,
                 'buyer' => ['name' => $order->buyer->name, 'email' => $order->buyer->email],
@@ -63,6 +67,26 @@ class GetEventOrders
                 'prevUrl' => $orders->previousPageUrl(),
                 'nextUrl' => $orders->nextPageUrl(),
             ],
+        ];
+    }
+
+    /**
+     * «Liquidar ahora» (ReleaseEventBalances): solo para el superadmin, con
+     * lo pendiente de fotógrafos y organizador y si la subida ya cerró.
+     *
+     * @return array{uploadClosed: bool, pending: int}|null
+     */
+    private function release(Event $event, User $admin): ?array
+    {
+        if (! $admin->can('releaseEvent', Payout::class)) {
+            return null;
+        }
+
+        $closesAt = $event->loadMissing('rules')->uploadClosesAt();
+
+        return [
+            'uploadClosed' => $closesAt !== null && $closesAt->isPast(),
+            'pending' => (int) ReleaseEventBalances::pending($event)->whereNotNull('beneficiary_id')->sum('amount'),
         ];
     }
 

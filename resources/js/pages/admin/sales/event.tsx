@@ -1,9 +1,27 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { ChevronRight, ReceiptText, Search, Undo2, X } from 'lucide-react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import {
+    ChevronRight,
+    HandCoins,
+    ReceiptText,
+    Search,
+    Undo2,
+    X,
+} from 'lucide-react';
+import PayoutController from '@/actions/App/Http/Controllers/Admin/PayoutController';
 import { EmptyState } from '@/components/empty-state';
 import { SalesFigures } from '@/components/finances/sales-figures';
+import { StatusNotice } from '@/components/status-notice';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCop, formatDateTime, formatEventDate } from '@/lib/format';
@@ -16,6 +34,8 @@ type EventSalesProps = {
     event: SalesEvent;
     sales: EventSalesFigures;
     search: string;
+    /** «Liquidar ahora»: solo el superadmin la recibe (ReleaseEventBalances). */
+    release: { uploadClosed: boolean; pending: number } | null;
     orders: {
         id: number;
         buyer: { name: string; email: string };
@@ -39,6 +59,7 @@ export default function EventSales({
     event,
     sales: figures,
     search,
+    release,
     orders,
     pagination,
 }: EventSalesProps) {
@@ -60,6 +81,8 @@ export default function EventSales({
                 </header>
 
                 <SalesFigures sales={figures} />
+
+                {release && <ReleaseNow eventId={event.id} release={release} />}
 
                 <section className="grid gap-4">
                     <h2 className="text-lg font-semibold">Órdenes pagadas</h2>
@@ -153,6 +176,82 @@ export default function EventSales({
                 </section>
             </div>
         </>
+    );
+}
+
+/**
+ * «Liquidar ahora» (ReleaseEventBalances): deja disponible ya lo pendiente
+ * de fotógrafos y organizador, sin esperar la retención. Solo con la subida
+ * cerrada, para que ninguna foto nueva cambie el reparto de los paquetes.
+ */
+function ReleaseNow({
+    eventId,
+    release,
+}: {
+    eventId: number;
+    release: NonNullable<EventSalesProps['release']>;
+}) {
+    const { errors } = usePage().props;
+    const canRelease = release.uploadClosed && release.pending > 0;
+
+    return (
+        <section className="grid gap-3 rounded-lg border bg-card p-4">
+            <div className="grid gap-1">
+                <h2 className="font-semibold">Liquidar ahora</h2>
+                <p className="text-sm text-muted-foreground">
+                    {!release.uploadClosed
+                        ? 'Se puede cuando cierre la subida: hasta entonces otra foto cambia el reparto de los paquetes.'
+                        : release.pending > 0
+                          ? `Pendiente para fotógrafos y organizador: ${formatCop(release.pending)}. Queda disponible ya, sin esperar los días de retención, y después preparas cada liquidación en Finanzas.`
+                          : 'No hay nada pendiente: lo de este evento ya está disponible o pagado.'}
+                </p>
+            </div>
+
+            {errors.release && (
+                <StatusNotice tone="error" title={errors.release} />
+            )}
+
+            {canRelease && (
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button className="h-11 justify-self-start sm:h-9">
+                            <HandCoins aria-hidden />
+                            Liquidar ahora
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogTitle>Liquidar este evento ahora</DialogTitle>
+                        <DialogDescription>
+                            {formatCop(release.pending)} quedan disponibles para
+                            pagar ya. Si después un comprador pide el retracto
+                            de una orden ya pagada al fotógrafo, la plataforma
+                            asume la devolución. Queda registro de quién lo
+                            hizo.
+                        </DialogDescription>
+                        <Form
+                            {...PayoutController.releaseEvent.form(eventId)}
+                            options={{ preserveScroll: true }}
+                        >
+                            {({ processing }) => (
+                                <DialogFooter className="gap-2">
+                                    <DialogClose asChild>
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                        >
+                                            Cancelar
+                                        </Button>
+                                    </DialogClose>
+                                    <Button disabled={processing}>
+                                        Liquidar ahora
+                                    </Button>
+                                </DialogFooter>
+                            )}
+                        </Form>
+                    </DialogContent>
+                </Dialog>
+            )}
+        </section>
     );
 }
 

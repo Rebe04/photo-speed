@@ -57,6 +57,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         // Ventas por evento y devoluciones de pagos sobrantes (1.18b).
         Route::get('sales', [SalesController::class, 'index'])->name('sales.index');
         Route::get('sales/events/{event}', [SalesController::class, 'event'])->name('sales.events.show');
+        // «Liquidar ahora», solo el superadmin (ReleaseEventBalances).
+        Route::post('sales/events/{event}/release', [PayoutController::class, 'releaseEvent'])->name('sales.events.release');
         Route::get('orders/{order}', [SalesController::class, 'order'])->name('orders.show');
         Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
         Route::post('payments/{payment}/refund', [RefundController::class, 'store'])->name('payments.refund');
