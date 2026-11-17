@@ -40,6 +40,8 @@ Route::controller(CheckoutController::class)->prefix('eventos/{event:slug}')->na
     Route::get('pagar', 'show')->name('checkout.show');
     // Una sesión confirma de a una: la segunda confirmación lee la sesión que guardó la primera.
     Route::post('pagar', 'confirm')->middleware('throttle:checkout')->block(10, 10)->name('checkout.confirm');
+    // Orden pagada fuera de la pasarela: solo el superadmin (ManualOrderRequest).
+    Route::post('pagar/manual', 'manual')->middleware('auth')->block(10, 10)->name('checkout.manual');
 });
 
 // La orden: la ve su comprador o quien la creó en este navegador (1.13).

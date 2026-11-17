@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import CheckoutController from '@/actions/App/Http/Controllers/PublicEvents/CheckoutController';
@@ -10,7 +10,14 @@ import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatDateTime, formatDeadline } from '@/lib/format';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { formatCop, formatDateTime, formatDeadline } from '@/lib/format';
 import events from '@/routes/events';
 import legal from '@/routes/legal';
 import type { PublicEvent } from '@/types/media';
@@ -55,6 +62,7 @@ export default function Checkout({
     }, [cart.items, reconcile, removed, lines]);
 
     const hasPackage = lines.some((line) => line.type === 'package');
+    const isSuperAdmin = usePage().props.auth.isSuperAdmin;
 
     return (
         <>
@@ -208,9 +216,170 @@ export default function Checkout({
                                 </>
                             )}
                         </Form>
+
+                        {isSuperAdmin && (
+                            <ManualOrderForm
+                                eventSlug={event.slug}
+                                quote={quote}
+                                total={total}
+                                onSuccess={() => cart.clear()}
+                            />
+                        )}
                     </>
                 )}
             </div>
         </>
+    );
+}
+
+const manualMethods: [string, string][] = [
+    ['transfer', 'Transferencia'],
+    ['nequi', 'Nequi'],
+    ['cash', 'Efectivo'],
+];
+
+/**
+ * Orden manual (PlaceManualOrder), solo el superadmin: el comprador le pagó
+ * fuera de la pasarela y él registra la compra a nombre del correo del
+ * comprador. Le llegan sus fotos como en cualquier compra.
+ */
+function ManualOrderForm({
+    eventSlug,
+    quote,
+    total,
+    onSuccess,
+}: {
+    eventSlug: string;
+    quote: string;
+    total: number;
+    onSuccess: () => void;
+}) {
+    return (
+        <Form
+            {...CheckoutController.manual.form(eventSlug)}
+            options={{ preserveScroll: true }}
+            onSuccess={onSuccess}
+            className="flex flex-col gap-5 rounded-lg border border-dashed border-border p-5"
+        >
+            {({ processing, errors }) => (
+                <>
+                    <div className="grid gap-1">
+                        <h2 className="font-semibold">Registrar pago manual</h2>
+                        <p className="text-sm text-muted-foreground">
+                            Solo para el superadmin: el comprador te pagó fuera
+                            de la pasarela. La orden queda pagada a su nombre,
+                            sin comisión de pasarela, y le llegan sus fotos al
+                            correo.
+                        </p>
+                    </div>
+
+                    <input type="hidden" name="quote" value={quote} />
+
+                    <div className="grid gap-2">
+                        <Label htmlFor="manual-email">
+                            Correo del comprador
+                        </Label>
+                        <Input
+                            id="manual-email"
+                            type="email"
+                            name="email"
+                            required
+                            maxLength={255}
+                            autoComplete="off"
+                            inputMode="email"
+                            aria-invalid={errors.email ? true : undefined}
+                            className="h-11"
+                        />
+                        <InputError message={errors.email} />
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid content-start gap-2">
+                            <Label htmlFor="manual-method">Cómo te pagó</Label>
+                            <Select name="method" defaultValue="transfer">
+                                <SelectTrigger
+                                    id="manual-method"
+                                    className="h-11 w-full"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {manualMethods.map(([value, label]) => (
+                                        <SelectItem key={value} value={value}>
+                                            {label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <InputError message={errors.method} />
+                        </div>
+                        <div className="grid content-start gap-2">
+                            <Label htmlFor="manual-reference">
+                                Referencia (opcional)
+                            </Label>
+                            <Input
+                                id="manual-reference"
+                                name="reference"
+                                maxLength={100}
+                                autoComplete="off"
+                                aria-invalid={
+                                    errors.reference ? true : undefined
+                                }
+                                className="h-11"
+                            />
+                            <InputError message={errors.reference} />
+                        </div>
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label htmlFor="manual-amount">Monto recibido</Label>
+                        <Input
+                            id="manual-amount"
+                            name="amount"
+                            type="number"
+                            inputMode="numeric"
+                            required
+                            min={1}
+                            step={1}
+                            aria-describedby="manual-amount-hint"
+                            aria-invalid={errors.amount ? true : undefined}
+                            className="h-11 font-mono tabular-nums"
+                        />
+                        <p
+                            id="manual-amount-hint"
+                            className="text-sm text-muted-foreground"
+                        >
+                            Tiene que ser el total de la orden:{' '}
+                            {formatCop(total)}.
+                        </p>
+                        <InputError message={errors.amount} />
+                    </div>
+
+                    <TermsCheckbox error={errors.terms}>
+                        El comprador aceptó los{' '}
+                        <TermsLink href={legal.terms.url()}>
+                            términos de uso
+                        </TermsLink>{' '}
+                        y la{' '}
+                        <TermsLink href={legal.privacy.url()}>
+                            política de tratamiento de datos
+                        </TermsLink>
+                        . Si no tiene cuenta, se crea una con su correo.
+                    </TermsCheckbox>
+
+                    <Button
+                        type="submit"
+                        variant="secondary"
+                        className="h-11"
+                        disabled={processing}
+                    >
+                        {processing && (
+                            <LoaderCircle className="animate-spin" />
+                        )}
+                        Registrar orden pagada
+                    </Button>
+                </>
+            )}
+        </Form>
     );
 }
