@@ -6,8 +6,10 @@ use App\Actions\Payouts\CancelPayout;
 use App\Actions\Payouts\GetPayouts;
 use App\Actions\Payouts\MarkPayoutPaid;
 use App\Actions\Payouts\PreparePayout;
+use App\Actions\Payouts\ReleaseEventBalances;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PayPayoutRequest;
+use App\Models\Event;
 use App\Models\Payout;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +63,21 @@ class PayoutController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Payout registered. We emailed :name.', ['name' => $payout->beneficiary->name])]);
 
         return to_route('admin.finances.beneficiaries.show', $payout->beneficiary_id);
+    }
+
+    public function releaseEvent(Request $request, Event $event, ReleaseEventBalances $release): RedirectResponse
+    {
+        Gate::authorize('releaseEvent', Payout::class);
+
+        /** @var User $admin */
+        $admin = $request->user();
+        $released = $release->handle($event, $admin);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Released :amount to settle. Prepare each payout in Finances.', [
+            'amount' => '$'.number_format($released['amount'], 0, ',', '.'),
+        ])]);
+
+        return to_route('admin.sales.events.show', $event);
     }
 
     public function destroy(Payout $payout, CancelPayout $cancel): RedirectResponse

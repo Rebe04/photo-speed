@@ -34,7 +34,10 @@ class SalesController extends Controller
 
         $search = trim($request->string('q')->limit(100, '')->toString());
 
-        return Inertia::render('admin/sales/event', $orders->handle($event, $search));
+        /** @var User $admin */
+        $admin = $request->user();
+
+        return Inertia::render('admin/sales/event', $orders->handle($event, $search, $admin));
     }
 
     public function order(Request $request, Order $order, GetAdminOrder $detail): Response

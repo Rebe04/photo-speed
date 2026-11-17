@@ -30,6 +30,15 @@ class PayoutPolicy
         return $user->hasRole(Role::Admin) && ($payout->beneficiary_id !== $user->id || $user->isSuperAdmin());
     }
 
+    /**
+     * «Liquidar ahora» un evento con la subida cerrada (ReleaseEventBalances):
+     * solo el superadmin, que asume los retractos de lo ya pagado.
+     */
+    public function releaseEvent(User $user): bool
+    {
+        return $user->isSuperAdmin();
+    }
+
     public function delete(User $user, Payout $payout): bool
     {
         return $this->update($user, $payout);
