@@ -161,6 +161,23 @@ Un código que el comprador escribe al pagar y baja el precio de su orden. Lo ce
 - **Los cupones del organizador nunca tocan la parte de la plataforma** (1.27b): los paga él solo, o él y los fotógrafos. Solo el superadmin crea cupones para todos los eventos o que pone la plataforma.
 - **Fotógrafos y el compartido normal (1.27b):** el organizador fija en las reglas del evento el descuento compartido máximo; el fotógrafo lo ve y lo acepta al inscribirse. Si se activa o se sube con fotógrafos ya inscritos, deben aceptarlo de nuevo, y mientras no lo acepten no pueden subir fotos.
 
+### 3.6 Evento patrocinado (tarea 1.28)
+
+El organizador paga por adelantado y los competidores se llevan sus fotos gratis. Por ejemplo, en la MM San Martín el organizador les pagó por fuera a los fotógrafos y le pagó a la plataforma: los fotógrafos solo usaron la plataforma para subir las fotos, y los corredores las encontraron y se las llevaron sin pagar.
+
+- **Es un modo del evento, no un cupón.** Un cupón gratis de la plataforma (1.27) le pagaría a los fotógrafos y al organizador su parte como si hubieran vendido a precio completo; aquí los fotógrafos ya cobraron por fuera, y se les pagaría dos veces.
+- **Cómo cobra la plataforma:** por foto subida, con un paquete prepagado. El organizador compra un paquete de N fotos antes de que se suban, y el superadmin registra el pago (monto, método y referencia), como la orden manual (§4.3).
+- **El paquete es el cupo del evento:** el evento no recibe más de N fotos en total, sumando las de todos sus fotógrafos. Así no hay cobros sorpresa después de terminar el evento. Al llegar al tope, la subida se cierra para todos; para seguir subiendo, el organizador compra otro paquete y el cupo crece. Cuentan las fotos confirmadas, como el cupo por fotógrafo (§4.2): una duplicada que el pipeline descarta libera su lugar.
+- **El competidor no compra:** encuentra sus fotos por dorsal o con selfie, como siempre, y en lugar del carrito ve «Descargar gratis». Deja su correo y acepta los términos, como en el checkout, y recibe el enlace a «Mis compras». Por dentro es una orden de $0 sin cupón ni pasarela (como la orden de $0 de la 1.27), con sus derechos de descarga y su correo.
+- **En el libro no entra nada por cada descarga,** porque nadie paga. El ingreso de la plataforma es el pago de cada paquete, registrado una vez.
+- **Los fotógrafos** suben sus fotos como en cualquier evento y en su panel ven las descargas, sin plata: cobran por fuera, con el organizador.
+- **Por decidir en la 1.28:**
+    - qué se lleva el competidor: todas sus fotos, como un paquete gratis de su dorsal o de su persona (recomendado: es lo que el organizador regala), o fotos sueltas que elige;
+    - si los fotógrafos cobran siempre por fuera en este modo (recomendado para empezar) o si algún día la plataforma les liquida con lo que pagó el organizador;
+    - el precio por foto: uno global en Comisiones o uno que el superadmin pone por evento al registrar el paquete;
+    - qué pasa con las fotos del paquete que no se usan: si se pierden o pasan a otro evento del mismo organizador;
+    - si un evento que ya está a la venta puede pasar a patrocinado, o solo antes de publicarse.
+
 ## 4. Flujos principales
 
 ### 4.1 Organizador crea evento
@@ -988,6 +1005,12 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - **La regla:** «Descuento compartido máximo», en las reglas del evento, hasta el 99 % sin pasar de lo que queda después de la comisión de la plataforma. Al activarlo o subirlo, los inscritos (aprobados o pendientes) que aceptaron menos reciben un correo; la inscripción del organizador en su propio evento queda aceptada sola. Sin aceptarlo, el subidor lo dice y no entrega URLs; una foto que ya estaba subiendo se confirma igual. «Aceptar» está en la página del evento del fotógrafo.
         - **Cuenta para el tope** el menor máximo aceptado entre los inscritos con fotos en el evento, cualquiera que sea su estado: las fotos de un retirado siguen a la venta.
     - Hecho (2026-11-19).
+- [ ] 1.28 Evento patrocinado: el organizador paga por adelantado y los competidores se llevan sus fotos gratis (§3.6)
+    - El modo del evento, que activa el superadmin; el paquete prepagado de fotos, que el superadmin registra, y cada paquete nuevo agranda el cupo.
+    - El cupo del evento: la subida se cierra para todos al llegar al total prepagado (al pedir las URLs y al confirmar cada foto, con la inscripción bloqueada, como el cupo por fotógrafo).
+    - «Descargar gratis» en la página del evento: orden de $0 sin pasarela, con correo y términos, sin partes en el libro.
+    - El panel del fotógrafo con descargas en vez de ventas, y Admin → el evento con los paquetes pagados y las fotos usadas.
+    - Antes del plan: cerrar los puntos «Por decidir» de §3.6.
 
 ### Fase 2
 
