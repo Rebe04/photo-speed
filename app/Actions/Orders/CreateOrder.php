@@ -28,7 +28,8 @@ use Illuminate\Validation\ValidationException;
  * se cobra. El cupón se revisa otra vez aquí, bloqueado, ya con la cuenta
  * del comprador: su correo (código personal) y sus usos. La orden pendiente
  * aparta un uso mientras no vence. Si el total queda en $0, la orden queda
- * pagada sin pasar por la pasarela (PayFreeOrder).
+ * pagada sin pasar por la pasarela (PayFreeOrder). Los del organizador
+ * tienen además un tope por orden (Coupon::capFor, 1.27b).
  */
 class CreateOrder
 {
@@ -65,7 +66,7 @@ class CreateOrder
                 // Bloqueado: dos órdenes a la vez no se llevan el último uso.
                 $coupon = Coupon::query()->whereKey($coupon->id)->lockForUpdate()->firstOrFail();
                 $this->validateCoupon->check($coupon, $event, $buyer);
-                $discount = $coupon->discountFor($cart->total());
+                $discount = $coupon->discountForCart($cart->prices(), $event);
             }
 
             $order = Order::query()->create([
@@ -78,7 +79,7 @@ class CreateOrder
                 'discount' => $discount,
             ]);
 
-            $discounts = Revenue::allocateDiscount(array_map(fn (CartLine $line): int => $line->price, $cart->lines), $discount);
+            $discounts = Revenue::allocateDiscount($cart->prices(), $discount);
 
             $items = $order->items()->createMany(array_map(fn (CartLine $line, int $index): array => [
                 'type' => $line->type,

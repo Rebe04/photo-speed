@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { edit } from '@/routes/organizer/events';
 import { index as bibs } from '@/routes/organizer/events/bibs';
+import { index as coupons } from '@/routes/organizer/events/coupons';
 import { index as photographers } from '@/routes/organizer/events/photographers';
 import { edit as editRules } from '@/routes/organizer/events/rules';
 import { index as sales } from '@/routes/organizer/events/sales';
@@ -9,7 +10,13 @@ import type { EventStatus } from '@/types/events';
 
 type EventTabsProps = {
     eventId: number;
-    current: 'details' | 'rules' | 'photographers' | 'bibs' | 'sales';
+    current:
+        | 'details'
+        | 'rules'
+        | 'photographers'
+        | 'bibs'
+        | 'sales'
+        | 'coupons';
     status: EventStatus;
     /** Sin dorsales no hay pestaña «Dorsales» (1.23). */
     usesBibs?: boolean;
@@ -20,8 +27,8 @@ type EventTabsProps = {
 /**
  * Secciones de un evento en edición: sus datos (con la portada y el botón
  * de publicar), sus reglas, los fotógrafos inscritos y, desde que se
- * publica, la identificación de dorsales de sus fotos (si los usa) y sus
- * ventas.
+ * publica, la identificación de dorsales de sus fotos (si los usa), sus
+ * ventas y sus cupones (1.27b).
  */
 export function EventTabs({
     eventId,
@@ -51,6 +58,11 @@ export function EventTabs({
                         ]
                       : []),
                   { key: 'sales', label: 'Ventas', href: sales(eventId) },
+                  {
+                      key: 'coupons',
+                      label: 'Cupones',
+                      href: coupons(eventId),
+                  },
               ]),
     ] as const;
 

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Organizer;
 
 use App\Enums\EnrollmentMode;
+use App\Models\Coupon;
 use App\Models\Event;
 use App\Support\Money;
 use App\Support\Percent;
@@ -90,6 +91,9 @@ class EventRulesRequest extends FormRequest
                 'before_or_equal:'.$uploadDeadline.'T23:59',
             )],
             'organizer_fee_bps' => ['required', 'integer', 'min:0', 'max:'.$this->event()->organizerFeeCapBps()],
+            // El compartido del evento máximo (§3.5, 1.27b): nunca toca la
+            // parte de la plataforma, así que no pasa de lo que queda sin ella.
+            'max_shared_discount_bps' => ['nullable', 'integer', 'min:1', 'max:'.$this->maxSharedDiscountBps()],
             'enrollment_mode' => ['required', Rule::enum(EnrollmentMode::class)],
             // El cupo no baja de los fotógrafos ya aprobados.
             'max_photographers' => ['nullable', 'integer', 'min:'.max(1, $this->approvedPhotographers()), 'max:1000'],
@@ -131,6 +135,7 @@ class EventRulesRequest extends FormRequest
                 : __('The limit must be at least :min.', ['min' => max(1, $this->approvedPhotographers())]),
             'enrollment_deadline.before' => __('Enrollment must close before the day of the event.'),
             'organizer_fee_bps.max' => __('Your fee can be up to :cap.', ['cap' => Percent::format($this->event()->organizerFeeCapBps())]),
+            'max_shared_discount_bps.max' => __('The shared discount can be up to :cap.', ['cap' => Percent::format($this->maxSharedDiscountBps())]),
             'upload_deadline.after_or_equal' => __('The upload deadline cannot be before the event.'),
             'sales_end_at.after_or_equal' => __('Sales cannot end before the upload deadline.'),
             'bib_max.gte' => __('The last bib number cannot be lower than the first one.'),
@@ -141,7 +146,7 @@ class EventRulesRequest extends FormRequest
      * Las fechas límite cubren el día entero, en hora de Colombia. El cierre
      * de la preventa llega con fecha y hora de Colombia, al minuto.
      *
-     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
+     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
      */
     public function rulesData(): array
     {
@@ -153,6 +158,7 @@ class EventRulesRequest extends FormRequest
                 ? CarbonImmutable::createFromFormat('!'.self::DATETIME_LOCAL, $this->string('presale_ends_at')->toString(), config('app.timezone'))
                 : null,
             'organizer_fee_bps' => $this->integer('organizer_fee_bps'),
+            'max_shared_discount_bps' => $this->filled('max_shared_discount_bps') ? $this->integer('max_shared_discount_bps') : null,
             'enrollment_mode' => $this->enum('enrollment_mode', EnrollmentMode::class) ?? EnrollmentMode::Open,
             'enrollment_deadline' => $this->endOfDay('enrollment_deadline'),
             'max_photographers' => $this->filled('max_photographers') ? $this->integer('max_photographers') : null,
@@ -201,6 +207,15 @@ class EventRulesRequest extends FormRequest
         $current = $this->event()->isDraft() ? null : $this->event()->rules?->{$field};
 
         return is_int($current) ? min($minimum, $current) : $minimum;
+    }
+
+    /**
+     * Hasta cuánto puede llegar el compartido del evento: el 99 %, sin pasar
+     * de lo que queda después de la comisión de la plataforma.
+     */
+    public function maxSharedDiscountBps(): int
+    {
+        return min(Coupon::MAX_SHARED_BPS, 10_000 - $this->event()->platformFeeBps());
     }
 
     private function approvedPhotographers(): int

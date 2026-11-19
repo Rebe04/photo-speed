@@ -305,6 +305,36 @@ export default function EventRulesPage({
                                 )}
                             </Fieldset>
 
+                            <Fieldset
+                                legend="Descuento compartido"
+                                hint="Opcional. Para el compartido del evento: tus cupones bajan el precio y tú y los fotógrafos ponen el descuento en proporción a lo que gana cada uno; la parte de la plataforma no cambia. Si lo activas o lo subes, los fotógrafos inscritos deben aceptarlo de nuevo para seguir subiendo fotos."
+                            >
+                                <div className="grid gap-6 sm:grid-cols-2">
+                                    <Field
+                                        id="max_shared_discount_bps"
+                                        label="Descuento compartido máximo"
+                                        hint={`Hasta ${formatBps(fees.maxSharedDiscountBps)}. Vacío: sin compartido del evento.`}
+                                        error={errors.max_shared_discount_bps}
+                                    >
+                                        <PercentInput
+                                            id="max_shared_discount_bps"
+                                            name="max_shared_discount_bps"
+                                            defaultBps={
+                                                rules?.maxSharedDiscountBps
+                                            }
+                                            placeholder="10"
+                                            aria-describedby="max_shared_discount_bps-hint"
+                                            aria-invalid={
+                                                errors.max_shared_discount_bps
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 sm:h-9"
+                                        />
+                                    </Field>
+                                </div>
+                            </Fieldset>
+
                             <fieldset className="grid gap-2">
                                 <legend className="mb-3 font-display text-lg font-bold font-stretch-semi-expanded">
                                     Inscripción de fotógrafos

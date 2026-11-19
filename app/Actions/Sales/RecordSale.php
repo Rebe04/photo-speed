@@ -23,10 +23,14 @@ use Illuminate\Support\Facades\DB;
  * - La comisión de la pasarela de la orden se reparte entre sus ítems según
  *   lo que se cobró por cada uno y se descuenta antes del reparto (§12,
  *   decisión 2).
- * - Con un cupón (§3.5, 1.27), cada ítem tiene su parte del descuento. El
+ * - Con un cupón (§3.5), cada ítem tiene su parte del descuento. El
  *   compartido especial reparte como siempre lo que se cobró; con el de la
  *   plataforma, el organizador y los fotógrafos cobran como a precio
- *   completo y la parte de la plataforma puede quedar en negativo.
+ *   completo y la parte de la plataforma puede quedar en negativo (1.27).
+ *   Con los del organizador, la plataforma cobra como a precio completo:
+ *   el suyo lo pone él solo, y el compartido del evento él y los
+ *   fotógrafos en proporción (1.27b). El ítem guarda lo que pusieron el
+ *   organizador y los fotógrafos, frente a lo que habrían ganado sin cupón.
  * - Cada parte queda disponible a los días de retención o al vencer el
  *   retracto, lo que pase último (§3.4 y §9).
  * - Las comisiones de la plataforma y del organizador son las del evento al
@@ -56,12 +60,13 @@ class RecordSale
             $event = $order->event;
             $charged = $order->items->mapWithKeys(fn (OrderItem $item): array => [$item->id => $item->charged()])->all();
             $fees = Revenue::allocateFee($charged, $order->gateway_fee ?? Revenue::gatewayFee($order->subtotal));
-            // Con un cupón de la plataforma, el organizador y los fotógrafos
-            // cobran como a precio completo: con la comisión que la pasarela
-            // habría cobrado sin el descuento (§3.5).
-            $platformFunded = $order->discount > 0 && $order->coupon?->funding === CouponFunding::Platform;
+            $organizerBps = $event->rules->organizer_fee_bps ?? 0;
+            // Con un cupón, quien no pone el descuento cobra como a precio
+            // completo: con la comisión que la pasarela habría cobrado sin
+            // el descuento (§3.5).
+            $funding = $order->discount > 0 ? $order->coupon?->funding : null;
             $prices = $order->items->pluck('price', 'id')->all();
-            $fullFees = $platformFunded ? Revenue::allocateFee($prices, Revenue::gatewayFee(array_sum($prices))) : [];
+            $fullFees = $funding === null ? [] : Revenue::allocateFee($prices, Revenue::gatewayFee(array_sum($prices)));
             // Disponible a los días de retención, pero nunca antes de que
             // venza el retracto: una orden deshecha anula sus partes (1.19c).
             $availableAt = ($order->paid_at ?? now())->addDays(PlatformSetting::current()->balance_hold_days)->max($order->withdrawalEndsAt());
@@ -83,14 +88,25 @@ class RecordSale
                 // comprador las conserva (§3.3, 1.15c).
                 $entitlement->photos()->attach($item->photos()->pluck('photos.id'));
 
-                $organizerBps = $event->rules->organizer_fee_bps ?? 0;
-                // Sin cupón o con el compartido, el reparto de siempre sobre
-                // lo que se cobró; con el de la plataforma, ella pone el
-                // descuento (§3.5).
-                $split = $platformFunded
-                    ? Revenue::splitPlatformFunded($item->price, $fullFees[$item->id], $item->charged(), $fees[$item->id], $event->platformFeeBps(), $organizerBps)
-                    : Revenue::split($item->charged(), $fees[$item->id], $event->platformFeeBps(), $organizerBps);
+                // Sin cupón o con el compartido especial, el reparto de
+                // siempre sobre lo que se cobró (§3.5).
+                $full = $funding === null ? null : Revenue::split($item->price, $fullFees[$item->id], $event->platformFeeBps(), $organizerBps);
+                $split = $full === null
+                    ? Revenue::split($item->charged(), $fees[$item->id], $event->platformFeeBps(), $organizerBps)
+                    : match ($funding) {
+                        CouponFunding::Platform => Revenue::splitPlatformFunded($item->price, $fullFees[$item->id], $item->charged(), $fees[$item->id], $event->platformFeeBps(), $organizerBps),
+                        CouponFunding::Organizer => Revenue::splitOrganizerFunded($full, $item->charged(), $fees[$item->id]),
+                        CouponFunding::EventShared => Revenue::splitEventShared($full, $item->charged(), $fees[$item->id]),
+                        default => Revenue::split($item->charged(), $fees[$item->id], $event->platformFeeBps(), $organizerBps),
+                    };
                 $photo = $item->type === OrderItemType::Photo;
+
+                if ($full !== null) {
+                    $item->forceFill([
+                        'organizer_cost' => max(0, $full['organizer'] - $split['organizer']),
+                        'photographers_cost' => max(0, $full['photographers'] - $split['photographers']),
+                    ])->save();
+                }
 
                 $this->record($item, BeneficiaryType::Platform, null, $split['platform'], $availableAt);
                 $this->record($item, BeneficiaryType::Organizer, $event->organizer_id, $split['organizer'], $availableAt);

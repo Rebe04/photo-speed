@@ -50,7 +50,8 @@ class StoreCouponRequest extends FormRequest
 
         return [
             'code' => ['nullable', 'string', 'min:3', 'max:40', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('coupons', 'code')],
-            'funding' => ['required', new Enum(CouponFunding::class)],
+            // Los del organizador se crean en su panel (1.27b).
+            'funding' => ['required', (new Enum(CouponFunding::class))->only(CouponFunding::admin())],
             'discount_type' => ['required', new Enum(CouponDiscountType::class)],
             'percent' => $percent
                 ? ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:'.$maxPercent]

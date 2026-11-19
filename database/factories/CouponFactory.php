@@ -46,6 +46,23 @@ class CouponFactory extends Factory
         ]);
     }
 
+    /**
+     * El del organizador (1.27b): lo pone él solo. Va con un evento (`for`).
+     */
+    public function organizer(int $percentBps = 500): static
+    {
+        return $this->percent($percentBps)->state(fn (): array => ['funding' => CouponFunding::Organizer]);
+    }
+
+    /**
+     * El compartido del evento (1.27b): el organizador y los fotógrafos en
+     * proporción. Va con un evento (`for`).
+     */
+    public function eventShared(int $percentBps = 500): static
+    {
+        return $this->percent($percentBps)->state(fn (): array => ['funding' => CouponFunding::EventShared]);
+    }
+
     public function percent(int $bps): static
     {
         return $this->state(fn (): array => [

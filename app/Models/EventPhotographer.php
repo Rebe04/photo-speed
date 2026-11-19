@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property EnrollmentStatus $status
  * @property int $photos_count
  * @property CarbonImmutable|null $guidelines_accepted_at
+ * @property int|null $shared_discount_bps el compartido del evento máximo que aceptó (§3.5, 1.27b)
+ * @property CarbonImmutable|null $shared_discount_accepted_at
  * @property string|null $rejection_reason
  * @property CarbonImmutable|null $decided_at
  * @property CarbonImmutable|null $created_at
@@ -60,6 +62,17 @@ class EventPhotographer extends Model
     }
 
     /**
+     * Si el evento tiene un compartido máximo mayor que el que aceptó (§3.5,
+     * 1.27b): mientras no lo acepte, no sube fotos.
+     */
+    public function needsSharedDiscountAcceptance(): bool
+    {
+        $max = $this->event->rules?->max_shared_discount_bps;
+
+        return $max !== null && ($this->shared_discount_bps ?? 0) < $max;
+    }
+
+    /**
      * Fotos que todavía puede subir: el máximo por fotógrafo del evento menos
      * las que ya confirmó. Null: sin límite.
      */
@@ -79,6 +92,8 @@ class EventPhotographer extends Model
             'status' => EnrollmentStatus::class,
             'photos_count' => 'integer',
             'guidelines_accepted_at' => 'datetime',
+            'shared_discount_bps' => 'integer',
+            'shared_discount_accepted_at' => 'datetime',
             'decided_at' => 'datetime',
         ];
     }

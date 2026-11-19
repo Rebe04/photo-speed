@@ -26,7 +26,8 @@ class CreatePhotoUploads
      * @param  list<array{name: string, content_type: string, size: int}>  $files
      * @return array{uploads: list<array{name: string, path: string, url: string, headers: array<string, mixed>}>, photosLeft: int|null}
      *
-     * @throws ValidationException si la subida está cerrada o el lote no cabe en el cupo.
+     * @throws ValidationException si la subida está cerrada, falta aceptar el
+     *                             compartido del evento o el lote no cabe en el cupo.
      */
     public function handle(Event $event, User $photographer, array $files): array
     {
@@ -38,6 +39,11 @@ class CreatePhotoUploads
         $enrollment->setRelation('event', $event);
 
         UploadWindow::ensureOpen($event);
+
+        // El organizador activó o subió el compartido del evento (§3.5, 1.27b).
+        if ($enrollment->needsSharedDiscountAcceptance()) {
+            throw ValidationException::withMessages(['files' => __('Accept the shared discount of the event to upload photos.')]);
+        }
 
         $photosLeft = $enrollment->photosLeft();
 

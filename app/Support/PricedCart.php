@@ -19,7 +19,17 @@ final readonly class PricedCart
 
     public function total(): int
     {
-        return array_sum(array_map(fn (CartLine $line): int => $line->price, $this->lines));
+        return array_sum($this->prices());
+    }
+
+    /**
+     * El precio de cada línea, en su orden.
+     *
+     * @return list<int>
+     */
+    public function prices(): array
+    {
+        return array_map(fn (CartLine $line): int => $line->price, $this->lines);
     }
 
     public function isEmpty(): bool

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CouponDiscountType;
 use App\Enums\CouponFunding;
 use App\Enums\OrderStatus;
+use App\Support\Revenue;
 use Carbon\CarbonImmutable;
 use Database\Factories\CouponFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,8 +17,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Un cupón de descuento (docs/ESPECIFICACION.md §3.5, tarea 1.27): un código
- * que el comprador escribe al pagar y que baja el total de su orden. En la
- * fase 1 solo los crea el superadmin. Quedan fijos al crearlos: solo se
+ * que el comprador escribe al pagar y que baja el total de su orden. Los de
+ * la plataforma y el compartido especial los crea el superadmin (1.27); los
+ * del organizador y el compartido del evento, el organizador para su evento
+ * (1.27b). Quedan fijos al crearlos: solo se
  * desactivan y se vuelven a activar, para que las órdenes que ya los usaron
  * conserven su reparto.
  *
@@ -107,22 +110,67 @@ class Coupon extends Model
     }
 
     /**
+     * El descuento de un carrito de ese evento (§3.5): el de discountFor, con
+     * el tope por orden de los cupones del organizador (capFor).
+     *
+     * @param  array<int, int>  $prices  el precio de cada ítem
+     */
+    public function discountForCart(array $prices, Event $event): int
+    {
+        return $this->discountFor(array_sum($prices), $this->capFor($prices, $event));
+    }
+
+    /**
+     * El tope por orden de los cupones del organizador (1.27b), o null si
+     * no tiene. Con los precios completos y las comisiones del evento:
+     *
+     * - Del organizador: lo que él gana en esa orden a precio completo, así
+     *   su parte nunca queda en negativo aunque cambie su comisión.
+     * - Compartido del evento: el menor máximo que aceptaron los fotógrafos
+     *   (Event::sharedDiscountCapBps), y nunca más de lo que ganan el
+     *   organizador y los fotógrafos juntos: la parte de la plataforma no
+     *   se toca.
+     *
+     * @param  array<int, int>  $prices  el precio de cada ítem
+     */
+    public function capFor(array $prices, Event $event): ?int
+    {
+        if (! $this->funding->isOrganizers()) {
+            return null;
+        }
+
+        $event->loadMissing('rules');
+        $splits = Revenue::fullPriceSplits($prices, $event->platformFeeBps(), $event->rules->organizer_fee_bps ?? 0);
+        $organizer = array_sum(array_column($splits, 'organizer'));
+
+        if ($this->funding === CouponFunding::Organizer) {
+            return $organizer;
+        }
+
+        return min(
+            intdiv(array_sum($prices) * $event->sharedDiscountCapBps(), 10_000),
+            $organizer + array_sum(array_column($splits, 'photographers')),
+        );
+    }
+
+    /**
      * El descuento sobre ese total, en pesos enteros: nunca lo deja por
-     * debajo de $0, y el compartido nunca pasa del 99 % (§3.5). El
-     * porcentaje se redondea hacia abajo.
+     * debajo de $0, y solo el de la plataforma pasa del 99 % (§3.5). El
+     * porcentaje se redondea hacia abajo. `$cap` es el tope por orden de
+     * los del organizador (capFor).
      *
      * Tampoco deja por pagar entre $1 y `photospeed.min_charge`: con el de
-     * la plataforma la orden queda gratis, y con el compartido se paga ese
+     * la plataforma la orden queda gratis, y con los demás se paga ese
      * mínimo (o el total, si es menos).
      */
-    public function discountFor(int $total): int
+    public function discountFor(int $total, ?int $cap = null): int
     {
         $discount = $this->discount_type === CouponDiscountType::Percent
             ? intdiv($total * (int) $this->percent_bps, 10_000)
             : (int) $this->amount;
 
-        $max = $this->funding === CouponFunding::Shared ? intdiv($total * self::MAX_SHARED_BPS, 10_000) : $total;
-        $discount = max(0, min($discount, $max));
+        $max = $this->funding === CouponFunding::Platform ? $total : intdiv($total * self::MAX_SHARED_BPS, 10_000);
+        $discount = max(0, min($discount, $max, $cap ?? $max));
         $minCharge = (int) config('photospeed.min_charge');
         $charged = $total - $discount;
 

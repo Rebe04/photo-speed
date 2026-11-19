@@ -14,6 +14,7 @@ import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { Button } from '@/components/ui/button';
 import {
     formatCameraTime,
+    formatCop,
     formatMonthPeriod,
     formatShortDate,
 } from '@/lib/format';
@@ -33,6 +34,8 @@ type Sale = {
     photos: number;
     /** Lo que recibe el fotógrafo, en pesos enteros. */
     net: number;
+    /** El cupón de la venta y lo que le costó (lo que puso del descuento), si hubo. */
+    coupon: { code: string; cost: number } | null;
     /** ISO 8601: el pago de la foto o el reparto del paquete. */
     soldAt: string;
 };
@@ -334,6 +337,16 @@ function RecentSales({
                                     {formatShortDate(sale.soldAt)} ·{' '}
                                     {formatCameraTime(sale.soldAt, false)}
                                 </p>
+                                {sale.coupon && (
+                                    <p className="truncate text-xs text-muted-foreground">
+                                        Cupón{' '}
+                                        <span className="font-mono">
+                                            {sale.coupon.code}
+                                        </span>
+                                        {sale.coupon.cost > 0 &&
+                                            ` · te costó ${formatCop(sale.coupon.cost)}`}
+                                    </p>
+                                )}
                             </div>
                             <p className="text-figure text-sm">
                                 +{formatFigure(sale.net, 'cop')}

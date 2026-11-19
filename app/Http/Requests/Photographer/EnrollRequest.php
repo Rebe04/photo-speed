@@ -9,8 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Inscripción a un evento. Que acepte las instrucciones, cuando las hay, lo
- * exige EnrollPhotographer.
+ * Inscripción a un evento. Que acepte las instrucciones y el compartido del
+ * evento máximo, cuando los hay, lo exige EnrollPhotographer.
  */
 class EnrollRequest extends FormRequest
 {
@@ -30,6 +30,7 @@ class EnrollRequest extends FormRequest
     {
         return [
             'accept_guidelines' => ['boolean'],
+            'accept_shared_discount' => ['boolean'],
         ];
     }
 }

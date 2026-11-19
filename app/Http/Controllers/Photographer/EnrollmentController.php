@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Photographer;
 
+use App\Actions\Enrollments\AcceptSharedDiscount;
 use App\Actions\Enrollments\EnrollPhotographer;
 use App\Actions\Enrollments\WithdrawEnrollment;
 use App\Enums\EnrollmentStatus;
@@ -24,11 +25,29 @@ class EnrollmentController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $enrollment = $enroll->handle($event, $user, $request->boolean('accept_guidelines'));
+        $enrollment = $enroll->handle($event, $user, $request->boolean('accept_guidelines'), $request->boolean('accept_shared_discount'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $enrollment->status === EnrollmentStatus::Approved
             ? __('You are enrolled. See you at the event.')
             : __('Request sent. We will email you when the organizer decides.')]);
+
+        return to_route('photographer.events.show', $event);
+    }
+
+    /**
+     * Acepta el compartido del evento máximo que el organizador activó o
+     * subió (§3.5, 1.27b): sin aceptarlo no sube fotos.
+     */
+    public function acceptSharedDiscount(Request $request, Event $event, AcceptSharedDiscount $accept): RedirectResponse
+    {
+        Gate::authorize('enroll', $event);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        $accept->handle($event, $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Shared discount accepted. You can upload photos again.')]);
 
         return to_route('photographer.events.show', $event);
     }

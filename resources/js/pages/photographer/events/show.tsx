@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import {
+    formatBps,
     formatCop,
     formatDateTime,
     formatDeadline,
@@ -60,6 +61,8 @@ type EventPageProps = {
         presaleEndsAt: string | null;
         platformFeeBps: number;
         organizerFeeBps: number;
+        /** El compartido del evento máximo (§3.5, 1.27b); null: sin él. */
+        maxSharedDiscountBps: number | null;
         enrollmentMode: EnrollmentMode;
         maxPhotographers: number | null;
         maxPhotosPerPhotographer: number | null;
@@ -78,6 +81,10 @@ type EventPageProps = {
         status: EnrollmentStatus | null;
         rejectionReason: string | null;
         canWithdraw: boolean;
+        /** El compartido máximo que aceptó; null: ninguno. */
+        sharedDiscountBps: number | null;
+        /** El organizador lo activó o lo subió: sin aceptarlo no sube fotos. */
+        needsSharedDiscount: boolean;
     };
     /** Lo que pide el admin para verificar al fotógrafo. */
     verification: {
@@ -199,6 +206,12 @@ export default function PhotographerEventPage({
                                             value={`${formatCop(rules.presalePackagePrice)}, desde la primera foto hasta el ${formatDateTime(rules.presaleEndsAt)}`}
                                         />
                                     )}
+                                {rules.maxSharedDiscountBps !== null && (
+                                    <Detail
+                                        label="Descuento compartido"
+                                        value={`Hasta ${formatBps(rules.maxSharedDiscountBps)}, entre tú y el organizador`}
+                                    />
+                                )}
                             </dl>
                         </section>
 
@@ -210,6 +223,8 @@ export default function PhotographerEventPage({
                                 Sobre lo que queda después de la pasarela de
                                 pagos. En un paquete, la parte de los fotógrafos
                                 se reparte según cuántas fotos aportó cada uno.
+                                {rules.maxSharedDiscountBps !== null &&
+                                    ` Con un cupón compartido del evento (hasta ${formatBps(rules.maxSharedDiscountBps)}), tú y el organizador ponen el descuento en proporción a lo que gana cada uno; la parte de la plataforma no cambia.`}
                             </p>
                             <FeeSplit
                                 price={rules.packagePrice}
@@ -247,6 +262,9 @@ function EnrollmentPanel({
     if (enrollment.status === 'approved') {
         return (
             <div className="grid gap-4">
+                {enrollment.needsSharedDiscount && rules && (
+                    <SharedDiscountNotice slug={event.slug} rules={rules} />
+                )}
                 <StatusNotice tone="success" title="Estás inscrito">
                     Puedes tomar fotos en el evento y subirlas hasta el{' '}
                     {rules ? formatEventDate(rules.uploadDeadline) : ''}.
@@ -292,6 +310,9 @@ function EnrollmentPanel({
     if (enrollment.status === 'pending') {
         return (
             <div className="grid gap-4">
+                {enrollment.needsSharedDiscount && rules && (
+                    <SharedDiscountNotice slug={event.slug} rules={rules} />
+                )}
                 <StatusNotice
                     tone="warning"
                     title="Tu solicitud está en revisión"
@@ -395,6 +416,39 @@ function EnrollmentPanel({
                         </>
                     )}
 
+                    {rules.maxSharedDiscountBps !== null &&
+                        !enrollment.isOwnEvent && (
+                            <>
+                                <div className="flex items-start gap-3">
+                                    <Checkbox
+                                        id="accept_shared_discount"
+                                        name="accept_shared_discount"
+                                        value="1"
+                                        required
+                                        aria-invalid={
+                                            errors.accept_shared_discount
+                                                ? true
+                                                : undefined
+                                        }
+                                        className="mt-0.5"
+                                    />
+                                    <Label
+                                        htmlFor="accept_shared_discount"
+                                        className="leading-snug"
+                                    >
+                                        Acepto que los cupones del organizador
+                                        bajen el precio de mis fotos hasta{' '}
+                                        {formatBps(rules.maxSharedDiscountBps)},
+                                        y poner el descuento con él en
+                                        proporción a lo que ganamos
+                                    </Label>
+                                </div>
+                                <InputError
+                                    message={errors.accept_shared_discount}
+                                />
+                            </>
+                        )}
+
                     <InputError message={errors.enrollment} />
 
                     <Button
@@ -406,6 +460,49 @@ function EnrollmentPanel({
                 </>
             )}
         </Form>
+    );
+}
+
+/**
+ * El organizador activó o subió el compartido del evento (§3.5, 1.27b):
+ * mientras no lo acepte, no sube fotos.
+ */
+function SharedDiscountNotice({
+    slug,
+    rules,
+}: {
+    slug: string;
+    rules: NonNullable<EventPageProps['rules']>;
+}) {
+    const max = formatBps(rules.maxSharedDiscountBps ?? 0);
+
+    return (
+        <StatusNotice tone="warning" title="Acepta el descuento compartido">
+            <p>
+                El organizador fijó un descuento compartido de hasta {max}: sus
+                cupones pueden bajar el precio de tus fotos hasta eso, y tú y él
+                ponen el descuento en proporción a lo que gana cada uno. La
+                parte de la plataforma no cambia. Mientras no lo aceptes, no
+                puedes subir fotos.
+            </p>
+            <Form
+                {...EnrollmentController.acceptSharedDiscount.form(slug)}
+                options={{ preserveScroll: true }}
+                className="mt-3 grid gap-2"
+            >
+                {({ processing, errors }) => (
+                    <>
+                        <Button
+                            disabled={processing}
+                            className="h-11 w-full sm:h-9 sm:w-auto sm:justify-self-start"
+                        >
+                            Aceptar hasta {max}
+                        </Button>
+                        <InputError message={errors.shared_discount} />
+                    </>
+                )}
+            </Form>
+        </StatusNotice>
     );
 }
 

@@ -262,6 +262,29 @@ class Event extends Model
     }
 
     /**
+     * Hasta cuánto descuenta el compartido del evento (§3.5, 1.27b), en
+     * puntos básicos: el máximo de la regla, pero nunca más que el menor que
+     * aceptaron los fotógrafos con fotos en el evento, porque sus fotos se
+     * venden con el cupón. Así, subir el máximo solo rige cuando todos lo
+     * aceptan. 0: sin compartido del evento.
+     */
+    public function sharedDiscountCapBps(): int
+    {
+        $max = $this->rules?->max_shared_discount_bps;
+
+        if ($max === null) {
+            return 0;
+        }
+
+        $accepted = $this->enrollments()
+            ->where('photos_count', '>', 0)
+            ->selectRaw('min(coalesce(shared_discount_bps, 0)) as accepted')
+            ->value('accepted');
+
+        return $accepted === null ? $max : min($max, (int) $accepted);
+    }
+
+    /**
      * Cupos libres para fotógrafos. Null: sin límite.
      */
     public function photographerSpotsLeft(?int $approved = null): ?int

@@ -244,6 +244,8 @@ return [
         'package_price' => 'precio del paquete',
         'presale_ends_at' => 'cierre de la preventa',
         'organizer_fee_bps' => 'comisión del organizador',
+        'max_shared_discount_bps' => 'descuento compartido máximo',
+        'accept_shared_discount' => 'descuento compartido',
         'platform_fee_bps' => 'comisión de la plataforma',
         'max_organizer_fee_bps' => 'tope de la comisión del organizador',
         'enrollment_mode' => 'tipo de inscripción',

@@ -33,7 +33,8 @@ import {
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/admin/coupons';
 
-type Funding = 'platform' | 'shared';
+/** Los del organizador (1.27b) también salen en la lista; aquí solo se crean los dos primeros. */
+type Funding = 'platform' | 'shared' | 'organizer' | 'event_shared';
 
 type Coupon = {
     id: number;
@@ -76,6 +77,8 @@ type CouponsProps = {
 const fundingLabels: Record<Funding, string> = {
     platform: 'De la plataforma',
     shared: 'Compartido especial',
+    organizer: 'Del organizador',
+    event_shared: 'Compartido del evento',
 };
 
 /**

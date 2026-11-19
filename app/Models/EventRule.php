@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $presale_ends_at cierre de la preventa que fijó el organizador; null: con la subida (1.21)
  * @property int $platform_fee_bps
  * @property int $organizer_fee_bps
+ * @property int|null $max_shared_discount_bps el compartido del evento máximo (§3.5, 1.27b); null: sin él
  * @property int|null $max_photographers
  * @property int|null $max_photos_per_photographer
  * @property EnrollmentMode $enrollment_mode
@@ -40,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Event $event
  */
 #[Fillable([
-    'photo_price', 'package_price', 'organizer_fee_bps',
+    'photo_price', 'package_price', 'organizer_fee_bps', 'max_shared_discount_bps',
     'presale_package_price', 'presale_ends_at',
     'max_photographers', 'max_photos_per_photographer', 'enrollment_mode', 'enrollment_deadline',
     'upload_deadline', 'sales_end_at', 'bib_min', 'bib_max',
@@ -80,6 +81,7 @@ class EventRule extends Model
             'presale_ends_at' => 'datetime',
             'platform_fee_bps' => 'integer',
             'organizer_fee_bps' => 'integer',
+            'max_shared_discount_bps' => 'integer',
             'max_photographers' => 'integer',
             'max_photos_per_photographer' => 'integer',
             'enrollment_mode' => EnrollmentMode::class,
