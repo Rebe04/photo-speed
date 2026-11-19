@@ -33,7 +33,7 @@ class GetOrder
      */
     public function handle(Order $order, ?User $viewer): array
     {
-        $order->load(['event', 'items.photo.photographer.photographerProfile', 'latestPayment']);
+        $order->load(['event', 'items.photo.photographer.photographerProfile', 'latestPayment', 'coupon:id,code']);
         $payment = $order->latestPayment;
         $inProgress = $payment?->isInProgress() ?? false;
         // Se cobró y la orden no quedó pagada (otro monto): no se cobra otra vez.
@@ -52,6 +52,10 @@ class GetOrder
                 'id' => $order->id,
                 'status' => $order->status->value,
                 'subtotal' => $order->subtotal,
+                // El cupón (§3.5): el comprador solo ve un descuento sobre el total.
+                'discount' => $order->discount > 0 && $order->coupon !== null
+                    ? ['code' => $order->coupon->code, 'amount' => $order->discount]
+                    : null,
                 'buyerEmail' => $order->buyer_email,
                 'createdAt' => $order->created_at?->toIso8601String(),
                 'expiresAt' => $order->expiresAt()->toIso8601String(),

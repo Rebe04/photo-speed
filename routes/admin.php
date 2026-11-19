@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\BibReviewController;
+use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\HiddenPhotoController;
 use App\Http\Controllers\Admin\HomeContentController;
@@ -66,6 +67,14 @@ Route::middleware(['auth', 'verified', 'role:admin'])
             Route::post('orders/{order}/purchase-email', [OrderSupportController::class, 'resendPurchase'])->name('orders.purchase-email');
             Route::post('orders/{order}/buyer-email', [OrderSupportController::class, 'changeBuyerEmail'])->name('orders.buyer-email');
         });
+        // Cupones de descuento, solo el superadmin (1.27, CouponPolicy).
+        Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
+        Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
+        Route::patch('coupons/{coupon}', [CouponController::class, 'update'])->name('coupons.update');
+        Route::post('coupons/{coupon}/send', [CouponController::class, 'send'])
+            ->middleware('throttle:20,1,admin-coupon-send')
+            ->name('coupons.send');
+
         Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
         Route::post('payments/{payment}/refund', [RefundController::class, 'store'])->name('payments.refund');
 

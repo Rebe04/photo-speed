@@ -65,6 +65,7 @@ import {
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
 import { SoldPhotoCard } from '@/components/sales/sold-photo-card';
 import { SelfieNotice } from '@/components/public/selfie-notice';
+import { CouponField } from '@/components/public/coupon-field';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { OrderWithdrawal } from '@/components/public/order-withdrawal';
 import { PackageOffer } from '@/components/public/package-offer';
@@ -1036,6 +1037,60 @@ export default function Styleguide({
                                 total={
                                     12000 * Math.min(photos.length, 2) + 35000
                                 }
+                            />
+                        </div>
+                        <p className="mt-8 max-w-prose text-sm text-muted-foreground">
+                            Con un cupón (tarea 1.27): CouponField es «¿Tienes
+                            un código?» del resumen de pago, cerrado hasta que
+                            se usa; aplicado, muestra el código y su descuento.
+                            OrderLines con `discount` muestra un solo descuento
+                            sobre el total; si queda en $0, «Gratis».
+                        </p>
+                        <div className="dark mt-6 flex max-w-lg flex-col gap-6 rounded-lg bg-background p-4 text-foreground">
+                            <CouponField eventSlug="demo" coupon={null} />
+                            <CouponField
+                                eventSlug="demo"
+                                coupon={{
+                                    code: 'VERANO5',
+                                    discount: 2350,
+                                    personal: false,
+                                }}
+                            />
+                            <OrderLines
+                                lines={[
+                                    {
+                                        id: 'package-612',
+                                        type: 'package',
+                                        price: 35000,
+                                        photo: null,
+                                        bib: '612',
+                                        person: null,
+                                    },
+                                    {
+                                        id: 'package-person-3',
+                                        type: 'package',
+                                        price: 12000,
+                                        photo: null,
+                                        bib: null,
+                                        person: 3,
+                                    },
+                                ]}
+                                total={47000 - 2350}
+                                discount={{ code: 'VERANO5', amount: 2350 }}
+                            />
+                            <OrderLines
+                                lines={[
+                                    {
+                                        id: 'package-77',
+                                        type: 'package',
+                                        price: 35000,
+                                        photo: null,
+                                        bib: '77',
+                                        person: null,
+                                    },
+                                ]}
+                                total={0}
+                                discount={{ code: 'GRATIS26', amount: 35000 }}
                             />
                         </div>
                     </Section>

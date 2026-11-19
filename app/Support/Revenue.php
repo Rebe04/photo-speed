@@ -52,6 +52,65 @@ final class Revenue
     }
 
     /**
+     * El descuento de un cupón repartido entre los ítems según su precio
+     * (§3.5), como la comisión de la pasarela, para que cada ítem registre
+     * su reparto. Lo que sobra del redondeo va a los ítems más caros, sin
+     * pasar nunca del precio de uno.
+     *
+     * @param  array<int, int>  $prices  el precio de cada ítem, por su id
+     * @return array<int, int> la parte del descuento de cada ítem, por su id
+     */
+    public static function allocateDiscount(array $prices, int $discount): array
+    {
+        $total = array_sum($prices);
+        $discount = min(max(0, $discount), $total);
+
+        if ($discount === 0) {
+            return array_map(fn (): int => 0, $prices);
+        }
+
+        $shares = array_map(fn (int $price): int => intdiv($discount * $price, $total), $prices);
+        $left = $discount - array_sum($shares);
+        arsort($prices);
+
+        foreach ($prices as $id => $price) {
+            if ($left === 0) {
+                break;
+            }
+
+            $add = min($left, $price - $shares[$id]);
+            $shares[$id] += $add;
+            $left -= $add;
+        }
+
+        return $shares;
+    }
+
+    /**
+     * El reparto de un ítem con un cupón de la plataforma (§3.5): el
+     * organizador y los fotógrafos cobran como a precio completo, con la
+     * comisión que la pasarela habría cobrado sin el descuento, y la
+     * plataforma se queda con lo que queda del neto cobrado, que puede ser
+     * negativo: ella pone el descuento.
+     *
+     * @param  int  $price  el precio completo del ítem
+     * @param  int  $fullFee  su parte de la comisión de la pasarela a precio completo
+     * @param  int  $charged  lo que se cobró por el ítem, con el descuento
+     * @param  int  $fee  su parte de la comisión que la pasarela cobró de verdad
+     * @return array{platform: int, organizer: int, photographers: int}
+     */
+    public static function splitPlatformFunded(int $price, int $fullFee, int $charged, int $fee, int $platformBps, int $organizerBps): array
+    {
+        $full = self::split($price, $fullFee, $platformBps, $organizerBps);
+
+        return [
+            'platform' => max(0, $charged - $fee) - $full['organizer'] - $full['photographers'],
+            'organizer' => $full['organizer'],
+            'photographers' => $full['photographers'],
+        ];
+    }
+
+    /**
      * El reparto de un ítem (§3.2): el neto es el precio menos su parte de
      * la comisión de la pasarela; de él salen el organizador y los
      * fotógrafos, cada uno redondeado hacia abajo, y la plataforma se queda

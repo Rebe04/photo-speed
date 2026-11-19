@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\PublicEvents;
 
+use App\Actions\Coupons\ValidateCoupon;
 use App\Actions\Orders\CreateOrder;
 use App\Actions\Orders\PlaceManualOrder;
 use App\Actions\Orders\PriceCart;
@@ -10,7 +11,9 @@ use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PublicEvents\CartRequest;
 use App\Http\Requests\PublicEvents\CheckoutRequest;
+use App\Http\Requests\PublicEvents\CouponRequest;
 use App\Http\Requests\PublicEvents\ManualOrderRequest;
+use App\Models\Coupon;
 use App\Models\Event;
 use App\Models\Order;
 use App\Models\User;
@@ -23,6 +26,7 @@ use App\Support\SelfieMatch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -49,7 +53,7 @@ class CheckoutController extends Controller
     /**
      * El resumen, con los precios del servidor y lo que se quitó.
      */
-    public function show(Request $request, Event $event, PriceCart $priceCart, GetPublicEvent $publicEvent): Response|RedirectResponse
+    public function show(Request $request, Event $event, PriceCart $priceCart, GetPublicEvent $publicEvent, ValidateCoupon $validateCoupon): Response|RedirectResponse
     {
         Gate::authorize('view', $event);
 
@@ -60,18 +64,56 @@ class CheckoutController extends Controller
         }
 
         $cart = $this->price($request, $event, $items, $priceCart);
+        $notice = null;
+
+        try {
+            $coupon = $this->coupon($request, $event, $validateCoupon);
+        } catch (ValidationException $exception) {
+            // Dejó de servir desde que se aplicó: sale del resumen, con el motivo.
+            $request->session()->forget($this->couponKey($event));
+            $coupon = null;
+            $notice = $exception->validator->errors()->first('coupon');
+        }
 
         return Inertia::render('public/checkout/show', [
             'event' => $publicEvent->summary($event),
             'lines' => array_map(fn (CartLine $line): array => OrderLine::fromCart($line, $event), $cart->lines),
             'removed' => $cart->removed,
+            // La suma de los precios; con un cupón se cobra menos su descuento.
             'total' => $cart->total(),
-            'quote' => $cart->quote(),
+            'coupon' => $coupon === null ? null : [
+                'code' => $coupon->code,
+                'discount' => $coupon->discountFor($cart->total()),
+                'personal' => $coupon->isPersonal(),
+            ],
+            'couponNotice' => $notice,
+            'quote' => $this->quote($cart, $coupon),
+            // La orden manual no lleva cupón (§3.5): confirma el carrito solo.
+            'cartQuote' => $cart->quote(),
             'buyerEmail' => $request->user()?->email,
         ]);
     }
 
-    public function confirm(CheckoutRequest $request, Event $event, PriceCart $priceCart, CreateOrder $createOrder): RedirectResponse
+    /**
+     * «¿Tienes un código?» (§3.5, 1.27): si sirve, queda en la sesión y el
+     * resumen lo descuenta. Lleva límite de intentos (`throttle:coupon`).
+     */
+    public function applyCoupon(CouponRequest $request, Event $event, ValidateCoupon $validateCoupon): RedirectResponse
+    {
+        $coupon = $validateCoupon->handle($request->code(), $event, $request->user());
+        $request->session()->put($this->couponKey($event), $coupon->code);
+
+        return to_route('events.checkout.show', $event);
+    }
+
+    public function removeCoupon(Request $request, Event $event): RedirectResponse
+    {
+        $request->session()->forget($this->couponKey($event));
+
+        return to_route('events.checkout.show', $event);
+    }
+
+    public function confirm(CheckoutRequest $request, Event $event, PriceCart $priceCart, CreateOrder $createOrder, ValidateCoupon $validateCoupon): RedirectResponse
     {
         $items = $this->items($request, $event);
 
@@ -87,18 +129,29 @@ class CheckoutController extends Controller
             return to_route('events.show', $event)->withErrors(['cart' => __('Your cart is empty.')]);
         }
 
+        try {
+            $coupon = $this->coupon($request, $event, $validateCoupon);
+        } catch (ValidationException $exception) {
+            // Dejó de servir desde el resumen: no se cobra otro total sin mostrarlo.
+            $request->session()->forget($this->couponKey($event));
+
+            return to_route('events.checkout.show', $event)->withErrors($exception->errors());
+        }
+
         $cart = $this->price($request, $event, $items, $priceCart, prune: false);
 
         // Cambió desde el resumen: se muestra antes de cobrar otra cosa, con
         // lo que se quitó y por qué (el resumen lo saca de la sesión).
-        if ($cart->quote() !== $request->quote()) {
+        if ($this->quote($cart, $coupon) !== $request->quote()) {
             return to_route('events.checkout.show', $event)
                 ->withErrors(['quote' => __('Your cart changed. Check it before confirming.')]);
         }
 
-        $order = $createOrder->handle($event, $cart, $request->user(), $request->email());
+        // El código personal y los usos por cuenta se revisan aquí, con el
+        // correo del comprador (CreateOrder).
+        $order = $createOrder->handle($event, $cart, $request->user(), $request->email(), $coupon);
 
-        $request->session()->forget($this->sessionKey($event));
+        $request->session()->forget([$this->sessionKey($event), $this->couponKey($event)]);
         GuestOrders::remember($request, $order);
 
         return to_route('orders.show', $order);
@@ -135,7 +188,7 @@ class CheckoutController extends Controller
             $admin,
         );
 
-        $request->session()->forget($this->sessionKey($event));
+        $request->session()->forget([$this->sessionKey($event), $this->couponKey($event)]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Manual order registered. We emailed the buyer their photos.')]);
 
@@ -197,8 +250,42 @@ class CheckoutController extends Controller
         return is_array($items) ? array_values($items) : [];
     }
 
+    /**
+     * El cupón aplicado en el resumen, revisado otra vez: con sesión, también
+     * el correo y los usos de la cuenta.
+     *
+     * @throws ValidationException si dejó de servir
+     */
+    private function coupon(Request $request, Event $event, ValidateCoupon $validateCoupon): ?Coupon
+    {
+        $code = $request->session()->get($this->couponKey($event));
+
+        return is_string($code) ? $validateCoupon->handle($code, $event, $request->user()) : null;
+    }
+
+    /**
+     * El resumen que se confirma: el carrito y, si hay, el código y su
+     * descuento. Sin cupón es el del carrito (PricedCart::quote()).
+     */
+    private function quote(PricedCart $cart, ?Coupon $coupon): string
+    {
+        if ($coupon === null) {
+            return $cart->quote();
+        }
+
+        return hash('sha256', $cart->quote().'|'.$coupon->code.'='.$coupon->discountFor($cart->total()));
+    }
+
     private function sessionKey(Event $event): string
     {
         return "checkout.{$event->id}";
+    }
+
+    /**
+     * Fuera de `checkout.{id}`, que es la lista del carrito.
+     */
+    private function couponKey(Event $event): string
+    {
+        return "checkout_coupon.{$event->id}";
     }
 }

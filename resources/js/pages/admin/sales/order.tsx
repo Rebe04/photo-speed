@@ -39,7 +39,16 @@ type OrderDetailProps = {
     order: {
         id: number;
         status: OrderStatus;
+        /** Lo que se cobró: los precios menos el descuento del cupón. */
         subtotal: number;
+        /** El descuento del cupón sobre el total (§3.5, 1.27). */
+        discount: number;
+        coupon: {
+            code: string;
+            /** Quién pone el descuento: «De la plataforma» o «Compartido especial». */
+            funding: string;
+            campaign: string | null;
+        } | null;
         gatewayFee: number | null;
         gatewayReference: string | null;
         createdAt: string | null;
@@ -63,6 +72,8 @@ type OrderDetailProps = {
         id: number;
         type: 'photo' | 'package';
         price: number;
+        /** Su parte del descuento del cupón, según su precio (§3.5). */
+        discount: number;
         photo: ItemPhoto | null;
         bib: string | null;
         /** Paquete por cara: la persona y el dorsal que se le dio después. */
@@ -356,6 +367,23 @@ export default function OrderDetail({
                                 </dd>
                             </>
                         )}
+                        {order.coupon && (
+                            <>
+                                <dt className="text-muted-foreground">Cupón</dt>
+                                <dd>
+                                    <span className="font-mono">
+                                        {order.coupon.code}
+                                    </span>{' '}
+                                    · {order.coupon.funding}
+                                    {order.coupon.campaign &&
+                                        ` · ${order.coupon.campaign}`}
+                                    :{' '}
+                                    <span className="text-figure">
+                                        −{formatCop(order.discount)}
+                                    </span>
+                                </dd>
+                            </>
+                        )}
                         <dt className="text-muted-foreground">Total</dt>
                         <dd className="text-figure font-medium">
                             {formatCop(order.subtotal)}
@@ -438,8 +466,15 @@ function ItemCard({ item }: { item: OrderDetailProps['items'][number] }) {
         <div className="grid gap-4 rounded-lg border bg-card p-4">
             <div className="flex items-baseline justify-between gap-4">
                 <p className="font-medium">{title}</p>
-                <p className="text-figure font-medium">
-                    {formatCop(item.price)}
+                <p className="text-right">
+                    <span className="text-figure font-medium">
+                        {formatCop(item.price)}
+                    </span>
+                    {item.discount > 0 && (
+                        <span className="block text-xs text-muted-foreground">
+                            Cupón −{formatCop(item.discount)}
+                        </span>
+                    )}
                 </p>
             </div>
 

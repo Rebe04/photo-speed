@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $bib_number
  * @property int|null $face_person_id
  * @property int $price pesos colombianos enteros, el del momento de la orden
+ * @property int $discount su parte del descuento de la orden (§3.5, 1.27): se cobra `price - discount`
  * @property CarbonImmutable|null $settled_at paquete: cuándo se repartió entre sus fotógrafos (§3.3)
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -34,9 +35,24 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, PackageSnapshot> $snapshots
  * @property-read Collection<int, Photo> $photos
  */
-#[Fillable(['type', 'photo_id', 'bib_number', 'face_person_id', 'price'])]
+#[Fillable(['type', 'photo_id', 'bib_number', 'face_person_id', 'price', 'discount'])]
 class OrderItem extends Model
 {
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'discount' => 0,
+    ];
+
+    /**
+     * Lo que se cobra por el ítem: su precio menos su parte del descuento.
+     */
+    public function charged(): int
+    {
+        return $this->price - $this->discount;
+    }
+
     /**
      * @return BelongsTo<Order, $this>
      */
@@ -111,6 +127,7 @@ class OrderItem extends Model
         return [
             'type' => OrderItemType::class,
             'price' => 'integer',
+            'discount' => 'integer',
             'settled_at' => 'datetime',
         ];
     }

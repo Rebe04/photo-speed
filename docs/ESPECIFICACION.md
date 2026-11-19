@@ -137,6 +137,29 @@ Detalles (tarea 1.15):
     - **Liquidar ahora (solo el superadmin, por evento):** en Ventas → el evento, deja disponible ya, sin esperar los días de retención ni el retracto, todo lo pendiente de fotógrafos y organizador de ese evento. Solo si su subida ya venció: los paquetes se reparten al cerrarla, y con la subida abierta otra foto cambiaría lo ya liquidado. Los paquetes que `sales:settle` todavía no repartió se reparten en ese momento, si las fotos terminaron de procesarse. Después se prepara y registra cada liquidación como siempre. Queda en el log quién lo hizo, el evento y el monto. Si luego un comprador pide el retracto de una orden cuyas partes ya se pagaron, el retracto se hace igual: esas partes se quedan (el fotógrafo ya cobró) y la plataforma asume la devolución; si están en un borrador, hay que cancelarlo antes.
     - **Solo a verificados:** en cada rol del que tiene partes, fotógrafo verificado u organizador aprobado, porque la verificación comprueba que la cuenta de pago es suya (§2.2). Mientras tanto su saldo espera, y Finanzas lo marca «Sin verificar».
 
+### 3.5 Cupones de descuento (tareas 1.27 y 1.27b)
+
+Un código que el comprador escribe al pagar y baja el precio de su orden. Lo central es **quién pone el descuento**, porque cada venta se reparte (§3.2): depende de quién crea el cupón.
+
+| Cupón                     | Lo crea                                                   | Lo paga                                                                                                                                | Tope                         |
+| ------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| De la plataforma          | Solo el superadmin                                        | La plataforma: fotógrafos y organizador cobran como a precio completo; la parte de la plataforma puede quedar en negativo en esa venta | Menos del 100%               |
+| Gratis (100%)             | Solo el superadmin                                        | La plataforma                                                                                                                          | —                            |
+| Compartido especial       | Solo el superadmin, acordado por fuera con los fotógrafos | Todos en proporción a lo que ganan: el reparto de siempre (§3.2) sobre el precio con descuento                                         | —                            |
+| Del organizador (1.27b)   | El organizador, para su evento                            | El organizador, de su parte                                                                                                            | Hasta su comisión del evento |
+| Compartido normal (1.27b) | El organizador, con una regla del evento                  | Todos en proporción                                                                                                                    | El máximo que fija la regla  |
+
+- **Proporción justa (compartido):** cada parte pone según lo que gana, no partes iguales. Ejemplo: foto de $15.000 con 5% → se cobran $14.250, la pasarela cobra sobre $14.250 y el resto se reparte con las comisiones del evento. Quien más gana (el fotógrafo) es quien más pone.
+- **Sobre el total de la orden:** el cupón descuenta del total del carrito (fotos y paquetes juntos), no de una foto o un paquete en particular.
+- **Tipos:** porcentaje (en puntos básicos) o monto fijo (COP entero). El descuento nunca deja el total por debajo de $0.
+- **Reglas de cada código:** un evento o todos; vigencia (desde, hasta, hora de Colombia); usos totales (opcional: cuántos se regalan) y usos por cuenta (1 por defecto); un correo opcional para un **código personal**, que solo sirve si la compra es de ese correo (se crean de a uno; para un grupo, un código público con 1 uso por cuenta); y una **campaña** opcional (por ejemplo, «Patrocinador X») para ver cuánto costó cada una. Un código por orden; no se acumulan.
+- **Usos:** cuenta cuando la orden se paga; una orden pendiente lo aparta mientras no vence, para que no se cuelen más usos de los que hay.
+- **Topes:** el 100% solo existe en los cupones de la plataforma; el compartido llega hasta el 99%. Las órdenes manuales no llevan cupón (1.27).
+- **En el libro,** el descuento del total se reparte entre los ítems según su precio, como la comisión de la pasarela (§3.2), para que cada ítem registre su reparto. El comprador solo ve un descuento sobre el total.
+- **Orden de $0** (cupón gratis): queda pagada sin pasar por la pasarela, como la orden manual (§4.3), sin comisión de pasarela.
+- **Retracto:** se devuelve lo pagado, con el descuento ya aplicado.
+- **Fotógrafos y el compartido normal (1.27b):** el organizador fija en las reglas del evento el descuento compartido máximo; el fotógrafo lo ve y lo acepta al inscribirse. Si se activa o cambia con fotógrafos ya inscritos, deben aceptar de nuevo los términos (qué pasa mientras no aceptan se define en la 1.27b).
+
 ## 4. Flujos principales
 
 ### 4.1 Organizador crea evento
@@ -577,11 +600,18 @@ face_consents         id, user_id nullable, email nullable, event_id nullable,
                       -- email: el de la cuenta o el que dio quien no tiene cuenta, si lo dio;
                       -- consent_version: config('photospeed.terms_version')
 
-orders                id, buyer_id, buyer_email (respaldo), event_id,
+coupons               id, code unique, funding (enum: platform|shared), discount_type (enum: percent|fixed),
+                      percent_bps nullable, amount nullable, event_id nullable, starts_at nullable, ends_at nullable,
+                      max_uses nullable, max_uses_per_buyer (default 1), email nullable, campaign nullable,
+                      created_by, disabled_at nullable
+                      -- cupones de descuento sobre el total de la orden (§3.5, 1.27); code en mayúsculas;
+                      -- email: código personal; event_id null = todos los eventos
+orders                id, buyer_id, buyer_email (respaldo), event_id, coupon_id nullable,
                       status (enum: pending|paid|failed|refunded|expired),
-                      subtotal, gateway, gateway_reference, gateway_fee, paid_at,
+                      subtotal, discount (default 0), gateway, gateway_reference, gateway_fee, paid_at,
                       withdrawn_at nullable
                       -- withdrawn_at: el comprador la deshizo (retracto, 1.19c); solo en una orden `refunded`
+                      -- subtotal: lo que se cobra, los precios menos el descuento del cupón (1.27)
 payments              id, order_id, gateway, reference unique, transaction_id,
                       status (enum: pending|approved|declined|voided|error|expired),
                       amount, charged_cents nullable, charged_currency nullable, method, payload,
@@ -595,8 +625,9 @@ payments              id, order_id, gateway, reference unique, transaction_id,
                       -- refunded_*: la devolución ya hecha, con su referencia (1.18b)
 order_items           id, order_id, type (enum: photo|package),
                       photo_id nullable, bib_number nullable, face_person_id nullable, price,
-                      settled_at nullable
+                      discount (default 0), settled_at nullable
                       -- paquete por dorsal (bib_number) o por cara (face_person_id), §3.3
+                      -- discount: su parte del descuento de la orden, según su precio (1.27); se cobra price − discount
                       -- settled_at: cuándo se repartió el paquete entre sus fotógrafos (1.15)
 order_item_photos     order_item_id, photo_id, unique(order_item_id, photo_id)
                       -- las fotos que cubría un paquete al confirmar la orden: al pagarse pasan a entitlement_photos (§3.3, 1.15c)
@@ -686,6 +717,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Deportes (crear, renombrar, desactivar)
 - Eventos
 - Ventas por evento, con todo el detalle (1.18b)
+- Cupones, solo el superadmin: crear, desactivar, usos y costo por código y por campaña (§3.5, 1.27)
 - Fotos ocultas por un reclamo (1.19b)
 - Finanzas: libro contable, liquidaciones y devoluciones de pagos sobrantes (1.18 y 1.18b)
 - Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y días de retención
@@ -919,6 +951,20 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **El acceso sin cuenta:** las órdenes creadas sin sesión también quedan en una cookie cifrada (`photospeed_orders`, las 20 más recientes) por 30 días (`guest_orders_days`). Con cuenta no se guarda: la orden ya es suya, y la cookie sobreviviría a cerrar la sesión en un celular prestado. Como la sesión, no inicia sesión.
     - **Guardar en el iPhone:** con el menú de compartir archivos, el botón de cada foto es «Guardar en Fotos»: baja el original por la misma descarga (queda registrada) y abre el menú, donde está «Guardar imagen». Si el teléfono pide otro toque, el botón queda en «Toca para guardar» con la foto ya bajada; si algo falla, descarga como siempre. Sin ese menú, una nota dice que la foto queda en Archivos → Descargas. En los demás dispositivos no cambia.
     - Hecho (2026-11-18).
+- [x] 1.27 Cupones de descuento, fase 1: los del superadmin (§3.5)
+    - De la plataforma, gratis (100%) y compartido especial; porcentaje o monto fijo sobre el total de la orden; evento o todos, vigencia, usos y código personal.
+    - Tabla `coupons`; el descuento en la orden (`orders.subtotal` pasa a ser lo que se cobra: precios menos descuento) y en cada ítem; el reparto en el libro según quién paga; el campo «¿Tienes un código?» en el resumen de pago, validado en el servidor y con límite de intentos (el código personal se revisa al confirmar, cuando ya se sabe el correo); la orden de $0 pagada sin pasarela; Admin → Cupones con usos y costo.
+    - Primer uso: un 5% compartido para la compradora de la 1.26 en su próxima compra.
+    - **El código:** se guarda en mayúsculas y sin espacios, así que el comprador lo escribe como quiera. Sin código, Admin → Cupones genera uno de 8 caracteres fácil de dictar (sin 0/O ni 1/I/L). Un cupón no se edita: se desactiva (y se puede volver a activar) y se crea otro, para que las órdenes que lo usaron conserven su reparto.
+    - **El descuento:** el porcentaje se redondea hacia abajo, al peso. El tope del 99 % del compartido vale también para el monto fijo: nunca descuenta más del 99 % del total. Un cupón nunca deja por pagar entre $1 y el mínimo (`photospeed.min_charge`, $2.000), porque la pasarela cobra una comisión fija mayor que lo cobrado y puede rechazar montos tan pequeños: con el de la plataforma la orden queda gratis, y con el compartido se paga ese mínimo (o el total, si es menor). Admin → Cupones lo explica junto al valor. En la orden queda `orders.discount` y en cada ítem `order_items.discount` (su parte, según su precio; el residuo va a los más caros, sin pasar nunca del precio de uno).
+    - **Usos:** los gastan las órdenes pagadas y las pendientes sin vencer. Una orden vencida, deshecha (retracto) o devuelta deja libre su uso. Una orden vencida que la pasarela aprueba después igual queda pagada con su cupón (el dinero ya se cobró), aunque así pase de los usos totales. Al confirmar, el cupón se revisa otra vez, bloqueado, ya con la cuenta del comprador: dos órdenes a la vez no se llevan el último uso.
+    - **En el resumen de pago:** «¿Tienes un código?» queda cerrado hasta que se usa. Con sesión se revisan de una vez el correo (código personal) y los usos de la cuenta; sin ella, al confirmar. El límite de intentos es de 20 por hora por cuenta o 30 por IP sin sesión (`throttle:coupon`). Si el código deja de servir entre el resumen y la confirmación, no se cobra: vuelve al resumen con el motivo y sin el código. La orden manual no lleva cupón aunque el superadmin tenga uno aplicado.
+    - **En el libro:** con el compartido, el reparto de siempre (§3.2) sobre lo que se cobró por cada ítem, con la comisión de la pasarela repartida según lo cobrado. Con el de la plataforma, el organizador y los fotógrafos cobran lo mismo que a precio completo, también con la comisión de la pasarela que se habría cobrado sin descuento; la plataforma se queda con el resto del neto cobrado, que puede ser negativo. El libro siempre cuadra con lo cobrado.
+    - **La orden de $0:** al confirmarla queda pagada con un pago `coupon` aprobado por $0 (sin pasarela ni comisión) y sigue el camino de siempre: derechos, reparto y el correo de compra. Si se deshace, no hay nada que devolver: no llega a Devoluciones, y el correo y la página lo dicen.
+    - **Admin → Cupones** (solo el superadmin): crear, desactivar y ver por código los usos (pagados y apartados) y el costo, que es el descuento dado en las órdenes pagadas, y el total por campaña. Ventas → la orden muestra el cupón, quién pone el descuento y la parte de cada ítem.
+    - **El correo del código personal** (por ejemplo, para disculparse con quien tuvo un problema): al crear un cupón con correo aparece «Correo para el cliente», con un mensaje opcional (hasta 1.000 caracteres, texto plano). Los botones «Disculpas» y «Regalo» cargan una plantilla fija que se puede editar, y «Vacío» lo deja en blanco; si ya había texto, piden confirmar antes de reemplazarlo. «Insertar descuento» pone el marcador `{descuento}` donde está el cursor; al enviar se cambia por el valor del cupón («15 %», «$10.000»), y una vista previa muestra cómo queda. Debajo del mensaje, el correo agrega siempre el código y las instrucciones, sacadas de las reglas del cupón: el descuento sobre el total del carrito, el evento o «cualquier evento», desde cuándo y hasta cuándo, cuántas veces se puede usar, que solo sirve comprando con ese correo y que se escribe en «¿Tienes un código?»; y un botón para buscar sus fotos. Sin mensaje, llega solo eso. Con correo, «Hasta» se llena solo a los 60 días (hasta las 11:59 p. m.) y se puede cambiar o borrar. «Enviarlo por correo al crearlo» viene marcado; después, «Enviar» o «Reenviar» (20 por minuto) manda el mismo correo, por si rebotó. Llega aunque esa persona no tenga cuenta, y queda la fecha del último envío y, en el log, quién lo envió.
+    - Hecho (2026-11-19).
+- [ ] 1.27b Cupones de descuento, fase 2: los del organizador y el compartido normal (§3.5)
 
 ### Fase 2
 
@@ -928,7 +974,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] ~~2.4 Expiración y borrado de datos faciales~~ (pasó a la Fase 1 como 1.11d)
 - [ ] 2.5 Upgrade de fotos sueltas a paquete
 - [ ] ~~2.6 Precio de preventa del paquete~~ (pasó a la Fase 1 como 1.6b)
-- [ ] 2.7 Cupones de descuento
+- [ ] ~~2.7 Cupones de descuento~~ (pasó a la Fase 1 como 1.27 y 1.27b)
 - [ ] 2.8 Entrega por WhatsApp
 - [ ] 2.9 Fotos patrocinadas (gratis para el atleta, las paga una marca)
     - También el evento que paga el organizador (§12, decisión 20). Pasó en una carrera real: el organizador les pagó a los fotógrafos, les pidió subir las fotos a Fotop y pagó solo la comisión de la plataforma, así que los corredores descargaron sus fotos gratis. Falta definir:

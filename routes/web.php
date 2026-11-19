@@ -40,6 +40,9 @@ Route::controller(CheckoutController::class)->prefix('eventos/{event:slug}')->na
     Route::get('pagar', 'show')->name('checkout.show');
     // Una sesión confirma de a una: la segunda confirmación lee la sesión que guardó la primera.
     Route::post('pagar', 'confirm')->middleware('throttle:checkout')->block(10, 10)->name('checkout.confirm');
+    // «¿Tienes un código?» (§3.5, 1.27), con límite de intentos.
+    Route::post('pagar/codigo', 'applyCoupon')->middleware('throttle:coupon')->name('checkout.coupon.store');
+    Route::delete('pagar/codigo', 'removeCoupon')->name('checkout.coupon.destroy');
     // Orden pagada fuera de la pasarela: solo el superadmin (ManualOrderRequest).
     Route::post('pagar/manual', 'manual')->middleware('auth')->block(10, 10)->name('checkout.manual');
 });

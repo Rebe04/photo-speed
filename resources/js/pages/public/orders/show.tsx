@@ -116,7 +116,11 @@ export default function OrderPage({ event, order, purchase }: OrderPageProps) {
                     </>
                 )}
 
-                <OrderLines lines={order.lines} total={order.subtotal} />
+                <OrderLines
+                    lines={order.lines}
+                    total={order.subtotal}
+                    discount={order.discount}
+                />
 
                 {order.canPay && (
                     <Form
@@ -314,6 +318,16 @@ function OrderStatusNotice({
                 {formatCop(order.withdrawn.amount)}
             </span>
         );
+
+        // Gratis con un cupón (§3.5): no se pagó nada.
+        if (order.withdrawn.amount === 0) {
+            return (
+                <StatusNotice tone="warning" title="Deshiciste esta compra">
+                    Era una orden gratis: no hay nada que devolver. Las fotos de
+                    esta orden ya no están disponibles.
+                </StatusNotice>
+            );
+        }
 
         return order.withdrawn.refundedAt ? (
             <StatusNotice tone="success" title="Te devolvimos tu pago">

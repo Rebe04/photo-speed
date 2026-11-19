@@ -42,9 +42,12 @@ class OrderWithdrawn extends Notification implements ShouldQueueAfterCommit
                 'order' => $order->id,
                 'event' => $order->event->name,
             ]))
-            ->line(__('We will refund you :amount, everything you paid, with the same payment method, within :days days. We will write to you when it is done.', [
-                'amount' => Money::format($order->subtotal),
-                'days' => self::REFUND_DAYS,
-            ]));
+            ->line($order->subtotal === 0
+                // Gratis con un cupón (§3.5): no se pagó nada.
+                ? __('It was a free order: there is nothing to refund.')
+                : __('We will refund you :amount, everything you paid, with the same payment method, within :days days. We will write to you when it is done.', [
+                    'amount' => Money::format($order->subtotal),
+                    'days' => self::REFUND_DAYS,
+                ]));
     }
 }

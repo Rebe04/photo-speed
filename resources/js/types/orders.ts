@@ -18,6 +18,15 @@ export type OrderLine = {
     person: number | null;
 };
 
+/**
+ * El descuento de un cupón sobre el total de la orden (§3.5, 1.27): el
+ * comprador ve uno solo, con su código. Pesos colombianos enteros.
+ */
+export type OrderDiscount = {
+    code: string;
+    amount: number;
+};
+
 /** Lo que el servidor quitó del carrito, y por qué (PriceCart). */
 export type RemovedLine = Pick<OrderLine, 'id' | 'type' | 'bib' | 'person'> & {
     reason: string;
@@ -43,7 +52,10 @@ export type PaymentStatus =
 export type Order = {
     id: number;
     status: OrderStatus;
+    /** Lo que se cobra: los precios menos el descuento del cupón. */
     subtotal: number;
+    /** El cupón que se usó, si dio descuento. */
+    discount: OrderDiscount | null;
     buyerEmail: string;
     /** ISO 8601. */
     createdAt: string;

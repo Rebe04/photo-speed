@@ -3,6 +3,7 @@
 namespace App\Actions\Sales;
 
 use App\Enums\BeneficiaryType;
+use App\Enums\CouponFunding;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
@@ -20,7 +21,12 @@ use Illuminate\Support\Facades\DB;
  * contable.
  *
  * - La comisión de la pasarela de la orden se reparte entre sus ítems según
- *   su precio y se descuenta antes del reparto (§12, decisión 2).
+ *   lo que se cobró por cada uno y se descuenta antes del reparto (§12,
+ *   decisión 2).
+ * - Con un cupón (§3.5, 1.27), cada ítem tiene su parte del descuento. El
+ *   compartido especial reparte como siempre lo que se cobró; con el de la
+ *   plataforma, el organizador y los fotógrafos cobran como a precio
+ *   completo y la parte de la plataforma puede quedar en negativo.
  * - Cada parte queda disponible a los días de retención o al vencer el
  *   retracto, lo que pase último (§3.4 y §9).
  * - Las comisiones de la plataforma y del organizador son las del evento al
@@ -46,9 +52,16 @@ class RecordSale
                 return [];
             }
 
-            $order->load(['items.photo', 'items.entitlement', 'event.rules']);
+            $order->load(['items.photo', 'items.entitlement', 'event.rules', 'coupon']);
             $event = $order->event;
-            $fees = Revenue::allocateFee($order->items->pluck('price', 'id')->all(), $order->gateway_fee ?? Revenue::gatewayFee($order->subtotal));
+            $charged = $order->items->mapWithKeys(fn (OrderItem $item): array => [$item->id => $item->charged()])->all();
+            $fees = Revenue::allocateFee($charged, $order->gateway_fee ?? Revenue::gatewayFee($order->subtotal));
+            // Con un cupón de la plataforma, el organizador y los fotógrafos
+            // cobran como a precio completo: con la comisión que la pasarela
+            // habría cobrado sin el descuento (§3.5).
+            $platformFunded = $order->discount > 0 && $order->coupon?->funding === CouponFunding::Platform;
+            $prices = $order->items->pluck('price', 'id')->all();
+            $fullFees = $platformFunded ? Revenue::allocateFee($prices, Revenue::gatewayFee(array_sum($prices))) : [];
             // Disponible a los días de retención, pero nunca antes de que
             // venza el retracto: una orden deshecha anula sus partes (1.19c).
             $availableAt = ($order->paid_at ?? now())->addDays(PlatformSetting::current()->balance_hold_days)->max($order->withdrawalEndsAt());
@@ -70,7 +83,13 @@ class RecordSale
                 // comprador las conserva (§3.3, 1.15c).
                 $entitlement->photos()->attach($item->photos()->pluck('photos.id'));
 
-                $split = Revenue::split($item->price, $fees[$item->id], $event->platformFeeBps(), $event->rules->organizer_fee_bps ?? 0);
+                $organizerBps = $event->rules->organizer_fee_bps ?? 0;
+                // Sin cupón o con el compartido, el reparto de siempre sobre
+                // lo que se cobró; con el de la plataforma, ella pone el
+                // descuento (§3.5).
+                $split = $platformFunded
+                    ? Revenue::splitPlatformFunded($item->price, $fullFees[$item->id], $item->charged(), $fees[$item->id], $event->platformFeeBps(), $organizerBps)
+                    : Revenue::split($item->charged(), $fees[$item->id], $event->platformFeeBps(), $organizerBps);
                 $photo = $item->type === OrderItemType::Photo;
 
                 $this->record($item, BeneficiaryType::Platform, null, $split['platform'], $availableAt);

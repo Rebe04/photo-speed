@@ -252,6 +252,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Lo mínimo que se cobra con un cupón (§3.5, 1.27)
+    |--------------------------------------------------------------------------
+    |
+    | Un cupón no deja por pagar entre $1 y este mínimo: la pasarela cobra
+    | una comisión fija (más que lo cobrado) y puede rechazar montos tan
+    | pequeños. Con un cupón de la plataforma la orden queda gratis; con el
+    | compartido, se paga este mínimo.
+    |
+    */
+
+    'min_charge' => 2000,
+
+    /*
+    |--------------------------------------------------------------------------
     | Bancos para liquidaciones por transferencia
     |--------------------------------------------------------------------------
     |

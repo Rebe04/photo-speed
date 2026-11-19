@@ -5,6 +5,8 @@ import CheckoutController from '@/actions/App/Http/Controllers/PublicEvents/Chec
 import InputError from '@/components/input-error';
 import { TermsCheckbox, TermsLink } from '@/components/legal/terms-checkbox';
 import { useCart } from '@/components/public/cart';
+import { CouponField } from '@/components/public/coupon-field';
+import type { AppliedCoupon } from '@/components/public/coupon-field';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
@@ -28,9 +30,16 @@ type CheckoutProps = {
     /** Lo que se va a comprar, con los precios del servidor. */
     lines: OrderLine[];
     removed: RemovedLine[];
+    /** La suma de los precios; con un cupón se paga menos su descuento. */
     total: number;
-    /** El resumen que se confirma (PricedCart::quote()). */
+    /** El código aplicado (§3.5, 1.27). */
+    coupon: AppliedCoupon | null;
+    /** Por qué se quitó el código que se había aplicado. */
+    couponNotice: string | null;
+    /** El resumen que se confirma: el carrito y el código. */
     quote: string;
+    /** El del carrito solo, para la orden manual, que no lleva cupón. */
+    cartQuote: string;
     /** El correo de la cuenta con sesión; null sin sesión. */
     buyerEmail: string | null;
 };
@@ -46,7 +55,10 @@ export default function Checkout({
     lines,
     removed,
     total,
+    coupon,
+    couponNotice,
     quote,
+    cartQuote,
     buyerEmail,
 }: CheckoutProps) {
     const cart = useCart();
@@ -63,6 +75,7 @@ export default function Checkout({
 
     const hasPackage = lines.some((line) => line.type === 'package');
     const isSuperAdmin = usePage().props.auth.isSuperAdmin;
+    const payable = total - (coupon?.discount ?? 0);
 
     return (
         <>
@@ -99,7 +112,25 @@ export default function Checkout({
                     </StatusNotice>
                 ) : (
                     <>
-                        <OrderLines lines={lines} total={total} />
+                        <OrderLines
+                            lines={lines}
+                            total={payable}
+                            discount={
+                                coupon
+                                    ? {
+                                          code: coupon.code,
+                                          amount: coupon.discount,
+                                      }
+                                    : null
+                            }
+                        />
+
+                        <CouponField
+                            eventSlug={event.slug}
+                            coupon={coupon}
+                            notice={couponNotice}
+                            isGuest={!buyerEmail}
+                        />
 
                         {hasPackage && event.presaleEndsAt && (
                             <p className="text-sm text-muted-foreground">
@@ -211,8 +242,16 @@ export default function Checkout({
                                         {processing && (
                                             <LoaderCircle className="animate-spin" />
                                         )}
-                                        Confirmar orden
+                                        {payable === 0
+                                            ? 'Confirmar y recibir mis fotos'
+                                            : 'Confirmar orden'}
                                     </Button>
+                                    {payable === 0 && (
+                                        <p className="text-sm text-muted-foreground">
+                                            Con tu código la orden es gratis: no
+                                            pasas por la pasarela de pagos.
+                                        </p>
+                                    )}
                                 </>
                             )}
                         </Form>
@@ -220,7 +259,7 @@ export default function Checkout({
                         {isSuperAdmin && (
                             <ManualOrderForm
                                 eventSlug={event.slug}
-                                quote={quote}
+                                quote={cartQuote}
                                 total={total}
                                 onSuccess={() => cart.clear()}
                             />
