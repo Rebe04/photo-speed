@@ -275,5 +275,9 @@
     "Released :amount to settle. Prepare each payout in Finances.": "Quedaron :amount disponibles para liquidar. Prepara cada liquidación en Finanzas.",
     "The amount received must be the order total.": "El monto recibido tiene que ser el total de la orden.",
     "Confirm that the buyer accepted the terms.": "Confirma que el comprador aceptó los términos.",
-    "Manual order registered. We emailed the buyer their photos.": "Registramos la orden manual y le enviamos sus fotos al comprador."
+    "Manual order registered. We emailed the buyer their photos.": "Registramos la orden manual y le enviamos sus fotos al comprador.",
+    "We sent the purchase email again to :email.": "Le enviamos otra vez el correo de compra a :email.",
+    "The purchase email was sent a moment ago. Wait a minute before sending it again.": "El correo de compra se envió hace un momento. Espera un minuto para enviarlo otra vez.",
+    "We corrected the email and sent the purchase email to :email.": "Corregimos el correo y le enviamos el correo de compra a :email.",
+    "That email belongs to another account.": "Ese correo ya es de otra cuenta."
 }

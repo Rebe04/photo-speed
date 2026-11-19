@@ -7,26 +7,46 @@ use App\Enums\Role;
 use App\Models\Order;
 use App\Models\Photo;
 use App\Models\User;
+use App\Support\GuestOrders;
 use App\Support\PhotoAccess;
 use Illuminate\Auth\Access\Response;
 
 /**
  * Una orden la ve la cuenta que la compró o, sin sesión, quien la creó en
- * este navegador (1.13). Para los demás no existe, salvo para el admin en
- * Ventas, con todo el detalle (1.18b, §12 decisión 22).
+ * este navegador (1.13, 1.26: GuestOrders). Para los demás no existe, salvo
+ * para el admin en Ventas, con todo el detalle (1.18b, §12 decisión 22).
  */
 class OrderPolicy
 {
     /** Clave de la sesión con las órdenes que se crearon en ella. */
-    public const string SESSION_KEY = 'orders.created';
+    public const string SESSION_KEY = GuestOrders::SESSION_KEY;
 
     public function view(?User $user, Order $order): Response
     {
-        $created = (array) session(self::SESSION_KEY, []);
-
-        return $user?->id === $order->buyer_id || in_array($order->id, $created, true)
+        return $user?->id === $order->buyer_id || GuestOrders::has(request(), $order)
             ? Response::allow()
             : Response::denyAsNotFound();
+    }
+
+    /**
+     * Reenviar el correo de compra desde Ventas (1.26): cualquier admin, a la
+     * orden pagada, al correo que tiene hoy la cuenta.
+     */
+    public function resendPurchase(User $user, Order $order): bool
+    {
+        return $user->hasRole(Role::Admin) && $order->status === OrderStatus::Paid;
+    }
+
+    /**
+     * Corregir el correo del comprador (1.26): solo el superadmin, y solo si
+     * la cuenta nunca lo verificó. Un correo verificado ya le llega, y
+     * cambiarlo le entregaría la cuenta a otra persona.
+     */
+    public function changeBuyerEmail(User $user, Order $order): bool
+    {
+        return $user->isSuperAdmin()
+            && $order->status === OrderStatus::Paid
+            && ! $order->buyer->hasVerifiedEmail();
     }
 
     /**

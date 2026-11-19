@@ -239,6 +239,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Órdenes sin cuenta
+    |--------------------------------------------------------------------------
+    |
+    | Quien compra sin sesión vuelve a su orden desde el mismo navegador
+    | (GuestOrders, 1.26): una cookie cifrada la recuerda por estos días,
+    | aunque la sesión venza o el pago lo devuelva más tarde.
+    |
+    */
+
+    'guest_orders_days' => 30,
+
+    /*
+    |--------------------------------------------------------------------------
     | Bancos para liquidaciones por transferencia
     |--------------------------------------------------------------------------
     |

@@ -16,6 +16,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Policies\OrderPolicy;
 use App\Support\CartLine;
+use App\Support\GuestOrders;
 use App\Support\OrderLine;
 use App\Support\PricedCart;
 use App\Support\SelfieMatch;
@@ -98,7 +99,7 @@ class CheckoutController extends Controller
         $order = $createOrder->handle($event, $cart, $request->user(), $request->email());
 
         $request->session()->forget($this->sessionKey($event));
-        $request->session()->push(OrderPolicy::SESSION_KEY, $order->id);
+        GuestOrders::remember($request, $order);
 
         return to_route('orders.show', $order);
     }

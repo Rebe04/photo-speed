@@ -58,6 +58,10 @@ import { PhotoGrid } from '@/components/public/photo-grid';
 import { PurchasedEventCard } from '@/components/public/purchased-event-card';
 import { PurchasedPackages } from '@/components/public/purchased-packages';
 import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
+import {
+    PhotoSaveHint,
+    SavePhotoButton,
+} from '@/components/public/save-photo-button';
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
 import { SoldPhotoCard } from '@/components/sales/sold-photo-card';
 import { SelfieNotice } from '@/components/public/selfie-notice';
@@ -1081,6 +1085,22 @@ export default function Styleguide({
                                     downloadUrl: '#compras',
                                 }))}
                             />
+                        </div>
+                        <p className="mt-6 max-w-prose text-sm text-muted-foreground">
+                            En iPhone (tarea 1.26), SavePhotoButton baja el
+                            original y abre el menú de compartir para guardarlo
+                            en Fotos; PhotoSaveHint lo explica bajo las fotos.
+                            En los demás dispositivos es la descarga de arriba.
+                        </p>
+                        <div className="dark mt-4 flex max-w-xs flex-col gap-3 rounded-lg bg-background p-4 text-foreground">
+                            <SavePhotoButton
+                                url="#compras"
+                                fileName="photospeed-1.jpg"
+                                label="la foto 1 de 1"
+                                mode="share"
+                            />
+                            <PhotoSaveHint mode="share" />
+                            <PhotoSaveHint mode="ios-files" />
                         </div>
                     </Section>
 

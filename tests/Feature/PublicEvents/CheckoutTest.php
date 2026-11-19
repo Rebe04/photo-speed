@@ -18,6 +18,7 @@ use App\Models\OrderItem;
 use App\Models\Photo;
 use App\Models\User;
 use App\Policies\OrderPolicy;
+use App\Support\GuestOrders;
 use App\Support\SelfieMatch;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -580,6 +581,56 @@ test('an order is seen only by its buyer or by whoever created it in this browse
     $this->withSession([OrderPolicy::SESSION_KEY => [$order->id]])
         ->get(route('orders.show', $order))
         ->assertOk();
+});
+
+test('a guest gets back to their order with the cookie after the session expires (1.26)', function () {
+    photoWithBib($this->enrollment, '7');
+    $summary = checkout($this->event, [bibPackageItem('7')]);
+
+    $response = $this->post(route('events.checkout.confirm', $this->event), ['email' => 'ana@example.com', 'terms' => '1', 'quote' => quote($summary)]);
+    $order = Order::query()->sole();
+
+    $response->assertCookie(GuestOrders::COOKIE, json_encode([$order->id]));
+
+    $this->flushSession();
+    $this->get(route('orders.show', $order))->assertNotFound();
+
+    $this->withCookie(GuestOrders::COOKIE, (string) json_encode([$order->id]))
+        ->get(route('orders.show', $order))
+        ->assertOk();
+
+    $this->assertGuest();
+});
+
+test('the cookie keeps the latest guest orders and is not set with an account (1.26)', function () {
+    $user = User::factory()->create();
+    photoWithBib($this->enrollment, '7');
+    $this->actingAs($user);
+    $summary = checkout($this->event, [bibPackageItem('7')]);
+
+    $this->post(route('events.checkout.confirm', $this->event), ['quote' => quote($summary)])
+        ->assertCookieMissing(GuestOrders::COOKIE);
+
+    auth()->logout();
+    $this->flushSession();
+    $previous = Order::factory()->create(['event_id' => $this->event->id]);
+    $summary = checkout($this->event, [bibPackageItem('7')]);
+
+    $this->withCookie(GuestOrders::COOKIE, (string) json_encode([$previous->id]))
+        ->post(route('events.checkout.confirm', $this->event), ['email' => 'ana@example.com', 'terms' => '1', 'quote' => quote($summary)])
+        ->assertCookie(GuestOrders::COOKIE, json_encode([$previous->id, Order::query()->latest('id')->value('id')]));
+});
+
+test('a forged cookie opens no order (1.26)', function () {
+    $order = Order::factory()->create(['event_id' => $this->event->id]);
+
+    $this->withUnencryptedCookie(GuestOrders::COOKIE, (string) json_encode([$order->id]))
+        ->get(route('orders.show', $order))
+        ->assertNotFound();
+
+    $this->withCookie(GuestOrders::COOKIE, 'not json')
+        ->get(route('orders.show', $order))
+        ->assertNotFound();
 });
 
 test('an account with orders is not deleted from the app', function () {
