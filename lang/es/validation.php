@@ -255,6 +255,18 @@ return [
         'bib_max' => 'último dorsal',
         'watermark_text' => 'texto de la marca de agua',
         'guidelines' => 'instrucciones para los fotógrafos',
+        'coupon' => 'código',
+        'code' => 'código',
+        'funding' => 'quién pone el descuento',
+        'discount_type' => 'tipo de descuento',
+        'percent' => 'porcentaje',
+        'amount' => 'monto',
+        'event_id' => 'evento',
+        'starts_at' => 'inicio',
+        'ends_at' => 'fin',
+        'max_uses' => 'usos totales',
+        'max_uses_per_buyer' => 'usos por cuenta',
+        'campaign' => 'campaña',
     ],
 
 ];

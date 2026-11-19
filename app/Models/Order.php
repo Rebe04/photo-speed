@@ -24,7 +24,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $buyer_email respaldo: el correo con el que se compró
  * @property int $event_id
  * @property OrderStatus $status
- * @property int $subtotal pesos colombianos enteros
+ * @property int|null $coupon_id el cupón que se usó (§3.5, 1.27)
+ * @property int $subtotal pesos colombianos enteros: lo que se cobra, los precios menos el descuento
+ * @property int $discount el descuento del cupón sobre el total de los precios
  * @property string|null $gateway
  * @property string|null $gateway_reference
  * @property int|null $gateway_fee
@@ -34,17 +36,25 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $updated_at
  * @property-read User $buyer
  * @property-read Event $event
+ * @property-read Coupon|null $coupon
  * @property-read Collection<int, OrderItem> $items
  * @property-read Collection<int, Payment> $payments
  * @property-read Collection<int, Entitlement> $entitlements
  * @property-read Payment|null $latestPayment
  * @property-read Collection<int, PhotoDownload> $downloads
  */
-#[Fillable(['buyer_id', 'buyer_email', 'event_id', 'status', 'subtotal'])]
+#[Fillable(['buyer_id', 'buyer_email', 'event_id', 'coupon_id', 'status', 'subtotal', 'discount'])]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'discount' => 0,
+    ];
 
     /**
      * @return BelongsTo<User, $this>
@@ -60,6 +70,14 @@ class Order extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * @return BelongsTo<Coupon, $this>
+     */
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
     }
 
     /**
@@ -152,6 +170,7 @@ class Order extends Model
         return [
             'status' => OrderStatus::class,
             'subtotal' => 'integer',
+            'discount' => 'integer',
             'gateway_fee' => 'integer',
             'paid_at' => 'datetime',
             'withdrawn_at' => 'datetime',

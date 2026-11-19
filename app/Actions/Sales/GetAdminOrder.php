@@ -44,6 +44,7 @@ class GetAdminOrder
             'items.ledgerEntries.beneficiary:id,name',
             'payments' => fn ($payments) => $payments->orderBy('id'),
             'payments.refunder:id,name',
+            'coupon:id,code,funding,campaign',
         ]);
         $order->payments->each->setRelation('order', $order);
 
@@ -53,6 +54,13 @@ class GetAdminOrder
                 'id' => $order->id,
                 'status' => $order->status->value,
                 'subtotal' => $order->subtotal,
+                // El cupón (§3.5, 1.27): el total ya lo tiene restado.
+                'discount' => $order->discount,
+                'coupon' => $order->coupon === null ? null : [
+                    'code' => $order->coupon->code,
+                    'funding' => $order->coupon->funding->label(),
+                    'campaign' => $order->coupon->campaign,
+                ],
                 'gatewayFee' => $order->gateway_fee,
                 'gatewayReference' => $order->gateway_reference,
                 'createdAt' => $order->created_at?->toIso8601String(),
@@ -108,6 +116,7 @@ class GetAdminOrder
             'id' => $item->id,
             'type' => $item->type->value,
             'price' => $item->price,
+            'discount' => $item->discount,
             'photo' => $item->type === OrderItemType::Photo && $item->photo !== null ? $photo($item->photo) : null,
             'bib' => $item->bib_number,
             'person' => $item->facePerson === null ? null : ['id' => $item->facePerson->id, 'bib' => $item->facePerson->bib_number],

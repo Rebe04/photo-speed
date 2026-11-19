@@ -14,6 +14,7 @@ import {
     Percent,
     ReceiptText,
     ShoppingBag,
+    TicketPercent,
     UserCheck,
     Users,
     Wallet,
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard, home as homeRoute } from '@/routes';
 import { index as adminBibs } from '@/routes/admin/bibs';
+import { index as adminCoupons } from '@/routes/admin/coupons';
 import { index as finances } from '@/routes/admin/finances';
 import { edit as homeContent } from '@/routes/admin/home-content';
 import { index as hiddenPhotos } from '@/routes/admin/photos/hidden';
@@ -56,7 +58,7 @@ import type { NavItem, RoleName } from '@/types';
  * «Mis compras» está para todos (1.16), y quien no es fotógrafo puede pedir
  * el rol en «Vender mis fotos» (1.3b).
  */
-function mainNavItems(roles: RoleName[]): NavItem[] {
+function mainNavItems(roles: RoleName[], isSuperAdmin: boolean): NavItem[] {
     const isAdmin = roles.includes('admin');
     const isOrganizer = roles.includes('organizer');
     const isPhotographer = roles.includes('photographer');
@@ -114,6 +116,16 @@ function mainNavItems(roles: RoleName[]): NavItem[] {
                   // El admin que también es fotógrafo tiene su panel de ventas arriba.
                   ...(isPhotographer ? [financesItem] : []),
                   { title: 'Ventas', href: adminSales(), icon: ReceiptText },
+                  // Los cupones de la fase 1 son solo del superadmin (1.27).
+                  ...(isSuperAdmin
+                      ? [
+                            {
+                                title: 'Cupones',
+                                href: adminCoupons(),
+                                icon: TicketPercent,
+                            },
+                        ]
+                      : []),
                   { title: 'Usuarios', href: adminUsers(), icon: Users },
                   {
                       title: 'Verificaciones',
@@ -152,7 +164,10 @@ const footerNavItems: NavItem[] = [
 
 export function AppSidebar() {
     const page = usePage();
-    const items = mainNavItems(page.props.auth.roles);
+    const items = mainNavItems(
+        page.props.auth.roles,
+        page.props.auth.isSuperAdmin,
+    );
 
     return (
         <Sidebar collapsible="icon" variant="inset">

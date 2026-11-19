@@ -137,6 +137,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('checkout', fn (Request $request): Limit => $perUserOrIp($request, 10, 60)
             ->response(fn () => back()->withErrors(['cart' => __('You tried too many times. Try again in an hour.')])));
 
+        // Cada código que se prueba en el resumen de pago (§3.5, 1.27): pocos,
+        // para que nadie adivine códigos a fuerza de intentos.
+        RateLimiter::for('coupon', fn (Request $request): Limit => $perUserOrIp($request, 20, 30)
+            ->response(fn () => back()->withErrors(['coupon' => __('You tried too many times. Try again in an hour.')])));
+
         // Cada pedido envía un correo (1.16): pocos por correo, para no
         // llenarle la bandeja a nadie, y un tope por IP.
         RateLimiter::for('login-link', fn (Request $request): array => array_map(

@@ -97,10 +97,14 @@ class WithdrawOrder
                 'withdrawn_at' => now(),
             ])->save();
 
-            $payment->forceFill([
-                'surplus_reason' => SurplusReason::Withdrawal,
-                'refund_due_at' => now(),
-            ])->save();
+            // La orden de $0 (cupón gratis, §3.5) no tiene nada que devolver:
+            // no llega a Devoluciones.
+            if ($payment->amount > 0) {
+                $payment->forceFill([
+                    'surplus_reason' => SurplusReason::Withdrawal,
+                    'refund_due_at' => now(),
+                ])->save();
+            }
 
             return $order;
         });

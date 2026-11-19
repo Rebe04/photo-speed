@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Actions\Sales\RecordSale;
 use App\Enums\BibDetectionSource;
 use App\Enums\BibDetectionStatus;
+use App\Enums\CouponDiscountType;
+use App\Enums\CouponFunding;
 use App\Enums\CoverStatus;
 use App\Enums\DocumentType;
 use App\Enums\EnrollmentMode;
@@ -20,6 +22,7 @@ use App\Enums\Role;
 use App\Enums\SurplusReason;
 use App\Jobs\ProcessEventCover;
 use App\Jobs\ProcessPhotoJob;
+use App\Models\Coupon;
 use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\Order;
@@ -116,6 +119,29 @@ class DemoSeeder extends Seeder
         $this->organizer($users['solicitud@example.com'], 'Liga de Ciclismo de Antioquia', '800197268-4', OrganizerProfileStatus::Pending);
 
         $this->events($users['organizador@example.com'], $users['fotografo@example.com'], $users['test@example.com']);
+        $this->coupons($users['admin@example.com']);
+    }
+
+    /**
+     * Cupones para probar el resumen de pago (§3.5, 1.27): uno de cada
+     * tipo. Admin → Cupones lo ve solo el superadmin (PHOTOSPEED_SUPER_ADMINS).
+     */
+    private function coupons(User $admin): void
+    {
+        $coupons = [
+            'DEMO10' => ['funding' => CouponFunding::Platform, 'percent_bps' => 1000, 'campaign' => 'Demo'],
+            'COMPARTIDO5' => ['funding' => CouponFunding::Shared, 'percent_bps' => 500, 'campaign' => 'Demo'],
+            'GRATIS' => ['funding' => CouponFunding::Platform, 'percent_bps' => 10_000, 'max_uses' => 5, 'campaign' => 'Demo'],
+        ];
+
+        foreach ($coupons as $code => $attributes) {
+            Coupon::query()->firstOrCreate(['code' => $code], [
+                'discount_type' => CouponDiscountType::Percent,
+                'max_uses_per_buyer' => 1,
+                'created_by' => $admin->id,
+                ...$attributes,
+            ]);
+        }
     }
 
     /**

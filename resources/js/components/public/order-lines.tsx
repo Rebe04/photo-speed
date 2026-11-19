@@ -3,7 +3,7 @@ import { formatFigure } from '@/components/motion/number-roll';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { formatCameraTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { OrderLine, RemovedLine } from '@/types/orders';
+import type { OrderDiscount, OrderLine, RemovedLine } from '@/types/orders';
 
 /** «Foto · 7:42 a. m.», «Paquete · dorsal 2168», «Paquete · tus fotos por selfie». */
 export function orderLineLabel(
@@ -24,14 +24,20 @@ export function orderLineLabel(
  * Los ítems del resumen de pago y de la orden (1.13), con los precios del
  * servidor y el total. La foto se ve con su marca de agua; el paquete,
  * con un ícono, porque incluye también las fotos que lleguen después.
+ *
+ * Con un cupón (§3.5, 1.27), el comprador ve un solo descuento sobre el
+ * total, con su código: la suma de los precios, el descuento y lo que paga.
  */
 export function OrderLines({
     lines,
     total,
+    discount = null,
     className,
 }: {
     lines: OrderLine[];
+    /** Lo que se paga: con un cupón, ya con el descuento. */
     total: number;
+    discount?: OrderDiscount | null;
     className?: string;
 }) {
     return (
@@ -66,12 +72,39 @@ export function OrderLines({
                     </li>
                 ))}
             </ul>
-            <p className="flex items-baseline justify-between border-t border-border pt-4">
-                <span className="text-muted-foreground">Total</span>
-                <span className="text-figure text-xl">
-                    {formatFigure(total, 'cop')}
-                </span>
-            </p>
+            <div className="flex flex-col gap-2 border-t border-border pt-4">
+                {discount && discount.amount > 0 && (
+                    <>
+                        <p className="flex items-baseline justify-between text-sm">
+                            <span className="text-muted-foreground">
+                                Subtotal
+                            </span>
+                            <span className="text-figure">
+                                {formatFigure(total + discount.amount, 'cop')}
+                            </span>
+                        </p>
+                        <p className="flex items-baseline justify-between gap-3 text-sm">
+                            <span className="min-w-0 text-muted-foreground">
+                                Descuento{' '}
+                                <span className="font-mono text-foreground">
+                                    {discount.code}
+                                </span>
+                            </span>
+                            <span className="text-figure text-success-foreground">
+                                −{formatFigure(discount.amount, 'cop')}
+                            </span>
+                        </p>
+                    </>
+                )}
+                <p className="flex items-baseline justify-between">
+                    <span className="text-muted-foreground">Total</span>
+                    <span className="text-figure text-xl">
+                        {total === 0 && discount
+                            ? 'Gratis'
+                            : formatFigure(total, 'cop')}
+                    </span>
+                </p>
+            </div>
         </div>
     );
 }
