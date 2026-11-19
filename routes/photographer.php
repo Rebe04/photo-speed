@@ -29,6 +29,10 @@ Route::middleware(['auth', 'verified', 'role:photographer'])
             ->middleware('throttle:20,1,enrollment')
             ->name('events.enrollment.store');
         Route::delete('events/{event:slug}/enrollment', [EnrollmentController::class, 'destroy'])->name('events.enrollment.destroy');
+        // El compartido del evento máximo, cuando el organizador lo activa o lo sube (§3.5, 1.27b).
+        Route::post('events/{event:slug}/shared-discount', [EnrollmentController::class, 'acceptSharedDiscount'])
+            ->middleware('throttle:20,1,shared-discount')
+            ->name('events.shared-discount.store');
 
         // Subida directa (tarea 1.7): URLs prefirmadas por lotes y una
         // confirmación por foto. Quién sube lo revisa EventPolicy::uploadPhotos.

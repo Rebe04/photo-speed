@@ -3,6 +3,7 @@
 use App\Http\Controllers\Bibs\PhotoBibController;
 use App\Http\Controllers\Organizer\EventBibController;
 use App\Http\Controllers\Organizer\EventController;
+use App\Http\Controllers\Organizer\EventCouponController;
 use App\Http\Controllers\Organizer\EventCoverController;
 use App\Http\Controllers\Organizer\EventPhotographerController;
 use App\Http\Controllers\Organizer\EventRulesController;
@@ -38,6 +39,13 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
             ->name('events.photographers.reject');
 
         Route::get('events/{event}/sales', [EventSalesController::class, 'index'])->name('events.sales.index');
+
+        // Sus cupones (§3.5, 1.27b).
+        Route::get('events/{event}/coupons', [EventCouponController::class, 'index'])->name('events.coupons.index');
+        Route::post('events/{event}/coupons', [EventCouponController::class, 'store'])
+            ->middleware('throttle:30,1,organizer-coupon-store')
+            ->name('events.coupons.store');
+        Route::patch('events/{event}/coupons/{coupon}', [EventCouponController::class, 'update'])->name('events.coupons.update');
 
         // Identificación de dorsales (1.11). Las mismas acciones están en routes/admin.php.
         Route::get('events/{event}/bibs', [EventBibController::class, 'index'])->name('events.bibs.index');

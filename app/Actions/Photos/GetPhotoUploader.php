@@ -26,7 +26,10 @@ class GetPhotoUploader
             ->where('event_id', $event->id)
             ->where('user_id', $photographer->id)
             ->firstOrFail();
-        $closedReason = UploadWindow::closedReason($event);
+        $enrollment->setRelation('event', $event);
+        // Sin aceptar el compartido del evento no sube (§3.5, 1.27b).
+        $closedReason = UploadWindow::closedReason($event)
+            ?? ($enrollment->needsSharedDiscountAcceptance() ? __('Accept the shared discount of the event to upload photos.') : null);
 
         return [
             'event' => [
@@ -38,6 +41,8 @@ class GetPhotoUploader
             'window' => [
                 'isOpen' => $closedReason === null,
                 'closedReason' => $closedReason,
+                // Se acepta en la página del evento.
+                'needsSharedDiscount' => $enrollment->needsSharedDiscountAcceptance(),
                 'closesAt' => $event->uploadClosesAt()?->toIso8601String(),
             ],
             'quota' => [

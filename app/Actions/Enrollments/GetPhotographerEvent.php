@@ -45,6 +45,8 @@ class GetPhotographerEvent
                 'presaleEndsAt' => $event->presaleEndsAt()?->toIso8601String(),
                 'platformFeeBps' => $event->platformFeeBps(),
                 'organizerFeeBps' => $rules->organizer_fee_bps,
+                // El compartido del evento máximo (§3.5, 1.27b); null: sin él.
+                'maxSharedDiscountBps' => $rules->max_shared_discount_bps,
                 'enrollmentMode' => $rules->enrollment_mode->value,
                 'maxPhotographers' => $rules->max_photographers,
                 'maxPhotosPerPhotographer' => $rules->max_photos_per_photographer,
@@ -58,6 +60,11 @@ class GetPhotographerEvent
                 'isOwnEvent' => $event->organizer_id === $photographer->id,
                 'status' => $enrollment?->status->value,
                 'rejectionReason' => $enrollment?->rejection_reason,
+                // El máximo que aceptó, y si le falta aceptar el actual para subir fotos.
+                'sharedDiscountBps' => $enrollment?->shared_discount_bps,
+                'needsSharedDiscount' => $enrollment !== null
+                    && $enrollment->status !== EnrollmentStatus::Rejected
+                    && $enrollment->setRelation('event', $event)->needsSharedDiscountAcceptance(),
                 'canWithdraw' => $enrollment !== null
                     && $photographer->can('delete', $enrollment)
                     && $isOpen

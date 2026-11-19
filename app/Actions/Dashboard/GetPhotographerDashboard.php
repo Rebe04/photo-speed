@@ -5,13 +5,16 @@ namespace App\Actions\Dashboard;
 use App\Enums\BeneficiaryType;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
+use App\Enums\OrderItemType;
 use App\Models\Event;
+use App\Models\OrderItem;
 use App\Models\Photo;
 use App\Models\PhotographerProfile;
 use App\Models\User;
 use App\Support\PhotoSales;
 use App\Support\PhotoThumb;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use stdClass;
 
 /**
@@ -179,6 +182,7 @@ class GetPhotographerDashboard
             ->selectRaw('ledger_entries.order_item_id, sum(ledger_entries.amount) as amount')
             ->pluck('amount', 'order_item_id');
         $photos = Photo::query()->whereKey($sales->pluck('photo_id')->all())->get()->keyBy('id');
+        $coupons = $this->coupons($itemIds, $net->all());
 
         return array_values($sales->map(fn (stdClass $sale): array => [
             'id' => (int) $sale->order_item_id,
@@ -186,7 +190,59 @@ class GetPhotographerDashboard
             'type' => $sale->type,
             'photos' => (int) $sale->photos,
             'net' => (int) ($net[$sale->order_item_id] ?? 0),
+            'coupon' => $coupons[$sale->order_item_id] ?? null,
             'soldAt' => CarbonImmutable::parse($sale->sold_at)->toIso8601String(),
         ])->all());
+    }
+
+    /**
+     * El cupón de cada venta y cuánto le costó (§3.5, 1.27b): lo que pusieron
+     * los fotógrafos del descuento en ese ítem, frente a lo que habrían
+     * ganado a precio completo. En un paquete, su parte de eso según lo que
+     * recibió de él.
+     *
+     * @param  array<mixed>  $itemIds
+     * @param  array<int, mixed>  $net  lo que recibió de cada ítem, por su id
+     * @return array<int, array{code: string, cost: int}>
+     */
+    private function coupons(array $itemIds, array $net): array
+    {
+        $items = OrderItem::query()
+            ->whereKey($itemIds)
+            ->whereHas('order', fn ($orders) => $orders->whereNotNull('coupon_id'))
+            ->where('discount', '>', 0)
+            ->with('order.coupon:id,code')
+            ->get(['id', 'order_id', 'type', 'photographers_cost']);
+
+        if ($items->isEmpty()) {
+            return [];
+        }
+
+        $entries = DB::table('ledger_entries')
+            ->whereIn('order_item_id', $items->modelKeys())
+            ->where('beneficiary_type', BeneficiaryType::Photographer->value)
+            ->groupBy('order_item_id')
+            ->selectRaw('order_item_id, sum(amount) as pool')
+            ->pluck('pool', 'order_item_id');
+
+        $coupons = [];
+
+        foreach ($items as $item) {
+            $code = $item->order->coupon?->code;
+
+            if ($code === null) {
+                continue;
+            }
+
+            $pool = (int) ($entries[$item->id] ?? 0);
+            $mine = (int) ($net[$item->id] ?? 0);
+            $cost = $item->type === OrderItemType::Photo || $pool === 0
+                ? $item->photographers_cost
+                : intdiv($item->photographers_cost * $mine, $pool);
+
+            $coupons[$item->id] = ['code' => $code, 'cost' => $cost];
+        }
+
+        return $coupons;
     }
 }

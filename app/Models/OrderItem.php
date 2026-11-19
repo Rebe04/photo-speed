@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int|null $face_person_id
  * @property int $price pesos colombianos enteros, el del momento de la orden
  * @property int $discount su parte del descuento de la orden (§3.5, 1.27): se cobra `price - discount`
+ * @property int $organizer_cost lo que el organizador puso del descuento, frente a su parte a precio completo (1.27b)
+ * @property int $photographers_cost lo que pusieron los fotógrafos, frente a su parte a precio completo (1.27b)
  * @property CarbonImmutable|null $settled_at paquete: cuándo se repartió entre sus fotógrafos (§3.3)
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -43,6 +45,8 @@ class OrderItem extends Model
      */
     protected $attributes = [
         'discount' => 0,
+        'organizer_cost' => 0,
+        'photographers_cost' => 0,
     ];
 
     /**
@@ -128,6 +132,8 @@ class OrderItem extends Model
             'type' => OrderItemType::class,
             'price' => 'integer',
             'discount' => 'integer',
+            'organizer_cost' => 'integer',
+            'photographers_cost' => 'integer',
             'settled_at' => 'datetime',
         ];
     }

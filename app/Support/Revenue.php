@@ -111,6 +111,81 @@ final class Revenue
     }
 
     /**
+     * El reparto a precio completo de cada ítem de una orden, con la
+     * comisión que la pasarela habría cobrado sin el descuento, repartida
+     * según su precio: lo que cada parte habría ganado sin cupón (§3.5).
+     *
+     * @param  array<int, int>  $prices  el precio completo de cada ítem, por su id
+     * @return array<int, array{platform: int, organizer: int, photographers: int}>
+     */
+    public static function fullPriceSplits(array $prices, int $platformBps, int $organizerBps): array
+    {
+        $fees = self::allocateFee($prices, self::gatewayFee(array_sum($prices)));
+        $splits = [];
+
+        foreach ($prices as $id => $price) {
+            $splits[$id] = self::split($price, $fees[$id], $platformBps, $organizerBps);
+        }
+
+        return $splits;
+    }
+
+    /**
+     * El reparto de un ítem con un cupón del organizador (§3.5, 1.27b): la
+     * plataforma y los fotógrafos cobran como a precio completo y el
+     * organizador se queda con lo que queda del neto cobrado. El tope por
+     * orden (Coupon::capFor) no lo deja en negativo; si el redondeo de un
+     * ítem lo bajara de cero, ese peso sale de la plataforma.
+     *
+     * @param  array{platform: int, organizer: int, photographers: int}  $full  el reparto a precio completo (fullPriceSplits)
+     * @param  int  $charged  lo que se cobró por el ítem, con el descuento
+     * @param  int  $fee  su parte de la comisión que la pasarela cobró de verdad
+     * @return array{platform: int, organizer: int, photographers: int}
+     */
+    public static function splitOrganizerFunded(array $full, int $charged, int $fee): array
+    {
+        $organizer = max(0, $charged - $fee) - $full['platform'] - $full['photographers'];
+
+        return [
+            'platform' => $full['platform'] + min(0, $organizer),
+            'organizer' => max(0, $organizer),
+            'photographers' => $full['photographers'],
+        ];
+    }
+
+    /**
+     * El reparto de un ítem con el compartido del evento (§3.5, 1.27b): la
+     * plataforma cobra como a precio completo y el resto del neto cobrado
+     * se reparte entre el organizador y los fotógrafos en proporción a lo
+     * que habrían ganado a precio completo, cada uno redondeado hacia abajo
+     * y nunca más que eso. El residuo va a la plataforma.
+     *
+     * @param  array{platform: int, organizer: int, photographers: int}  $full  el reparto a precio completo (fullPriceSplits)
+     * @param  int  $charged  lo que se cobró por el ítem, con el descuento
+     * @param  int  $fee  su parte de la comisión que la pasarela cobró de verdad
+     * @return array{platform: int, organizer: int, photographers: int}
+     */
+    public static function splitEventShared(array $full, int $charged, int $fee): array
+    {
+        $net = max(0, $charged - $fee);
+        $rest = max(0, $net - $full['platform']);
+        $pool = $full['organizer'] + $full['photographers'];
+
+        if ($pool === 0) {
+            return ['platform' => $net, 'organizer' => 0, 'photographers' => 0];
+        }
+
+        $organizer = min($full['organizer'], intdiv($rest * $full['organizer'], $pool));
+        $photographers = min($full['photographers'], intdiv($rest * $full['photographers'], $pool));
+
+        return [
+            'platform' => $net - $organizer - $photographers,
+            'organizer' => $organizer,
+            'photographers' => $photographers,
+        ];
+    }
+
+    /**
      * El reparto de un ítem (§3.2): el neto es el precio menos su parte de
      * la comisión de la pasarela; de él salen el organizador y los
      * fotógrafos, cada uno redondeado hacia abajo, y la plataforma se queda

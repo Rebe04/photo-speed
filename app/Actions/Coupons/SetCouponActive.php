@@ -17,8 +17,8 @@ class SetCouponActive
     {
         $coupon->forceFill(['disabled_at' => $active ? null : ($coupon->disabled_at ?? now())])->save();
 
-        Log::notice($active ? 'Super admin enabled a coupon.' : 'Super admin disabled a coupon.', [
-            'admin_id' => $admin->id,
+        Log::notice($active ? 'Coupon enabled.' : 'Coupon disabled.', [
+            'user_id' => $admin->id,
             'coupon' => $coupon->id,
             'code' => $coupon->code,
         ]);

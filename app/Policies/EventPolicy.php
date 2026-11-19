@@ -50,6 +50,15 @@ class EventPolicy
         return $this->update($user, $event) && $user->isSuperAdmin();
     }
 
+    /**
+     * Sus cupones (§3.5, 1.27b): el del organizador y el compartido del
+     * evento, desde que se publica.
+     */
+    public function manageCoupons(User $user, Event $event): bool
+    {
+        return $this->update($user, $event) && ! $event->isDraft();
+    }
+
     public function publish(User $user, Event $event): bool
     {
         return $this->update($user, $event) && $event->isDraft();

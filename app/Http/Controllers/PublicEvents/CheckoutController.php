@@ -75,6 +75,16 @@ class CheckoutController extends Controller
             $notice = $exception->validator->errors()->first('coupon');
         }
 
+        $discount = $coupon?->discountForCart($cart->prices(), $event) ?? 0;
+
+        // El del organizador sin nada que descontar en esta compra (su tope
+        // por orden, 1.27b): no se aplica, para no mostrar un descuento de $0.
+        if ($coupon !== null && $discount === 0) {
+            $request->session()->forget($this->couponKey($event));
+            $coupon = null;
+            $notice = __('That code has no discount for this purchase.');
+        }
+
         return Inertia::render('public/checkout/show', [
             'event' => $publicEvent->summary($event),
             'lines' => array_map(fn (CartLine $line): array => OrderLine::fromCart($line, $event), $cart->lines),
@@ -83,11 +93,11 @@ class CheckoutController extends Controller
             'total' => $cart->total(),
             'coupon' => $coupon === null ? null : [
                 'code' => $coupon->code,
-                'discount' => $coupon->discountFor($cart->total()),
+                'discount' => $discount,
                 'personal' => $coupon->isPersonal(),
             ],
             'couponNotice' => $notice,
-            'quote' => $this->quote($cart, $coupon),
+            'quote' => $this->quote($cart, $coupon, $event),
             // La orden manual no lleva cupón (§3.5): confirma el carrito solo.
             'cartQuote' => $cart->quote(),
             'buyerEmail' => $request->user()?->email,
@@ -142,7 +152,7 @@ class CheckoutController extends Controller
 
         // Cambió desde el resumen: se muestra antes de cobrar otra cosa, con
         // lo que se quitó y por qué (el resumen lo saca de la sesión).
-        if ($this->quote($cart, $coupon) !== $request->quote()) {
+        if ($this->quote($cart, $coupon, $event) !== $request->quote()) {
             return to_route('events.checkout.show', $event)
                 ->withErrors(['quote' => __('Your cart changed. Check it before confirming.')]);
         }
@@ -267,13 +277,13 @@ class CheckoutController extends Controller
      * El resumen que se confirma: el carrito y, si hay, el código y su
      * descuento. Sin cupón es el del carrito (PricedCart::quote()).
      */
-    private function quote(PricedCart $cart, ?Coupon $coupon): string
+    private function quote(PricedCart $cart, ?Coupon $coupon, Event $event): string
     {
         if ($coupon === null) {
             return $cart->quote();
         }
 
-        return hash('sha256', $cart->quote().'|'.$coupon->code.'='.$coupon->discountFor($cart->total()));
+        return hash('sha256', $cart->quote().'|'.$coupon->code.'='.$coupon->discountForCart($cart->prices(), $event));
     }
 
     private function sessionKey(Event $event): string

@@ -49,7 +49,7 @@ test('the organizer opens the empty rules form with the fees that apply', functi
             ->where('event.id', $this->event->id)
             ->where('event.eventDate', '2026-11-15')
             ->where('rules', null)
-            ->where('fees', ['platformFeeBps' => 1500, 'maxOrganizerFeeBps' => 800, 'platformFeeLocked' => false, 'minimumPrices' => ['photo' => 10000, 'package' => 30000]])
+            ->where('fees', ['platformFeeBps' => 1500, 'maxOrganizerFeeBps' => 800, 'maxSharedDiscountBps' => 8500, 'platformFeeLocked' => false, 'minimumPrices' => ['photo' => 10000, 'package' => 30000]])
             ->where('watermarkDefault', config('app.name')));
 });
 

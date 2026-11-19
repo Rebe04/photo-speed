@@ -141,13 +141,13 @@ Detalles (tarea 1.15):
 
 Un código que el comprador escribe al pagar y baja el precio de su orden. Lo central es **quién pone el descuento**, porque cada venta se reparte (§3.2): depende de quién crea el cupón.
 
-| Cupón                     | Lo crea                                                   | Lo paga                                                                                                                                | Tope                         |
-| ------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| De la plataforma          | Solo el superadmin                                        | La plataforma: fotógrafos y organizador cobran como a precio completo; la parte de la plataforma puede quedar en negativo en esa venta | Menos del 100%               |
-| Gratis (100%)             | Solo el superadmin                                        | La plataforma                                                                                                                          | —                            |
-| Compartido especial       | Solo el superadmin, acordado por fuera con los fotógrafos | Todos en proporción a lo que ganan: el reparto de siempre (§3.2) sobre el precio con descuento                                         | —                            |
-| Del organizador (1.27b)   | El organizador, para su evento                            | El organizador, de su parte                                                                                                            | Hasta su comisión del evento |
-| Compartido normal (1.27b) | El organizador, con una regla del evento                  | Todos en proporción                                                                                                                    | El máximo que fija la regla  |
+| Cupón                     | Lo crea                                                   | Lo paga                                                                                                                                | Tope                        |
+| ------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| De la plataforma          | Solo el superadmin                                        | La plataforma: fotógrafos y organizador cobran como a precio completo; la parte de la plataforma puede quedar en negativo en esa venta | Menos del 100%              |
+| Gratis (100%)             | Solo el superadmin                                        | La plataforma                                                                                                                          | —                           |
+| Compartido especial       | Solo el superadmin, acordado por fuera con los fotógrafos | Todos en proporción a lo que ganan: el reparto de siempre (§3.2) sobre el precio con descuento                                         | —                           |
+| Del organizador (1.27b)   | El organizador, para su evento                            | Solo el organizador, de su parte: la plataforma y los fotógrafos cobran como a precio completo                                         | Lo que él gana en esa orden |
+| Compartido normal (1.27b) | El organizador, para su evento, con una regla del evento  | El organizador y los fotógrafos, en proporción a lo que ganan: la plataforma cobra como a precio completo                              | El máximo que fija la regla |
 
 - **Proporción justa (compartido):** cada parte pone según lo que gana, no partes iguales. Ejemplo: foto de $15.000 con 5% → se cobran $14.250, la pasarela cobra sobre $14.250 y el resto se reparte con las comisiones del evento. Quien más gana (el fotógrafo) es quien más pone.
 - **Sobre el total de la orden:** el cupón descuenta del total del carrito (fotos y paquetes juntos), no de una foto o un paquete en particular.
@@ -158,7 +158,8 @@ Un código que el comprador escribe al pagar y baja el precio de su orden. Lo ce
 - **En el libro,** el descuento del total se reparte entre los ítems según su precio, como la comisión de la pasarela (§3.2), para que cada ítem registre su reparto. El comprador solo ve un descuento sobre el total.
 - **Orden de $0** (cupón gratis): queda pagada sin pasar por la pasarela, como la orden manual (§4.3), sin comisión de pasarela.
 - **Retracto:** se devuelve lo pagado, con el descuento ya aplicado.
-- **Fotógrafos y el compartido normal (1.27b):** el organizador fija en las reglas del evento el descuento compartido máximo; el fotógrafo lo ve y lo acepta al inscribirse. Si se activa o cambia con fotógrafos ya inscritos, deben aceptar de nuevo los términos (qué pasa mientras no aceptan se define en la 1.27b).
+- **Los cupones del organizador nunca tocan la parte de la plataforma** (1.27b): los paga él solo, o él y los fotógrafos. Solo el superadmin crea cupones para todos los eventos o que pone la plataforma.
+- **Fotógrafos y el compartido normal (1.27b):** el organizador fija en las reglas del evento el descuento compartido máximo; el fotógrafo lo ve y lo acepta al inscribirse. Si se activa o se sube con fotógrafos ya inscritos, deben aceptarlo de nuevo, y mientras no lo acepten no pueden subir fotos.
 
 ## 4. Flujos principales
 
@@ -543,13 +544,14 @@ events                id, organizer_id, name, slug (unique), sport_id, event_dat
                       -- faces_deleted_at: cuándo empezó el borrado de sus datos faciales; face_collection_deleted_at: cuándo se confirmó el de su colección (§6, 1.11d)
 event_rules           event_id (unique), photo_price, package_price,
                       presale_package_price,
-                      platform_fee_bps, organizer_fee_bps,
+                      platform_fee_bps, organizer_fee_bps, max_shared_discount_bps nullable,
                       max_photographers, max_photos_per_photographer,
                       enrollment_mode (enum), enrollment_deadline nullable,
                       upload_deadline, sales_end_at,
                       bib_min, bib_max, watermark_text,
                       guidelines (text nullable)
                       -- platform_fee_bps: copia de la global, fija al publicar
+                      -- max_shared_discount_bps: el compartido del evento máximo; null = sin él (§3.5, 1.27b)
 platform_settings     platform_fee_bps, max_organizer_fee_bps, min_photo_fee, min_package_fee,
                       balance_hold_days
                       -- una sola fila: configuración global del admin
@@ -557,8 +559,10 @@ platform_settings     platform_fee_bps, max_organizer_fee_bps, min_photo_fee, mi
                       -- balance_hold_days: días de retención de las ventas nuevas (§3.4, 1.18)
 event_photographers   event_id, user_id, status (enum: pending|approved|rejected),
                       photos_count, guidelines_accepted_at, rejection_reason,
+                      shared_discount_bps nullable, shared_discount_accepted_at nullable,
                       decided_at, unique(event_id, user_id)
                       -- rejected: rechazado o retirado por el organizador
+                      -- shared_discount_*: el compartido del evento máximo que aceptó, y cuándo (1.27b)
 
 photos                id, event_id, photographer_id, original_path (unique),
                       original_name, size_bytes, ocr_path,
@@ -600,12 +604,13 @@ face_consents         id, user_id nullable, email nullable, event_id nullable,
                       -- email: el de la cuenta o el que dio quien no tiene cuenta, si lo dio;
                       -- consent_version: config('photospeed.terms_version')
 
-coupons               id, code unique, funding (enum: platform|shared), discount_type (enum: percent|fixed),
+coupons               id, code unique, funding (enum: platform|shared|organizer|event_shared), discount_type (enum: percent|fixed),
                       percent_bps nullable, amount nullable, event_id nullable, starts_at nullable, ends_at nullable,
                       max_uses nullable, max_uses_per_buyer (default 1), email nullable, campaign nullable,
                       created_by, disabled_at nullable
                       -- cupones de descuento sobre el total de la orden (§3.5, 1.27); code en mayúsculas;
-                      -- email: código personal; event_id null = todos los eventos
+                      -- email: código personal; event_id null = todos los eventos (solo platform y shared);
+                      -- organizer y event_shared: los del organizador, siempre de un evento (1.27b)
 orders                id, buyer_id, buyer_email (respaldo), event_id, coupon_id nullable,
                       status (enum: pending|paid|failed|refunded|expired),
                       subtotal, discount (default 0), gateway, gateway_reference, gateway_fee, paid_at,
@@ -625,9 +630,12 @@ payments              id, order_id, gateway, reference unique, transaction_id,
                       -- refunded_*: la devolución ya hecha, con su referencia (1.18b)
 order_items           id, order_id, type (enum: photo|package),
                       photo_id nullable, bib_number nullable, face_person_id nullable, price,
-                      discount (default 0), settled_at nullable
+                      discount (default 0), organizer_cost (default 0), photographers_cost (default 0),
+                      settled_at nullable
                       -- paquete por dorsal (bib_number) o por cara (face_person_id), §3.3
                       -- discount: su parte del descuento de la orden, según su precio (1.27); se cobra price − discount
+                      -- *_cost: lo que el organizador y los fotógrafos pusieron del descuento, frente a lo que
+                      -- habrían ganado a precio completo (1.27b)
                       -- settled_at: cuándo se repartió el paquete entre sus fotógrafos (1.15)
 order_item_photos     order_item_id, photo_id, unique(order_item_id, photo_id)
                       -- las fotos que cubría un paquete al confirmar la orden: al pagarse pasan a entitlement_photos (§3.3, 1.15c)
@@ -680,7 +688,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - «Vender mis fotos» (quien todavía no es fotógrafo) y su postulación en el perfil (1.3b)
 - Subidor masivo con progreso por archivo y cupo restante
 - Mis fotos por evento (solo para verlas; los dorsales los identifican el organizador y el admin)
-- Ventas y saldo: pendiente, disponible y pagado
+- Ventas y saldo: pendiente, disponible y pagado; en las últimas ventas, el cupón de cada una y cuánto le costó (1.27b)
 - Fotos vendidas: galería con cuántas veces se vendió cada una
 - Ranking del evento, anónimo (1.17)
 
@@ -697,6 +705,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Mis eventos (CRUD) y formulario de reglas
 - Fotógrafos inscritos (aprobar o rechazar)
 - Fotógrafos del evento: fotos subidas y vendidas de cada uno, y su comisión (1.17)
+- Cupones del evento: el suyo y el compartido del evento, con usos, descuento dado y lo que le costaron (§3.5, 1.27b)
 - Identificación de dorsales: las fotos no identificadas de sus eventos
 
 **Detalles de los paneles de ventas (1.17)**
@@ -717,7 +726,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Deportes (crear, renombrar, desactivar)
 - Eventos
 - Ventas por evento, con todo el detalle (1.18b)
-- Cupones, solo el superadmin: crear, desactivar, usos y costo por código y por campaña (§3.5, 1.27)
+- Cupones, solo el superadmin: crear, desactivar, usos y costo por código y por campaña (§3.5, 1.27); también ve y desactiva los de los organizadores (1.27b)
 - Fotos ocultas por un reclamo (1.19b)
 - Finanzas: libro contable, liquidaciones y devoluciones de pagos sobrantes (1.18 y 1.18b)
 - Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y días de retención
@@ -964,7 +973,21 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Admin → Cupones** (solo el superadmin): crear, desactivar y ver por código los usos (pagados y apartados) y el costo, que es el descuento dado en las órdenes pagadas, y el total por campaña. Ventas → la orden muestra el cupón, quién pone el descuento y la parte de cada ítem.
     - **El correo del código personal** (por ejemplo, para disculparse con quien tuvo un problema): al crear un cupón con correo aparece «Correo para el cliente», con un mensaje opcional (hasta 1.000 caracteres, texto plano). Los botones «Disculpas» y «Regalo» cargan una plantilla fija que se puede editar, y «Vacío» lo deja en blanco; si ya había texto, piden confirmar antes de reemplazarlo. «Insertar descuento» pone el marcador `{descuento}` donde está el cursor; al enviar se cambia por el valor del cupón («15 %», «$10.000»), y una vista previa muestra cómo queda. Debajo del mensaje, el correo agrega siempre el código y las instrucciones, sacadas de las reglas del cupón: el descuento sobre el total del carrito, el evento o «cualquier evento», desde cuándo y hasta cuándo, cuántas veces se puede usar, que solo sirve comprando con ese correo y que se escribe en «¿Tienes un código?»; y un botón para buscar sus fotos. Sin mensaje, llega solo eso. Con correo, «Hasta» se llena solo a los 60 días (hasta las 11:59 p. m.) y se puede cambiar o borrar. «Enviarlo por correo al crearlo» viene marcado; después, «Enviar» o «Reenviar» (20 por minuto) manda el mismo correo, por si rebotó. Llega aunque esa persona no tenga cuenta, y queda la fecha del último envío y, en el log, quién lo envió.
     - Hecho (2026-11-19).
-- [ ] 1.27b Cupones de descuento, fase 2: los del organizador y el compartido normal (§3.5)
+- [x] 1.27b Cupones de descuento, fase 2: los del organizador y el compartido normal (§3.5)
+    - **Quién:** el organizador, solo para un evento suyo (nunca «todos los eventos»). Las reglas del código son las de la 1.27: vigencia, usos, campaña y código personal. El correo del código personal queda solo para el superadmin: el organizador comparte su código por su cuenta.
+    - **Del organizador:** lo paga él solo. La plataforma y los fotógrafos cobran como a precio completo, con la comisión de la pasarela que se habría cobrado sin descuento, y el organizador se queda con el resto del neto cobrado. **Tope por orden:** el descuento nunca pasa de lo que el organizador gana en esa orden a precio completo, así su parte nunca queda en negativo, aunque cambie su comisión después de crear el cupón. Un organizador con 0 % no crea este cupón.
+    - **Compartido normal:** la plataforma cobra como a precio completo, y el resto del neto cobrado se reparte entre el organizador y los fotógrafos en proporción a lo que habrían ganado a precio completo (el residuo, a la plataforma). **Tope:** el máximo de la regla del evento, hasta el 99 %, también para el monto fijo.
+    - **Mínimo de cobro:** con los dos se paga el mínimo (`photospeed.min_charge`), como el compartido especial: el organizador no regala la orden.
+    - **El superadmin o admin que también organiza:** el cupón es del tipo de la pantalla donde lo crea. En Admin → Cupones es de la plataforma; en su panel de organizador es del organizador, con su tope.
+    - **La regla del evento y los fotógrafos:** el organizador fija el descuento compartido máximo (vacío: sin compartido normal). El fotógrafo lo ve y lo acepta al inscribirse, y se guarda cuál aceptó y cuándo. Si el organizador lo activa o lo sube, los inscritos deben aceptarlo de nuevo, y mientras no lo acepten no pueden subir fotos; bajarlo no pide aceptar. Como las fotos que ya subieron siguen a la venta, un compartido normal nunca descuenta más que el menor máximo que hayan aceptado los fotógrafos aprobados del evento (el formulario lo muestra): subir el máximo solo tiene efecto cuando todos lo aceptan.
+    - **Qué ve cada uno:** el organizador ve sus cupones, los usos y lo que le costaron. En sus ventas, el fotógrafo ve el cupón de cada venta y cuánto le costó.
+    - **Cómo quedó:**
+        - **Dónde:** la pestaña «Cupones» del evento, desde que se publica: crear, desactivar o activar, y ver por código los usos (pagados y apartados), el descuento dado y lo que le costó. El porcentaje del suyo llega hasta su comisión; el del compartido, hasta el menor máximo aceptado. El monto fijo no tiene ese límite al crearlo, pero en cada orden rige el tope. Admin → Cupones también los lista, y el superadmin los puede desactivar.
+        - **En el resumen de pago:** el descuento que se muestra y se cobra es el que queda con el tope de esa orden. Si el tope lo deja en $0 (por ejemplo, el organizador bajó su comisión a 0 %), el código no se aplica y el resumen lo dice.
+        - **En el libro:** cada ítem guarda lo que pusieron el organizador y los fotógrafos (`order_items.organizer_cost` y `photographers_cost`), frente a lo que habrían ganado a precio completo. Con el compartido especial de la 1.27 también. En un paquete, a cada fotógrafo le toca de eso según lo que recibió.
+        - **La regla:** «Descuento compartido máximo», en las reglas del evento, hasta el 99 % sin pasar de lo que queda después de la comisión de la plataforma. Al activarlo o subirlo, los inscritos (aprobados o pendientes) que aceptaron menos reciben un correo; la inscripción del organizador en su propio evento queda aceptada sola. Sin aceptarlo, el subidor lo dice y no entrega URLs; una foto que ya estaba subiendo se confirma igual. «Aceptar» está en la página del evento del fotógrafo.
+        - **Cuenta para el tope** el menor máximo aceptado entre los inscritos con fotos en el evento, cualquiera que sea su estado: las fotos de un retirado siguen a la venta.
+    - Hecho (2026-11-19).
 
 ### Fase 2
 

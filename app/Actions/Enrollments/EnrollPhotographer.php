@@ -17,6 +17,9 @@ use Illuminate\Validation\ValidationException;
  * pendiente y se avisa al organizador. La inscripción del organizador en su
  * propio evento se aprueba sola: nadie revisa su propia solicitud.
  *
+ * Si el evento tiene un compartido máximo (§3.5, 1.27b), el fotógrafo lo
+ * acepta al inscribirse y queda guardado cuál aceptó.
+ *
  * El evento se bloquea mientras tanto, para que dos fotógrafos no ocupen el
  * mismo cupo.
  */
@@ -25,9 +28,9 @@ class EnrollPhotographer
     /**
      * @throws ValidationException si no se puede inscribir.
      */
-    public function handle(Event $event, User $photographer, bool $acceptedGuidelines): EventPhotographer
+    public function handle(Event $event, User $photographer, bool $acceptedGuidelines, bool $acceptedSharedDiscount = false): EventPhotographer
     {
-        return DB::transaction(function () use ($event, $photographer, $acceptedGuidelines): EventPhotographer {
+        return DB::transaction(function () use ($event, $photographer, $acceptedGuidelines, $acceptedSharedDiscount): EventPhotographer {
             $event = Event::query()->with('rules')->lockForUpdate()->findOrFail($event->id);
 
             if (! $photographer->isVerifiedPhotographer()) {
@@ -60,8 +63,17 @@ class EnrollPhotographer
                 ]);
             }
 
-            $approved = $event->organizer_id === $photographer->id
-                || $rules->enrollment_mode === EnrollmentMode::Open;
+            $ownEvent = $event->organizer_id === $photographer->id;
+            $sharedDiscount = $rules->max_shared_discount_bps;
+
+            // En su propio evento lo fijó él.
+            if ($sharedDiscount !== null && ! $ownEvent && ! $acceptedSharedDiscount) {
+                throw ValidationException::withMessages([
+                    'accept_shared_discount' => __('Accept the shared discount of the event to enroll.'),
+                ]);
+            }
+
+            $approved = $ownEvent || $rules->enrollment_mode === EnrollmentMode::Open;
 
             if ($approved && $event->photographerSpotsLeft() === 0) {
                 throw ValidationException::withMessages(['enrollment' => __('This event has no photographer spots left.')]);
@@ -72,6 +84,8 @@ class EnrollPhotographer
             $enrollment->user_id = $photographer->id;
             $enrollment->status = $approved ? EnrollmentStatus::Approved : EnrollmentStatus::Pending;
             $enrollment->guidelines_accepted_at = $hasGuidelines ? now() : null;
+            $enrollment->shared_discount_bps = $sharedDiscount;
+            $enrollment->shared_discount_accepted_at = $sharedDiscount === null ? null : now();
             $enrollment->decided_at = $approved ? now() : null;
             $enrollment->save();
 

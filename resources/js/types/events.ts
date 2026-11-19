@@ -63,6 +63,8 @@ export type EventRules = {
     /** AAAA-MM-DDTHH:MM en hora de Colombia; null: cierra con la subida (1.21). */
     presaleEndsAt: string | null;
     organizerFeeBps: number;
+    /** El compartido del evento máximo (§3.5, 1.27b); null: sin él. */
+    maxSharedDiscountBps: number | null;
     enrollmentMode: EnrollmentMode;
     /** AAAA-MM-DD; null: el día antes del evento. Cubre el día entero. */
     enrollmentDeadline: string | null;
@@ -81,6 +83,8 @@ export type EventRules = {
 export type EventFees = {
     platformFeeBps: number;
     maxOrganizerFeeBps: number;
+    /** Hasta cuánto puede llegar el compartido del evento: no toca la parte de la plataforma. */
+    maxSharedDiscountBps: number;
     /** Publicado, la comisión de la plataforma ya quedó fija. */
     platformFeeLocked: boolean;
     /** Precios mínimos del evento (§3.1, Event::minimumPrices()). */

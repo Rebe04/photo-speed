@@ -3,6 +3,7 @@
 namespace App\Actions\Events;
 
 use App\Http\Requests\Organizer\EventRulesRequest;
+use App\Models\Coupon;
 use App\Models\Event;
 
 /**
@@ -36,6 +37,7 @@ class GetEventRulesFormData
                 // datetime-local; null: la preventa cierra con la subida.
                 'presaleEndsAt' => $rules->presale_ends_at?->format(EventRulesRequest::DATETIME_LOCAL),
                 'organizerFeeBps' => $rules->organizer_fee_bps,
+                'maxSharedDiscountBps' => $rules->max_shared_discount_bps,
                 'enrollmentMode' => $rules->enrollment_mode->value,
                 'enrollmentDeadline' => $rules->enrollment_deadline?->toDateString(),
                 'maxPhotographers' => $rules->max_photographers,
@@ -50,6 +52,8 @@ class GetEventRulesFormData
             'fees' => [
                 'platformFeeBps' => $event->platformFeeBps(),
                 'maxOrganizerFeeBps' => $event->organizerFeeCapBps(),
+                // El compartido del evento (§3.5, 1.27b) no toca la parte de la plataforma.
+                'maxSharedDiscountBps' => min(Coupon::MAX_SHARED_BPS, 10_000 - $event->platformFeeBps()),
                 // Publicado, la comisión de la plataforma ya no sigue a la global.
                 'platformFeeLocked' => ! $event->isDraft(),
                 'minimumPrices' => $event->minimumPrices(),

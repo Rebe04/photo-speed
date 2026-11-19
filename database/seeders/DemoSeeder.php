@@ -120,6 +120,35 @@ class DemoSeeder extends Seeder
 
         $this->events($users['organizador@example.com'], $users['fotografo@example.com'], $users['test@example.com']);
         $this->coupons($users['admin@example.com']);
+        $this->organizerCoupons($users['organizador@example.com']);
+    }
+
+    /**
+     * Los cupones del organizador en su evento publicado (§3.5, 1.27b): el
+     * suyo, de su comisión, y el compartido del evento, con los fotógrafos.
+     */
+    private function organizerCoupons(User $organizer): void
+    {
+        $event = Event::query()->where('slug', DemoCatalog::mainEvent()['slug'])->first();
+
+        if ($event === null || $event->isDraft()) {
+            return;
+        }
+
+        $coupons = [
+            'CLUB5' => ['funding' => CouponFunding::Organizer, 'percent_bps' => 500, 'campaign' => 'Inscritos'],
+            'JUNTOS10' => ['funding' => CouponFunding::EventShared, 'percent_bps' => 1000, 'campaign' => 'Inscritos'],
+        ];
+
+        foreach ($coupons as $code => $attributes) {
+            Coupon::query()->firstOrCreate(['code' => $code], [
+                'discount_type' => CouponDiscountType::Percent,
+                'event_id' => $event->id,
+                'max_uses_per_buyer' => 1,
+                'created_by' => $organizer->id,
+                ...$attributes,
+            ]);
+        }
     }
 
     /**
@@ -182,6 +211,8 @@ class DemoSeeder extends Seeder
                 'user_id' => $photographer->id,
                 'status' => EnrollmentStatus::Approved,
                 'guidelines_accepted_at' => now(),
+                'shared_discount_bps' => 1000,
+                'shared_discount_accepted_at' => now(),
                 'decided_at' => now(),
             ])->save();
         }
@@ -223,6 +254,8 @@ class DemoSeeder extends Seeder
             // Preventa: abre con la primera foto y cierra con la subida (1.15c).
             'presale_package_price' => 35000,
             'organizer_fee_bps' => 500,
+            // El compartido del evento (1.27b), aceptado por el fotógrafo de la demo.
+            'max_shared_discount_bps' => 1000,
             'enrollment_mode' => EnrollmentMode::Open,
             'max_photographers' => 8,
             'max_photos_per_photographer' => 1500,

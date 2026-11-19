@@ -312,5 +312,19 @@
     "Coupon :code created and sent to :email.": "Creamos el cupón :code y se lo enviamos a :email.",
     "We sent coupon :code to :email.": "Le enviamos el cupón :code a :email.",
     "That coupon is disabled or expired: it cannot be sent.": "Ese cupón está inactivo o vencido: no se puede enviar.",
-    "You have an unpaid order with that code: pay it from the order page, or the code works again when it expires.": "Tienes una orden sin pagar con ese código: págala desde la página de la orden, o el código vuelve a servir cuando venza."
+    "You have an unpaid order with that code: pay it from the order page, or the code works again when it expires.": "Tienes una orden sin pagar con ese código: págala desde la página de la orden, o el código vuelve a servir cuando venza.",
+    "That code has no discount for this purchase.": "Ese código no tiene descuento para esta compra.",
+    "With a 0% fee there is nothing to discount from your share.": "Con una comisión del 0% no hay nada que descontar de tu parte.",
+    "Set a maximum shared discount in the event rules first, and wait for the photographers to accept it.": "Primero fija el descuento compartido máximo en las reglas del evento y espera a que los fotógrafos lo acepten.",
+    "Your coupon goes up to your fee, :cap.": "Tu cupón llega hasta tu comisión, :cap.",
+    "The shared discount goes up to :cap: the lowest maximum the photographers accepted.": "El compartido llega hasta :cap: el menor máximo que aceptaron los fotógrafos.",
+    "The shared discount can be up to :cap.": "El descuento compartido puede llegar hasta :cap.",
+    "New discount rule in :event": "Nueva regla de descuento en :event",
+    "The organizer of :event set a shared discount of up to :max: their coupons can lower the price of your photos up to that, and you and the organizer share the discount in proportion to what each earns. The platform share does not change.": "El organizador de :event fijó un descuento compartido de hasta :max: sus cupones pueden bajar el precio de tus fotos hasta eso, y tú y el organizador ponen el descuento en proporción a lo que gana cada uno. La parte de la plataforma no cambia.",
+    "Accept it on the event page to keep uploading photos.": "Acéptalo en la página del evento para seguir subiendo fotos.",
+    "See the event": "Ver el evento",
+    "Accept the shared discount of the event to enroll.": "Acepta el descuento compartido del evento para inscribirte.",
+    "This event has no shared discount.": "Este evento no tiene descuento compartido.",
+    "Shared discount accepted. You can upload photos again.": "Aceptaste el descuento compartido. Ya puedes subir fotos.",
+    "Accept the shared discount of the event to upload photos.": "Acepta el descuento compartido del evento para subir fotos."
 }

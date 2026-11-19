@@ -47,7 +47,7 @@ class CouponController extends Controller
      */
     public function send(Request $request, Coupon $coupon, SendCoupon $sendCoupon): RedirectResponse
     {
-        Gate::authorize('update', $coupon);
+        Gate::authorize('send', $coupon);
 
         /** @var User $admin */
         $admin = $request->user();

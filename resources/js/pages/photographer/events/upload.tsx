@@ -21,6 +21,8 @@ type UploadPageProps = {
         isOpen: boolean;
         /** Por qué no se puede subir ahora, si está cerrada. */
         closedReason: string | null;
+        /** Falta aceptar el compartido del evento (§3.5, 1.27b): se acepta en la página del evento. */
+        needsSharedDiscount: boolean;
         /** ISO 8601; último segundo del día límite de subida. */
         closesAt: string | null;
     };
@@ -187,9 +189,24 @@ export default function PhotographerUploadPage({
                 {!uploadWindow.isOpen ? (
                     <StatusNotice
                         tone="warning"
-                        title="La subida no está abierta"
+                        title={
+                            uploadWindow.needsSharedDiscount
+                                ? 'Falta aceptar el descuento compartido'
+                                : 'La subida no está abierta'
+                        }
                     >
                         {uploadWindow.closedReason}
+                        {uploadWindow.needsSharedDiscount && (
+                            <>
+                                {' '}
+                                <Link
+                                    href={show(event.slug)}
+                                    className="font-medium text-foreground underline underline-offset-4"
+                                >
+                                    Ir al evento para aceptarlo
+                                </Link>
+                            </>
+                        )}
                     </StatusNotice>
                 ) : full && pending === 0 ? (
                     <StatusNotice
