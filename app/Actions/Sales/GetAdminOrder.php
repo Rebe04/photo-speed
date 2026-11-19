@@ -29,7 +29,7 @@ class GetAdminOrder
     public function handle(Order $order, User $admin): array
     {
         $order->load([
-            'buyer:id,name,email,phone',
+            'buyer:id,name,email,email_verified_at,phone',
             'event:id,name,slug,event_date,city,organizer_id',
             'event.organizer:id,name',
             'event.organizer.organizerProfile:id,user_id,organization_name',
@@ -65,7 +65,13 @@ class GetAdminOrder
                 'email' => $order->buyer->email,
                 // El correo con que se compró, si la cuenta lo cambió después.
                 'orderEmail' => $order->buyer_email,
+                'emailVerified' => $order->buyer->hasVerifiedEmail(),
                 'phone' => $order->buyer->phone,
+            ],
+            // Soporte de la orden (1.26, OrderSupportController).
+            'support' => [
+                'canResendPurchase' => $admin->can('resendPurchase', $order),
+                'canChangeEmail' => $admin->can('changeBuyerEmail', $order),
             ],
             'items' => $order->items->map(fn (OrderItem $item): array => $this->item($item))->values()->all(),
             'payments' => $order->payments->map(fn (Payment $payment): array => [

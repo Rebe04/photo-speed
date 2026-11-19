@@ -1,8 +1,23 @@
-import { Head, Link } from '@inertiajs/react';
-import { CircleCheck } from 'lucide-react';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { CircleCheck, Mail, PencilLine } from 'lucide-react';
+import { useState } from 'react';
+import OrderSupportController from '@/actions/App/Http/Controllers/Admin/OrderSupportController';
 import { LedgerStateBadge } from '@/components/finances/ledger-state-badge';
 import { SurplusPaymentCard } from '@/components/finances/surplus-payment-card';
+import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { formatCop, formatDateTime, formatShortDate } from '@/lib/format';
 import { show as beneficiary } from '@/routes/admin/finances/beneficiaries';
 import { show } from '@/routes/admin/orders';
@@ -38,8 +53,12 @@ type OrderDetailProps = {
         email: string;
         /** El correo con que se compró, si la cuenta lo cambió después. */
         orderEmail: string;
+        /** Ya entró con un enlace al correo: le llega. */
+        emailVerified: boolean;
         phone: string | null;
     };
+    /** Soporte de la orden (OrderSupportController, 1.26). */
+    support: OrderSupport;
     items: {
         id: number;
         type: 'photo' | 'package';
@@ -77,6 +96,166 @@ type OrderDetailProps = {
     }[];
 };
 
+type OrderSupport = {
+    canResendPurchase: boolean;
+    /** Solo el superadmin, si la cuenta nunca verificó su correo. */
+    canChangeEmail: boolean;
+};
+
+/**
+ * Cuando el correo de compra no le llegó al comprador (1.26): reenviarlo, o
+ * corregir el correo si estaba mal escrito.
+ */
+function BuyerSupport({
+    orderId,
+    email,
+    emailVerified,
+    support,
+}: {
+    orderId: number;
+    email: string;
+    emailVerified: boolean;
+    support: OrderSupport;
+}) {
+    const [resending, setResending] = useState(false);
+    const [editing, setEditing] = useState(false);
+
+    if (!support.canResendPurchase && !support.canChangeEmail) {
+        return null;
+    }
+
+    return (
+        <div className="grid gap-3 rounded-lg border p-4">
+            <p className="text-sm text-muted-foreground">
+                {emailVerified
+                    ? 'El comprador ya entró con un enlace a su correo: le llegan.'
+                    : 'El comprador nunca entró con un enlace a su correo. Si el correo de compra rebotó, puede estar mal escrito.'}
+            </p>
+            <div className="flex flex-wrap gap-2">
+                {support.canResendPurchase && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={resending}
+                        className="h-11 sm:h-9"
+                        onClick={() => {
+                            setResending(true);
+                            router.post(
+                                OrderSupportController.resendPurchase.url(
+                                    orderId,
+                                ),
+                                {},
+                                {
+                                    preserveScroll: true,
+                                    onFinish: () => setResending(false),
+                                },
+                            );
+                        }}
+                    >
+                        {resending ? <Spinner /> : <Mail aria-hidden />}
+                        Reenviar correo de compra
+                    </Button>
+                )}
+                {support.canChangeEmail && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 sm:h-9"
+                        onClick={() => setEditing(true)}
+                    >
+                        <PencilLine aria-hidden />
+                        Corregir correo
+                    </Button>
+                )}
+            </div>
+            {support.canChangeEmail && (
+                <ChangeEmailDialog
+                    orderId={orderId}
+                    email={email}
+                    open={editing}
+                    onOpenChange={setEditing}
+                />
+            )}
+        </div>
+    );
+}
+
+/** El correo corregido reemplaza al de la cuenta (ChangeBuyerEmail). */
+function ChangeEmailDialog({
+    orderId,
+    email,
+    open,
+    onOpenChange,
+}: {
+    orderId: number;
+    email: string;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogTitle>Corregir el correo</DialogTitle>
+                <DialogDescription>
+                    Para un correo mal escrito al pagar. Confírmalo con el
+                    comprador: el correo nuevo reemplaza al de su cuenta, le
+                    llega el correo de compra y los enlaces enviados al correo
+                    anterior dejan de servir.
+                </DialogDescription>
+                <Form
+                    {...OrderSupportController.changeBuyerEmail.form(orderId)}
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => onOpenChange(false)}
+                    className="grid gap-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <div className="grid gap-2">
+                                <Label htmlFor="buyer-email">
+                                    Correo correcto
+                                </Label>
+                                <Input
+                                    id="buyer-email"
+                                    name="email"
+                                    type="email"
+                                    inputMode="email"
+                                    autoComplete="off"
+                                    required
+                                    maxLength={255}
+                                    defaultValue={email}
+                                    aria-invalid={
+                                        errors.email ? true : undefined
+                                    }
+                                />
+                                <InputError message={errors.email} />
+                            </div>
+                            <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="h-11 sm:h-9"
+                                    >
+                                        Cancelar
+                                    </Button>
+                                </DialogClose>
+                                <Button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="h-11 sm:h-9"
+                                >
+                                    {processing && <Spinner />}
+                                    Corregir y reenviar
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 const orderStatuses: Record<OrderStatus, string> = {
     pending: 'Pendiente',
     paid: 'Pagada',
@@ -104,6 +283,7 @@ export default function OrderDetail({
     event,
     order,
     buyer,
+    support,
     items,
     payments,
 }: OrderDetailProps) {
@@ -191,6 +371,12 @@ export default function OrderDetail({
                             </>
                         )}
                     </dl>
+                    <BuyerSupport
+                        orderId={order.id}
+                        email={buyer.email}
+                        emailVerified={buyer.emailVerified}
+                        support={support}
+                    />
                 </section>
 
                 <section className="grid gap-3">
