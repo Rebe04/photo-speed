@@ -251,6 +251,14 @@ return [
     'guest_orders_days' => 30,
 
     /*
+    | Desde el navegador de Facebook o Instagram, la orden pagada se abre en
+    | Chrome o Safari con un enlace firmado (OrderHandoff, 1.29) que vence en
+    | estos minutos y la deja recordada en ese navegador, sin iniciar sesión.
+    */
+
+    'order_handoff_minutes' => 15,
+
+    /*
     |--------------------------------------------------------------------------
     | Lo mínimo que se cobra con un cupón (§3.5, 1.27)
     |--------------------------------------------------------------------------

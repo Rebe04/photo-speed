@@ -62,6 +62,7 @@ import {
     PhotoSaveHint,
     SavePhotoButton,
 } from '@/components/public/save-photo-button';
+import { InAppBrowserNotice } from '@/components/public/in-app-browser-notice';
 import { OrderDelivery } from '@/components/sales/order-delivery';
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
 import { SoldPhotoCard } from '@/components/sales/sold-photo-card';
@@ -1158,6 +1159,32 @@ export default function Styleguide({
                             />
                             <PhotoSaveHint mode="share" />
                             <PhotoSaveHint mode="ios-files" />
+                        </div>
+                        <p className="mt-6 max-w-prose text-sm text-muted-foreground">
+                            Dentro del navegador de Facebook, Instagram,
+                            Messenger o TikTok (tarea 1.29), InAppBrowserNotice
+                            pide abrir la página en Chrome o Safari: una franja
+                            en las páginas públicas, un aviso sin bloquear en el
+                            pago y, en la orden pagada, el enlace firmado en vez
+                            de las descargas. En Android abre Chrome; en iPhone
+                            explica el menú de la app y copia el enlace.
+                        </p>
+                        <div className="dark mt-4 grid max-w-xl gap-4 rounded-lg bg-background p-4 text-foreground">
+                            <InAppBrowserNotice
+                                browser={{ app: 'facebook', os: 'android' }}
+                                variant="banner"
+                                url="#compras"
+                            />
+                            <InAppBrowserNotice
+                                browser={{ app: 'instagram', os: 'ios' }}
+                                variant="checkout"
+                                url="#compras"
+                            />
+                            <InAppBrowserNotice
+                                browser={{ app: 'facebook', os: 'android' }}
+                                variant="order"
+                                url="#compras"
+                            />
                         </div>
                     </Section>
 

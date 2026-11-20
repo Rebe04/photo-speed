@@ -1,3 +1,4 @@
+import type { InAppBrowser } from '@/lib/in-app-browser';
 import type { Auth } from '@/types/auth';
 
 declare module 'react' {
@@ -13,6 +14,8 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             turnstileSiteKey: string | null;
+            /** El navegador de Facebook, Instagram, Messenger o TikTok (1.29); null en los demás. */
+            inAppBrowser: InAppBrowser | null;
             [key: string]: unknown;
         };
     }
