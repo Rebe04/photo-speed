@@ -2,8 +2,10 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Purchases\GetPurchase;
 use App\Actions\Refunds\GetSurplusPayments;
 use App\Enums\OrderItemType;
+use App\Enums\OrderStatus;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -12,6 +14,7 @@ use App\Models\Photo;
 use App\Models\User;
 use App\Support\LedgerBalances;
 use App\Support\PhotoThumb;
+use App\Support\PublicPhoto;
 
 /**
  * Props de resources/js/pages/admin/sales/order.tsx (tarea 1.18b): una
@@ -23,6 +26,8 @@ use App\Support\PhotoThumb;
  */
 class GetAdminOrder
 {
+    public function __construct(private GetPurchase $purchase) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -81,7 +86,8 @@ class GetAdminOrder
                 'canResendPurchase' => $admin->can('resendPurchase', $order),
                 'canChangeEmail' => $admin->can('changeBuyerEmail', $order),
             ],
-            'items' => $order->items->map(fn (OrderItem $item): array => $this->item($item))->values()->all(),
+            'items' => $order->items->map(fn (OrderItem $item): array => $this->item($item, $order->event->name))->values()->all(),
+            'delivery' => $this->delivery($order),
             'payments' => $order->payments->map(fn (Payment $payment): array => [
                 'id' => $payment->id,
                 'reference' => $payment->reference,
@@ -103,13 +109,15 @@ class GetAdminOrder
     /**
      * @return array<string, mixed>
      */
-    private function item(OrderItem $item): array
+    private function item(OrderItem $item, string $eventName): array
     {
         $photo = fn (Photo $photo): array => [
             'id' => $photo->id,
             'thumb' => PhotoThumb::of($photo),
             'name' => $photo->original_name,
             'photographer' => self::author($photo),
+            // En grande, con marca de agua: verla no cuenta como descarga (1.30).
+            'view' => PublicPhoto::viewOf($photo, $eventName),
         ];
 
         return [
@@ -137,6 +145,29 @@ class GetAdminOrder
                 'state' => LedgerBalances::state($entry),
                 'availableAt' => $entry->available_at->toIso8601String(),
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Las fotos que el comprador puede descargar hoy de la orden pagada, para
+     * entregárselas por otro medio, como WhatsApp (1.30). Son las de su
+     * página de la orden (GetOrder), no las que cubría el paquete al
+     * confirmarla: un paquete sigue sumando fotos hasta que cierra la
+     * subida. Mientras la cola crea sus derechos, `ready` es falso.
+     *
+     * @return array{ready: bool, photos: list<array<string, mixed>>}|null
+     */
+    private function delivery(Order $order): ?array
+    {
+        if ($order->status !== OrderStatus::Paid) {
+            return null;
+        }
+
+        $entitlements = $order->entitlements()->get();
+
+        return [
+            'ready' => $entitlements->count() === $order->items->count(),
+            'photos' => $this->purchase->handle($entitlements, fn (Photo $photo): string => route('admin.orders.photos.download', [$order, $photo]))['photos'],
         ];
     }
 

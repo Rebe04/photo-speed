@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Photo;
 use App\Models\User;
 use App\Support\GuestOrders;
+use App\Support\OrganizerOrders;
 use App\Support\PhotoAccess;
 use Illuminate\Auth\Access\Response;
 
@@ -83,6 +84,40 @@ class OrderPolicy
     public function downloadPhoto(?User $user, Order $order, Photo $photo): Response
     {
         if ($this->view($user, $order)->denied() || $order->status !== OrderStatus::Paid) {
+            return Response::denyAsNotFound();
+        }
+
+        return PhotoAccess::of($order->entitlements)->whereKey($photo->id)->exists()
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
+     * La orden pagada que el organizador abrió con su número y el correo del
+     * comprador (1.30): de su evento y solo en esta sesión (OrganizerOrders).
+     * Nunca ve quién compró.
+     */
+    public function viewAsOrganizer(User $user, Order $order): Response
+    {
+        return $order->status === OrderStatus::Paid
+            && OrganizerOrders::has(request(), $order)
+            && $user->can('viewSales', $order->event)
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
+     * Entregar una foto de la orden pagada por otro medio, como WhatsApp
+     * (1.30): el admin, o el organizador en la orden que abrió. Solo lo que
+     * se pagó en ella. Cuenta como descargada (DeliverPhoto).
+     */
+    public function deliverPhoto(User $user, Order $order, Photo $photo): Response
+    {
+        $allowed = $user->hasRole(Role::Admin)
+            ? $order->status === OrderStatus::Paid
+            : $this->viewAsOrganizer($user, $order)->allowed();
+
+        if (! $allowed) {
             return Response::denyAsNotFound();
         }
 

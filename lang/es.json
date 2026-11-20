@@ -326,5 +326,7 @@
     "Accept the shared discount of the event to enroll.": "Acepta el descuento compartido del evento para inscribirte.",
     "This event has no shared discount.": "Este evento no tiene descuento compartido.",
     "Shared discount accepted. You can upload photos again.": "Aceptaste el descuento compartido. Ya puedes subir fotos.",
-    "Accept the shared discount of the event to upload photos.": "Acepta el descuento compartido del evento para subir fotos."
+    "Accept the shared discount of the event to upload photos.": "Acepta el descuento compartido del evento para subir fotos.",
+    "order number": "número de orden",
+    "There is no paid order of this event with that number and email.": "No hay una orden pagada de este evento con ese número y correo."
 }

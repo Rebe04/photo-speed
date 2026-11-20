@@ -7,6 +7,7 @@ use App\Models\Photo;
 use App\Models\User;
 use App\Support\PhotoSales;
 use App\Support\PhotoThumb;
+use App\Support\PublicPhoto;
 use Carbon\CarbonImmutable;
 use stdClass;
 
@@ -45,7 +46,11 @@ class GetPhotographerSoldPhotos
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
-        $photos = Photo::query()->whereKey(collect($page->items())->pluck('photo_id')->all())->get()->keyBy('id');
+        $photos = Photo::query()
+            ->with('photographer.photographerProfile')
+            ->whereKey(collect($page->items())->pluck('photo_id')->all())
+            ->get()
+            ->keyBy('id');
         $names = $events->pluck('name', 'id');
 
         return [
@@ -62,6 +67,8 @@ class GetPhotographerSoldPhotos
             'photos' => array_values(array_map(fn (stdClass $sale): array => [
                 'id' => (int) $sale->photo_id,
                 'thumb' => PhotoThumb::of($photos[$sale->photo_id]),
+                // En grande, con marca de agua: solo las que vendió él (1.30).
+                'view' => PublicPhoto::viewOf($photos[$sale->photo_id], $names[$sale->event_id] ?? ''),
                 'event' => $names[$sale->event_id] ?? '',
                 'times' => (int) $sale->times,
                 'lastSoldAt' => CarbonImmutable::parse($sale->last_sold_at)->toIso8601String(),

@@ -5,6 +5,7 @@ use App\Http\Controllers\Organizer\EventBibController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\EventCouponController;
 use App\Http\Controllers\Organizer\EventCoverController;
+use App\Http\Controllers\Organizer\EventOrderController;
 use App\Http\Controllers\Organizer\EventPhotographerController;
 use App\Http\Controllers\Organizer\EventRulesController;
 use App\Http\Controllers\Organizer\EventSalesController;
@@ -39,6 +40,15 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
             ->name('events.photographers.reject');
 
         Route::get('events/{event}/sales', [EventSalesController::class, 'index'])->name('events.sales.index');
+
+        // Entregar las fotos de una orden (1.30): se abre con su número y el
+        // correo del comprador, con límite de intentos.
+        Route::post('events/{event}/orders', [EventOrderController::class, 'lookup'])
+            ->middleware('throttle:10,1,organizer-order-lookup')
+            ->name('events.orders.lookup');
+        Route::get('events/{event}/orders/{order}', [EventOrderController::class, 'show'])->name('events.orders.show');
+        Route::get('events/{event}/orders/{order}/photos/{photo}/download', [EventOrderController::class, 'download'])
+            ->name('events.orders.photos.download');
 
         // Sus cupones (§3.5, 1.27b).
         Route::get('events/{event}/coupons', [EventCouponController::class, 'index'])->name('events.coupons.index');

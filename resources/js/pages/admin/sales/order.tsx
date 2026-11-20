@@ -5,6 +5,9 @@ import OrderSupportController from '@/actions/App/Http/Controllers/Admin/OrderSu
 import { LedgerStateBadge } from '@/components/finances/ledger-state-badge';
 import { SurplusPaymentCard } from '@/components/finances/surplus-payment-card';
 import InputError from '@/components/input-error';
+import { PhotoLightbox } from '@/components/photo/photo-lightbox';
+import { OrderDelivery } from '@/components/sales/order-delivery';
+import type { OrderDeliveryData } from '@/components/sales/order-delivery';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,6 +27,7 @@ import { show } from '@/routes/admin/orders';
 import { index as sales } from '@/routes/admin/sales';
 import { show as salesEvent } from '@/routes/admin/sales/events';
 import type { LedgerEntryState, SalesEvent, SurplusPayment } from '@/types';
+import type { EventPhoto } from '@/types/media';
 import type { OrderStatus, PaymentStatus } from '@/types/orders';
 
 type ItemPhoto = {
@@ -32,6 +36,8 @@ type ItemPhoto = {
     /** El nombre del archivo en la cámara. */
     name: string;
     photographer: string;
+    /** En grande, con marca de agua (1.30): verla no cuenta como descarga. */
+    view: EventPhoto | null;
 };
 
 type OrderDetailProps = {
@@ -68,6 +74,8 @@ type OrderDetailProps = {
     };
     /** Soporte de la orden (OrderSupportController, 1.26). */
     support: OrderSupport;
+    /** Las fotos para entregar por otro medio (1.30); null si no está pagada. */
+    delivery: OrderDeliveryData | null;
     items: {
         id: number;
         type: 'photo' | 'package';
@@ -296,6 +304,7 @@ export default function OrderDetail({
     buyer,
     support,
     items,
+    delivery,
     payments,
 }: OrderDetailProps) {
     return (
@@ -406,6 +415,8 @@ export default function OrderDetail({
                         support={support}
                     />
                 </section>
+
+                {delivery && <OrderDelivery delivery={delivery} />}
 
                 <section className="grid gap-3">
                     <h2 className="text-lg font-semibold">Lo que compró</h2>
@@ -541,25 +552,61 @@ function ItemCard({ item }: { item: OrderDetailProps['items'][number] }) {
     );
 }
 
+/** Las fotos de un ítem; al tocarlas se ven en grande, con marca de agua (1.30). */
 function PhotoList({ photos }: { photos: ItemPhoto[] }) {
+    const [open, setOpen] = useState<number | null>(null);
+    const views = photos.flatMap((photo) => (photo.view ? [photo.view] : []));
+
     return (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {photos.map((photo) => (
-                <li key={photo.id} className="grid gap-1">
-                    <img
-                        src={photo.thumb.src}
-                        width={photo.thumb.width}
-                        height={photo.thumb.height}
-                        alt={`${photo.name}, de ${photo.photographer}`}
-                        loading="lazy"
-                        className="aspect-square w-full rounded-md object-cover"
-                    />
-                    <p className="truncate text-exif text-muted-foreground">
-                        {photo.photographer}
-                    </p>
-                </li>
-            ))}
-        </ul>
+        <>
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {photos.map((photo) => {
+                    const thumb = (
+                        <img
+                            src={photo.thumb.src}
+                            width={photo.thumb.width}
+                            height={photo.thumb.height}
+                            alt={`${photo.name}, de ${photo.photographer}`}
+                            loading="lazy"
+                            className="aspect-square w-full rounded-md object-cover"
+                        />
+                    );
+
+                    return (
+                        <li key={photo.id} className="grid gap-1">
+                            {photo.view ? (
+                                <button
+                                    type="button"
+                                    data-photo-id={photo.id}
+                                    onClick={() =>
+                                        setOpen(
+                                            views.findIndex(
+                                                (view) => view.id === photo.id,
+                                            ),
+                                        )
+                                    }
+                                    aria-label={`Ver en grande ${photo.name}`}
+                                    className="block rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                >
+                                    {thumb}
+                                </button>
+                            ) : (
+                                thumb
+                            )}
+                            <p className="truncate text-exif text-muted-foreground">
+                                {photo.photographer}
+                            </p>
+                        </li>
+                    );
+                })}
+            </ul>
+            <PhotoLightbox
+                photos={views}
+                index={open}
+                onIndexChange={setOpen}
+                onClose={() => setOpen(null)}
+            />
+        </>
     );
 }
 

@@ -1,8 +1,8 @@
-import type { Picture } from '@/types/media';
+import type { EventPhoto, Picture } from '@/types/media';
 
 /**
  * Una foto comprada (App\Support\PurchasedPhoto): su miniatura sin marca de
- * agua y el enlace que descarga el original.
+ * agua, el enlace que descarga el original y la foto en grande.
  */
 export type PurchasedPhoto = {
     id: number;
@@ -10,6 +10,11 @@ export type PurchasedPhoto = {
     takenAt: string | null;
     thumb: { src: string; width: number; height: number };
     downloadUrl: string;
+    /**
+     * En grande, la vista previa con marca de agua (1.30): verla no cuenta
+     * como descarga. Null si la foto todavía no tiene vistas previas.
+     */
+    view: EventPhoto | null;
 };
 
 /**

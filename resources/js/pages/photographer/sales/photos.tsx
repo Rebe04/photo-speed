@@ -1,8 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Images } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { formatFigure } from '@/components/motion/number-roll';
+import { PhotoLightbox } from '@/components/photo/photo-lightbox';
 import { SoldPhotoCard } from '@/components/sales/sold-photo-card';
 import { Button } from '@/components/ui/button';
 import {
@@ -44,6 +46,10 @@ export default function SoldPhotos({
     photos,
     pagination,
 }: SoldPhotosProps) {
+    // En grande, con marca de agua: solo las que vendió (1.30).
+    const [open, setOpen] = useState<number | null>(null);
+    const views = photos.flatMap((photo) => (photo.view ? [photo.view] : []));
+
     const chooseEvent = (value: string) => {
         router.get(
             soldPhotos({ query: value === ALL ? {} : { event: value } }),
@@ -125,11 +131,25 @@ export default function SoldPhotos({
                                 <SoldPhotoCard
                                     photo={photo}
                                     eager={index < 4}
+                                    onOpen={() =>
+                                        setOpen(
+                                            views.findIndex(
+                                                (view) => view.id === photo.id,
+                                            ),
+                                        )
+                                    }
                                 />
                             </li>
                         ))}
                     </ul>
                 )}
+
+                <PhotoLightbox
+                    photos={views}
+                    index={open}
+                    onIndexChange={setOpen}
+                    onClose={() => setOpen(null)}
+                />
 
                 {pagination.lastPage > 1 && (
                     <nav

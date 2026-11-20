@@ -28,7 +28,11 @@ class GetPurchase
     {
         $entitlements->loadMissing(['orderItem', 'event.rules']);
 
-        $photos = PhotoAccess::of($entitlements)->orderBy('taken_at')->orderBy('id')->get();
+        $photos = PhotoAccess::of($entitlements)
+            ->with(['event:id,name', 'photographer.photographerProfile'])
+            ->orderBy('taken_at')
+            ->orderBy('id')
+            ->get();
 
         return [
             'photos' => array_values($photos->map(fn (Photo $photo): array => PurchasedPhoto::present($photo, $downloadUrl($photo)))->all()),

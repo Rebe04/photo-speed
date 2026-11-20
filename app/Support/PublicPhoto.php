@@ -41,6 +41,19 @@ class PublicPhoto
     }
 
     /**
+     * La foto en grande en las órdenes, Mis compras y las fotos vendidas
+     * (tarea 1.30): la misma vista previa con marca de agua, así que verla
+     * no entrega la foto ni cuenta como descarga. Null si la foto todavía no
+     * tiene vistas previas.
+     *
+     * @return array{id: int, alt: string, exif: array<string, mixed>, image: array<string, mixed>}|null
+     */
+    public static function viewOf(Photo $photo, string $eventName): ?array
+    {
+        return $photo->preview_path === null ? null : self::present($photo, $eventName);
+    }
+
+    /**
      * Las vistas previas como srcset. Se nombran por su lado largo; el
      * srcset necesita su ancho.
      *
