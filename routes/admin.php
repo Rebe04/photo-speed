@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\HiddenPhotoController;
 use App\Http\Controllers\Admin\HomeContentController;
+use App\Http\Controllers\Admin\OrderPhotoController;
 use App\Http\Controllers\Admin\OrderSupportController;
 use App\Http\Controllers\Admin\OrganizerReviewController;
 use App\Http\Controllers\Admin\PayoutController;
@@ -62,6 +63,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         // «Liquidar ahora», solo el superadmin (ReleaseEventBalances).
         Route::post('sales/events/{event}/release', [PayoutController::class, 'releaseEvent'])->name('sales.events.release');
         Route::get('orders/{order}', [SalesController::class, 'order'])->name('orders.show');
+        // Entregar las fotos de la orden por otro medio, como WhatsApp (1.30).
+        Route::get('orders/{order}/photos/{photo}/download', OrderPhotoController::class)->name('orders.photos.download');
         // Soporte de la orden (1.26): reenviar el correo de compra y corregir el correo del comprador.
         Route::middleware('throttle:20,1,admin-order-support')->group(function () {
             Route::post('orders/{order}/purchase-email', [OrderSupportController::class, 'resendPurchase'])->name('orders.purchase-email');

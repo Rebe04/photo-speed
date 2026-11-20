@@ -5,6 +5,8 @@
  * colombianos enteros.
  */
 
+import type { EventPhoto } from '@/types/media';
+
 export type Thumb = { src: string; width: number; height: number };
 
 /** Una foto vendida del fotógrafo (GetPhotographerSoldPhotos). */
@@ -17,6 +19,8 @@ export type SoldPhoto = {
     times: number;
     /** ISO 8601. */
     lastSoldAt: string;
+    /** En grande, la vista previa con marca de agua (1.30). */
+    view: EventPhoto | null;
 };
 
 /**

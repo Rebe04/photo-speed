@@ -62,6 +62,7 @@ import {
     PhotoSaveHint,
     SavePhotoButton,
 } from '@/components/public/save-photo-button';
+import { OrderDelivery } from '@/components/sales/order-delivery';
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
 import { SoldPhotoCard } from '@/components/sales/sold-photo-card';
 import { SelfieNotice } from '@/components/public/selfie-notice';
@@ -1138,6 +1139,7 @@ export default function Styleguide({
                                         height: photo.image.height,
                                     },
                                     downloadUrl: '#compras',
+                                    view: photo,
                                 }))}
                             />
                         </div>
@@ -1168,6 +1170,10 @@ export default function Styleguide({
                             evento: en el ranking, con puesto y lo ganado, y
                             solo el nombre de quien lo mira; para el
                             organizador, con nombres y sin lo ganado.
+                            OrderDelivery (tarea 1.30) entrega las fotos de una
+                            orden pagada desde el admin o el organizador: cada
+                            una se abre en grande en PhotoLightbox, el visor del
+                            evento sin carrito y con marca de agua.
                         </p>
                         <div className="mt-6 grid max-w-3xl gap-6">
                             <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4">
@@ -1185,11 +1191,29 @@ export default function Styleguide({
                                                 times: [3, 1, 2, 1][index] ?? 1,
                                                 lastSoldAt:
                                                     '2026-10-05T21:14:00-05:00',
+                                                view: photo,
                                             }}
                                         />
                                     </li>
                                 ))}
                             </ul>
+                            {/* Entregar las fotos de una orden (1.30): en la orden del admin y en la que abre el organizador. */}
+                            <OrderDelivery
+                                delivery={{
+                                    ready: true,
+                                    photos: photos.slice(0, 2).map((photo) => ({
+                                        id: photo.id,
+                                        takenAt: photo.exif.takenAt,
+                                        thumb: {
+                                            src: photo.image.src,
+                                            width: photo.image.width,
+                                            height: photo.image.height,
+                                        },
+                                        downloadUrl: '#ventas',
+                                        view: photo,
+                                    })),
+                                }}
+                            />
                             <PhotographerFiguresList
                                 rows={[
                                     {

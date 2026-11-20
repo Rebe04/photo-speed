@@ -1,11 +1,17 @@
-import { Head } from '@inertiajs/react';
-import { Camera } from 'lucide-react';
+import { Form, Head } from '@inertiajs/react';
+import { Camera, Search } from 'lucide-react';
+import EventOrderController from '@/actions/App/Http/Controllers/Organizer/EventOrderController';
 import { EmptyState } from '@/components/empty-state';
 import { EventStatusBadge } from '@/components/event-status-badge';
 import { EventTabs } from '@/components/event-tabs';
+import InputError from '@/components/input-error';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
 import { StatusNotice } from '@/components/status-notice';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { edit, index } from '@/routes/organizer/events';
 import { index as salesIndex } from '@/routes/organizer/events/sales';
@@ -53,6 +59,8 @@ export default function EventSales({
                     status={event.status}
                     usesBibs={event.usesBibs}
                 />
+
+                <OrderLookup eventId={event.id} />
 
                 <section aria-labelledby="commission" className="grid gap-3">
                     <h2 id="commission" className="font-medium">
@@ -130,6 +138,74 @@ export default function EventSales({
                 </section>
             </div>
         </>
+    );
+}
+
+/**
+ * Abrir una orden pagada del evento para entregarle sus fotos al comprador,
+ * por ejemplo por WhatsApp (EventOrderController, 1.30). Con el número y el
+ * correo que da el cliente: sin los dos, no hay forma de saber quién compró
+ * qué (§12, decisión 22).
+ */
+function OrderLookup({ eventId }: { eventId: number }) {
+    return (
+        <section aria-labelledby="order-lookup" className="grid gap-3">
+            <h2 id="order-lookup" className="font-medium">
+                Entregar las fotos de una orden
+            </h2>
+            <p className="text-sm text-muted-foreground">
+                Si un comprador te pide sus fotos, escribe el número de su orden
+                y el correo con que compró. Las ves en grande y las descargas
+                para mandárselas.
+            </p>
+            <Form
+                {...EventOrderController.lookup.form(eventId)}
+                options={{ preserveScroll: true }}
+                className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-[10rem_1fr_auto] sm:items-end"
+            >
+                {({ processing, errors }) => (
+                    <>
+                        <div className="grid gap-2">
+                            <Label htmlFor="order-lookup-number">
+                                Número de orden
+                            </Label>
+                            <Input
+                                id="order-lookup-number"
+                                name="order"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                autoComplete="off"
+                                required
+                                aria-invalid={errors.order ? true : undefined}
+                                className="h-11 sm:h-9"
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="order-lookup-email">
+                                Correo del comprador
+                            </Label>
+                            <Input
+                                id="order-lookup-email"
+                                name="email"
+                                type="email"
+                                autoComplete="off"
+                                required
+                                aria-invalid={errors.email ? true : undefined}
+                                className="h-11 sm:h-9"
+                            />
+                        </div>
+                        <Button className="h-11 sm:h-9" disabled={processing}>
+                            {processing ? <Spinner /> : <Search aria-hidden />}
+                            Abrir la orden
+                        </Button>
+                        <InputError
+                            message={errors.order ?? errors.email}
+                            className="sm:col-span-3"
+                        />
+                    </>
+                )}
+            </Form>
+        </section>
     );
 }
 
