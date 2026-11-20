@@ -166,17 +166,16 @@ Un código que el comprador escribe al pagar y baja el precio de su orden. Lo ce
 El organizador paga por adelantado y los competidores se llevan sus fotos gratis. Por ejemplo, en la MM San Martín el organizador les pagó por fuera a los fotógrafos y le pagó a la plataforma: los fotógrafos solo usaron la plataforma para subir las fotos, y los corredores las encontraron y se las llevaron sin pagar.
 
 - **Es un modo del evento, no un cupón.** Un cupón gratis de la plataforma (1.27) le pagaría a los fotógrafos y al organizador su parte como si hubieran vendido a precio completo; aquí los fotógrafos ya cobraron por fuera, y se les pagaría dos veces.
-- **Cómo cobra la plataforma:** por foto subida, con un paquete prepagado. El organizador compra un paquete de N fotos antes de que se suban, y el superadmin registra el pago (monto, método y referencia), como la orden manual (§4.3).
+- **Se decide en borrador y al publicar queda fijo.** Los fotógrafos se inscriben con unas condiciones: cambiarlas después de publicar no asegura que todos estén de acuerdo, ni que se enteren. Por eso el modo se pacta con el organizador y los fotógrafos antes, lo activa el superadmin con el evento en borrador, y el evento sale publicado así. Un evento publicado no pasa a patrocinado ni deja de serlo.
+- **La excepción, solo del superadmin:** para un caso raro, el superadmin puede cambiar el modo de un evento ya publicado, mientras no haya fotos subidas y antes del día y la hora del evento. Los fotógrafos inscritos (aprobados o pendientes) reciben un correo y no suben fotos hasta aceptar las condiciones nuevas; la inscripción del organizador en su propio evento no acepta nada.
+- **Los fotógrafos lo aceptan al inscribirse:** la página del evento y el listado de eventos lo marcan («Evento patrocinado: los competidores descargan gratis y tú cobras por fuera, con el organizador»), y se inscriben con una casilla, como el compartido del evento. Queda guardado qué modo aceptó cada uno y cuándo.
+- **Cómo cobra la plataforma:** por foto subida, con un paquete prepagado. El organizador compra un paquete de N fotos antes de que se suban, y el superadmin registra el pago (fotos, monto, método y referencia), como la orden manual (§4.3). No hay un precio por foto configurado: el monto es el del trato con cada organizador. Se pueden registrar paquetes en cualquier momento, también con el evento publicado: agrandar el cupo no cambia las condiciones de los fotógrafos.
 - **El paquete es el cupo del evento:** el evento no recibe más de N fotos en total, sumando las de todos sus fotógrafos. Así no hay cobros sorpresa después de terminar el evento. Al llegar al tope, la subida se cierra para todos; para seguir subiendo, el organizador compra otro paquete y el cupo crece. Cuentan las fotos confirmadas, como el cupo por fotógrafo (§4.2): una duplicada que el pipeline descarta libera su lugar.
-- **El competidor no compra:** encuentra sus fotos por dorsal o con selfie, como siempre, y en lugar del carrito ve «Descargar gratis». Deja su correo y acepta los términos, como en el checkout, y recibe el enlace a «Mis compras». Por dentro es una orden de $0 sin cupón ni pasarela (como la orden de $0 de la 1.27), con sus derechos de descarga y su correo.
+- **Las fotos que no se usan se pierden:** no pasan a otro evento.
+- **El competidor no compra:** encuentra sus fotos por dorsal o con selfie, como siempre, y se lleva gratis el paquete de su dorsal o de su persona (lo que el organizador regala): no hay fotos sueltas. En lugar de comprar ve «Descargar gratis». Deja su correo y acepta los términos, como en el checkout, y recibe el enlace a «Mis compras». Por dentro es una orden de $0 sin cupón ni pasarela (como la orden de $0 de la 1.27), con sus derechos de descarga y su correo. Cualquier correo puede descargar el paquete de cualquier dorsal, solo con el límite de intentos del pago: las vistas previas ya son públicas y el organizador pagó por todas.
+- **Sin cupones ni orden manual:** no hay nada que descontar ni que cobrar.
 - **En el libro no entra nada por cada descarga,** porque nadie paga. El ingreso de la plataforma es el pago de cada paquete, registrado una vez.
-- **Los fotógrafos** suben sus fotos como en cualquier evento y en su panel ven las descargas, sin plata: cobran por fuera, con el organizador.
-- **Por decidir en la 1.28:**
-    - qué se lleva el competidor: todas sus fotos, como un paquete gratis de su dorsal o de su persona (recomendado: es lo que el organizador regala), o fotos sueltas que elige;
-    - si los fotógrafos cobran siempre por fuera en este modo (recomendado para empezar) o si algún día la plataforma les liquida con lo que pagó el organizador;
-    - el precio por foto: uno global en Comisiones o uno que el superadmin pone por evento al registrar el paquete;
-    - qué pasa con las fotos del paquete que no se usan: si se pierden o pasan a otro evento del mismo organizador;
-    - si un evento que ya está a la venta puede pasar a patrocinado, o solo antes de publicarse.
+- **Los fotógrafos** suben sus fotos como en cualquier evento y en su panel ven las descargas, sin plata: cobran siempre por fuera, con el organizador.
 
 ## 4. Flujos principales
 
@@ -551,12 +550,13 @@ events                id, organizer_id, name, slug (unique), sport_id, event_dat
                       cover_path nullable, cover_width, cover_height, cover_credit,
                       cover_status (enum: processing|ready|failed) nullable, cover_upload_path,
                       status (enum: draft|published|selling|closed), published_at,
-                      has_minors (bool), uses_bibs (bool, default true),
+                      has_minors (bool), uses_bibs (bool, default true), sponsored (bool, default false),
                       bibs_identification_requested_at, bibs_identified_at,
                       faces_deleted_at, face_collection_deleted_at
                       -- cover_path es la base de las versiones WebP ({cover_path}-{ancho}.webp)
                       -- has_minors: informativo, ya no desactiva el reconocimiento facial (§6)
                       -- uses_bibs: sin dorsales no se leen ni se buscan; se busca por selfie (§4.1, 1.23)
+                      -- sponsored: el organizador paga por adelantado y los competidores descargan gratis (§3.6, 1.28)
                       -- bibs_identification_*: rescate de la identificación por cara (§5.1, 1.11c)
                       -- faces_deleted_at: cuándo empezó el borrado de sus datos faciales; face_collection_deleted_at: cuándo se confirmó el de su colección (§6, 1.11d)
 event_rules           event_id (unique), photo_price, package_price,
@@ -577,9 +577,15 @@ platform_settings     platform_fee_bps, max_organizer_fee_bps, min_photo_fee, mi
 event_photographers   event_id, user_id, status (enum: pending|approved|rejected),
                       photos_count, guidelines_accepted_at, rejection_reason,
                       shared_discount_bps nullable, shared_discount_accepted_at nullable,
+                      accepted_sponsored (bool nullable), sponsored_accepted_at nullable,
                       decided_at, unique(event_id, user_id)
                       -- rejected: rechazado o retirado por el organizador
                       -- shared_discount_*: el compartido del evento máximo que aceptó, y cuándo (1.27b)
+                      -- accepted_sponsored: el modo que aceptó, patrocinado o normal; null (de antes): normal (§3.6, 1.28)
+sponsor_packages      id, event_id, photos, amount, method (enum: transfer|nequi|cash),
+                      reference nullable, created_by
+                      -- un paquete prepagado de fotos de un evento patrocinado (§3.6, 1.28);
+                      -- la suma de photos es el cupo del evento, de todos sus fotógrafos
 
 photos                id, event_id, photographer_id, original_path (unique),
                       original_name, size_bytes, ocr_path,
@@ -634,6 +640,7 @@ orders                id, buyer_id, buyer_email (respaldo), event_id, coupon_id 
                       withdrawn_at nullable
                       -- withdrawn_at: el comprador la deshizo (retracto, 1.19c); solo en una orden `refunded`
                       -- subtotal: lo que se cobra, los precios menos el descuento del cupón (1.27)
+                      -- gateway `sponsored`: la descarga gratis del evento patrocinado, $0 sin cupón (§3.6, 1.28)
 payments              id, order_id, gateway, reference unique, transaction_id,
                       status (enum: pending|approved|declined|voided|error|expired),
                       amount, charged_cents nullable, charged_currency nullable, method, payload,
@@ -706,6 +713,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Subidor masivo con progreso por archivo y cupo restante
 - Mis fotos por evento (solo para verlas; los dorsales los identifican el organizador y el admin)
 - Ventas y saldo: pendiente, disponible y pagado; en las últimas ventas, el cupón de cada una y cuánto le costó (1.27b)
+- En el evento patrocinado: las descargas de sus fotos en vez de ventas (§3.6, 1.28)
 - Fotos vendidas: galería con cuántas veces se vendió cada una
 - Ranking del evento, anónimo (1.17)
 
@@ -722,7 +730,8 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Mis eventos (CRUD) y formulario de reglas
 - Fotógrafos inscritos (aprobar o rechazar)
 - Fotógrafos del evento: fotos subidas y vendidas de cada uno, y su comisión (1.17)
-- Cupones del evento: el suyo y el compartido del evento, con usos, descuento dado y lo que le costaron (§3.5, 1.27b)
+- Cupones del evento: el suyo y el compartido del evento, con usos, descuento dado y lo que le costaron (§3.5, 1.27b); no en el evento patrocinado
+- Evento patrocinado, en la pestaña «Ventas»: fotos pagadas, usadas y que quedan, descargas gratis y sus paquetes (§3.6, 1.28)
 - Identificación de dorsales: las fotos no identificadas de sus eventos
 
 **Detalles de los paneles de ventas (1.17)**
@@ -744,6 +753,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Eventos
 - Ventas por evento, con todo el detalle (1.18b)
 - Cupones, solo el superadmin: crear, desactivar, usos y costo por código y por campaña (§3.5, 1.27); también ve y desactiva los de los organizadores (1.27b)
+- Patrocinados, solo el superadmin: activar o quitar el modo de un evento y registrar los paquetes que pagó el organizador, con el cupo usado y las descargas (§3.6, 1.28)
 - Fotos ocultas por un reclamo (1.19b)
 - Finanzas: libro contable, liquidaciones y devoluciones de pagos sobrantes (1.18 y 1.18b)
 - Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y días de retención
@@ -756,6 +766,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - **Libro contable (cuadre):** lo cobrado en las órdenes registradas es igual a la comisión de la pasarela, más las partes del libro (plataforma, organizadores, fotógrafos y paquetes sin repartir). Si no cuadra, lo dice con la diferencia. Las órdenes pagadas que todavía no se registran (segundos después del pago, o con `sales:settle`) se cuentan aparte.
 - **El libro de cada persona:** su documento, su cuenta de pago completa (el número y el documento se copian con un toque, para hacer la transferencia), la liquidación preparada, las pagadas y cada parte del libro con su evento, su orden y su estado. Es la única pantalla que muestra la cuenta de pago completa. Un admin ve su propio libro, pero no las acciones de su liquidación.
 - **Liquidaciones:** el historial, primero las que falta transferir.
+- **Eventos patrocinados (1.28):** lo que pagaron los organizadores por sus paquetes de fotos, aparte del libro de ventas. Es ingreso de la plataforma, pero no sale de una orden: las descargas gratis no tienen partes en el libro, y el cuadre no cambia.
 
 **Detalles de Ventas y Devoluciones (1.18b)**
 
@@ -1005,12 +1016,20 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - **La regla:** «Descuento compartido máximo», en las reglas del evento, hasta el 99 % sin pasar de lo que queda después de la comisión de la plataforma. Al activarlo o subirlo, los inscritos (aprobados o pendientes) que aceptaron menos reciben un correo; la inscripción del organizador en su propio evento queda aceptada sola. Sin aceptarlo, el subidor lo dice y no entrega URLs; una foto que ya estaba subiendo se confirma igual. «Aceptar» está en la página del evento del fotógrafo.
         - **Cuenta para el tope** el menor máximo aceptado entre los inscritos con fotos en el evento, cualquiera que sea su estado: las fotos de un retirado siguen a la venta.
     - Hecho (2026-11-19).
-- [ ] 1.28 Evento patrocinado: el organizador paga por adelantado y los competidores se llevan sus fotos gratis (§3.6)
+- [x] 1.28 Evento patrocinado: el organizador paga por adelantado y los competidores se llevan sus fotos gratis (§3.6)
     - El modo del evento, que activa el superadmin; el paquete prepagado de fotos, que el superadmin registra, y cada paquete nuevo agranda el cupo.
     - El cupo del evento: la subida se cierra para todos al llegar al total prepagado (al pedir las URLs y al confirmar cada foto, con la inscripción bloqueada, como el cupo por fotógrafo).
     - «Descargar gratis» en la página del evento: orden de $0 sin pasarela, con correo y términos, sin partes en el libro.
     - El panel del fotógrafo con descargas en vez de ventas, y Admin → el evento con los paquetes pagados y las fotos usadas.
-    - Antes del plan: cerrar los puntos «Por decidir» de §3.6.
+    - **Cómo quedó:**
+        - **Admin → Patrocinados** (solo el superadmin): busca un evento por nombre para activarle el modo, y en cada evento patrocinado registra paquetes (fotos, monto, método y referencia) y ve el cupo usado, las órdenes y las descargas. Quitar o activar el modo de un evento publicado pide confirmar y avisa a los inscritos. Queda en el log quién lo hizo.
+        - **El cupo:** las fotos de los paquetes menos las confirmadas de todos los fotógrafos (`photos_count`), así que una duplicada descartada libera su lugar. Al pedir las URLs, el lote no pasa de lo que queda del cupo del evento ni del máximo del fotógrafo. Al confirmar cada foto se bloquea el evento antes de la inscripción, para que dos fotógrafos no se pasen a la vez. Sin paquete, la subida dice «El organizador todavía no ha pagado las fotos de este evento»; lleno, «El evento llegó al total de fotos que pagó el organizador».
+        - **La descarga gratis:** el paquete del dorsal o de la persona cuesta $0 y no hay preventa; una foto suelta sale del carrito. Al confirmar, la orden queda pagada con un pago `sponsored` de $0 y sigue el camino de siempre: derechos de descarga, correo y «Mis compras». No entra nada al libro; al cerrar la subida el paquete queda completo sin repartir. El cupón y la orden manual se rechazan.
+        - **El cambio de modo ya publicado:** `events.sponsored` cambia solo si no hay fotos y antes de la hora de inicio. Cada inscripción guarda el modo que aceptó (`accepted_sponsored`); si no coincide con el del evento, el subidor lo dice y la página del evento tiene «Aceptar condiciones nuevas». Las inscripciones de antes cuentan como modo normal.
+        - **Paneles:** el fotógrafo ve las descargas de sus fotos en la página del evento; el organizador, en «Ventas», las fotos pagadas y usadas, las descargas y sus paquetes, sin la pestaña «Cupones»; Finanzas suma lo pagado por los paquetes.
+        - **La orden gratis:** dice «Lista» en vez de «Pagada» (también la de un cupón gratis), y la descarga del evento patrocinado no se puede deshacer: nadie pagó.
+        - **Demo:** la Clásica Ciclística del Llano (borrador) es patrocinada, con un paquete de 2.000 fotos.
+    - Hecho (2026-11-20).
 - [x] 1.29 Compras desde el navegador de Facebook o Instagram
     - Pasó en producción (orden 34, 2026-11-19): una compradora sin cuenta compró dentro del navegador de Facebook (Android) y pagó con Nequi. Tocó «Descargar» en la orden pagada y la descarga quedó registrada, pero ese navegador no guarda archivos. La orden solo la recordaba ese navegador (1.26), y nunca entró con el enlace del correo.
     - Detectar los navegadores de Facebook, Instagram, Messenger y TikTok. Avisar en la página del evento (una franja que se cierra) y en el pago (sin bloquear: «Seguir aquí»), con «Abrir en Chrome» en Android y la instrucción «⋯ → Abrir en el navegador» en iPhone.

@@ -8,6 +8,7 @@ import {
     Images,
     Hash,
     GalleryHorizontalEnd,
+    HeartHandshake,
     Landmark,
     LayoutTemplate,
     Medal,
@@ -39,6 +40,7 @@ import { index as finances } from '@/routes/admin/finances';
 import { edit as homeContent } from '@/routes/admin/home-content';
 import { index as hiddenPhotos } from '@/routes/admin/photos/hidden';
 import { index as adminSales } from '@/routes/admin/sales';
+import { index as adminSponsored } from '@/routes/admin/sponsored';
 import { index as sports } from '@/routes/admin/sports';
 import { edit as platformSettings } from '@/routes/admin/settings';
 import { index as adminUsers } from '@/routes/admin/users';
@@ -123,6 +125,12 @@ function mainNavItems(roles: RoleName[], isSuperAdmin: boolean): NavItem[] {
                                 title: 'Cupones',
                                 href: adminCoupons(),
                                 icon: TicketPercent,
+                            },
+                            // El evento patrocinado, solo el superadmin (1.28).
+                            {
+                                title: 'Patrocinados',
+                                href: adminSponsored(),
+                                icon: HeartHandshake,
                             },
                         ]
                       : []),

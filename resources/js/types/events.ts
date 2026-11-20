@@ -35,6 +35,8 @@ export type EditableEvent = {
     hasMinors: boolean;
     /** Sin dorsales, el competidor busca sus fotos con un selfie (1.23). */
     usesBibs: boolean;
+    /** Patrocinado (§3.6, 1.28): lo activa el superadmin. */
+    sponsored: boolean;
     status: EventStatus;
     publishedAt: string | null;
     cover: Picture | null;
@@ -111,4 +113,6 @@ export type PhotographerEventSummary = {
     spotsLeft: number | null;
     /** null: no está inscrito. */
     enrollmentStatus: EnrollmentStatus | null;
+    /** Patrocinado (§3.6, 1.28): cobra por fuera, con el organizador. */
+    sponsored: boolean;
 };

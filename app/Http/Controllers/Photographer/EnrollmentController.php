@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Photographer;
 
 use App\Actions\Enrollments\AcceptSharedDiscount;
+use App\Actions\Enrollments\AcceptSponsoredTerms;
 use App\Actions\Enrollments\EnrollPhotographer;
 use App\Actions\Enrollments\WithdrawEnrollment;
 use App\Enums\EnrollmentStatus;
@@ -25,7 +26,13 @@ class EnrollmentController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $enrollment = $enroll->handle($event, $user, $request->boolean('accept_guidelines'), $request->boolean('accept_shared_discount'));
+        $enrollment = $enroll->handle(
+            $event,
+            $user,
+            $request->boolean('accept_guidelines'),
+            $request->boolean('accept_shared_discount'),
+            $request->boolean('accept_sponsored'),
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $enrollment->status === EnrollmentStatus::Approved
             ? __('You are enrolled. See you at the event.')
@@ -48,6 +55,24 @@ class EnrollmentController extends Controller
         $accept->handle($event, $user);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Shared discount accepted. You can upload photos again.')]);
+
+        return to_route('photographer.events.show', $event);
+    }
+
+    /**
+     * Acepta el modo del evento que el superadmin cambió después de
+     * publicarlo (§3.6, 1.28): sin aceptarlo no sube fotos.
+     */
+    public function acceptSponsoredTerms(Request $request, Event $event, AcceptSponsoredTerms $accept): RedirectResponse
+    {
+        Gate::authorize('enroll', $event);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        $accept->handle($event, $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Conditions accepted. You can upload photos again.')]);
 
         return to_route('photographer.events.show', $event);
     }

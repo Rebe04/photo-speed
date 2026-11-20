@@ -6,6 +6,7 @@ import { CoverUploader } from '@/components/cover-uploader';
 import { EventForm } from '@/components/event-form';
 import { EventTabs } from '@/components/event-tabs';
 import { EventStatusBadge } from '@/components/event-status-badge';
+import { SponsoredBadge } from '@/components/sponsored-badge';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -70,7 +71,11 @@ export default function EditEvent({ event, sports }: EditEventProps) {
 
             <div className="flex w-full max-w-2xl flex-col gap-8 p-4 lg:p-6">
                 <header className="grid gap-3">
-                    <EventStatusBadge status={event.status} />
+                    <div className="flex flex-wrap gap-2">
+                        <EventStatusBadge status={event.status} />
+                        {/* Lo activa el superadmin (1.28). */}
+                        {event.sponsored && <SponsoredBadge />}
+                    </div>
                     <h1 className="font-display text-3xl font-bold font-stretch-semi-expanded">
                         {event.name}
                     </h1>
@@ -95,6 +100,7 @@ export default function EditEvent({ event, sports }: EditEventProps) {
                     current="details"
                     status={event.status}
                     usesBibs={event.usesBibs}
+                    sponsored={event.sponsored}
                     rulesMissing={event.missingForPublication.includes('rules')}
                 />
 

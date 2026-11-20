@@ -67,6 +67,8 @@ class GetPhotographerEvents
             'isOpen' => $event->isOpenForEnrollment(),
             'spotsLeft' => $event->photographerSpotsLeft($approved),
             'enrollmentStatus' => $status?->value,
+            // Que lo vea antes de entrar: cobra por fuera (§3.6, 1.28).
+            'sponsored' => $event->sponsored,
         ];
     }
 }

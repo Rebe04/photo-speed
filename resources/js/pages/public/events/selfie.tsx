@@ -11,6 +11,10 @@ import { PackageBar, PackageOffer } from '@/components/public/package-offer';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import type { PhotoCartState } from '@/components/public/photo-viewer';
 import { SelfieSearch } from '@/components/public/selfie-search';
+import {
+    FreeDownloadBar,
+    SponsoredOffer,
+} from '@/components/public/sponsored-offer';
 import { formatCameraTime, formatDeadline } from '@/lib/format';
 import events from '@/routes/events';
 import type { EventPhoto, PublicEvent } from '@/types/media';
@@ -45,7 +49,16 @@ export default function SelfieResults({
     const presale = event.presaleEndsAt !== null;
     const total = photos.length + otherPhotos.length;
     const sellsPackage =
-        !event.salesEnded && owner !== null && photos.length > 0;
+        !event.sponsored &&
+        !event.salesEnded &&
+        owner !== null &&
+        photos.length > 0;
+    // Patrocinado (1.28): el paquete de su persona se descarga gratis.
+    const freePackage =
+        event.sponsored &&
+        !event.salesEnded &&
+        owner !== null &&
+        photos.length > 0;
     const packageInCart = owner !== null && cart.hasPackage(event.slug, owner);
     const packageId = owner?.bib
         ? `package-${event.slug}-${owner.bib}`
@@ -61,6 +74,10 @@ export default function SelfieResults({
         (photo: EventPhoto): PhotoCartState => {
             if (event.salesEnded) {
                 return 'sales-ended';
+            }
+
+            if (event.sponsored) {
+                return 'free';
             }
 
             if (covered && packageInCart) {
@@ -212,6 +229,16 @@ export default function SelfieResults({
                     />
                 )}
 
+                {freePackage && (
+                    <SponsoredOffer
+                        className="mt-6"
+                        photoCount={photos.length}
+                        includes={
+                            owner?.bib ? 'con tu dorsal' : 'donde sale tu cara'
+                        }
+                    />
+                )}
+
                 {photos.length > 0 && (
                     <PhotoGrid
                         className="mt-6"
@@ -230,8 +257,9 @@ export default function SelfieResults({
                                     Más fotos donde podrías salir
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
-                                    No entran en tu paquete. Si sales en alguna,
-                                    se compra suelta.
+                                    {event.sponsored
+                                        ? 'No entran en tus fotos gratis.'
+                                        : 'No entran en tu paquete. Si sales en alguna, se compra suelta.'}
                                 </p>
                             </header>
                         )}
@@ -257,6 +285,14 @@ export default function SelfieResults({
                     </Link>
                 )}
             </div>
+
+            {freePackage && owner !== null && (
+                <FreeDownloadBar
+                    eventSlug={event.slug}
+                    owner={owner}
+                    photoCount={photos.length}
+                />
+            )}
 
             {sellsPackage ? (
                 <PackageBar

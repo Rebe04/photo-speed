@@ -5,8 +5,10 @@ namespace App\Actions\Enrollments;
 use App\Actions\Admin\VerifyPhotographer;
 use App\Enums\EnrollmentStatus;
 use App\Models\Event;
+use App\Models\PhotoDownload;
 use App\Models\User;
 use App\Support\EventCover;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Props de resources/js/pages/photographer/events/show.tsx: lo que el
@@ -37,6 +39,9 @@ class GetPhotographerEvent
                 'venue' => $event->venue,
                 'organizer' => $event->organizer->organizerProfile->organization_name ?? $event->organizer->name,
                 'cover' => EventCover::picture($event),
+                // Patrocinado: los competidores descargan gratis y él cobra
+                // por fuera, con el organizador (§3.6, 1.28).
+                'sponsored' => $event->sponsored,
             ],
             'rules' => $rules === null ? null : [
                 'photoPrice' => $rules->photo_price,
@@ -65,6 +70,16 @@ class GetPhotographerEvent
                 'needsSharedDiscount' => $enrollment !== null
                     && $enrollment->status !== EnrollmentStatus::Rejected
                     && $enrollment->setRelation('event', $event)->needsSharedDiscountAcceptance(),
+                // El superadmin cambió el modo después de que se inscribió.
+                'needsSponsored' => $enrollment !== null
+                    && $enrollment->status !== EnrollmentStatus::Rejected
+                    && $enrollment->setRelation('event', $event)->needsSponsoredAcceptance(),
+                // En el patrocinado, las descargas de sus fotos en vez de ventas.
+                'downloads' => $enrollment !== null && $event->sponsored
+                    ? PhotoDownload::query()->whereHas('photo', fn (Builder $photos) => $photos
+                        ->where('event_id', $event->id)
+                        ->where('photographer_id', $photographer->id))->count()
+                    : null,
                 'canWithdraw' => $enrollment !== null
                     && $photographer->can('delete', $enrollment)
                     && $isOpen

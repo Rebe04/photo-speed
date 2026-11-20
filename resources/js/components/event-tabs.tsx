@@ -20,6 +20,8 @@ type EventTabsProps = {
     status: EventStatus;
     /** Sin dorsales no hay pestaña «Dorsales» (1.23). */
     usesBibs?: boolean;
+    /** En el patrocinado no hay pestaña «Cupones»: nadie paga (1.28). */
+    sponsored?: boolean;
     /** Marca la pestaña de reglas mientras falten para publicar. */
     rulesMissing?: boolean;
 };
@@ -35,6 +37,7 @@ export function EventTabs({
     current,
     status,
     usesBibs = true,
+    sponsored = false,
     rulesMissing,
 }: EventTabsProps) {
     const tabs = [
@@ -58,11 +61,15 @@ export function EventTabs({
                         ]
                       : []),
                   { key: 'sales', label: 'Ventas', href: sales(eventId) },
-                  {
-                      key: 'coupons',
-                      label: 'Cupones',
-                      href: coupons(eventId),
-                  },
+                  ...(sponsored
+                      ? []
+                      : [
+                            {
+                                key: 'coupons',
+                                label: 'Cupones',
+                                href: coupons(eventId),
+                            } as const,
+                        ]),
               ]),
     ] as const;
 

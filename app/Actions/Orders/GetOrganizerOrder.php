@@ -30,6 +30,8 @@ class GetOrganizerOrder
                 'name' => $event->name,
                 'status' => $event->status->value,
                 'usesBibs' => $event->uses_bibs,
+                // Patrocinado: sin cupones (§3.6, 1.28).
+                'sponsored' => $event->sponsored,
             ],
             'order' => [
                 'id' => $order->id,

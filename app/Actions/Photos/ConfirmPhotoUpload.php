@@ -39,7 +39,7 @@ class ConfirmPhotoUpload
         $existing = Photo::query()->where('original_path', $path)->first();
 
         if ($existing !== null) {
-            return ['photo' => $existing, 'photosLeft' => $this->enrollment($event, $photographer)->photosLeft()];
+            return ['photo' => $existing, 'photosLeft' => $this->enrollment($event, $photographer)->uploadsLeft()];
         }
 
         $disk = Media::disk();
@@ -69,7 +69,14 @@ class ConfirmPhotoUpload
             throw $exception;
         }
 
-        $result = DB::transaction(function () use ($event, $photographer, $path, $originalName, $size): ?array {
+        $result = DB::transaction(function () use ($event, $photographer, $path, $originalName, $size): array|string {
+            // El cupo del evento patrocinado es de todos sus fotógrafos
+            // (§3.6): el evento bloqueado, para que dos no se pasen a la vez.
+            // Siempre el evento antes que la inscripción.
+            if ($event->sponsored) {
+                Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
+            }
+
             $enrollment = EventPhotographer::query()
                 ->where('event_id', $event->id)
                 ->where('user_id', $photographer->id)
@@ -82,11 +89,11 @@ class ConfirmPhotoUpload
             $existing = Photo::query()->where('original_path', $path)->first();
 
             if ($existing !== null) {
-                return ['photo' => $existing, 'photosLeft' => $enrollment->photosLeft()];
+                return ['photo' => $existing, 'photosLeft' => $enrollment->uploadsLeft()];
             }
 
-            if ($enrollment->photosLeft() === 0) {
-                return null;
+            if ($enrollment->uploadsLeft() === 0) {
+                return CreatePhotoUploads::limitReached($enrollment);
             }
 
             $photo = new Photo;
@@ -102,13 +109,13 @@ class ConfirmPhotoUpload
 
             ProcessPhotoJob::dispatch($photo)->afterCommit();
 
-            return ['photo' => $photo, 'photosLeft' => $enrollment->photosLeft()];
+            return ['photo' => $photo, 'photosLeft' => $enrollment->uploadsLeft()];
         });
 
-        if ($result === null) {
+        if (is_string($result)) {
             $disk->delete($path);
 
-            throw ValidationException::withMessages(['path' => __('You reached the photo limit for this event.')]);
+            throw ValidationException::withMessages(['path' => $result]);
         }
 
         return $result;

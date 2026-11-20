@@ -71,6 +71,8 @@ import { CouponField } from '@/components/public/coupon-field';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { OrderWithdrawal } from '@/components/public/order-withdrawal';
 import { PackageOffer } from '@/components/public/package-offer';
+import { SponsoredOffer } from '@/components/public/sponsored-offer';
+import { SponsoredBadge } from '@/components/sponsored-badge';
 import { SelfiePicker } from '@/components/public/selfie-picker';
 import { SelfieSearch } from '@/components/public/selfie-search';
 import { StatusNotice } from '@/components/status-notice';
@@ -712,7 +714,8 @@ export default function Styleguide({
                             <div>
                                 <p className="text-exif text-muted-foreground">
                                     Inscripción del fotógrafo ·
-                                    EnrollmentStatusBadge
+                                    EnrollmentStatusBadge · SponsoredBadge
+                                    (evento patrocinado, 1.28)
                                 </p>
                                 <div className="mt-3 flex flex-wrap gap-2">
                                     {(
@@ -727,6 +730,7 @@ export default function Styleguide({
                                             status={status}
                                         />
                                     ))}
+                                    <SponsoredBadge />
                                 </div>
                             </div>
                             <div>
@@ -967,6 +971,12 @@ export default function Styleguide({
                                 }}
                                 photoCount={4}
                                 includes="donde sale tu cara"
+                            />
+                            {/* Evento patrocinado (1.28): en lugar de la oferta del paquete. */}
+                            <SponsoredOffer
+                                className="mt-6"
+                                photoCount={4}
+                                includes="con tu dorsal"
                             />
                             <LazyMotion features={domMax}>
                                 <PhotoGrid

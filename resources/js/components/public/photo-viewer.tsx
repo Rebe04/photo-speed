@@ -20,12 +20,16 @@ import { exposureLine, formatCameraTime } from '@/lib/format';
 import { SWIPE, duration, spring, transition } from '@/lib/motion';
 import type { EventPhoto } from '@/types/media';
 
-/** sales-ended: ya pasó el fin de ventas del evento; la foto se ve pero no se vende. */
+/**
+ * sales-ended: ya pasó el fin de ventas del evento; la foto se ve pero no se vende.
+ * free: evento patrocinado (1.28); no se vende suelta, va gratis con todas tus fotos.
+ */
 export type PhotoCartState =
     | 'available'
     | 'in-cart'
     | 'in-package'
-    | 'sales-ended';
+    | 'sales-ended'
+    | 'free';
 
 type PhotoViewerProps = {
     photos: EventPhoto[];
@@ -381,17 +385,20 @@ function ViewerDialog({
                                 </Button>
                             ) : (
                                 <p className="flex h-12 items-center justify-center gap-2 rounded-md border border-border text-sm">
-                                    {state !== 'sales-ended' && (
-                                        <Check
-                                            aria-hidden
-                                            className="size-4 text-success-foreground"
-                                        />
-                                    )}
+                                    {state !== 'sales-ended' &&
+                                        state !== 'free' && (
+                                            <Check
+                                                aria-hidden
+                                                className="size-4 text-success-foreground"
+                                            />
+                                        )}
                                     {state === 'in-cart'
                                         ? 'Esta foto está en tu carrito'
                                         : state === 'in-package'
                                           ? 'Incluida en tu paquete'
-                                          : 'Las ventas de este evento cerraron'}
+                                          : state === 'free'
+                                            ? 'Gratis con todas tus fotos, cortesía del organizador'
+                                            : 'Las ventas de este evento cerraron'}
                                 </p>
                             )}
                             <p className="text-center text-xs text-muted-foreground sm:hidden">

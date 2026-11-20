@@ -12,6 +12,7 @@ use App\Enums\DocumentType;
 use App\Enums\EnrollmentMode;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
+use App\Enums\ManualPaymentMethod;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Enums\OrganizerProfileStatus;
@@ -28,6 +29,7 @@ use App\Models\EventPhotographer;
 use App\Models\Order;
 use App\Models\Photo;
 use App\Models\PlatformSetting;
+use App\Models\SponsorPackage;
 use App\Models\Sport;
 use App\Models\User;
 use App\Support\Demo\DemoCatalog;
@@ -121,6 +123,35 @@ class DemoSeeder extends Seeder
         $this->events($users['organizador@example.com'], $users['fotografo@example.com'], $users['test@example.com']);
         $this->coupons($users['admin@example.com']);
         $this->organizerCoupons($users['organizador@example.com']);
+        $this->sponsored($users['admin@example.com']);
+    }
+
+    /**
+     * Un evento patrocinado (§3.6, 1.28): la clásica en borrador, con un
+     * paquete de fotos que el organizador ya pagó. Se ve en Admin →
+     * Patrocinados (solo el superadmin).
+     */
+    private function sponsored(User $admin): void
+    {
+        $event = Event::query()->where('slug', 'clasica-ciclistica-del-llano-2026')->first();
+
+        if ($event === null || ! $event->isDraft()) {
+            return;
+        }
+
+        $event->forceFill(['sponsored' => true])->save();
+
+        if (! $event->sponsorPackages()->exists()) {
+            $package = new SponsorPackage([
+                'photos' => 2000,
+                'amount' => 1_800_000,
+                'method' => ManualPaymentMethod::Transfer,
+                'reference' => 'DEMO-001',
+            ]);
+            $package->event_id = $event->id;
+            $package->created_by = $admin->id;
+            $package->save();
+        }
     }
 
     /**

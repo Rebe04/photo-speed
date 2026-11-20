@@ -23,6 +23,8 @@ type UploadPageProps = {
         closedReason: string | null;
         /** Falta aceptar el compartido del evento (§3.5, 1.27b): se acepta en la página del evento. */
         needsSharedDiscount: boolean;
+        /** El superadmin cambió el modo del evento (1.28): se aceptan las condiciones en la página del evento. */
+        needsSponsored: boolean;
         /** ISO 8601; último segundo del día límite de subida. */
         closesAt: string | null;
     };
@@ -30,6 +32,13 @@ type UploadPageProps = {
         used: number;
         /** null: sin límite. */
         max: number | null;
+        /**
+         * Lo que queda del cupo del evento patrocinado, de todos sus
+         * fotógrafos (§3.6, 1.28). null: el evento no es patrocinado.
+         */
+        eventLeft: number | null;
+        /** Por qué el evento ya no recibe fotos, si se llenó su cupo. */
+        eventFull: string | null;
     };
     /** Deben coincidir con App\Support\EventPhoto. */
     limits: { maxBytes: number; batchSize: number; mimeTypes: string[] };
@@ -70,13 +79,24 @@ export default function PhotographerUploadPage({
     limits,
     uploaded,
 }: UploadPageProps) {
+    // En el patrocinado, el tope es también lo que le queda al evento (1.28).
+    const eventCap =
+        quota.eventLeft === null ? null : quota.used + quota.eventLeft;
+    const maxPhotos =
+        eventCap === null
+            ? quota.max
+            : quota.max === null
+              ? eventCap
+              : Math.min(quota.max, eventCap);
+    const eventBound =
+        eventCap !== null && (quota.max === null || eventCap < quota.max);
     const { items, used, add, retry, retryAll } = usePhotoUploadQueue({
         uploadUrlsUrl: PhotoUploadController.uploadUrls.url(event.slug),
         confirmUrl: PhotoUploadController.store.url(event.slug),
         mimeTypes: limits.mimeTypes,
         maxBytes: limits.maxBytes,
         batchSize: limits.batchSize,
-        maxPhotos: quota.max,
+        maxPhotos,
         used: quota.used,
         uploaded,
     });
@@ -85,7 +105,7 @@ export default function PhotographerUploadPage({
     const done = items.filter((item) => item.status === 'done').length;
     const failed = items.filter((item) => item.status === 'failed').length;
     const pending = items.length - done - failed;
-    const room = quota.max === null ? null : quota.max - used - pending;
+    const room = maxPhotos === null ? null : maxPhotos - used - pending;
     const full = room !== null && room <= 0;
 
     // Avisa antes de cerrar la pestaña o navegar mientras hay subidas.
@@ -184,6 +204,15 @@ export default function PhotographerUploadPage({
                             </div>
                         </>
                     )}
+                    {quota.eventLeft !== null && (
+                        <p className="mt-3 border-t pt-3 text-sm text-muted-foreground">
+                            Evento patrocinado:{' '}
+                            {quota.eventLeft === 1
+                                ? 'queda 1 foto del cupo del evento'
+                                : `quedan ${quota.eventLeft.toLocaleString('es-CO')} fotos del cupo del evento`}
+                            , para todos sus fotógrafos.
+                        </p>
+                    )}
                 </section>
 
                 {!uploadWindow.isOpen ? (
@@ -192,11 +221,14 @@ export default function PhotographerUploadPage({
                         title={
                             uploadWindow.needsSharedDiscount
                                 ? 'Falta aceptar el descuento compartido'
-                                : 'La subida no está abierta'
+                                : uploadWindow.needsSponsored
+                                  ? 'Falta aceptar las condiciones nuevas'
+                                  : 'La subida no está abierta'
                         }
                     >
                         {uploadWindow.closedReason}
-                        {uploadWindow.needsSharedDiscount && (
+                        {(uploadWindow.needsSharedDiscount ||
+                            uploadWindow.needsSponsored) && (
                             <>
                                 {' '}
                                 <Link
@@ -209,13 +241,23 @@ export default function PhotographerUploadPage({
                         )}
                     </StatusNotice>
                 ) : full && pending === 0 ? (
-                    <StatusNotice
-                        tone="warning"
-                        title="Llegaste al límite de fotos"
-                    >
-                        El organizador permite hasta {quota.max} fotos por
-                        fotógrafo en este evento.
-                    </StatusNotice>
+                    eventBound ? (
+                        <StatusNotice
+                            tone="warning"
+                            title="El evento llegó a su cupo"
+                        >
+                            {quota.eventFull ??
+                                'El evento llegó al total de fotos que pagó el organizador.'}
+                        </StatusNotice>
+                    ) : (
+                        <StatusNotice
+                            tone="warning"
+                            title="Llegaste al límite de fotos"
+                        >
+                            El organizador permite hasta {quota.max} fotos por
+                            fotógrafo en este evento.
+                        </StatusNotice>
+                    )
                 ) : (
                     <PhotoDropzone
                         onFiles={onFiles}

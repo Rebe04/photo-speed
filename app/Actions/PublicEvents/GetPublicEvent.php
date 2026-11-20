@@ -70,7 +70,10 @@ class GetPublicEvent
             'bibRange' => $rules->bib_min !== null && $rules->bib_max !== null ? [$rules->bib_min, $rules->bib_max] : null,
             'photoPrice' => $rules->photo_price,
             'packagePrice' => $event->packagePriceAt(),
-            'regularPackagePrice' => $rules->package_price,
+            'regularPackagePrice' => $event->sponsored ? 0 : $rules->package_price,
+            // Patrocinado: el competidor descarga gratis el paquete de su
+            // dorsal o de su persona; no hay fotos sueltas (§3.6, 1.28).
+            'sponsored' => $event->sponsored,
             'presaleEndsAt' => $presaleOpen ? $event->presaleEndsAt()?->toIso8601String() : null,
             'salesEndAt' => $rules->sales_end_at?->toIso8601String(),
             'salesEnded' => $event->salesEnded(),

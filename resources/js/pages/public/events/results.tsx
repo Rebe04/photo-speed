@@ -10,6 +10,10 @@ import { PackageBar, PackageOffer } from '@/components/public/package-offer';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import type { PhotoCartState } from '@/components/public/photo-viewer';
 import { SelfieSearch } from '@/components/public/selfie-search';
+import {
+    FreeDownloadBar,
+    SponsoredOffer,
+} from '@/components/public/sponsored-offer';
 import { formatCameraTime, formatDeadline } from '@/lib/format';
 import events from '@/routes/events';
 import type { EventPhoto, PublicEvent } from '@/types/media';
@@ -31,12 +35,20 @@ export default function Results({ event, bib, photos }: ResultsProps) {
 
     const presale = event.presaleEndsAt !== null;
     // El paquete solo se vende a quien ya tiene fotos, también en preventa (§3.3).
-    const sellsPackage = !event.salesEnded && photos.length > 0;
+    const sellsPackage =
+        !event.sponsored && !event.salesEnded && photos.length > 0;
+    // Patrocinado (1.28): el paquete del dorsal se descarga gratis.
+    const freePackage =
+        event.sponsored && !event.salesEnded && photos.length > 0;
     const packageInCart = cart.hasPackage(event.slug, { bib, person: null });
 
     const cartState = (photo: EventPhoto): PhotoCartState => {
         if (event.salesEnded) {
             return 'sales-ended';
+        }
+
+        if (event.sponsored) {
+            return 'free';
         }
 
         if (packageInCart) {
@@ -144,6 +156,14 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                     />
                 )}
 
+                {freePackage && (
+                    <SponsoredOffer
+                        className="mt-6"
+                        photoCount={photos.length}
+                        includes="con tu dorsal"
+                    />
+                )}
+
                 {photos.length > 0 ? (
                     <PhotoGrid
                         className="mt-6"
@@ -184,6 +204,14 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                     </Link>
                 )}
             </div>
+
+            {freePackage && (
+                <FreeDownloadBar
+                    eventSlug={event.slug}
+                    owner={{ bib, person: null }}
+                    photoCount={photos.length}
+                />
+            )}
 
             {sellsPackage && (
                 <PackageBar

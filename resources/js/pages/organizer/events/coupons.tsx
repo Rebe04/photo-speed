@@ -67,7 +67,13 @@ type Limits = {
 };
 
 type EventCouponsProps = {
-    event: { id: number; name: string; status: EventStatus; usesBibs: boolean };
+    event: {
+        id: number;
+        name: string;
+        status: EventStatus;
+        usesBibs: boolean;
+        sponsored: boolean;
+    };
     coupons: Coupon[];
     limits: Limits;
 };
@@ -105,6 +111,7 @@ export default function EventCoupons({
                     current="coupons"
                     status={event.status}
                     usesBibs={event.usesBibs}
+                    sponsored={event.sponsored}
                 />
 
                 <p className="max-w-prose text-muted-foreground">

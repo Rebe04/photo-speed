@@ -28,8 +28,11 @@ class GetPhotoUploader
             ->firstOrFail();
         $enrollment->setRelation('event', $event);
         // Sin aceptar el compartido del evento no sube (§3.5, 1.27b).
+        // Ni sin aceptar el modo del evento que cambió el superadmin (§3.6, 1.28).
         $closedReason = UploadWindow::closedReason($event)
-            ?? ($enrollment->needsSharedDiscountAcceptance() ? __('Accept the shared discount of the event to upload photos.') : null);
+            ?? ($enrollment->needsSharedDiscountAcceptance() ? __('Accept the shared discount of the event to upload photos.') : null)
+            ?? ($enrollment->needsSponsoredAcceptance() ? __('Accept the new conditions of the event to upload photos.') : null);
+        $eventLeft = $event->sponsoredPhotosLeft();
 
         return [
             'event' => [
@@ -43,11 +46,15 @@ class GetPhotoUploader
                 'closedReason' => $closedReason,
                 // Se acepta en la página del evento.
                 'needsSharedDiscount' => $enrollment->needsSharedDiscountAcceptance(),
+                'needsSponsored' => $enrollment->needsSponsoredAcceptance(),
                 'closesAt' => $event->uploadClosesAt()?->toIso8601String(),
             ],
             'quota' => [
                 'used' => $enrollment->photos_count,
                 'max' => $event->rules?->max_photos_per_photographer,
+                // El cupo del evento patrocinado, de todos sus fotógrafos (§3.6).
+                'eventLeft' => $eventLeft,
+                'eventFull' => $eventLeft === 0 ? CreatePhotoUploads::eventFull($event) : null,
             ],
             'limits' => [
                 'maxBytes' => EventPhoto::MAX_BYTES,

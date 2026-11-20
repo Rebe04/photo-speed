@@ -328,5 +328,22 @@
     "Shared discount accepted. You can upload photos again.": "Aceptaste el descuento compartido. Ya puedes subir fotos.",
     "Accept the shared discount of the event to upload photos.": "Acepta el descuento compartido del evento para subir fotos.",
     "order number": "número de orden",
-    "There is no paid order of this event with that number and email.": "No hay una orden pagada de este evento con ese número y correo."
+    "There is no paid order of this event with that number and email.": "No hay una orden pagada de este evento con ese número y correo.",
+    "The event already has photos: its mode can no longer change.": "El evento ya tiene fotos: su modo ya no puede cambiar.",
+    "The event already started: its mode can no longer change.": "El evento ya empezó: su modo ya no puede cambiar.",
+    "Accept the new conditions of the event to upload photos.": "Acepta las condiciones nuevas del evento para subir fotos.",
+    "The event reached the photos paid by the organizer.": "El evento llegó al total de fotos que pagó el organizador.",
+    "The organizer has not paid for the photos of this event yet.": "El organizador todavía no ha pagado las fotos de este evento.",
+    "Accept the conditions of the sponsored event to enroll.": "Acepta las condiciones del evento patrocinado para inscribirte.",
+    "Conditions accepted. You can upload photos again.": "Aceptaste las condiciones nuevas. Ya puedes subir fotos.",
+    "Only a sponsored event has photo packages.": "Solo un evento patrocinado tiene paquetes de fotos.",
+    "New conditions in :event": "Condiciones nuevas en :event",
+    "The organizer of :event will pay for the photos of all the competitors: they download them for free, and you charge the organizer directly, outside the platform.": "El organizador de :event pagará las fotos de todos los competidores: ellos las descargan gratis y tú le cobras directamente al organizador, por fuera de la plataforma.",
+    ":event is no longer sponsored: the competitors buy their photos and you earn from your sales, as in any event.": ":event ya no es patrocinado: los competidores compran sus fotos y tú ganas por tus ventas, como en cualquier evento.",
+    "Accept the new conditions on the event page to upload photos.": "Acepta las condiciones nuevas en la página del evento para subir fotos.",
+    "The event is sponsored now.": "El evento ahora es patrocinado.",
+    "The event is no longer sponsored.": "El evento ya no es patrocinado.",
+    "Package registered.": "Paquete registrado.",
+    "In this event your photos are free with the package of your bib.": "En este evento tus fotos son gratis con el paquete de tu dorsal.",
+    "In this event the photos are free.": "En este evento las fotos son gratis."
 }

@@ -94,6 +94,12 @@ export type PublicEvent = {
     unidentifiedCount: number;
     /** Se ofrece la búsqueda por selfie: hay fotos y el evento conserva sus caras (§6). */
     selfieSearch: boolean;
+    /**
+     * Patrocinado (§3.6, 1.28): el organizador pagó las fotos. El paquete
+     * del dorsal o de la persona se descarga gratis; no hay fotos sueltas ni
+     * precios (packagePrice y regularPackagePrice son 0).
+     */
+    sponsored: boolean;
 };
 
 export type Pagination = {

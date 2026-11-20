@@ -139,12 +139,20 @@ export default function Checkout({
                             }
                         />
 
-                        <CouponField
-                            eventSlug={event.slug}
-                            coupon={coupon}
-                            notice={couponNotice}
-                            isGuest={!buyerEmail}
-                        />
+                        {/* Patrocinado (1.28): nadie paga, no hay cupón. */}
+                        {event.sponsored ? (
+                            <p className="text-sm text-muted-foreground">
+                                Fotos gratis, cortesía del organizador. Déjanos
+                                tu correo para enviártelas.
+                            </p>
+                        ) : (
+                            <CouponField
+                                eventSlug={event.slug}
+                                coupon={coupon}
+                                notice={couponNotice}
+                                isGuest={!buyerEmail}
+                            />
+                        )}
 
                         {hasPackage && event.presaleEndsAt && (
                             <p className="text-sm text-muted-foreground">
@@ -179,7 +187,9 @@ export default function Checkout({
 
                                     {buyerEmail ? (
                                         <p className="text-sm text-muted-foreground">
-                                            Compras con tu cuenta{' '}
+                                            {event.sponsored
+                                                ? 'Las recibes en tu cuenta'
+                                                : 'Compras con tu cuenta'}{' '}
                                             <span className="text-foreground">
                                                 {buyerEmail}
                                             </span>
@@ -256,11 +266,13 @@ export default function Checkout({
                                         {processing && (
                                             <LoaderCircle className="animate-spin" />
                                         )}
-                                        {payable === 0
-                                            ? 'Confirmar y recibir mis fotos'
-                                            : 'Confirmar orden'}
+                                        {event.sponsored
+                                            ? 'Descargar gratis'
+                                            : payable === 0
+                                              ? 'Confirmar y recibir mis fotos'
+                                              : 'Confirmar orden'}
                                     </Button>
-                                    {payable === 0 && (
+                                    {payable === 0 && !event.sponsored && (
                                         <p className="text-sm text-muted-foreground">
                                             Con tu código la orden es gratis: no
                                             pasas por la pasarela de pagos.
@@ -270,7 +282,7 @@ export default function Checkout({
                             )}
                         </Form>
 
-                        {isSuperAdmin && (
+                        {isSuperAdmin && !event.sponsored && (
                             <ManualOrderForm
                                 eventSlug={event.slug}
                                 quote={cartQuote}

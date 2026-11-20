@@ -44,6 +44,11 @@ class ValidateCoupon
      */
     public function check(Coupon $coupon, Event $event, ?User $buyer): void
     {
+        // Los competidores no pagan: no hay nada que descontar (§3.6, 1.28).
+        if ($event->sponsored) {
+            throw $this->fail(__('In this event the photos are free.'));
+        }
+
         if ($coupon->isDisabled()) {
             throw $this->fail(__('That code is no longer active.'));
         }

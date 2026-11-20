@@ -41,6 +41,8 @@ class GetEventEnrollments
                 'eventDate' => $event->event_date->toDateString(),
                 // Sin dorsales no hay pestaña «Dorsales» (1.23).
                 'usesBibs' => $event->uses_bibs,
+                // Patrocinado: sin cupones (§3.6, 1.28).
+                'sponsored' => $event->sponsored,
             ],
             'enrollment' => [
                 'mode' => $event->rules?->enrollment_mode->value,

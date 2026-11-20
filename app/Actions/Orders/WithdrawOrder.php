@@ -47,6 +47,11 @@ class WithdrawOrder
                 throw ValidationException::withMessages(['withdrawal' => __('This order is not paid: there is nothing to undo.')]);
             }
 
+            // La descarga gratis del evento patrocinado (§3.6, 1.28).
+            if ($order->isSponsored()) {
+                throw ValidationException::withMessages(['withdrawal' => __('In this event the photos are free.')]);
+            }
+
             if (! $order->withdrawalEndsAt()->isFuture()) {
                 throw ValidationException::withMessages(['withdrawal' => __('The time to undo this purchase ended on :date.', [
                     'date' => $order->withdrawalEndsAt()->translatedFormat('j \d\e F'),

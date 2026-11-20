@@ -8,6 +8,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PayoutStatus;
 use App\Models\Payment;
 use App\Models\Payout;
+use App\Models\SponsorPackage;
 use App\Models\User;
 use App\Support\LedgerBalances;
 use Illuminate\Database\Query\Builder;
@@ -74,6 +75,13 @@ class GetFinances
                 ])
                 ->values()
                 ->all(),
+            // Lo que pagaron los organizadores por los eventos patrocinados
+            // (§3.6, 1.28): ingreso de la plataforma, fuera del libro de ventas.
+            'sponsored' => [
+                'packages' => SponsorPackage::query()->count(),
+                'photos' => (int) SponsorPackage::query()->sum('photos'),
+                'amount' => (int) SponsorPackage::query()->sum('amount'),
+            ],
             // Pagos sobrantes que falta devolver a mano (1.18b).
             'pendingRefunds' => Payment::query()->whereNotNull('refund_due_at')->whereNull('refunded_at')->count(),
             'beneficiaries' => array_values(array_map(fn (User $user): array => [

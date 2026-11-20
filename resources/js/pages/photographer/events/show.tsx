@@ -12,6 +12,7 @@ import { FeeSplit } from '@/components/fee-split';
 import InputError from '@/components/input-error';
 import { PhotoCredit } from '@/components/photo/photo-credit';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
+import { SponsoredBadge } from '@/components/sponsored-badge';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -51,6 +52,8 @@ type EventPageProps = {
         venue: string;
         organizer: string;
         cover: Picture | null;
+        /** Patrocinado (§3.6, 1.28): los competidores descargan gratis y él cobra por fuera. */
+        sponsored: boolean;
     };
     rules: {
         photoPrice: number;
@@ -85,6 +88,10 @@ type EventPageProps = {
         sharedDiscountBps: number | null;
         /** El organizador lo activó o lo subió: sin aceptarlo no sube fotos. */
         needsSharedDiscount: boolean;
+        /** El superadmin cambió el modo del evento después de que se inscribió (1.28). */
+        needsSponsored: boolean;
+        /** En el patrocinado, las descargas de sus fotos; null en los demás. */
+        downloads: number | null;
     };
     /** Lo que pide el admin para verificar al fotógrafo. */
     verification: {
@@ -140,6 +147,9 @@ export default function PhotographerEventPage({
                         <p className="text-sm text-muted-foreground">
                             Organiza {event.organizer}
                         </p>
+                        {event.sponsored && (
+                            <SponsoredBadge className="mt-1 justify-self-start" />
+                        )}
                     </div>
                 </header>
 
@@ -195,50 +205,75 @@ export default function PhotographerEventPage({
                                             : 'Inmediata, mientras haya cupo'
                                     }
                                 />
-                                <Detail
-                                    label="Precios"
-                                    value={`Foto ${formatCop(rules.photoPrice)} · Paquete ${formatCop(rules.packagePrice)}`}
-                                />
-                                {rules.presalePackagePrice !== null &&
+                                {event.sponsored ? (
+                                    <Detail
+                                        label="Precios"
+                                        value="Gratis para los competidores: el organizador pagó las fotos"
+                                    />
+                                ) : (
+                                    <Detail
+                                        label="Precios"
+                                        value={`Foto ${formatCop(rules.photoPrice)} · Paquete ${formatCop(rules.packagePrice)}`}
+                                    />
+                                )}
+                                {!event.sponsored &&
+                                    rules.presalePackagePrice !== null &&
                                     rules.presaleEndsAt && (
                                         <Detail
                                             label="Preventa del paquete"
                                             value={`${formatCop(rules.presalePackagePrice)}, desde la primera foto hasta el ${formatDateTime(rules.presaleEndsAt)}`}
                                         />
                                     )}
-                                {rules.maxSharedDiscountBps !== null && (
-                                    <Detail
-                                        label="Descuento compartido"
-                                        value={`Hasta ${formatBps(rules.maxSharedDiscountBps)}, entre tú y el organizador`}
-                                    />
-                                )}
+                                {!event.sponsored &&
+                                    rules.maxSharedDiscountBps !== null && (
+                                        <Detail
+                                            label="Descuento compartido"
+                                            value={`Hasta ${formatBps(rules.maxSharedDiscountBps)}, entre tú y el organizador`}
+                                        />
+                                    )}
                             </dl>
                         </section>
 
-                        <section className="grid gap-4">
-                            <h2 className="font-display text-lg font-bold font-stretch-semi-expanded">
-                                Cómo se reparte una venta
-                            </h2>
-                            <p className="text-sm text-muted-foreground">
-                                Sobre lo que queda después de la pasarela de
-                                pagos. En un paquete, la parte de los fotógrafos
-                                se reparte según cuántas fotos aportó cada uno.
-                                {rules.maxSharedDiscountBps !== null &&
-                                    ` Con un cupón compartido del evento (hasta ${formatBps(rules.maxSharedDiscountBps)}), tú y el organizador ponen el descuento en proporción a lo que gana cada uno; la parte de la plataforma no cambia.`}
-                            </p>
-                            <FeeSplit
-                                price={rules.packagePrice}
-                                platformFeeBps={rules.platformFeeBps}
-                                organizerFeeBps={rules.organizerFeeBps}
-                                className="rounded-lg border bg-card p-4"
-                            />
-                        </section>
+                        {event.sponsored ? (
+                            <section className="grid gap-4">
+                                <h2 className="font-display text-lg font-bold font-stretch-semi-expanded">
+                                    Cómo cobras en este evento
+                                </h2>
+                                <p className="text-sm text-muted-foreground">
+                                    {sponsoredTerms}
+                                </p>
+                            </section>
+                        ) : (
+                            <section className="grid gap-4">
+                                <h2 className="font-display text-lg font-bold font-stretch-semi-expanded">
+                                    Cómo se reparte una venta
+                                </h2>
+                                <p className="text-sm text-muted-foreground">
+                                    Sobre lo que queda después de la pasarela de
+                                    pagos. En un paquete, la parte de los
+                                    fotógrafos se reparte según cuántas fotos
+                                    aportó cada uno.
+                                    {rules.maxSharedDiscountBps !== null &&
+                                        ` Con un cupón compartido del evento (hasta ${formatBps(rules.maxSharedDiscountBps)}), tú y el organizador ponen el descuento en proporción a lo que gana cada uno; la parte de la plataforma no cambia.`}
+                                </p>
+                                <FeeSplit
+                                    price={rules.packagePrice}
+                                    platformFeeBps={rules.platformFeeBps}
+                                    organizerFeeBps={rules.organizerFeeBps}
+                                    className="rounded-lg border bg-card p-4"
+                                />
+                            </section>
+                        )}
                     </>
                 )}
             </div>
         </>
     );
 }
+
+/** Las condiciones del evento patrocinado (§3.6, 1.28). */
+const sponsoredTerms =
+    'Evento patrocinado: los competidores descargan sus fotos gratis y tú cobras por fuera, con el organizador. La plataforma no te paga por estas fotos. El evento recibe hasta las fotos que pagó el organizador, sumando las de todos los fotógrafos.';
 
 function Detail({ label, value }: { label: string; value: string }) {
     return (
@@ -262,6 +297,12 @@ function EnrollmentPanel({
     if (enrollment.status === 'approved') {
         return (
             <div className="grid gap-4">
+                {enrollment.needsSponsored && (
+                    <SponsoredTermsNotice
+                        slug={event.slug}
+                        sponsored={event.sponsored}
+                    />
+                )}
                 {enrollment.needsSharedDiscount && rules && (
                     <SharedDiscountNotice slug={event.slug} rules={rules} />
                 )}
@@ -269,6 +310,18 @@ function EnrollmentPanel({
                     Puedes tomar fotos en el evento y subirlas hasta el{' '}
                     {rules ? formatEventDate(rules.uploadDeadline) : ''}.
                 </StatusNotice>
+                {enrollment.downloads !== null && (
+                    <p className="rounded-lg border bg-card p-4 text-sm">
+                        Descargas de tus fotos:{' '}
+                        <span className="text-figure font-medium">
+                            {enrollment.downloads.toLocaleString('es-CO')}
+                        </span>
+                        <span className="block text-muted-foreground">
+                            Los competidores las descargan gratis; tú cobras con
+                            el organizador.
+                        </span>
+                    </p>
+                )}
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <Button asChild size="lg" className="h-11">
                         <Link href={PhotoUploadController.create(event.slug)}>
@@ -310,6 +363,12 @@ function EnrollmentPanel({
     if (enrollment.status === 'pending') {
         return (
             <div className="grid gap-4">
+                {enrollment.needsSponsored && (
+                    <SponsoredTermsNotice
+                        slug={event.slug}
+                        sponsored={event.sponsored}
+                    />
+                )}
                 {enrollment.needsSharedDiscount && rules && (
                     <SharedDiscountNotice slug={event.slug} rules={rules} />
                 )}
@@ -449,6 +508,42 @@ function EnrollmentPanel({
                             </>
                         )}
 
+                    {event.sponsored && (
+                        <>
+                            <p className="rounded-lg border bg-muted/40 p-4 text-sm">
+                                {sponsoredTerms}
+                            </p>
+                            {!enrollment.isOwnEvent && (
+                                <>
+                                    <div className="flex items-start gap-3">
+                                        <Checkbox
+                                            id="accept_sponsored"
+                                            name="accept_sponsored"
+                                            value="1"
+                                            required
+                                            aria-invalid={
+                                                errors.accept_sponsored
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="mt-0.5"
+                                        />
+                                        <Label
+                                            htmlFor="accept_sponsored"
+                                            className="leading-snug"
+                                        >
+                                            Acepto cobrar mis fotos de este
+                                            evento por fuera, con el organizador
+                                        </Label>
+                                    </div>
+                                    <InputError
+                                        message={errors.accept_sponsored}
+                                    />
+                                </>
+                            )}
+                        </>
+                    )}
+
                     <InputError message={errors.enrollment} />
 
                     <Button
@@ -500,6 +595,43 @@ function SharedDiscountNotice({
                         </Button>
                         <InputError message={errors.shared_discount} />
                     </>
+                )}
+            </Form>
+        </StatusNotice>
+    );
+}
+
+/**
+ * El superadmin cambió el modo del evento después de que se inscribió
+ * (§3.6, 1.28): mientras no acepte las condiciones nuevas, no sube fotos.
+ */
+function SponsoredTermsNotice({
+    slug,
+    sponsored,
+}: {
+    slug: string;
+    sponsored: boolean;
+}) {
+    return (
+        <StatusNotice tone="warning" title="Acepta las condiciones nuevas">
+            <p>
+                {sponsored
+                    ? 'Este evento ahora es patrocinado: el organizador paga las fotos de todos los competidores, que las descargan gratis, y tú cobras por fuera, con el organizador.'
+                    : 'Este evento ya no es patrocinado: los competidores compran sus fotos y tú ganas por tus ventas, como en cualquier evento.'}{' '}
+                Mientras no las aceptes, no puedes subir fotos.
+            </p>
+            <Form
+                {...EnrollmentController.acceptSponsoredTerms.form(slug)}
+                options={{ preserveScroll: true }}
+                className="mt-3"
+            >
+                {({ processing }) => (
+                    <Button
+                        disabled={processing}
+                        className="h-11 w-full sm:h-9 sm:w-auto"
+                    >
+                        Aceptar condiciones nuevas
+                    </Button>
                 )}
             </Form>
         </StatusNotice>

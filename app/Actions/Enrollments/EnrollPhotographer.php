@@ -18,7 +18,8 @@ use Illuminate\Validation\ValidationException;
  * propio evento se aprueba sola: nadie revisa su propia solicitud.
  *
  * Si el evento tiene un compartido máximo (§3.5, 1.27b), el fotógrafo lo
- * acepta al inscribirse y queda guardado cuál aceptó.
+ * acepta al inscribirse y queda guardado cuál aceptó. En el evento
+ * patrocinado (§3.6, 1.28) acepta que cobra por fuera, con el organizador.
  *
  * El evento se bloquea mientras tanto, para que dos fotógrafos no ocupen el
  * mismo cupo.
@@ -28,9 +29,9 @@ class EnrollPhotographer
     /**
      * @throws ValidationException si no se puede inscribir.
      */
-    public function handle(Event $event, User $photographer, bool $acceptedGuidelines, bool $acceptedSharedDiscount = false): EventPhotographer
+    public function handle(Event $event, User $photographer, bool $acceptedGuidelines, bool $acceptedSharedDiscount = false, bool $acceptedSponsored = false): EventPhotographer
     {
-        return DB::transaction(function () use ($event, $photographer, $acceptedGuidelines, $acceptedSharedDiscount): EventPhotographer {
+        return DB::transaction(function () use ($event, $photographer, $acceptedGuidelines, $acceptedSharedDiscount, $acceptedSponsored): EventPhotographer {
             $event = Event::query()->with('rules')->lockForUpdate()->findOrFail($event->id);
 
             if (! $photographer->isVerifiedPhotographer()) {
@@ -73,6 +74,13 @@ class EnrollPhotographer
                 ]);
             }
 
+            // En el evento patrocinado cobra por fuera, con el organizador (§3.6, 1.28).
+            if ($event->sponsored && ! $ownEvent && ! $acceptedSponsored) {
+                throw ValidationException::withMessages([
+                    'accept_sponsored' => __('Accept the conditions of the sponsored event to enroll.'),
+                ]);
+            }
+
             $approved = $ownEvent || $rules->enrollment_mode === EnrollmentMode::Open;
 
             if ($approved && $event->photographerSpotsLeft() === 0) {
@@ -86,6 +94,8 @@ class EnrollPhotographer
             $enrollment->guidelines_accepted_at = $hasGuidelines ? now() : null;
             $enrollment->shared_discount_bps = $sharedDiscount;
             $enrollment->shared_discount_accepted_at = $sharedDiscount === null ? null : now();
+            $enrollment->accepted_sponsored = $event->sponsored;
+            $enrollment->sponsored_accepted_at = $event->sponsored ? now() : null;
             $enrollment->decided_at = $approved ? now() : null;
             $enrollment->save();
 

@@ -50,6 +50,7 @@ type PhotographersPageProps = {
         status: EventStatus;
         eventDate: string;
         usesBibs: boolean;
+        sponsored: boolean;
     };
     enrollment: {
         mode: EnrollmentMode | null;
@@ -100,6 +101,7 @@ export default function EventPhotographersPage({
                     current="photographers"
                     status={event.status}
                     usesBibs={event.usesBibs}
+                    sponsored={event.sponsored}
                     rulesMissing={rulesMissing}
                 />
 

@@ -246,6 +246,8 @@ return [
         'organizer_fee_bps' => 'comisión del organizador',
         'max_shared_discount_bps' => 'descuento compartido máximo',
         'accept_shared_discount' => 'descuento compartido',
+        'accept_sponsored' => 'condiciones del evento patrocinado',
+        'sponsored' => 'evento patrocinado',
         'platform_fee_bps' => 'comisión de la plataforma',
         'max_organizer_fee_bps' => 'tope de la comisión del organizador',
         'enrollment_mode' => 'tipo de inscripción',
