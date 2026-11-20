@@ -125,6 +125,11 @@ class PriceCart
      */
     private function photo(Event $event, string $id, ?Photo $photo, array $packages): CartLine|string
     {
+        // En el evento patrocinado se descarga gratis el paquete (§3.6, 1.28).
+        if ($event->sponsored) {
+            return __('In this event your photos are free with the package of your bib.');
+        }
+
         if ($photo === null) {
             return __('This photo is no longer for sale.');
         }

@@ -45,6 +45,8 @@ class GetEventFormData
             'coverCredit' => $event->cover_credit,
             'hasMinors' => $event->has_minors,
             'usesBibs' => $event->uses_bibs,
+            // Patrocinado: sin cupones (§3.6, 1.28).
+            'sponsored' => $event->sponsored,
             'status' => $event->status->value,
             'publishedAt' => $event->published_at?->toIso8601String(),
             'cover' => EventCover::picture($event),

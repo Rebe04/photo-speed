@@ -44,6 +44,11 @@ type FinancesProps = {
     }[];
     /** Pagos sobrantes que falta devolver a mano (1.18b). */
     pendingRefunds: number;
+    /**
+     * Lo que pagaron los organizadores por sus eventos patrocinados (§3.6,
+     * 1.28): ingreso de la plataforma, fuera del libro de ventas.
+     */
+    sponsored: { packages: number; photos: number; amount: number };
     beneficiaries: {
         id: number;
         name: string;
@@ -68,6 +73,7 @@ export default function Finances({
     totals,
     drafts,
     pendingRefunds,
+    sponsored,
     beneficiaries,
     pagination,
 }: FinancesProps) {
@@ -226,8 +232,45 @@ export default function Finances({
                 </section>
 
                 <BookSection book={book} />
+
+                {sponsored.packages > 0 && (
+                    <SponsoredSection sponsored={sponsored} />
+                )}
             </div>
         </>
+    );
+}
+
+/**
+ * Los paquetes prepagados de los eventos patrocinados (1.28): la
+ * plataforma ya cobró, fuera de la pasarela, y no entran al cuadre porque
+ * sus descargas no tienen partes en el libro.
+ */
+function SponsoredSection({
+    sponsored,
+}: {
+    sponsored: FinancesProps['sponsored'];
+}) {
+    return (
+        <section className="grid gap-3">
+            <h2 className="text-lg font-semibold">Eventos patrocinados</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-3 rounded-lg border bg-card p-4">
+                <div className="grid gap-1">
+                    <p className="font-medium">Ingreso de la plataforma</p>
+                    <p className="text-sm text-muted-foreground">
+                        {sponsored.packages === 1
+                            ? '1 paquete'
+                            : `${sponsored.packages.toLocaleString('es-CO')} paquetes`}{' '}
+                        · {sponsored.photos.toLocaleString('es-CO')} fotos. Los
+                        pagó el organizador fuera de la pasarela; no entra al
+                        cuadre de las ventas.
+                    </p>
+                </div>
+                <p className="text-figure text-xl font-medium">
+                    {formatCop(sponsored.amount)}
+                </p>
+            </div>
+        </section>
     );
 }
 

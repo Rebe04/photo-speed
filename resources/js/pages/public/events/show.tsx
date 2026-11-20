@@ -7,6 +7,7 @@ import { Viewfinder } from '@/components/photo/viewfinder';
 import { BibSearch } from '@/components/public/bib-search';
 import { PackagePrice } from '@/components/public/package-price';
 import { SelfieSearch } from '@/components/public/selfie-search';
+import { SponsoredOffer } from '@/components/public/sponsored-offer';
 import {
     formatCameraTime,
     formatDeadline,
@@ -186,6 +187,9 @@ export default function EventShow({
                                     ` el ${formatDeadline(event.salesEndAt)}`}
                                 . Todavía puedes ver las fotos.
                             </p>
+                        ) : event.sponsored ? (
+                            // Patrocinado (1.28): sin precios.
+                            <SponsoredOffer />
                         ) : (
                             <dl className="flex flex-col gap-2 border-t border-border pt-4 text-sm">
                                 <div className="flex items-baseline justify-between">
@@ -229,8 +233,9 @@ export default function EventShow({
                         Así se ven las fotos
                     </h2>
                     <p className="mt-2 text-sm text-muted-foreground">
-                        Las vistas previas llevan marca de agua. Al comprar,
-                        descargas la foto original sin marca.
+                        {event.sponsored
+                            ? 'Las vistas previas llevan marca de agua. Al descargarlas, recibes la foto original sin marca.'
+                            : 'Las vistas previas llevan marca de agua. Al comprar, descargas la foto original sin marca.'}
                     </p>
                     <ul className="mt-6 grid grid-cols-3 gap-1.5 sm:gap-3 lg:grid-cols-6">
                         {gallery.map((photo, index) => (

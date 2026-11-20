@@ -3,8 +3,12 @@
 namespace App\Actions\Sales;
 
 use App\Enums\BeneficiaryType;
+use App\Enums\OrderStatus;
 use App\Models\Event;
+use App\Models\PhotoDownload;
+use App\Models\SponsorPackage;
 use App\Support\PhotoSales;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 /**
@@ -46,6 +50,8 @@ class GetEventSales
                 'status' => $event->status->value,
                 // Sin dorsales no hay pestaña «Dorsales» (1.23).
                 'usesBibs' => $event->uses_bibs,
+                // Patrocinado: sin cupones (§3.6, 1.28).
+                'sponsored' => $event->sponsored,
             ],
             'packagesPending' => PhotoSales::packagesPending($event->id),
             'photographers' => $photographers->all(),
@@ -54,6 +60,29 @@ class GetEventSales
                 'sold' => $photographers->sum('sold'),
             ],
             'commission' => [...$commission, 'total' => array_sum($commission)],
+            'sponsorship' => $event->sponsored ? $this->sponsorship($event) : null,
+        ];
+    }
+
+    /**
+     * El evento patrocinado (§3.6, 1.28): las fotos que pagó, las que usaron
+     * sus fotógrafos y cuántos se llevaron sus fotos gratis.
+     *
+     * @return array<string, mixed>
+     */
+    private function sponsorship(Event $event): array
+    {
+        return [
+            'quota' => $event->sponsoredPhotosQuota(),
+            'used' => $event->sponsoredPhotosUsed(),
+            'orders' => $event->orders()->where('status', OrderStatus::Paid)->count(),
+            'downloads' => PhotoDownload::query()->whereHas('photo', fn (Builder $photos) => $photos->where('event_id', $event->id))->count(),
+            'packages' => $event->sponsorPackages()->oldest('id')->get()->map(fn (SponsorPackage $package): array => [
+                'id' => $package->id,
+                'photos' => $package->photos,
+                'amount' => $package->amount,
+                'createdAt' => $package->created_at?->toIso8601String(),
+            ])->all(),
         ];
     }
 }

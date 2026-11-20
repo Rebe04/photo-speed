@@ -31,6 +31,7 @@ class EnrollRequest extends FormRequest
         return [
             'accept_guidelines' => ['boolean'],
             'accept_shared_discount' => ['boolean'],
+            'accept_sponsored' => ['boolean'],
         ];
     }
 }

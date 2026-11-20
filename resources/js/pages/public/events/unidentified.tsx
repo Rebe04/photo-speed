@@ -40,6 +40,11 @@ export default function Unidentified({
             return 'sales-ended';
         }
 
+        // Patrocinado (1.28): no hay fotos sueltas, van gratis con las suyas.
+        if (event.sponsored) {
+            return 'free';
+        }
+
         return cart.has(`photo-${photo.id}`) ? 'in-cart' : 'available';
     };
 
@@ -85,6 +90,16 @@ export default function Unidentified({
                             ? 'Fotos en las que todavía no identificamos ningún dorsal: de lado, tapado por el brazo o de espaldas. Revisa si sales en alguna.'
                             : 'Todas las fotos de este evento, en el orden en que se tomaron. Revisa si sales en alguna, o búscate con un selfie en la página del evento.'}
                     </p>
+                    {event.sponsored && !event.salesEnded && (
+                        <p className="text-sm text-muted-foreground">
+                            Las fotos de este evento son gratis, cortesía del
+                            organizador:{' '}
+                            {event.usesBibs
+                                ? 'búscate por tu dorsal o con un selfie'
+                                : 'búscate con un selfie'}{' '}
+                            en la página del evento para descargar las tuyas.
+                        </p>
+                    )}
                     {event.salesEnded && (
                         <p className="text-sm text-muted-foreground">
                             Las ventas de este evento cerraron

@@ -40,6 +40,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $published_at
  * @property bool $has_minors
  * @property bool $uses_bibs si se leen dorsales; sin ellos se busca por selfie (1.23)
+ * @property bool $sponsored el organizador paga por adelantado y los competidores descargan gratis (§3.6, 1.28)
  * @property CarbonImmutable|null $bibs_identification_requested_at cuándo se pidió la identificación por cara (1.11c)
  * @property CarbonImmutable|null $bibs_identified_at cuándo empezó la última que terminó
  * @property CarbonImmutable|null $faces_deleted_at cuándo empezó el borrado de sus datos faciales (1.11d)
@@ -52,6 +53,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, EventPhotographer> $enrollments
  * @property-read Collection<int, Photo> $photos
  * @property-read Collection<int, FacePerson> $facePeople
+ * @property-read Collection<int, SponsorPackage> $sponsorPackages
  */
 #[Fillable(['name', 'sport_id', 'event_date', 'start_time', 'city', 'venue', 'cover_credit', 'has_minors', 'uses_bibs'])]
 class Event extends Model
@@ -66,6 +68,7 @@ class Event extends Model
         'status' => 'draft',
         'has_minors' => false,
         'uses_bibs' => true,
+        'sponsored' => false,
     ];
 
     /**
@@ -142,7 +145,9 @@ class Event extends Model
         $at ??= now();
         $endsAt = $this->presaleEndsAt();
 
+        // En el evento patrocinado el paquete es gratis: no hay preventa (§3.6).
         return ! $this->isDraft()
+            && ! $this->sponsored
             && $endsAt !== null
             && $at->lessThan($endsAt)
             && $this->photos()->where('status', PhotoStatus::Ready)->exists();
@@ -157,6 +162,11 @@ class Event extends Model
     {
         if ($this->rules === null) {
             return null;
+        }
+
+        // En el evento patrocinado el paquete es gratis (§3.6).
+        if ($this->sponsored) {
+            return 0;
         }
 
         return $this->isPresaleOpen($at)
@@ -254,6 +264,74 @@ class Event extends Model
             && $closesAt !== null
             && $at->greaterThanOrEqualTo($opensAt)
             && $at->lessThanOrEqualTo($closesAt);
+    }
+
+    /**
+     * @return HasMany<Order, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /**
+     * Los paquetes prepagados de fotos del evento patrocinado (§3.6, 1.28).
+     *
+     * @return HasMany<SponsorPackage, $this>
+     */
+    public function sponsorPackages(): HasMany
+    {
+        return $this->hasMany(SponsorPackage::class);
+    }
+
+    /**
+     * Las fotos que quedan del cupo del evento patrocinado (§3.6): las de
+     * sus paquetes menos las confirmadas de todos sus fotógrafos (una
+     * duplicada que el pipeline descarta libera su lugar). Null: el evento
+     * no es patrocinado, no tiene cupo.
+     */
+    public function sponsoredPhotosLeft(): ?int
+    {
+        if (! $this->sponsored) {
+            return null;
+        }
+
+        return max(0, $this->sponsoredPhotosQuota() - $this->sponsoredPhotosUsed());
+    }
+
+    public function sponsoredPhotosQuota(): int
+    {
+        return (int) $this->sponsorPackages()->sum('photos');
+    }
+
+    public function sponsoredPhotosUsed(): int
+    {
+        return (int) $this->enrollments()->sum('photos_count');
+    }
+
+    /**
+     * Por qué el superadmin ya no puede cambiar el modo patrocinado, o null
+     * si puede (§3.6): en borrador siempre; publicado, solo mientras no haya
+     * fotos subidas y antes de que empiece el evento, porque los fotógrafos
+     * se inscribieron con otras condiciones.
+     */
+    public function sponsoredLockedReason(?CarbonImmutable $at = null): ?string
+    {
+        if ($this->isDraft()) {
+            return null;
+        }
+
+        if ($this->photos()->exists()) {
+            return __('The event already has photos: its mode can no longer change.');
+        }
+
+        $startsAt = $this->startsAt();
+
+        if ($startsAt === null || ! ($at ?? now())->lessThan($startsAt)) {
+            return __('The event already started: its mode can no longer change.');
+        }
+
+        return null;
     }
 
     public function approvedPhotographersCount(): int
@@ -420,6 +498,7 @@ class Event extends Model
             'published_at' => 'datetime',
             'has_minors' => 'boolean',
             'uses_bibs' => 'boolean',
+            'sponsored' => 'boolean',
             'bibs_identification_requested_at' => 'datetime',
             'bibs_identified_at' => 'datetime',
             'faces_deleted_at' => 'datetime',

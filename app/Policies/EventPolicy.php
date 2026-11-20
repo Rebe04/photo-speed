@@ -52,11 +52,21 @@ class EventPolicy
 
     /**
      * Sus cupones (§3.5, 1.27b): el del organizador y el compartido del
-     * evento, desde que se publica.
+     * evento, desde que se publica. En el evento patrocinado no hay nada
+     * que descontar: los competidores no pagan (§3.6).
      */
     public function manageCoupons(User $user, Event $event): bool
     {
-        return $this->update($user, $event) && ! $event->isDraft();
+        return $this->update($user, $event) && ! $event->isDraft() && ! $event->sponsored;
+    }
+
+    /**
+     * El evento patrocinado (§3.6, 1.28): activar o quitar el modo y
+     * registrar los paquetes que pagó el organizador. Solo el superadmin.
+     */
+    public function sponsor(User $user): bool
+    {
+        return $user->isSuperAdmin();
     }
 
     public function publish(User $user, Event $event): bool

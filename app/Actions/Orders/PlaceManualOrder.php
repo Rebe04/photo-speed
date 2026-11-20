@@ -38,6 +38,11 @@ class PlaceManualOrder
      */
     public function handle(Event $event, PricedCart $cart, string $email, ManualPaymentMethod $method, ?string $reference, int $amount, User $admin): Order
     {
+        // En el evento patrocinado nadie paga (§3.6, 1.28).
+        if ($event->sponsored) {
+            throw ValidationException::withMessages(['amount' => __('In this event the photos are free.')]);
+        }
+
         if ($amount !== $cart->total()) {
             throw ValidationException::withMessages(['amount' => __('The amount received must be the order total.')]);
         }

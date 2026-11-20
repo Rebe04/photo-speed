@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $guidelines_accepted_at
  * @property int|null $shared_discount_bps el compartido del evento máximo que aceptó (§3.5, 1.27b)
  * @property CarbonImmutable|null $shared_discount_accepted_at
+ * @property bool|null $accepted_sponsored el modo que aceptó: patrocinado o normal (§3.6, 1.28); null, de antes: normal
+ * @property CarbonImmutable|null $sponsored_accepted_at
  * @property string|null $rejection_reason
  * @property CarbonImmutable|null $decided_at
  * @property CarbonImmutable|null $created_at
@@ -73,6 +75,29 @@ class EventPhotographer extends Model
     }
 
     /**
+     * Si el superadmin cambió el modo del evento después de que se inscribió
+     * (§3.6, 1.28): mientras no acepte las condiciones nuevas, no sube
+     * fotos. El organizador en su propio evento no acepta nada: lo pactó él.
+     */
+    public function needsSponsoredAcceptance(): bool
+    {
+        return $this->user_id !== $this->event->organizer_id
+            && ($this->accepted_sponsored ?? false) !== $this->event->sponsored;
+    }
+
+    /**
+     * Fotos que todavía puede subir en el evento: lo que le queda de su
+     * máximo y, en un evento patrocinado, lo que le queda al cupo del
+     * evento. Null: sin límite.
+     */
+    public function uploadsLeft(): ?int
+    {
+        $left = array_filter([$this->photosLeft(), $this->event->sponsoredPhotosLeft()], fn (?int $value): bool => $value !== null);
+
+        return $left === [] ? null : min($left);
+    }
+
+    /**
      * Fotos que todavía puede subir: el máximo por fotógrafo del evento menos
      * las que ya confirmó. Null: sin límite.
      */
@@ -94,6 +119,8 @@ class EventPhotographer extends Model
             'guidelines_accepted_at' => 'datetime',
             'shared_discount_bps' => 'integer',
             'shared_discount_accepted_at' => 'datetime',
+            'accepted_sponsored' => 'boolean',
+            'sponsored_accepted_at' => 'datetime',
             'decided_at' => 'datetime',
         ];
     }

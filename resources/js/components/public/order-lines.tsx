@@ -27,6 +27,7 @@ export function orderLineLabel(
  *
  * Con un cupón (§3.5, 1.27), el comprador ve un solo descuento sobre el
  * total, con su código: la suma de los precios, el descuento y lo que paga.
+ * Una orden de $0 (cupón gratis o evento patrocinado, 1.28) dice «Gratis».
  */
 export function OrderLines({
     lines,
@@ -67,7 +68,10 @@ export function OrderLines({
                             )}
                         </div>
                         <span className="text-figure text-sm">
-                            {formatFigure(line.price, 'cop')}
+                            {/* El paquete del evento patrocinado (1.28). */}
+                            {line.price === 0
+                                ? 'Gratis'
+                                : formatFigure(line.price, 'cop')}
                         </span>
                     </li>
                 ))}
@@ -99,9 +103,7 @@ export function OrderLines({
                 <p className="flex items-baseline justify-between">
                     <span className="text-muted-foreground">Total</span>
                     <span className="text-figure text-xl">
-                        {total === 0 && discount
-                            ? 'Gratis'
-                            : formatFigure(total, 'cop')}
+                        {total === 0 ? 'Gratis' : formatFigure(total, 'cop')}
                     </span>
                 </p>
             </div>

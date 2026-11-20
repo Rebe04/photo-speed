@@ -24,6 +24,8 @@ class EventBibController extends Controller
         return Inertia::render('organizer/events/bibs', [
             ...$review->handle($event, BibReviewFilter::tryFrom($request->string('filter')->toString())),
             'rulesMissing' => $event->rules === null,
+            // Patrocinado: sin la pestaña de cupones (§3.6, 1.28).
+            'sponsored' => $event->sponsored,
         ]);
     }
 }

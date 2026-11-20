@@ -7,11 +7,13 @@ import { EventTabs } from '@/components/event-tabs';
 import InputError from '@/components/input-error';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
+import { SponsoredBadge } from '@/components/sponsored-badge';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { edit, index } from '@/routes/organizer/events';
 import { index as salesIndex } from '@/routes/organizer/events/sales';
@@ -19,7 +21,13 @@ import type { EventStatus } from '@/types/events';
 import type { Balances, PhotographerFigures } from '@/types/sales';
 
 type EventSalesProps = {
-    event: { id: number; name: string; status: EventStatus; usesBibs: boolean };
+    event: {
+        id: number;
+        name: string;
+        status: EventStatus;
+        usesBibs: boolean;
+        sponsored: boolean;
+    };
     /** Hay paquetes pagados que todavía no se reparten entre sus fotógrafos. */
     packagesPending: boolean;
     /** Con nombre, sin lo que gana cada uno (§12, decisión 22). */
@@ -27,6 +35,24 @@ type EventSalesProps = {
     totals: { uploaded: number; sold: number };
     /** Su comisión en el evento, en pesos enteros. */
     commission: Balances & { total: number };
+    /** El evento patrocinado (§3.6, 1.28); null en los demás. */
+    sponsorship: Sponsorship | null;
+};
+
+type Sponsorship = {
+    /** Fotos que pagó: la suma de sus paquetes. */
+    quota: number;
+    /** Fotos confirmadas de todos sus fotógrafos. */
+    used: number;
+    /** Órdenes gratis de los competidores. */
+    orders: number;
+    downloads: number;
+    packages: {
+        id: number;
+        photos: number;
+        amount: number;
+        createdAt: string | null;
+    }[];
 };
 
 /**
@@ -40,6 +66,7 @@ export default function EventSales({
     photographers,
     totals,
     commission,
+    sponsorship,
 }: EventSalesProps) {
     return (
         <>
@@ -58,37 +85,46 @@ export default function EventSales({
                     current="sales"
                     status={event.status}
                     usesBibs={event.usesBibs}
+                    sponsored={event.sponsored}
                 />
 
                 <OrderLookup eventId={event.id} />
 
-                <section aria-labelledby="commission" className="grid gap-3">
-                    <h2 id="commission" className="font-medium">
-                        Tu comisión
-                    </h2>
-                    <div className="grid grid-cols-2 rounded-lg border bg-card sm:grid-cols-4">
-                        <Figure label="Total" value={commission.total} />
-                        <Figure
-                            label="Pendiente"
-                            value={commission.pending}
-                            className="border-l"
-                        />
-                        <Figure
-                            label="Disponible"
-                            value={commission.available}
-                            className="border-t sm:border-t-0 sm:border-l"
-                        />
-                        <Figure
-                            label="Pagado"
-                            value={commission.paid}
-                            className="border-t border-l sm:border-t-0"
-                        />
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                        Tu parte de cada venta queda pendiente unos días después
-                        del pago y luego queda disponible para pagarte.
-                    </p>
-                </section>
+                {sponsorship ? (
+                    <SponsorshipCard sponsorship={sponsorship} />
+                ) : (
+                    <section
+                        aria-labelledby="commission"
+                        className="grid gap-3"
+                    >
+                        <h2 id="commission" className="font-medium">
+                            Tu comisión
+                        </h2>
+                        <div className="grid grid-cols-2 rounded-lg border bg-card sm:grid-cols-4">
+                            <Figure label="Total" value={commission.total} />
+                            <Figure
+                                label="Pendiente"
+                                value={commission.pending}
+                                className="border-l"
+                            />
+                            <Figure
+                                label="Disponible"
+                                value={commission.available}
+                                className="border-t sm:border-t-0 sm:border-l"
+                            />
+                            <Figure
+                                label="Pagado"
+                                value={commission.paid}
+                                className="border-t border-l sm:border-t-0"
+                            />
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                            Tu parte de cada venta queda pendiente unos días
+                            después del pago y luego queda disponible para
+                            pagarte.
+                        </p>
+                    </section>
+                )}
 
                 <section aria-labelledby="photographers" className="grid gap-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -224,6 +260,93 @@ function Figure({
             <p className="mt-1 text-xl">
                 <NumberRoll value={value} format="cop" rollOnMount />
             </p>
+        </div>
+    );
+}
+
+/**
+ * El evento patrocinado (§3.6, 1.28): las fotos que pagó, las que usaron
+ * sus fotógrafos y cuántos competidores se llevaron sus fotos gratis.
+ */
+function SponsorshipCard({ sponsorship }: { sponsorship: Sponsorship }) {
+    const left = Math.max(0, sponsorship.quota - sponsorship.used);
+
+    return (
+        <section aria-labelledby="sponsorship" className="grid gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <h2 id="sponsorship" className="font-medium">
+                    Evento patrocinado
+                </h2>
+                <SponsoredBadge />
+            </div>
+            <dl className="grid grid-cols-2 rounded-lg border bg-card sm:grid-cols-4">
+                <Count label="Fotos pagadas" value={sponsorship.quota} />
+                <Count
+                    label="Usadas"
+                    value={sponsorship.used}
+                    className="border-l"
+                />
+                <Count
+                    label="Quedan"
+                    value={left}
+                    className="border-t sm:border-t-0 sm:border-l"
+                />
+                <Count
+                    label="Descargas gratis"
+                    value={sponsorship.downloads}
+                    className="border-t border-l sm:border-t-0"
+                />
+            </dl>
+            <p className="text-sm text-muted-foreground">
+                Los competidores descargan sus fotos gratis:{' '}
+                {sponsorship.orders === 1
+                    ? '1 ya se llevó las suyas'
+                    : `${formatFigure(sponsorship.orders, 'thousands')} ya se llevaron las suyas`}
+                . Los fotógrafos no suben más fotos que las que pagaste; para
+                ampliar el cupo, escríbenos.
+            </p>
+            {sponsorship.packages.length > 0 && (
+                <ul className="divide-y rounded-lg border bg-card text-sm">
+                    {sponsorship.packages.map((item) => (
+                        <li
+                            key={item.id}
+                            className="flex flex-wrap items-baseline justify-between gap-2 p-4"
+                        >
+                            <span>
+                                Paquete de{' '}
+                                {formatFigure(item.photos, 'thousands')} fotos
+                                {item.createdAt && (
+                                    <span className="block text-exif text-muted-foreground">
+                                        {formatDateTime(item.createdAt)}
+                                    </span>
+                                )}
+                            </span>
+                            <span className="text-figure">
+                                {formatFigure(item.amount, 'cop')}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+function Count({
+    label,
+    value,
+    className,
+}: {
+    label: string;
+    value: number;
+    className?: string;
+}) {
+    return (
+        <div className={cn('p-4', className)}>
+            <dt className="text-exif text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-xl">
+                <NumberRoll value={value} format="thousands" rollOnMount />
+            </dd>
         </div>
     );
 }

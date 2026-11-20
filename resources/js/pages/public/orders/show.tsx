@@ -261,35 +261,38 @@ function OrderStatusNotice({
     purchase: OrderPurchase | null;
 }) {
     const email = <span className="text-foreground">{order.buyerEmail}</span>;
+    // Una orden gratis (cupón o evento patrocinado, 1.28) no tuvo pago.
+    const free = order.subtotal === 0;
+    const received = free ? 'Listo.' : 'Recibimos tu pago.';
 
     if (order.status === 'paid') {
         if (!purchase?.ready) {
             return (
                 <StatusNotice tone="warning" title="Preparando tus fotos">
-                    Recibimos tu pago. En unos segundos tus fotos aparecen aquí
-                    para descargar: esta página se actualiza sola.
+                    {received} En unos segundos tus fotos aparecen aquí para
+                    descargar: esta página se actualiza sola.
                 </StatusNotice>
             );
         }
 
         return (
-            <StatusNotice tone="success" title="Pagada">
+            <StatusNotice tone="success" title={free ? 'Lista' : 'Pagada'}>
                 {purchase.handoffUrl ? (
                     // Dentro de Facebook o Instagram se descarga en otro navegador (1.29).
                     <>
-                        Recibimos tu pago y tus fotos están listas. Ábrelas en
-                        tu navegador para descargarlas, sin marca de agua.
+                        Tus fotos están listas. Ábrelas en tu navegador para
+                        descargarlas, sin marca de agua.
                     </>
                 ) : purchase.isBuyer ? (
                     <>
-                        Recibimos tu pago. Descarga tus fotos aquí, sin marca de
-                        agua. Siempre las tienes en Mis compras.
+                        {received} Descarga tus fotos aquí, sin marca de agua.
+                        Siempre las tienes en Mis compras.
                     </>
                 ) : (
                     <>
-                        Recibimos tu pago. Descarga tus fotos aquí, sin marca de
-                        agua. Te enviamos a {email} un enlace para volver a
-                        ellas cuando quieras, en Mis compras.
+                        {received} Descarga tus fotos aquí, sin marca de agua.
+                        Te enviamos a {email} un enlace para volver a ellas
+                        cuando quieras, en Mis compras.
                     </>
                 )}
             </StatusNotice>

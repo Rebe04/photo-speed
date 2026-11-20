@@ -40,6 +40,8 @@ use Illuminate\Support\Facades\DB;
  *   fotógrafos al cerrar la subida (SettlePackage). Si ya cerró, se reparte
  *   de una vez.
  * - Al comprador le llega el correo con el enlace a sus fotos (1.16).
+ * - En el evento patrocinado (§3.6, 1.28) solo hay derechos de descarga y
+ *   el correo: nadie pagó, y nada entra al libro.
  *
  * Corre las veces que sea: un ítem que ya tiene su derecho no se toca.
  */
@@ -108,9 +110,13 @@ class RecordSale
                     ])->save();
                 }
 
-                $this->record($item, BeneficiaryType::Platform, null, $split['platform'], $availableAt);
-                $this->record($item, BeneficiaryType::Organizer, $event->organizer_id, $split['organizer'], $availableAt);
-                $this->record($item, BeneficiaryType::Photographer, $photo ? $item->photo?->photographer_id : null, $split['photographers'], $availableAt);
+                // En el evento patrocinado nadie paga: nada entra al libro.
+                // El ingreso de la plataforma son los paquetes (§3.6, 1.28).
+                if (! $event->sponsored) {
+                    $this->record($item, BeneficiaryType::Platform, null, $split['platform'], $availableAt);
+                    $this->record($item, BeneficiaryType::Organizer, $event->organizer_id, $split['organizer'], $availableAt);
+                    $this->record($item, BeneficiaryType::Photographer, $photo ? $item->photo?->photographer_id : null, $split['photographers'], $availableAt);
+                }
 
                 if (! $photo) {
                     $packages[] = $item;

@@ -11,7 +11,13 @@ import { index as salesIndex } from '@/routes/organizer/events/sales';
 import type { EventStatus } from '@/types/events';
 
 type EventOrderProps = {
-    event: { id: number; name: string; status: EventStatus; usesBibs: boolean };
+    event: {
+        id: number;
+        name: string;
+        status: EventStatus;
+        usesBibs: boolean;
+        sponsored: boolean;
+    };
     order: { id: number; paidAt: string | null };
     delivery: OrderDeliveryData;
 };
@@ -44,6 +50,7 @@ export default function EventOrder({
                     current="sales"
                     status={event.status}
                     usesBibs={event.usesBibs}
+                    sponsored={event.sponsored}
                 />
 
                 <div className="grid gap-1">

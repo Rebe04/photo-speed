@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Payments\PayFreeOrder;
 use App\Enums\OrderStatus;
 use App\Support\BusinessDays;
 use Carbon\CarbonImmutable;
@@ -153,13 +154,23 @@ class Order extends Model
 
     /**
      * Se puede deshacer: pagada, en plazo y sin ninguna foto descargada. Lo
-     * vuelve a comprobar WithdrawOrder, con la orden bloqueada.
+     * vuelve a comprobar WithdrawOrder, con la orden bloqueada. La descarga
+     * gratis del evento patrocinado no se deshace: nadie pagó (§3.6, 1.28).
      */
     public function canBeWithdrawn(): bool
     {
         return $this->status === OrderStatus::Paid
+            && ! $this->isSponsored()
             && $this->withdrawalEndsAt()->isFuture()
             && ! $this->downloads()->exists();
+    }
+
+    /**
+     * La descarga gratis de un evento patrocinado (§3.6, 1.28).
+     */
+    public function isSponsored(): bool
+    {
+        return $this->gateway === PayFreeOrder::SPONSORED_GATEWAY;
     }
 
     /**

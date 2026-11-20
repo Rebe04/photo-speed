@@ -59,6 +59,7 @@ type RulesPageProps = {
         startsAt: string | null;
         /** Sin dorsales no se pide su rango (1.23). */
         usesBibs: boolean;
+        sponsored: boolean;
     };
     rules: EventRules | null;
     fees: EventFees;
@@ -128,6 +129,7 @@ export default function EventRulesPage({
                     current="rules"
                     status={event.status}
                     usesBibs={event.usesBibs}
+                    sponsored={event.sponsored}
                     rulesMissing={rules === null}
                 />
 

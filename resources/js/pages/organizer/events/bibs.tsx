@@ -6,7 +6,11 @@ import { edit, index } from '@/routes/organizer/events';
 import bibs from '@/routes/organizer/events/bibs';
 import type { BibReviewProps } from '@/types/bibs';
 
-type EventBibsPageProps = BibReviewProps & { rulesMissing: boolean };
+type EventBibsPageProps = BibReviewProps & {
+    rulesMissing: boolean;
+    /** Patrocinado: sin la pestaña de cupones (1.28). */
+    sponsored: boolean;
+};
 
 /**
  * Identificación de dorsales en un evento del organizador
@@ -14,6 +18,7 @@ type EventBibsPageProps = BibReviewProps & { rulesMissing: boolean };
  */
 export default function EventBibsPage({
     rulesMissing,
+    sponsored,
     ...review
 }: EventBibsPageProps) {
     const { event } = review;
@@ -39,6 +44,7 @@ export default function EventBibsPage({
                     eventId={event.id}
                     current="bibs"
                     status={event.status}
+                    sponsored={sponsored}
                     rulesMissing={rulesMissing}
                 />
 

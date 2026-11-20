@@ -33,6 +33,10 @@ Route::middleware(['auth', 'verified', 'role:photographer'])
         Route::post('events/{event:slug}/shared-discount', [EnrollmentController::class, 'acceptSharedDiscount'])
             ->middleware('throttle:20,1,shared-discount')
             ->name('events.shared-discount.store');
+        // El modo del evento, si el superadmin lo cambió después de publicarlo (§3.6, 1.28).
+        Route::post('events/{event:slug}/sponsored-terms', [EnrollmentController::class, 'acceptSponsoredTerms'])
+            ->middleware('throttle:20,1,sponsored-terms')
+            ->name('events.sponsored-terms.store');
 
         // Subida directa (tarea 1.7): URLs prefirmadas por lotes y una
         // confirmación por foto. Quién sube lo revisa EventPolicy::uploadPhotos.

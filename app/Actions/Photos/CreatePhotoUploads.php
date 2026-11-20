@@ -45,12 +45,17 @@ class CreatePhotoUploads
             throw ValidationException::withMessages(['files' => __('Accept the shared discount of the event to upload photos.')]);
         }
 
-        $photosLeft = $enrollment->photosLeft();
+        // El superadmin cambió el modo del evento (§3.6, 1.28).
+        if ($enrollment->needsSponsoredAcceptance()) {
+            throw ValidationException::withMessages(['files' => __('Accept the new conditions of the event to upload photos.')]);
+        }
+
+        $photosLeft = $enrollment->uploadsLeft();
 
         if ($photosLeft !== null && count($files) > $photosLeft) {
             throw ValidationException::withMessages([
                 'files' => $photosLeft === 0
-                    ? __('You reached the photo limit for this event.')
+                    ? self::limitReached($enrollment)
                     : trans_choice('You can upload :count more photo to this event.|You can upload :count more photos to this event.', $photosLeft),
             ]);
         }
@@ -71,5 +76,29 @@ class CreatePhotoUploads
         }, $files);
 
         return ['uploads' => $uploads, 'photosLeft' => $photosLeft];
+    }
+
+    /**
+     * Por qué el fotógrafo ya no sube más fotos: llegó a su máximo, o el
+     * evento patrocinado llegó a las fotos que pagó el organizador (§3.6).
+     */
+    public static function limitReached(EventPhotographer $enrollment): string
+    {
+        if ($enrollment->photosLeft() === 0) {
+            return __('You reached the photo limit for this event.');
+        }
+
+        return self::eventFull($enrollment->event);
+    }
+
+    /**
+     * Por qué el evento patrocinado ya no recibe fotos: llegó a las que
+     * pagó el organizador, o todavía no pagó ninguna (§3.6).
+     */
+    public static function eventFull(Event $event): string
+    {
+        return $event->sponsorPackages()->exists()
+            ? __('The event reached the photos paid by the organizer.')
+            : __('The organizer has not paid for the photos of this event yet.');
     }
 }

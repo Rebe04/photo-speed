@@ -52,6 +52,8 @@ class GetEventCoupons
                 'name' => $event->name,
                 'status' => $event->status->value,
                 'usesBibs' => $event->uses_bibs,
+                // Patrocinado: sin cupones (§3.6, 1.28).
+                'sponsored' => $event->sponsored,
             ],
             'coupons' => $coupons->map(fn (Coupon $coupon): array => [
                 'id' => $coupon->id,

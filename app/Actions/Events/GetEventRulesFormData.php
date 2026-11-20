@@ -28,6 +28,8 @@ class GetEventRulesFormData
                 'startsAt' => $event->startsAt()?->toIso8601String(),
                 // Sin dorsales no se pide su rango ni hay pestaña «Dorsales» (1.23).
                 'usesBibs' => $event->uses_bibs,
+                // Patrocinado: sin cupones (§3.6, 1.28).
+                'sponsored' => $event->sponsored,
             ],
             'rules' => $rules === null ? null : [
                 'photoPrice' => $rules->photo_price,

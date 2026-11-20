@@ -52,8 +52,15 @@ class SettlePackage
                 return;
             }
 
-            $photos = PackagePhotos::of($item->entitlement)->get(['id', 'photographer_id']);
             $item->forceFill(['settled_at' => now()])->save();
+
+            // En el evento patrocinado no hay nada que repartir: el paquete
+            // solo queda completo (§3.6, 1.28).
+            if ($order->event()->value('sponsored')) {
+                return;
+            }
+
+            $photos = PackagePhotos::of($item->entitlement)->get(['id', 'photographer_id']);
 
             if ($photos->isNotEmpty()) {
                 $this->distribute($item, $photos);

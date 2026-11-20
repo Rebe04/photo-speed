@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\PhotographerVerificationController;
 use App\Http\Controllers\Admin\PlatformSettingsController;
 use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\SalesController;
+use App\Http\Controllers\Admin\SponsorshipController;
 use App\Http\Controllers\Admin\SportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VerificationController;
@@ -71,6 +72,13 @@ Route::middleware(['auth', 'verified', 'role:admin'])
             Route::post('orders/{order}/buyer-email', [OrderSupportController::class, 'changeBuyerEmail'])->name('orders.buyer-email');
         });
         // Cupones de descuento, solo el superadmin (1.27, CouponPolicy).
+        // El evento patrocinado (§3.6, 1.28): solo el superadmin (EventPolicy::sponsor).
+        Route::get('sponsored', [SponsorshipController::class, 'index'])->name('sponsored.index');
+        Route::middleware('throttle:30,1,admin-sponsored')->group(function () {
+            Route::put('sponsored/events/{event}', [SponsorshipController::class, 'update'])->name('sponsored.events.update');
+            Route::post('sponsored/events/{event}/packages', [SponsorshipController::class, 'storePackage'])->name('sponsored.packages.store');
+        });
+
         Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
         Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
         Route::patch('coupons/{coupon}', [CouponController::class, 'update'])->name('coupons.update');

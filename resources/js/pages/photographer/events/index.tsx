@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { CalendarSearch, ImageIcon } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { EnrollmentStatusBadge } from '@/components/enrollment-status-badge';
+import { SponsoredBadge } from '@/components/sponsored-badge';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { formatDeadline, formatEventDate } from '@/lib/format';
 import { index, show } from '@/routes/photographer/events';
@@ -97,8 +98,16 @@ function EventCard({ event }: { event: PhotographerEventSummary }) {
                 )}
             </div>
             <div className="flex flex-1 flex-col gap-2 p-4">
-                {event.enrollmentStatus && (
-                    <EnrollmentStatusBadge status={event.enrollmentStatus} />
+                {(event.enrollmentStatus || event.sponsored) && (
+                    <div className="flex flex-wrap gap-2">
+                        {event.enrollmentStatus && (
+                            <EnrollmentStatusBadge
+                                status={event.enrollmentStatus}
+                            />
+                        )}
+                        {/* Cobra por fuera, con el organizador (1.28). */}
+                        {event.sponsored && <SponsoredBadge />}
+                    </div>
                 )}
                 <h3 className="font-display text-lg leading-tight font-bold font-stretch-semi-expanded group-hover:underline group-hover:underline-offset-4">
                     {event.name}
