@@ -23,7 +23,11 @@ class GetSurplusPayments
     {
         $payments = Payment::query()
             ->whereNotNull('refund_due_at')
-            ->with(['order:id,buyer_id,buyer_email,event_id,status', 'order.event:id,name', 'order.buyer:id,name,email,phone', 'refunder:id,name'])
+            ->with([
+                'order:id,buyer_id,buyer_email,event_id,status', 'order.event:id,name', 'order.buyer:id,name,email,phone', 'refunder:id,name',
+                // El de un paquete de un evento patrocinado lo pagó su organizador (1.28b).
+                'sponsorPackage:id,event_id,photos', 'sponsorPackage.event:id,name,organizer_id', 'sponsorPackage.event.organizer:id,name,email,phone',
+            ])
             ->orderByRaw('refunded_at is not null')
             ->orderByRaw('case when refunded_at is null then refund_due_at end asc')
             ->orderByDesc('refunded_at')
@@ -33,16 +37,26 @@ class GetSurplusPayments
         return [
             'payments' => array_values(array_map(fn (Payment $payment): array => [
                 ...self::present($payment),
-                'order' => [
+                'order' => $payment->order === null ? null : [
                     'id' => $payment->order_id,
                     'status' => $payment->order->status->value,
                     'event' => $payment->order->event->name,
                 ],
-                'buyer' => [
+                'package' => $payment->sponsorPackage === null ? null : [
+                    'id' => $payment->sponsor_package_id,
+                    'photos' => $payment->sponsorPackage->photos,
+                    'event' => $payment->sponsorPackage->event->name,
+                ],
+                'buyer' => $payment->order !== null ? [
                     'name' => $payment->order->buyer->name,
                     'email' => $payment->order->buyer->email,
                     'orderEmail' => $payment->order->buyer_email,
                     'phone' => $payment->order->buyer->phone,
+                ] : [
+                    'name' => $payment->payer()->name,
+                    'email' => $payment->payer()->email,
+                    'orderEmail' => $payment->payer()->email,
+                    'phone' => $payment->payer()->phone,
                 ],
                 'canRefund' => $admin->can('refund', $payment),
             ], $payments->items())),

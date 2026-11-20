@@ -5,6 +5,7 @@ import { index as coupons } from '@/routes/organizer/events/coupons';
 import { index as photographers } from '@/routes/organizer/events/photographers';
 import { edit as editRules } from '@/routes/organizer/events/rules';
 import { index as sales } from '@/routes/organizer/events/sales';
+import { index as sponsorship } from '@/routes/organizer/events/sponsorship';
 import { cn } from '@/lib/utils';
 import type { EventStatus } from '@/types/events';
 
@@ -16,11 +17,15 @@ type EventTabsProps = {
         | 'photographers'
         | 'bibs'
         | 'sales'
-        | 'coupons';
+        | 'coupons'
+        | 'sponsorship';
     status: EventStatus;
     /** Sin dorsales no hay pestaña «Dorsales» (1.23). */
     usesBibs?: boolean;
-    /** En el patrocinado no hay pestaña «Cupones»: nadie paga (1.28). */
+    /**
+     * En el patrocinado no hay pestaña «Cupones»: nadie paga (1.28). Tiene
+     * «Patrocinio», con sus paquetes de fotos (1.28b), igual que el borrador.
+     */
     sponsored?: boolean;
     /** Marca la pestaña de reglas mientras falten para publicar. */
     rulesMissing?: boolean;
@@ -30,7 +35,8 @@ type EventTabsProps = {
  * Secciones de un evento en edición: sus datos (con la portada y el botón
  * de publicar), sus reglas, los fotógrafos inscritos y, desde que se
  * publica, la identificación de dorsales de sus fotos (si los usa), sus
- * ventas y sus cupones (1.27b).
+ * ventas y sus cupones (1.27b). En borrador y en el evento patrocinado,
+ * «Patrocinio»: sus paquetes de fotos (1.28b).
  */
 export function EventTabs({
     eventId,
@@ -49,7 +55,15 @@ export function EventTabs({
             href: photographers(eventId),
         },
         ...(status === 'draft'
-            ? []
+            ? [
+                  // En borrador se compra el primer paquete y así se activa
+                  // el modo patrocinado (1.28b).
+                  {
+                      key: 'sponsorship',
+                      label: 'Patrocinio',
+                      href: sponsorship(eventId),
+                  } as const,
+              ]
             : [
                   ...(usesBibs
                       ? [
@@ -62,7 +76,13 @@ export function EventTabs({
                       : []),
                   { key: 'sales', label: 'Ventas', href: sales(eventId) },
                   ...(sponsored
-                      ? []
+                      ? [
+                            {
+                                key: 'sponsorship',
+                                label: 'Patrocinio',
+                                href: sponsorship(eventId),
+                            } as const,
+                        ]
                       : [
                             {
                                 key: 'coupons',

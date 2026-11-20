@@ -13,10 +13,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Un intento de pagar una orden en la pasarela (docs/ESPECIFICACION.md §9,
- * tarea 1.14).
+ * tarea 1.14), o un paquete de fotos de un evento patrocinado (§3.6, 1.28b):
+ * es de uno de los dos.
  *
  * @property int $id
- * @property int $order_id
+ * @property int|null $order_id
+ * @property int|null $sponsor_package_id
  * @property string $gateway
  * @property string $reference
  * @property string|null $transaction_id
@@ -35,7 +37,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $refund_reference
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property-read Order $order
+ * @property-read Order|null $order
+ * @property-read SponsorPackage|null $sponsorPackage
  * @property-read User|null $refunder
  */
 #[Fillable(['gateway', 'reference', 'transaction_id', 'status', 'amount', 'charged_cents', 'charged_currency', 'method', 'payload', 'expires_at', 'checked_at'])]
@@ -50,6 +53,45 @@ class Payment extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /**
+     * @return BelongsTo<SponsorPackage, $this>
+     */
+    public function sponsorPackage(): BelongsTo
+    {
+        return $this->belongsTo(SponsorPackage::class);
+    }
+
+    /**
+     * Quien pagó: el comprador de la orden o el organizador del evento del
+     * paquete (1.28b).
+     */
+    public function payer(): User
+    {
+        return $this->order !== null
+            ? $this->order->buyer
+            : $this->sponsorPackage()->firstOrFail()->event->organizer;
+    }
+
+    /**
+     * El correo que se le pasa a la pasarela.
+     */
+    public function payerEmail(): string
+    {
+        return $this->order !== null ? $this->order->buyer_email : $this->payer()->email;
+    }
+
+    /**
+     * A dónde vuelve quien paga: su orden o la pestaña «Patrocinio» del evento.
+     */
+    public function returnUrl(): string
+    {
+        if ($this->order_id !== null) {
+            return route('orders.show', $this->order_id);
+        }
+
+        return route('organizer.events.sponsorship.index', $this->sponsorPackage()->firstOrFail()->event_id);
     }
 
     /**

@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { BalanceFigures } from '@/components/finances/balance-figures';
 import { Button } from '@/components/ui/button';
-import { formatCop, formatShortDate } from '@/lib/format';
+import { formatCop, formatDateTime, formatShortDate } from '@/lib/format';
 import { show as beneficiary } from '@/routes/admin/finances/beneficiaries';
 import { index } from '@/routes/admin/finances';
 import { index as payouts } from '@/routes/admin/payouts';
@@ -48,7 +48,25 @@ type FinancesProps = {
      * Lo que pagaron los organizadores por sus eventos patrocinados (§3.6,
      * 1.28): ingreso de la plataforma, fuera del libro de ventas.
      */
-    sponsored: { packages: number; photos: number; amount: number };
+    /** Los paquetes aprobados de los eventos patrocinados (1.28 y 1.28b). */
+    sponsored: {
+        packages: number;
+        photos: number;
+        amount: number;
+        /** La comisión de la pasarela de los pagados en línea. */
+        gatewayFees: number;
+        /** Los últimos, con el organizador y su NIT, para facturarlos por fuera. */
+        recent: {
+            id: number;
+            event: string;
+            organizer: string;
+            nit: string | null;
+            photos: number;
+            amount: number;
+            method: string;
+            approvedAt: string | null;
+        }[];
+    };
     beneficiaries: {
         id: number;
         name: string;
@@ -242,9 +260,10 @@ export default function Finances({
 }
 
 /**
- * Los paquetes prepagados de los eventos patrocinados (1.28): la
- * plataforma ya cobró, fuera de la pasarela, y no entran al cuadre porque
- * sus descargas no tienen partes en el libro.
+ * Los paquetes prepagados de los eventos patrocinados (1.28 y 1.28b): la
+ * plataforma ya cobró, en línea o por fuera, y no entran al cuadre porque
+ * sus descargas no tienen partes en el libro. Los últimos, con el NIT del
+ * organizador, para facturarlos por fuera de la plataforma.
  */
 function SponsoredSection({
     sponsored,
@@ -261,15 +280,57 @@ function SponsoredSection({
                         {sponsored.packages === 1
                             ? '1 paquete'
                             : `${sponsored.packages.toLocaleString('es-CO')} paquetes`}{' '}
-                        · {sponsored.photos.toLocaleString('es-CO')} fotos. Los
-                        pagó el organizador fuera de la pasarela; no entra al
-                        cuadre de las ventas.
+                        · {sponsored.photos.toLocaleString('es-CO')} fotos. No
+                        entra al cuadre de las ventas: no sale de una orden.
+                        {sponsored.gatewayFees > 0 &&
+                            ` La pasarela cobró ${formatCop(sponsored.gatewayFees)} de los pagados en línea.`}
                     </p>
                 </div>
                 <p className="text-figure text-xl font-medium">
                     {formatCop(sponsored.amount)}
                 </p>
             </div>
+
+            {sponsored.recent.length > 0 && (
+                <div className="grid gap-2">
+                    <h3 className="text-sm font-medium">
+                        Paquetes pagados, para facturar
+                    </h3>
+                    <ul className="divide-y rounded-lg border bg-card text-sm">
+                        {sponsored.recent.map((item) => (
+                            <li
+                                key={item.id}
+                                className="flex flex-wrap items-start justify-between gap-3 p-3"
+                            >
+                                <div className="grid min-w-0 gap-0.5">
+                                    <p className="font-medium break-words">
+                                        {item.organizer}
+                                        {item.nit && (
+                                            <span className="text-exif text-muted-foreground">
+                                                {' '}
+                                                · NIT {item.nit}
+                                            </span>
+                                        )}
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        {item.event} ·{' '}
+                                        {item.photos.toLocaleString('es-CO')}{' '}
+                                        fotos · {item.method}
+                                    </p>
+                                    {item.approvedAt && (
+                                        <p className="text-exif text-muted-foreground">
+                                            {formatDateTime(item.approvedAt)}
+                                        </p>
+                                    )}
+                                </div>
+                                <p className="text-figure font-medium">
+                                    {formatCop(item.amount)}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
         </section>
     );
 }

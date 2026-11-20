@@ -32,19 +32,25 @@ class SurplusPaymentRefunded extends Notification implements ShouldQueueAfterCom
 
     public function toMail(User $notifiable): MailMessage
     {
-        $payment = $this->payment->loadMissing('order.event');
+        $payment = $this->payment->loadMissing(['order.event', 'sponsorPackage.event']);
         $order = $payment->order;
         $pesos = $payment->chargedPesos();
         $amount = $pesos !== null ? Money::format($pesos) : $payment->charged_currency.' '.number_format(($payment->charged_cents ?? 0) / 100, 2, ',', '.');
 
         return (new MailMessage)
             ->subject(__('We refunded you :amount', ['amount' => $amount]))
-            ->line(__('We refunded :amount of a payment we received for order :order (:event).', [
-                'amount' => $amount,
-                'order' => $order->id,
-                'event' => $order->event->name,
-            ]))
-            ->line(match ($payment->surplus_reason) {
+            ->line($order !== null
+                ? __('We refunded :amount of a payment we received for order :order (:event).', [
+                    'amount' => $amount,
+                    'order' => $order->id,
+                    'event' => $order->event->name,
+                ])
+                // El paquete de un evento patrocinado (1.28b).
+                : __('We refunded :amount of a payment we received for the photo package of :event.', [
+                    'amount' => $amount,
+                    'event' => $payment->sponsorPackage?->event->name,
+                ]))
+            ->line($order === null ? __('The package was already paid, or the payment did not match its price, so that payment was extra.') : match ($payment->surplus_reason) {
                 SurplusReason::Duplicate => __('The order was already paid, so that payment was extra. Your photos are still yours.'),
                 SurplusReason::Withdrawal => __('You undid the purchase within the withdrawal period, so we refunded everything you paid.'),
                 default => __('The payment did not match the order total, so the order was not paid with it.'),

@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Sponsorship\GetSponsoredEvents;
 use App\Actions\Sponsorship\RegisterSponsorPackage;
+use App\Actions\Sponsorship\ReviewSponsorPackage;
 use App\Actions\Sponsorship\SetEventSponsored;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SetEventSponsoredRequest;
 use App\Http\Requests\Admin\StoreSponsorPackageRequest;
 use App\Models\Event;
+use App\Models\SponsorPackage;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,6 +61,36 @@ class SponsorshipController extends Controller
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Package registered.')]);
+
+        return to_route('admin.sponsored.index');
+    }
+
+    public function approve(Request $request, SponsorPackage $package, ReviewSponsorPackage $review): RedirectResponse
+    {
+        Gate::authorize('sponsor', Event::class);
+
+        /** @var User $admin */
+        $admin = $request->user();
+
+        $review->approve($package, $admin);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Package approved. We emailed the organizer.')]);
+
+        return to_route('admin.sponsored.index');
+    }
+
+    public function reject(Request $request, SponsorPackage $package, ReviewSponsorPackage $review): RedirectResponse
+    {
+        Gate::authorize('sponsor', Event::class);
+
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:300']])['reason'];
+
+        /** @var User $admin */
+        $admin = $request->user();
+
+        $review->reject($package, $admin, trim($reason));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Package rejected. We emailed the organizer.')]);
 
         return to_route('admin.sponsored.index');
     }

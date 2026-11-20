@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { edit, index } from '@/routes/organizer/events';
 import { edit as editRules } from '@/routes/organizer/events/rules';
+import { index as sponsorship } from '@/routes/organizer/events/sponsorship';
 import type { EditableEvent, SportOption } from '@/types/events';
 
 type EditEventProps = {
@@ -36,9 +37,23 @@ const requirements = [
     { key: 'cover_credit', label: 'Crédito de la portada guardado' },
     { key: 'rules', label: 'Reglas configuradas' },
     { key: 'prices', label: 'Precios desde el mínimo de la plataforma' },
+    // El evento patrocinado (1.28b).
+    {
+        key: 'sponsorship',
+        label: 'Compra un paquete de fotos para publicar el evento patrocinado',
+    },
+    {
+        key: 'sponsorship_pending',
+        label: 'Espera a que confirmemos el pago de tu paquete',
+    },
 ] as const;
 
-const shownOnlyIfMissing = new Set(['start_time', 'prices']);
+const shownOnlyIfMissing = new Set([
+    'start_time',
+    'prices',
+    'sponsorship',
+    'sponsorship_pending',
+]);
 
 /**
  * Editar un evento (EventController@edit). En borrador, la acción
@@ -73,7 +88,7 @@ export default function EditEvent({ event, sports }: EditEventProps) {
                 <header className="grid gap-3">
                     <div className="flex flex-wrap gap-2">
                         <EventStatusBadge status={event.status} />
-                        {/* Lo activa el superadmin (1.28). */}
+                        {/* Lo activa el superadmin, o su primer paquete (1.28b). */}
                         {event.sponsored && <SponsoredBadge />}
                     </div>
                     <h1 className="font-display text-3xl font-bold font-stretch-semi-expanded">
@@ -185,9 +200,16 @@ function PublishPanel({ event }: { event: EditableEvent }) {
                                             : 'text-muted-foreground'
                                     }
                                 >
-                                    {key === 'rules' && !done ? (
+                                    {(key === 'rules' ||
+                                        key === 'sponsorship' ||
+                                        key === 'sponsorship_pending') &&
+                                    !done ? (
                                         <Link
-                                            href={editRules(event.id)}
+                                            href={
+                                                key === 'rules'
+                                                    ? editRules(event.id)
+                                                    : sponsorship(event.id)
+                                            }
                                             className="underline underline-offset-4 hover:text-foreground"
                                         >
                                             {label}

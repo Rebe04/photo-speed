@@ -35,7 +35,10 @@ export type EditableEvent = {
     hasMinors: boolean;
     /** Sin dorsales, el competidor busca sus fotos con un selfie (1.23). */
     usesBibs: boolean;
-    /** Patrocinado (§3.6, 1.28): lo activa el superadmin. */
+    /**
+     * Patrocinado (§3.6, 1.28): lo activa el superadmin, o el organizador
+     * con su primer paquete aprobado en borrador (1.28b).
+     */
     sponsored: boolean;
     status: EventStatus;
     publishedAt: string | null;
@@ -49,6 +52,9 @@ export type EditableEvent = {
         | 'cover_credit'
         | 'rules'
         | 'prices'
+        // El patrocinado necesita un paquete aprobado y ninguno pendiente (1.28b).
+        | 'sponsorship'
+        | 'sponsorship_pending'
     )[];
     can: { publish: boolean; delete: boolean };
 };

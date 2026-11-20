@@ -351,5 +351,5 @@ test('the organizer sees the photos paid and used, and finances show what he pai
             ->where('sponsorship.downloads', 0)
             ->has('sponsorship.packages', 1));
 
-    expect(app(GetFinances::class)->handle()['sponsored'])->toBe(['packages' => 1, 'photos' => 300, 'amount' => 450000]);
+    expect(app(GetFinances::class)->handle()['sponsored'])->toMatchArray(['packages' => 1, 'photos' => 300, 'amount' => 450000, 'gatewayFees' => 0]);
 });

@@ -11,7 +11,9 @@ import type { OrderStatus } from '@/types/orders';
 
 type RefundsProps = {
     payments: (SurplusPayment & {
-        order: { id: number; status: OrderStatus; event: string };
+        /** Null en el pago de un paquete de un evento patrocinado (1.28b). */
+        order: { id: number; status: OrderStatus; event: string } | null;
+        package: { id: number; photos: number; event: string } | null;
         buyer: {
             name: string;
             email: string;
@@ -89,19 +91,34 @@ export default function Refunds({
                                             {payment.buyer.phone &&
                                                 ` · ${payment.buyer.phone}`}
                                         </p>
-                                        <Link
-                                            href={adminOrder(payment.order.id)}
-                                            className="inline-flex h-11 items-center gap-1 self-start text-foreground underline-offset-4 hover:underline sm:h-auto"
-                                        >
-                                            <span className="text-exif">
-                                                Orden {payment.order.id}
-                                            </span>{' '}
-                                            · {payment.order.event}
-                                            <ChevronRight
-                                                aria-hidden
-                                                className="size-4"
-                                            />
-                                        </Link>
+                                        {payment.order !== null ? (
+                                            <Link
+                                                href={adminOrder(
+                                                    payment.order.id,
+                                                )}
+                                                className="inline-flex h-11 items-center gap-1 self-start text-foreground underline-offset-4 hover:underline sm:h-auto"
+                                            >
+                                                <span className="text-exif">
+                                                    Orden {payment.order.id}
+                                                </span>{' '}
+                                                · {payment.order.event}
+                                                <ChevronRight
+                                                    aria-hidden
+                                                    className="size-4"
+                                                />
+                                            </Link>
+                                        ) : (
+                                            payment.package && (
+                                                <p>
+                                                    Paquete de{' '}
+                                                    {payment.package.photos.toLocaleString(
+                                                        'es-CO',
+                                                    )}{' '}
+                                                    fotos ·{' '}
+                                                    {payment.package.event}
+                                                </p>
+                                            )
+                                        )}
                                     </div>
                                 </SurplusPaymentCard>
                             </li>

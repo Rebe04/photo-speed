@@ -31,6 +31,7 @@ class FakeCheckoutController extends Controller
             'reference' => $payment->reference,
             'amount' => $payment->amount,
             'orderId' => $payment->order_id,
+            'returnUrl' => $payment->returnUrl(),
             'status' => $payment->status->value,
         ]);
     }
@@ -52,7 +53,7 @@ class FakeCheckoutController extends Controller
             payload: ['status' => $status->value],
         ));
 
-        return to_route('orders.show', $payment->order_id);
+        return redirect($payment->returnUrl());
     }
 
     private function payment(PaymentGateway $gateway, string $reference): Payment
