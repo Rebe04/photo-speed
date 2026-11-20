@@ -21,6 +21,6 @@ class PaymentPolicy
 
     public function refund(User $user, Payment $payment): bool
     {
-        return $user->hasRole(Role::Admin) && $payment->order->buyer_id !== $user->id;
+        return $user->hasRole(Role::Admin) && $payment->payer()->isNot($user);
     }
 }

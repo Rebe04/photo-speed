@@ -6,11 +6,13 @@ use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PayoutStatus;
+use App\Enums\SponsorPackageSource;
 use App\Models\Payment;
 use App\Models\Payout;
 use App\Models\SponsorPackage;
 use App\Models\User;
 use App\Support\LedgerBalances;
+use App\Support\Revenue;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -77,11 +79,7 @@ class GetFinances
                 ->all(),
             // Lo que pagaron los organizadores por los eventos patrocinados
             // (§3.6, 1.28): ingreso de la plataforma, fuera del libro de ventas.
-            'sponsored' => [
-                'packages' => SponsorPackage::query()->count(),
-                'photos' => (int) SponsorPackage::query()->sum('photos'),
-                'amount' => (int) SponsorPackage::query()->sum('amount'),
-            ],
+            'sponsored' => $this->sponsored(),
             // Pagos sobrantes que falta devolver a mano (1.18b).
             'pendingRefunds' => Payment::query()->whereNotNull('refund_due_at')->whereNull('refunded_at')->count(),
             'beneficiaries' => array_values(array_map(fn (User $user): array => [
@@ -103,6 +101,43 @@ class GetFinances
                 'prevUrl' => $beneficiaries->previousPageUrl(),
                 'nextUrl' => $beneficiaries->nextPageUrl(),
             ],
+        ];
+    }
+
+    /**
+     * Los paquetes aprobados de los eventos patrocinados (§3.6, 1.28 y
+     * 1.28b): ingreso de la plataforma fuera del libro de ventas. Los
+     * últimos, con el organizador y su NIT, para facturarlos por fuera.
+     *
+     * @return array<string, mixed>
+     */
+    private function sponsored(): array
+    {
+        $approved = SponsorPackage::query()->approved();
+
+        return [
+            'packages' => (clone $approved)->count(),
+            'photos' => (int) (clone $approved)->sum('photos'),
+            'amount' => (int) (clone $approved)->sum('amount'),
+            // La comisión de la pasarela de los pagados en línea.
+            'gatewayFees' => (int) (clone $approved)->where('source', SponsorPackageSource::Online)->get(['amount'])
+                ->sum(fn (SponsorPackage $package): int => Revenue::gatewayFee($package->amount)),
+            'recent' => (clone $approved)
+                ->with(['event:id,name,organizer_id', 'event.organizer:id,name', 'event.organizer.organizerProfile:id,user_id,organization_name,nit'])
+                ->latest('approved_at')
+                ->limit(50)
+                ->get()
+                ->map(fn (SponsorPackage $package): array => [
+                    'id' => $package->id,
+                    'event' => $package->event->name,
+                    'organizer' => $package->event->organizer->organizerProfile->organization_name ?? $package->event->organizer->name,
+                    'nit' => $package->event->organizer->organizerProfile?->nit,
+                    'photos' => $package->photos,
+                    'amount' => $package->amount,
+                    'method' => $package->method->label(),
+                    'approvedAt' => $package->approved_at?->toIso8601String(),
+                ])
+                ->all(),
         ];
     }
 

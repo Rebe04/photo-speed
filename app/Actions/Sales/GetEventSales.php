@@ -77,7 +77,7 @@ class GetEventSales
             'used' => $event->sponsoredPhotosUsed(),
             'orders' => $event->orders()->where('status', OrderStatus::Paid)->count(),
             'downloads' => PhotoDownload::query()->whereHas('photo', fn (Builder $photos) => $photos->where('event_id', $event->id))->count(),
-            'packages' => $event->sponsorPackages()->oldest('id')->get()->map(fn (SponsorPackage $package): array => [
+            'packages' => $event->sponsorPackages()->approved()->oldest('id')->get()->map(fn (SponsorPackage $package): array => [
                 'id' => $package->id,
                 'photos' => $package->photos,
                 'amount' => $package->amount,

@@ -97,7 +97,7 @@ class CreatePhotoUploads
      */
     public static function eventFull(Event $event): string
     {
-        return $event->sponsorPackages()->exists()
+        return $event->sponsorPackages()->approved()->exists()
             ? __('The event reached the photos paid by the organizer.')
             : __('The organizer has not paid for the photos of this event yet.');
     }

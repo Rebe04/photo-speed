@@ -6,8 +6,10 @@ import InputError from '@/components/input-error';
 import { MoneyInput } from '@/components/money-input';
 import { PercentInput } from '@/components/percent-input';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { formatCop } from '@/lib/format';
 import { minimumPrice } from '@/lib/pricing';
 import { edit } from '@/routes/admin/settings';
@@ -21,7 +23,30 @@ type SettingsProps = {
         /** Días antes de que la parte de una venta se pueda liquidar (§3.4). */
         balanceHoldDays: number;
     };
+    /** Los paquetes del evento patrocinado (§3.6, 1.28b). */
+    sponsored: SponsoredPricing;
 };
+
+type SponsoredPricing = {
+    /** Precio base por foto, con la pasarela incluida. */
+    photoPrice: number;
+    /** Lo mínimo que se queda la plataforma por foto, después de descuento y pasarela. */
+    minPhotoNet: number;
+    /** El mínimo de fotos de «Arma tu cupo». */
+    minPhotos: number;
+    /** Los predefinidos, con lo que pagaría el organizador hoy. */
+    tiers: {
+        photos: number;
+        discountBps: number;
+        amount: number;
+        /** El descuento se corta en el mínimo. */
+        floored: boolean;
+    }[];
+    acceptsTransfers: boolean;
+    transferInstructions: string | null;
+};
+
+const MAX_TIERS = 6;
 
 const EXAMPLE_PRICE = 45000;
 
@@ -29,7 +54,7 @@ const EXAMPLE_PRICE = 45000;
  * Comisiones globales (PlatformSettingsController). Aplican a los
  * borradores y a los eventos nuevos; los publicados conservan las suyas.
  */
-export default function Settings({ settings }: SettingsProps) {
+export default function Settings({ settings, sponsored }: SettingsProps) {
     const [platformFeeBps, setPlatformFeeBps] = useState<number | null>(
         settings.platformFeeBps,
     );
@@ -233,8 +258,267 @@ export default function Settings({ settings }: SettingsProps) {
                         </>
                     )}
                 </Form>
+
+                <SponsoredPricingForm pricing={sponsored} />
             </div>
         </>
+    );
+}
+
+/**
+ * Los precios de los paquetes que compra el organizador para su evento
+ * patrocinado (1.28b). El precio por foto incluye la comisión de la
+ * pasarela; el mínimo es lo que se queda la plataforma por foto al final,
+ * y ningún descuento baja de ahí.
+ */
+function SponsoredPricingForm({ pricing }: { pricing: SponsoredPricing }) {
+    const [tiers, setTiers] = useState(() =>
+        pricing.tiers.map((tier, position) => ({
+            key: position,
+            photos: tier.photos,
+            discountBps: tier.discountBps,
+        })),
+    );
+    const [nextKey, setNextKey] = useState(pricing.tiers.length);
+    const [acceptsTransfers, setAcceptsTransfers] = useState(
+        pricing.acceptsTransfers,
+    );
+
+    return (
+        <Form
+            {...PlatformSettingsController.updateSponsored.form()}
+            options={{ preserveScroll: true }}
+            className="grid gap-6 border-t pt-8"
+        >
+            {({ processing, errors }) => (
+                <>
+                    <div className="grid gap-1.5">
+                        <h2 className="font-display text-lg font-bold font-stretch-semi-expanded">
+                            Paquetes del evento patrocinado
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Lo que paga el organizador por las fotos de su
+                            evento patrocinado. El precio por foto ya incluye la
+                            comisión de la pasarela. El mínimo es lo que se
+                            queda la plataforma por foto después del descuento y
+                            de la pasarela: si un descuento lo baja, el precio
+                            se corta ahí.
+                        </p>
+                    </div>
+
+                    <div className="grid gap-6 sm:grid-cols-3">
+                        <div className="grid content-start gap-2">
+                            <Label htmlFor="sponsored_photo_price">
+                                Precio por foto
+                            </Label>
+                            <MoneyInput
+                                id="sponsored_photo_price"
+                                name="sponsored_photo_price"
+                                defaultValue={pricing.photoPrice}
+                                required
+                                className="h-11 sm:h-9"
+                            />
+                            <InputError
+                                message={errors.sponsored_photo_price}
+                            />
+                        </div>
+                        <div className="grid content-start gap-2">
+                            <Label htmlFor="sponsored_min_photo_net">
+                                Mínimo por foto
+                            </Label>
+                            <MoneyInput
+                                id="sponsored_min_photo_net"
+                                name="sponsored_min_photo_net"
+                                defaultValue={pricing.minPhotoNet}
+                                required
+                                className="h-11 sm:h-9"
+                            />
+                            <InputError
+                                message={errors.sponsored_min_photo_net}
+                            />
+                        </div>
+                        <div className="grid content-start gap-2">
+                            <Label htmlFor="sponsored_min_photos">
+                                Mínimo de «Arma tu cupo»
+                            </Label>
+                            <Input
+                                id="sponsored_min_photos"
+                                name="sponsored_min_photos"
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                step={1}
+                                defaultValue={pricing.minPhotos}
+                                required
+                                className="h-11 font-mono tabular-nums sm:h-9"
+                            />
+                            <InputError message={errors.sponsored_min_photos} />
+                        </div>
+                    </div>
+
+                    <fieldset className="grid gap-3">
+                        <legend className="mb-1 text-sm font-medium">
+                            Paquetes predefinidos
+                        </legend>
+                        <ul className="grid gap-3">
+                            {tiers.map((tier, position) => {
+                                const saved = pricing.tiers.find(
+                                    (item) =>
+                                        item.photos === tier.photos &&
+                                        item.discountBps === tier.discountBps,
+                                );
+
+                                return (
+                                    <li
+                                        key={tier.key}
+                                        className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+                                    >
+                                        <div className="grid gap-2">
+                                            <Label
+                                                htmlFor={`tier-photos-${tier.key}`}
+                                            >
+                                                Fotos
+                                            </Label>
+                                            <Input
+                                                id={`tier-photos-${tier.key}`}
+                                                name={`sponsored_tiers[${position}][photos]`}
+                                                type="number"
+                                                inputMode="numeric"
+                                                min={1}
+                                                step={1}
+                                                defaultValue={tier.photos}
+                                                required
+                                                className="h-11 font-mono tabular-nums sm:h-9"
+                                            />
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label
+                                                htmlFor={`tier-discount-${tier.key}`}
+                                            >
+                                                Descuento
+                                            </Label>
+                                            <PercentInput
+                                                id={`tier-discount-${tier.key}`}
+                                                name={`sponsored_tiers[${position}][discount_bps]`}
+                                                defaultBps={tier.discountBps}
+                                                required
+                                                className="h-11 sm:h-9"
+                                            />
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={tiers.length === 1}
+                                            onClick={() =>
+                                                setTiers((current) =>
+                                                    current.filter(
+                                                        (item) =>
+                                                            item.key !==
+                                                            tier.key,
+                                                    ),
+                                                )
+                                            }
+                                            className="h-11 sm:h-9"
+                                        >
+                                            Quitar
+                                        </Button>
+                                        {saved && (
+                                            <p className="text-sm text-muted-foreground sm:col-span-3">
+                                                Hoy cuesta{' '}
+                                                <span className="text-figure">
+                                                    {formatCop(saved.amount)}
+                                                </span>
+                                                {saved.floored &&
+                                                    ', con el tope del mínimo'}
+                                                .
+                                            </p>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                        <InputError message={errors.sponsored_tiers} />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={tiers.length >= MAX_TIERS}
+                            onClick={() => {
+                                setTiers((current) => [
+                                    ...current,
+                                    {
+                                        key: nextKey,
+                                        photos: 1000,
+                                        discountBps: 0,
+                                    },
+                                ]);
+                                setNextKey((current) => current + 1);
+                            }}
+                            className="h-11 justify-self-start sm:h-9"
+                        >
+                            Agregar paquete
+                        </Button>
+                    </fieldset>
+
+                    <fieldset className="grid gap-3">
+                        <legend className="mb-1 text-sm font-medium">
+                            Transferencias
+                        </legend>
+                        <input
+                            type="hidden"
+                            name="sponsored_accepts_transfers"
+                            value={acceptsTransfers ? '1' : '0'}
+                        />
+                        <div className="flex items-start gap-3">
+                            <Checkbox
+                                id="sponsored_accepts_transfers"
+                                checked={acceptsTransfers}
+                                onCheckedChange={(checked) =>
+                                    setAcceptsTransfers(checked === true)
+                                }
+                                className="mt-0.5"
+                            />
+                            <Label
+                                htmlFor="sponsored_accepts_transfers"
+                                className="leading-snug font-normal"
+                            >
+                                Aceptar transferencias con comprobante. Apágalo
+                                cuando la plataforma facture: desde ahí solo se
+                                paga en línea.
+                            </Label>
+                        </div>
+                        {acceptsTransfers && (
+                            <div className="grid gap-2">
+                                <Label htmlFor="sponsored_transfer_instructions">
+                                    A dónde transfieren
+                                </Label>
+                                <Textarea
+                                    id="sponsored_transfer_instructions"
+                                    name="sponsored_transfer_instructions"
+                                    defaultValue={
+                                        pricing.transferInstructions ?? ''
+                                    }
+                                    maxLength={1000}
+                                    rows={4}
+                                    placeholder="Banco, tipo y número de cuenta, titular y NIT."
+                                />
+                                <InputError
+                                    message={
+                                        errors.sponsored_transfer_instructions
+                                    }
+                                />
+                            </div>
+                        )}
+                    </fieldset>
+
+                    <Button
+                        disabled={processing}
+                        className="h-12 w-full sm:h-9 sm:w-auto sm:justify-self-start"
+                    >
+                        Guardar precios de los paquetes
+                    </Button>
+                </>
+            )}
+        </Form>
     );
 }
 

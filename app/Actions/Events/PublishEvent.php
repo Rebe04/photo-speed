@@ -3,6 +3,7 @@
 namespace App\Actions\Events;
 
 use App\Enums\EventStatus;
+use App\Enums\SponsorPackageStatus;
 use App\Models\Event;
 use App\Models\PlatformSetting;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,9 @@ class PublishEvent
                 'cover_credit' => __('Add who took the cover photo.'),
                 'rules' => __('Set the event rules before publishing.'),
                 'prices' => __('The prices are below the platform minimum. Update them in the rules.'),
+                // El evento patrocinado (§3.6, 1.28b).
+                'sponsorship' => __('Buy a photo package before publishing the sponsored event.'),
+                'sponsorship_pending' => __('Wait until we confirm your photo package payment before publishing.'),
             ];
 
             $missing = $event->missingForPublication();
@@ -46,6 +50,11 @@ class PublishEvent
             $event->status = EventStatus::Published;
             $event->published_at = now();
             $event->save();
+
+            // Un paquete que el organizador dejó sin pagar ya no activa el
+            // modo: se publicó como quedó (1.28b).
+            $event->sponsorPackages()->where('status', SponsorPackageStatus::AwaitingPayment)
+                ->update(['status' => SponsorPackageStatus::Expired, 'updated_at' => now()]);
 
             return $event;
         });

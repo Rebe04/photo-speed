@@ -8,7 +8,10 @@ import type { PaymentStatus } from '@/types/orders';
 type FakeCheckoutProps = {
     reference: string;
     amount: number;
-    orderId: number;
+    /** Null en el pago de un paquete de un evento patrocinado (1.28b). */
+    orderId: number | null;
+    /** A dónde vuelve: la orden o la pestaña «Patrocinio» del evento. */
+    returnUrl: string;
     status: PaymentStatus;
 };
 
@@ -29,7 +32,10 @@ export default function FakeCheckout({
             <div className="mx-auto flex max-w-lg flex-col gap-6 px-4 pt-6 pb-16 lg:pt-10">
                 <header className="flex flex-col gap-2">
                     <p className="text-exif text-muted-foreground">
-                        Orden {orderId} · {reference}
+                        {orderId !== null
+                            ? `Orden ${orderId}`
+                            : 'Paquete de fotos'}{' '}
+                        · {reference}
                     </p>
                     <h1 className="font-display text-5xl leading-none font-extrabold uppercase font-stretch-semi-expanded">
                         Pasarela de prueba

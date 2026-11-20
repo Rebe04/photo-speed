@@ -177,6 +177,20 @@ El organizador paga por adelantado y los competidores se llevan sus fotos gratis
 - **En el libro no entra nada por cada descarga,** porque nadie paga. El ingreso de la plataforma es el pago de cada paquete, registrado una vez.
 - **Los fotógrafos** suben sus fotos como en cualquier evento y en su panel ven las descargas, sin plata: cobran siempre por fuera, con el organizador.
 
+**El organizador compra sus paquetes (tarea 1.28b)**
+
+- **Precios, en Admin → Comisiones:** un precio base por foto ($700), unos paquetes predefinidos con su descuento (1.000 fotos con 5%, 2.500 con 10% y 5.000 con 15%) y «Arma tu cupo», desde un mínimo de fotos (200) al precio base. El precio incluye la comisión de la pasarela: el organizador ve un solo valor.
+- **El mínimo de la plataforma se respeta al final:** después del descuento y de la comisión de la pasarela, la plataforma nunca se queda con menos del mínimo por foto ($580, lo que da el 12% del paquete mínimo de $30.000 si cada competidor se lleva el suyo). Si un descuento lo baja, el precio se corta en ese mínimo.
+- **El organizador activa el modo él mismo,** en borrador, al comprar su primer paquete:
+    - **En línea:** con la pasarela del checkout. El paquete se suma al cupo y el evento queda patrocinado cuando la pasarela aprueba el pago.
+    - **Por transferencia,** mientras se resuelve la facturación: sube el comprobante (imagen o PDF, privado) y el paquete queda «En revisión». El superadmin lo aprueba (se suma al cupo y el evento queda patrocinado) o lo rechaza con un motivo; el organizador recibe un correo en los dos casos. Un interruptor en Comisiones, «Aceptar transferencias», la apaga: desde ahí solo se paga en línea.
+    - Mientras haya un paquete en revisión, el evento no se publica.
+- **Publicar:** un evento patrocinado no se publica sin al menos un paquete aprobado, para que ningún fotógrafo se inscriba en un evento que nunca va a tener cupo.
+- **Después de publicar:** el organizador compra más paquetes, en línea o con comprobante, para agrandar el cupo. Cambiar el modo sigue siendo solo del superadmin (arriba).
+- **El superadmin** sigue activando el modo y dando paquetes a su criterio, con el monto acordado por fuera o sin pago («Acordado con el organizador»).
+- **Sin devolución:** al comprar, el organizador acepta que las fotos que no se usen se pierden.
+- **Facturación, por fuera de la plataforma:** Finanzas lista los paquetes pagados con el organizador y su NIT, para facturarlos.
+
 ## 4. Flujos principales
 
 ### 4.1 Organizador crea evento
@@ -570,7 +584,10 @@ event_rules           event_id (unique), photo_price, package_price,
                       -- platform_fee_bps: copia de la global, fija al publicar
                       -- max_shared_discount_bps: el compartido del evento máximo; null = sin él (§3.5, 1.27b)
 platform_settings     platform_fee_bps, max_organizer_fee_bps, min_photo_fee, min_package_fee,
-                      balance_hold_days
+                      balance_hold_days, sponsored_photo_price, sponsored_min_photo_net,
+                      sponsored_min_photos, sponsored_tiers (json), sponsored_accepts_transfers,
+                      sponsored_transfer_instructions nullable
+                      -- sponsored_*: los precios de los paquetes del evento patrocinado (§3.6, 1.28b)
                       -- una sola fila: configuración global del admin
                       -- min_*_fee: comisión mínima en pesos, de la que sale el precio mínimo (§3.1)
                       -- balance_hold_days: días de retención de las ventas nuevas (§3.4, 1.18)
@@ -582,10 +599,14 @@ event_photographers   event_id, user_id, status (enum: pending|approved|rejected
                       -- rejected: rechazado o retirado por el organizador
                       -- shared_discount_*: el compartido del evento máximo que aceptó, y cuándo (1.27b)
                       -- accepted_sponsored: el modo que aceptó, patrocinado o normal; null (de antes): normal (§3.6, 1.28)
-sponsor_packages      id, event_id, photos, amount, method (enum: transfer|nequi|cash),
-                      reference nullable, created_by
-                      -- un paquete prepagado de fotos de un evento patrocinado (§3.6, 1.28);
-                      -- la suma de photos es el cupo del evento, de todos sus fotógrafos
+sponsor_packages      id, event_id, photos, amount, method (enum: transfer|nequi|cash|online|agreed),
+                      reference nullable, status (enum: awaiting_payment|in_review|approved|rejected|expired),
+                      source (enum: admin|online|transfer), discount_bps, receipt_path nullable,
+                      rejection_reason nullable, reviewed_by nullable, reviewed_at nullable,
+                      approved_at nullable, created_by
+                      -- un paquete prepagado de fotos de un evento patrocinado (§3.6, 1.28 y 1.28b);
+                      -- la suma de photos de los aprobados es el cupo del evento, de todos sus fotógrafos
+                      -- receipt_path: el comprobante de la transferencia, privado (1.28b)
 
 photos                id, event_id, photographer_id, original_path (unique),
                       original_name, size_bytes, ocr_path,
@@ -641,7 +662,7 @@ orders                id, buyer_id, buyer_email (respaldo), event_id, coupon_id 
                       -- withdrawn_at: el comprador la deshizo (retracto, 1.19c); solo en una orden `refunded`
                       -- subtotal: lo que se cobra, los precios menos el descuento del cupón (1.27)
                       -- gateway `sponsored`: la descarga gratis del evento patrocinado, $0 sin cupón (§3.6, 1.28)
-payments              id, order_id, gateway, reference unique, transaction_id,
+payments              id, order_id nullable, sponsor_package_id nullable, gateway, reference unique, transaction_id,
                       status (enum: pending|approved|declined|voided|error|expired),
                       amount, charged_cents nullable, charged_currency nullable, method, payload,
                       expires_at, checked_at,
@@ -1030,6 +1051,21 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - **La orden gratis:** dice «Lista» en vez de «Pagada» (también la de un cupón gratis), y la descarga del evento patrocinado no se puede deshacer: nadie pagó.
         - **Demo:** la Clásica Ciclística del Llano (borrador) es patrocinada, con un paquete de 2.000 fotos.
     - Hecho (2026-11-20).
+- [x] 1.28b El organizador compra los paquetes de su evento patrocinado: en línea o con comprobante de transferencia (§3.6)
+    - Los precios en Comisiones: precio base por foto, paquetes predefinidos con descuento, «Arma tu cupo» con su mínimo de fotos, el mínimo que se queda la plataforma por foto y «Aceptar transferencias».
+    - En el evento del organizador: elegir el paquete, ver el precio y pagarlo en línea o subir el comprobante. El primer paquete aprobado activa el modo en borrador.
+    - El pago en línea de un paquete con la misma pasarela; el comprobante, privado, con su revisión en Admin → Patrocinados y los correos de aprobado o rechazado.
+    - Publicar exige un paquete aprobado, y no se publica con uno en revisión.
+    - Finanzas: los paquetes pagados con el organizador y su NIT.
+    - **Cómo quedó:**
+        - **Datos:** `platform_settings.sponsored_*` (precio base, mínimo por foto, mínimo de «Arma tu cupo», paquetes predefinidos en JSON, «Aceptar transferencias» y a qué cuenta). `sponsor_packages` suma su estado (esperando pago, en revisión, aprobado, rechazado o vencido), su origen (superadmin, en línea o transferencia), el descuento, el comprobante y su revisión; solo los aprobados cuentan para el cupo. Un pago (`payments`) es de una orden o de un paquete (`sponsor_package_id`, con un CHECK de uno de los dos).
+        - **El precio** lo calcula el servidor (`PriceSponsorPackage`), redondeado hacia arriba a la centena, y se confirma con una firma, como el checkout: si cambia antes de pagar, se le muestra otra vez.
+        - **En línea:** el paquete queda esperando pago y se abre la pasarela; al volver, la pestaña «Patrocinio» pregunta por el pago. Aprobado, el paquete se suma al cupo, el evento en borrador queda patrocinado y el organizador recibe un correo. Un monto distinto, un segundo pago o un evento que ya se publicó como normal quedan para devolver a mano en Devoluciones. Un paquete sin pagar vence como una orden y, al publicar, los que quedaron sin pagar vencen; si después llega el pago, igual cuenta.
+        - **Por transferencia:** el comprobante (imagen o PDF, hasta 10 MB) se sube directo al disco privado con URL prefirmada, a la carpeta del evento. Al superadmin le llega un correo; en Admin → Patrocinados lo ve con un enlace temporal y lo aprueba o lo rechaza con un motivo.
+        - **Publicar:** el evento patrocinado necesita un paquete aprobado, y ninguno en revisión ni con el pago en proceso.
+        - **El superadmin** registra paquetes como antes, ahora también «Acordado con el organizador», con monto 0 si fue sin pago.
+        - **Pantallas:** la pestaña «Patrocinio» del evento (en borrador, y en lugar de «Cupones» en el evento patrocinado publicado), los pendientes de publicar con su enlace, «Comprobantes por revisar» en Admin → Patrocinados, «Paquetes del evento patrocinado» en Comisiones, «Paquetes pagados, para facturar» en Finanzas y el caso del paquete en Devoluciones.
+        - Hecho (2026-11-20).
 - [x] 1.29 Compras desde el navegador de Facebook o Instagram
     - Pasó en producción (orden 34, 2026-11-19): una compradora sin cuenta compró dentro del navegador de Facebook (Android) y pagó con Nequi. Tocó «Descargar» en la orden pagada y la descarga quedó registrada, pero ese navegador no guarda archivos. La orden solo la recordaba ese navegador (1.26), y nunca entró con el enlace del correo.
     - Detectar los navegadores de Facebook, Instagram, Messenger y TikTok. Avisar en la página del evento (una franja que se cierra) y en el pago (sin bloquear: «Seguir aquí»), con «Abrir en Chrome» en Android y la instrucción «⋯ → Abrir en el navegador» en iPhone.

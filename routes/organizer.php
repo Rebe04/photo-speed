@@ -9,6 +9,7 @@ use App\Http\Controllers\Organizer\EventOrderController;
 use App\Http\Controllers\Organizer\EventPhotographerController;
 use App\Http\Controllers\Organizer\EventRulesController;
 use App\Http\Controllers\Organizer\EventSalesController;
+use App\Http\Controllers\Organizer\EventSponsorshipController;
 use Illuminate\Support\Facades\Route;
 
 // El rol cierra la sección; que cada evento sea del organizador lo revisa EventPolicy.
@@ -51,6 +52,14 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
             ->name('events.orders.photos.download');
 
         // Sus cupones (§3.5, 1.27b).
+        // El patrocinio (§3.6, 1.28b): los paquetes de fotos del evento patrocinado.
+        Route::get('events/{event}/sponsorship', [EventSponsorshipController::class, 'index'])->name('events.sponsorship.index');
+        Route::middleware('throttle:20,1,organizer-sponsorship')->group(function () {
+            Route::post('events/{event}/sponsorship', [EventSponsorshipController::class, 'store'])->name('events.sponsorship.store');
+            Route::post('events/{event}/sponsorship/receipt-url', [EventSponsorshipController::class, 'receiptUrl'])->name('events.sponsorship.receipt-url');
+            Route::post('events/{event}/sponsorship/packages/{package}/pay', [EventSponsorshipController::class, 'pay'])->name('events.sponsorship.packages.pay');
+        });
+
         Route::get('events/{event}/coupons', [EventCouponController::class, 'index'])->name('events.coupons.index');
         Route::post('events/{event}/coupons', [EventCouponController::class, 'store'])
             ->middleware('throttle:30,1,organizer-coupon-store')

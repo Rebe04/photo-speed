@@ -69,6 +69,15 @@ class EventPolicy
         return $user->isSuperAdmin();
     }
 
+    /**
+     * Comprar los paquetes de fotos de su evento patrocinado (§3.6, 1.28b):
+     * el organizador de su evento. Cuándo puede lo dice SponsorPackageGuard.
+     */
+    public function buySponsorPackages(User $user, Event $event): bool
+    {
+        return $this->update($user, $event);
+    }
+
     public function publish(User $user, Event $event): bool
     {
         return $this->update($user, $event) && $event->isDraft();

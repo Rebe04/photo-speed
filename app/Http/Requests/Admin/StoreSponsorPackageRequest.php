@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Enums\ManualPaymentMethod;
+use App\Enums\SponsorPaymentMethod;
 use App\Models\Event;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 /**
  * Registrar un paquete prepagado de fotos (RegisterSponsorPackage): solo el
  * superadmin, con las fotos, el monto que pagó el organizador, cómo lo pagó
- * y la referencia.
+ * (o «Acordado con el organizador», sin pago, 1.28b) y la referencia.
  */
 class StoreSponsorPackageRequest extends FormRequest
 {
@@ -35,13 +35,13 @@ class StoreSponsorPackageRequest extends FormRequest
         return [
             'photos' => ['required', 'integer', 'min:1', 'max:1000000'],
             'amount' => ['required', 'integer', 'min:0', 'max:2000000000'],
-            'method' => ['required', Rule::enum(ManualPaymentMethod::class)],
+            'method' => ['required', Rule::enum(SponsorPaymentMethod::class)->only(SponsorPaymentMethod::admin())],
             'reference' => ['nullable', 'string', 'max:100'],
         ];
     }
 
-    public function paymentMethod(): ManualPaymentMethod
+    public function paymentMethod(): SponsorPaymentMethod
     {
-        return $this->enum('method', ManualPaymentMethod::class) ?? ManualPaymentMethod::Transfer;
+        return $this->enum('method', SponsorPaymentMethod::class) ?? SponsorPaymentMethod::Transfer;
     }
 }

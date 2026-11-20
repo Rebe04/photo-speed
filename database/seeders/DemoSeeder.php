@@ -12,7 +12,6 @@ use App\Enums\DocumentType;
 use App\Enums\EnrollmentMode;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
-use App\Enums\ManualPaymentMethod;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Enums\OrganizerProfileStatus;
@@ -20,6 +19,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\PayoutMethod;
 use App\Enums\PhotoStatus;
 use App\Enums\Role;
+use App\Enums\SponsorPaymentMethod;
 use App\Enums\SurplusReason;
 use App\Jobs\ProcessEventCover;
 use App\Jobs\ProcessPhotoJob;
@@ -145,10 +145,11 @@ class DemoSeeder extends Seeder
             $package = new SponsorPackage([
                 'photos' => 2000,
                 'amount' => 1_800_000,
-                'method' => ManualPaymentMethod::Transfer,
+                'method' => SponsorPaymentMethod::Transfer,
                 'reference' => 'DEMO-001',
             ]);
             $package->event_id = $event->id;
+            $package->approved_at = now();
             $package->created_by = $admin->id;
             $package->save();
         }

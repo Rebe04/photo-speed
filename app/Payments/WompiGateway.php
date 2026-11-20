@@ -53,8 +53,8 @@ class WompiGateway implements PaymentGateway
             'reference' => $payment->reference,
             'expiration-time' => $expiresAt,
             'signature:integrity' => hash('sha256', $payment->reference.$amountInCents.'COP'.$expiresAt.$this->config['integrity_secret']),
-            'redirect-url' => route('orders.show', $payment->order_id),
-            'customer-data:email' => $payment->order->buyer_email,
+            'redirect-url' => $payment->returnUrl(),
+            'customer-data:email' => $payment->payerEmail(),
         ]);
     }
 

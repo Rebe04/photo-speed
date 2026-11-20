@@ -77,6 +77,9 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::middleware('throttle:30,1,admin-sponsored')->group(function () {
             Route::put('sponsored/events/{event}', [SponsorshipController::class, 'update'])->name('sponsored.events.update');
             Route::post('sponsored/events/{event}/packages', [SponsorshipController::class, 'storePackage'])->name('sponsored.packages.store');
+            // El comprobante de una transferencia del organizador (1.28b).
+            Route::post('sponsored/packages/{package}/approve', [SponsorshipController::class, 'approve'])->name('sponsored.packages.approve');
+            Route::post('sponsored/packages/{package}/reject', [SponsorshipController::class, 'reject'])->name('sponsored.packages.reject');
         });
 
         Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
@@ -96,6 +99,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::get('settings', [PlatformSettingsController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [PlatformSettingsController::class, 'update'])->name('settings.update');
+        // Los precios de los paquetes del evento patrocinado (§3.6, 1.28b).
+        Route::put('settings/sponsored', [PlatformSettingsController::class, 'updateSponsored'])->name('settings.sponsored.update');
 
         // Gestor de contenidos del inicio (1.24).
         Route::get('home-content', [HomeContentController::class, 'edit'])->name('home-content.edit');

@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Enums\CoverStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\PhotoStatus;
+use App\Enums\SponsorPackageStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -299,9 +301,13 @@ class Event extends Model
         return max(0, $this->sponsoredPhotosQuota() - $this->sponsoredPhotosUsed());
     }
 
+    /**
+     * Las fotos de sus paquetes aprobados: uno esperando pago o en revisión
+     * no cuenta (1.28b).
+     */
     public function sponsoredPhotosQuota(): int
     {
-        return (int) $this->sponsorPackages()->sum('photos');
+        return (int) $this->sponsorPackages()->approved()->sum('photos');
     }
 
     public function sponsoredPhotosUsed(): int
@@ -462,7 +468,12 @@ class Event extends Model
      * Los precios se revisan otra vez porque el admin pudo subir el mínimo
      * después de guardarlos (§3.1).
      *
-     * @return list<'start_time'|'cover'|'cover_credit'|'rules'|'prices'>
+     * El evento patrocinado necesita un paquete aprobado, para que nadie se
+     * inscriba en un evento sin cupo, y no se publica con un comprobante en
+     * revisión ni un pago en proceso: al aprobarse ya no podría pasar a
+     * patrocinado (§3.6, 1.28b).
+     *
+     * @return list<'start_time'|'cover'|'cover_credit'|'rules'|'prices'|'sponsorship'|'sponsorship_pending'>
      */
     public function missingForPublication(): array
     {
@@ -474,7 +485,26 @@ class Event extends Model
             filled($this->cover_credit) ? null : 'cover_credit',
             $rules !== null ? null : 'rules',
             $rules === null || $this->meetsMinimumPrices($rules) ? null : 'prices',
+            ! $this->sponsored || $this->sponsorPackages()->approved()->exists() ? null : 'sponsorship',
+            $this->hasPendingSponsorPackage() ? 'sponsorship_pending' : null,
         ]));
+    }
+
+    /**
+     * Un paquete con el comprobante en revisión, o esperando pago con el
+     * pago en proceso en el banco (1.28b).
+     */
+    public function hasPendingSponsorPackage(): bool
+    {
+        return $this->sponsorPackages()
+            ->where(fn (Builder $packages) => $packages
+                ->where('status', SponsorPackageStatus::InReview)
+                ->orWhere(fn (Builder $awaiting) => $awaiting
+                    ->where('status', SponsorPackageStatus::AwaitingPayment)
+                    ->whereHas('payments', fn (Builder $payments) => $payments
+                        ->where('status', PaymentStatus::Pending)
+                        ->whereNotNull('transaction_id'))))
+            ->exists();
     }
 
     private function meetsMinimumPrices(EventRule $rules): bool

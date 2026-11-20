@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { HeartHandshake, Search } from 'lucide-react';
+import { Clock, ExternalLink, HeartHandshake, Search } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import SponsorshipController from '@/actions/App/Http/Controllers/Admin/SponsorshipController';
@@ -8,6 +8,7 @@ import { EventStatusBadge } from '@/components/event-status-badge';
 import InputError from '@/components/input-error';
 import { MoneyInput } from '@/components/money-input';
 import { SponsoredBadge } from '@/components/sponsored-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
     Select,
     SelectContent,
@@ -54,7 +56,25 @@ type Package = {
     /** Etiqueta del método («Transferencia», «Nequi»…). */
     method: string;
     reference: string | null;
+    /** Aprobado, en revisión… (1.28b). Solo los aprobados cuentan para el cupo. */
+    status:
+        | 'awaiting_payment'
+        | 'in_review'
+        | 'approved'
+        | 'rejected'
+        | 'expired';
+    statusLabel: string;
+    /** Lo dio el superadmin, o lo compró el organizador en línea o por transferencia. */
+    source: 'admin' | 'online' | 'transfer';
     createdAt: string | null;
+};
+
+/** Un comprobante de transferencia por revisar (1.28b). */
+type Review = Package & {
+    event: { id: number; name: string; status: EventStatus };
+    organizer: { name: string; email: string };
+    /** Enlace temporal al comprobante, privado. */
+    receiptUrl: string | null;
 };
 
 type SponsoredEvent = EventSummary & {
@@ -69,6 +89,7 @@ type SponsoredEvent = EventSummary & {
 };
 
 type SponsoredProps = {
+    reviews: Review[];
     events: SponsoredEvent[];
     search: string;
     results: EventSummary[];
@@ -80,9 +101,11 @@ type SponsoredProps = {
  * superadmin: los eventos en los que el organizador paga por adelantado y
  * los competidores descargan gratis (§3.6). Se activa en borrador; después
  * de publicado, solo antes de que haya fotos y de que empiece el evento, y
- * los fotógrafos inscritos deben aceptar las condiciones nuevas.
+ * los fotógrafos inscritos deben aceptar las condiciones nuevas. Arriba,
+ * los comprobantes de transferencia por revisar (1.28b).
  */
 export default function Sponsored({
+    reviews,
     events,
     search,
     results,
@@ -104,6 +127,8 @@ export default function Sponsored({
                         evento no recibe más fotos que las pagadas.
                     </p>
                 </div>
+
+                {reviews.length > 0 && <Reviews reviews={reviews} />}
 
                 <section className="grid gap-3">
                     <h2 className="font-semibold">Activar en un evento</h2>
@@ -210,7 +235,9 @@ function SponsoredEventCard({
     const left = Math.max(0, event.quota - event.used);
     const usedPercent =
         event.quota === 0 ? 0 : Math.min(100, (event.used / event.quota) * 100);
-    const paid = event.packages.reduce((total, item) => total + item.amount, 0);
+    const paid = event.packages
+        .filter((item) => item.status === 'approved')
+        .reduce((total, item) => total + item.amount, 0);
 
     return (
         <li className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:p-5">
@@ -270,6 +297,15 @@ function SponsoredEventCard({
                                     {formatThousands(item.photos)} fotos ·{' '}
                                     {item.method}
                                     {item.reference && ` · ${item.reference}`}
+                                    {item.status !== 'approved' && (
+                                        <Badge
+                                            variant="outline"
+                                            className="ml-2 gap-1.5"
+                                        >
+                                            <Clock aria-hidden />
+                                            {item.statusLabel}
+                                        </Badge>
+                                    )}
                                     {item.createdAt && (
                                         <span className="block text-exif text-muted-foreground">
                                             {formatDateTime(item.createdAt)}
@@ -291,6 +327,154 @@ function SponsoredEventCard({
                 <SetSponsored event={event} sponsored />
             </div>
         </li>
+    );
+}
+
+/**
+ * Los comprobantes de transferencia que subieron los organizadores (1.28b):
+ * aprobarlo suma el paquete al cupo y, en borrador, deja el evento
+ * patrocinado; rechazarlo pide un motivo. Al organizador le llega un correo.
+ */
+function Reviews({ reviews }: { reviews: Review[] }) {
+    return (
+        <section className="grid gap-3">
+            <h2 className="font-semibold">Comprobantes por revisar</h2>
+            <ul className="grid gap-3">
+                {reviews.map((review) => (
+                    <li
+                        key={review.id}
+                        className="grid gap-3 rounded-lg border bg-card p-4"
+                    >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="grid min-w-0 gap-1">
+                                <p className="font-medium break-words">
+                                    {review.event.name}
+                                </p>
+                                <p className="text-exif break-all text-muted-foreground">
+                                    {review.organizer.name} ·{' '}
+                                    {review.organizer.email}
+                                </p>
+                                <p className="text-sm">
+                                    {formatThousands(review.photos)} fotos
+                                    {review.createdAt &&
+                                        ` · ${formatDateTime(review.createdAt)}`}
+                                </p>
+                            </div>
+                            <p className="text-figure text-lg font-medium">
+                                {formatCop(review.amount)}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            {review.receiptUrl && (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="h-11 sm:h-9"
+                                >
+                                    <a
+                                        href={review.receiptUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <ExternalLink aria-hidden />
+                                        Ver comprobante
+                                    </a>
+                                </Button>
+                            )}
+                            <Form
+                                {...SponsorshipController.approve.form(
+                                    review.id,
+                                )}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing }) => (
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="h-11 sm:h-9"
+                                    >
+                                        Aprobar
+                                    </Button>
+                                )}
+                            </Form>
+                            <RejectReview review={review} />
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+function RejectReview({ review }: { review: Review }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <Button
+                variant="outline"
+                onClick={() => setOpen(true)}
+                className="h-11 sm:h-9"
+            >
+                Rechazar
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogTitle>Rechazar el comprobante</DialogTitle>
+                    <DialogDescription>
+                        El paquete no cuenta para el cupo. Al organizador le
+                        llega un correo con el motivo, y puede comprarlo otra
+                        vez.
+                    </DialogDescription>
+                    <Form
+                        {...SponsorshipController.reject.form(review.id)}
+                        options={{ preserveScroll: true }}
+                        onSuccess={() => setOpen(false)}
+                        className="grid gap-4"
+                    >
+                        {({ processing, errors }) => (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label
+                                        htmlFor={`reject-reason-${review.id}`}
+                                    >
+                                        Motivo
+                                    </Label>
+                                    <Textarea
+                                        id={`reject-reason-${review.id}`}
+                                        name="reason"
+                                        required
+                                        maxLength={300}
+                                        placeholder="El comprobante no se lee."
+                                    />
+                                    <InputError message={errors.reason} />
+                                    <InputError message={errors.package} />
+                                </div>
+                                <DialogFooter className="gap-2">
+                                    <DialogClose asChild>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="h-11 sm:h-9"
+                                        >
+                                            Cancelar
+                                        </Button>
+                                    </DialogClose>
+                                    <Button
+                                        type="submit"
+                                        variant="destructive"
+                                        disabled={processing}
+                                        className="h-11 sm:h-9"
+                                    >
+                                        Rechazar
+                                    </Button>
+                                </DialogFooter>
+                            </>
+                        )}
+                    </Form>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
 
@@ -351,7 +535,7 @@ function NewPackage({
                         <Field
                             id={`package-amount-${eventId}`}
                             label="Monto que pagó"
-                            hint="Lo del trato con el organizador."
+                            hint="Lo del trato con el organizador; 0 si fue sin pago."
                             error={errors.amount}
                         >
                             <MoneyInput

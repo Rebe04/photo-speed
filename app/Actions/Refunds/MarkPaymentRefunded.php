@@ -43,7 +43,7 @@ class MarkPaymentRefunded
             return $payment;
         });
 
-        $payment->order->buyer->notify(new SurplusPaymentRefunded($payment));
+        $payment->payer()->notify(new SurplusPaymentRefunded($payment));
 
         return $payment;
     }
