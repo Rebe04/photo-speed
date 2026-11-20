@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Rules\Turnstile;
+use App\Support\InAppBrowser;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -49,6 +50,9 @@ class HandleInertiaRequests extends Middleware
             // La llave pública de Turnstile (1.22), o null si no se pide. Va
             // aquí y no en Vite: cambiarla no obliga a compilar de nuevo.
             'turnstileSiteKey' => Turnstile::siteKey(),
+            // El navegador de Facebook, Instagram, Messenger o TikTok (1.29):
+            // ahí las descargas no se guardan y se avisa que se abra en Chrome.
+            'inAppBrowser' => InAppBrowser::detect($request->userAgent()),
         ];
     }
 }

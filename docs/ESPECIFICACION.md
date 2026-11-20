@@ -1011,11 +1011,17 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - «Descargar gratis» en la página del evento: orden de $0 sin pasarela, con correo y términos, sin partes en el libro.
     - El panel del fotógrafo con descargas en vez de ventas, y Admin → el evento con los paquetes pagados y las fotos usadas.
     - Antes del plan: cerrar los puntos «Por decidir» de §3.6.
-- [ ] 1.29 Compras desde el navegador de Facebook o Instagram
+- [x] 1.29 Compras desde el navegador de Facebook o Instagram
     - Pasó en producción (orden 34, 2026-11-19): una compradora sin cuenta compró dentro del navegador de Facebook (Android) y pagó con Nequi. Tocó «Descargar» en la orden pagada y la descarga quedó registrada, pero ese navegador no guarda archivos. La orden solo la recordaba ese navegador (1.26), y nunca entró con el enlace del correo.
     - Detectar los navegadores de Facebook, Instagram, Messenger y TikTok. Avisar en la página del evento (una franja que se cierra) y en el pago (sin bloquear: «Seguir aquí»), con «Abrir en Chrome» en Android y la instrucción «⋯ → Abrir en el navegador» en iPhone.
     - En la orden pagada, en vez de «Descargar», «Abrir en Chrome para descargar»: un enlace firmado de pocos minutos a la misma orden, que la deja recordada en ese navegador (la cookie de 1.26), sin iniciar sesión.
     - En el log de Laravel: cuándo se abre y se usa el enlace del correo, con su estado, y cada descarga. Sin IP, correo ni firma. El log de accesos de nginx sigue apagado: guardaría las URLs firmadas.
+    - Hecho (2026-11-19):
+        - El servidor reconoce el navegador por el User-Agent (`InAppBrowser`) y lo comparte con todas las páginas (`inAppBrowser`).
+        - La franja sale en las páginas públicas, menos en el pago y la orden, que traen su propio aviso. En el pago, «Abrir en Chrome» lleva al evento: el carrito vive en el navegador, así que allá se arma otra vez.
+        - En la orden pagada, dentro de la app, las fotos se ven en grande pero no se descargan: bajarlas ahí no las guarda y cerraría el retracto. El enlace firmado (`orders.handoff`) vence en `order_handoff_minutes` (15) y solo se genera dentro de la app.
+        - En iPhone no hay forma de abrir Safari desde la página: se explica el menú ⋯ de la app y se copia el enlace.
+        - Quedan en el log: «Login link opened», «Login link used», «Purchased photo downloaded» y «Order opened in another browser», con la app si vino de una.
 - [x] 1.30 Entregar las fotos desde la orden y verlas en grande
     - Para clientes que piden sus fotos por WhatsApp: antes había que generar a mano una URL temporal desde la consola.
     - **Admin** (Ventas → la orden pagada): «Entregar las fotos», con las que el comprador puede descargar hoy de la orden (las de su página, no las que cubría el paquete al confirmarla), cada una con su descarga del original.

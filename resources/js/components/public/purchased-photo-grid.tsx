@@ -13,6 +13,12 @@ import type { PurchasedPhoto } from '@/types/purchases';
 
 type PurchasedPhotoGridProps = {
     photos: PurchasedPhoto[];
+    /**
+     * Falso dentro del navegador de Facebook o Instagram (1.29): ahí la
+     * descarga no se guarda en el teléfono, y bajarla igual cerraría el
+     * retracto. Las fotos se siguen viendo en grande.
+     */
+    downloadable?: boolean;
     className?: string;
 };
 
@@ -30,6 +36,7 @@ type PurchasedPhotoGridProps = {
  */
 export function PurchasedPhotoGrid({
     photos,
+    downloadable = true,
     className,
 }: PurchasedPhotoGridProps) {
     const mode = usePhotoSaveMode();
@@ -51,7 +58,9 @@ export function PurchasedPhotoGrid({
     const viewerAction = (view: EventPhoto) => {
         const photo = photos.find((item) => item.id === view.id);
 
-        return photo ? saveButton(photo, 'h-12 text-base') : null;
+        return photo && downloadable
+            ? saveButton(photo, 'h-12 text-base')
+            : null;
     };
 
     return (
@@ -113,12 +122,12 @@ export function PurchasedPhotoGrid({
                                     {formatCameraTime(photo.takenAt)}
                                 </p>
                             )}
-                            {saveButton(photo, 'mt-2')}
+                            {downloadable && saveButton(photo, 'mt-2')}
                         </li>
                     );
                 })}
             </ul>
-            <PhotoSaveHint mode={mode} />
+            {downloadable && <PhotoSaveHint mode={mode} />}
             <PhotoLightbox
                 photos={views}
                 index={open}

@@ -8,6 +8,7 @@ use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocalMediaDownloadController;
 use App\Http\Controllers\Orders\OrderController;
 use App\Http\Controllers\Orders\OrderDownloadController;
+use App\Http\Controllers\Orders\OrderHandoffController;
 use App\Http\Controllers\Orders\OrderPaymentController;
 use App\Http\Controllers\Orders\OrderWithdrawalController;
 use App\Http\Controllers\Payments\FakeCheckoutController;
@@ -51,6 +52,8 @@ Route::controller(CheckoutController::class)->prefix('eventos/{event:slug}')->na
 Route::get('ordenes/{order}', [OrderController::class, 'show'])->name('orders.show');
 Route::post('ordenes/{order}/pagar', OrderPaymentController::class)->middleware('throttle:payment')->name('orders.pay');
 Route::get('ordenes/{order}/fotos/{photo}/descargar', OrderDownloadController::class)->name('orders.download');
+// Abrir la orden pagada en Chrome o Safari desde el navegador de Facebook (1.29).
+Route::get('ordenes/{order}/abrir', OrderHandoffController::class)->middleware('signed')->name('orders.handoff');
 // Retracto (§9, 1.19c): deshacer la orden pagada.
 Route::post('ordenes/{order}/retracto', OrderWithdrawalController::class)->name('orders.withdraw');
 

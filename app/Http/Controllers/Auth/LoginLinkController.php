@@ -6,9 +6,11 @@ use App\Actions\Auth\LoginWithLink;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginLinkRequest;
 use App\Jobs\SendLoginLinkJob;
+use App\Support\InAppBrowser;
 use App\Support\LoginLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,6 +41,13 @@ class LoginLinkController extends Controller
     {
         ['state' => $state, 'user' => $user] = LoginLink::inspect($request);
 
+        // Para saber, si alguien no pudo entrar, si llegó a abrirlo (1.29).
+        Log::info('Login link opened.', [
+            'user_id' => $user?->id,
+            'state' => $state,
+            'in_app' => InAppBrowser::app($request->userAgent()),
+        ]);
+
         if ($state === 'ready' && $user !== null && $request->user()?->is($user)) {
             return redirect(LoginLink::destination($request));
         }
@@ -54,7 +63,16 @@ class LoginLinkController extends Controller
     {
         ['state' => $state, 'user' => $user] = LoginLink::inspect($request);
 
-        if ($state !== 'ready' || $user === null || ! $login->handle($request, $user)) {
+        $signedIn = $state === 'ready' && $user !== null && $login->handle($request, $user);
+
+        Log::info('Login link used.', [
+            'user_id' => $user?->id,
+            'state' => $state,
+            'signed_in' => $signedIn,
+            'in_app' => InAppBrowser::app($request->userAgent()),
+        ]);
+
+        if (! $signedIn) {
             return redirect(LoginLink::url($request));
         }
 

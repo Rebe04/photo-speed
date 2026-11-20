@@ -12,6 +12,8 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Photo;
 use App\Models\User;
+use App\Support\InAppBrowser;
+use App\Support\OrderHandoff;
 use App\Support\OrderLine;
 
 /**
@@ -128,6 +130,9 @@ class GetOrder
             'ready' => $entitlements->count() === $order->items->count(),
             // Con la sesión de su cuenta, todas sus compras están en «Mis compras».
             'isBuyer' => $viewer?->id === $order->buyer_id,
+            // Desde el navegador de Facebook o Instagram, el enlace firmado
+            // para abrirla en Chrome o Safari y descargar allá (1.29).
+            'handoffUrl' => InAppBrowser::detect(request()->userAgent()) !== null ? OrderHandoff::url($order) : null,
             ...$this->purchase->handle($entitlements, fn (Photo $photo): string => route('orders.download', [$order, $photo])),
         ];
     }

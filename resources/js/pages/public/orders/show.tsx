@@ -2,6 +2,7 @@ import { Form, Head, Link, usePoll } from '@inertiajs/react';
 import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import OrderPaymentController from '@/actions/App/Http/Controllers/Orders/OrderPaymentController';
+import { InAppBrowserNotice } from '@/components/public/in-app-browser-notice';
 import { OrderLines } from '@/components/public/order-lines';
 import { OrderWithdrawal } from '@/components/public/order-withdrawal';
 import { PurchasedPackages } from '@/components/public/purchased-packages';
@@ -9,6 +10,7 @@ import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
 import { formatCop, formatDateTime, formatShortDate } from '@/lib/format';
+import { useInAppBrowser } from '@/lib/in-app-browser';
 import events from '@/routes/events';
 import { show as purchasedEvent } from '@/routes/purchases';
 import type { PublicEvent } from '@/types/media';
@@ -21,6 +23,11 @@ type OrderPurchase = Purchase & {
     ready: boolean;
     /** Quien la mira tiene la sesión de la cuenta que compró. */
     isBuyer: boolean;
+    /**
+     * Desde el navegador de Facebook o Instagram, el enlace firmado que la
+     * abre en Chrome o Safari (OrderHandoff, 1.29); null en los demás.
+     */
+    handoffUrl: string | null;
 };
 
 type OrderPageProps = {
@@ -45,6 +52,7 @@ const REFUSED = ['declined', 'voided', 'error'];
  */
 export default function OrderPage({ event, order, purchase }: OrderPageProps) {
     const preparing = purchase !== null && !purchase.ready;
+    const browser = useInAppBrowser();
     const refundedUnpaid = order.chargedUnpaid && allRefunded(order);
     const { start, stop } = usePoll(
         POLL_MS,
@@ -97,9 +105,21 @@ export default function OrderPage({ event, order, purchase }: OrderPageProps) {
 
                 {purchase?.ready && (
                     <>
+                        {/* Dentro de Facebook o Instagram, las fotos se
+                            descargan en Chrome o Safari (1.29). */}
+                        {browser && purchase.handoffUrl && (
+                            <InAppBrowserNotice
+                                browser={browser}
+                                variant="order"
+                                url={purchase.handoffUrl}
+                            />
+                        )}
                         <PurchasedPackages packages={purchase.packages} />
                         {purchase.photos.length > 0 && (
-                            <PurchasedPhotoGrid photos={purchase.photos} />
+                            <PurchasedPhotoGrid
+                                photos={purchase.photos}
+                                downloadable={!purchase.handoffUrl}
+                            />
                         )}
                         {purchase.isBuyer && (
                             <Button
@@ -254,7 +274,13 @@ function OrderStatusNotice({
 
         return (
             <StatusNotice tone="success" title="Pagada">
-                {purchase.isBuyer ? (
+                {purchase.handoffUrl ? (
+                    // Dentro de Facebook o Instagram se descarga en otro navegador (1.29).
+                    <>
+                        Recibimos tu pago y tus fotos están listas. Ábrelas en
+                        tu navegador para descargarlas, sin marca de agua.
+                    </>
+                ) : purchase.isBuyer ? (
                     <>
                         Recibimos tu pago. Descarga tus fotos aquí, sin marca de
                         agua. Siempre las tienes en Mis compras.

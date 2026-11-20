@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import { TermsCheckbox, TermsLink } from '@/components/legal/terms-checkbox';
 import { useCart } from '@/components/public/cart';
 import { CouponField } from '@/components/public/coupon-field';
+import { InAppBrowserNotice } from '@/components/public/in-app-browser-notice';
 import type { AppliedCoupon } from '@/components/public/coupon-field';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { StatusNotice } from '@/components/status-notice';
@@ -20,6 +21,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { formatCop, formatDateTime, formatDeadline } from '@/lib/format';
+import { useInAppBrowser } from '@/lib/in-app-browser';
 import events from '@/routes/events';
 import legal from '@/routes/legal';
 import type { PublicEvent } from '@/types/media';
@@ -76,6 +78,7 @@ export default function Checkout({
     const hasPackage = lines.some((line) => line.type === 'package');
     const isSuperAdmin = usePage().props.auth.isSuperAdmin;
     const payable = total - (coupon?.discount ?? 0);
+    const browser = useInAppBrowser();
 
     return (
         <>
@@ -96,6 +99,17 @@ export default function Checkout({
                         Tu orden
                     </h1>
                 </header>
+
+                {/* Dentro de Facebook o Instagram (1.29): mejor pagar en Chrome
+                    o Safari. El carrito vive en este navegador, así que allá
+                    se arma otra vez desde el evento. */}
+                {browser && (
+                    <InAppBrowserNotice
+                        browser={browser}
+                        variant="checkout"
+                        url={events.show.url(event.slug)}
+                    />
+                )}
 
                 <RemovedLines removed={removed} />
 

@@ -6,9 +6,11 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Photo;
 use App\Models\PhotoDownload;
+use App\Support\InAppBrowser;
 use App\Support\Media;
 use App\Support\PhotoAccess;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * La descarga de una foto comprada (docs/ESPECIFICACION.md §4.3, tarea
@@ -42,6 +44,14 @@ class DownloadPhoto
                 'created_at' => now(),
             ])->values()->all());
         });
+
+        // Si alguien dice que no pudo descargar, el log dice si lo intentó y
+        // desde dónde (1.29): el navegador de Facebook no guarda archivos.
+        Log::info('Purchased photo downloaded.', [
+            'buyer_id' => $buyerId,
+            'photo_id' => $photo->id,
+            'in_app' => InAppBrowser::app(request()->userAgent()),
+        ]);
 
         $photo->loadMissing('event');
         $filename = "{$photo->event->slug}-{$photo->id}.jpg";
