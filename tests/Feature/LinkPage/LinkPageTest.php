@@ -28,7 +28,7 @@ function hits(LinkPageHitKind $kind): int
 test('/qr counts a scan and goes to the link page, whatever it carries', function () {
     $this->withHeader('User-Agent', BROWSER)
         ->get('/qr?utm_source=pendon')
-        ->assertRedirect(route('links.show'))
+        ->assertRedirect(route('links.show', ['origen' => 'qr']))
         ->assertCookie(RecordLinkPageHit::COOKIE);
 
     expect(hits(LinkPageHitKind::Scan))->toBe(1)
@@ -47,6 +47,14 @@ test('arriving from /qr does not count a visit too', function () {
 
     expect(hits(LinkPageHitKind::Scan))->toBe(1)
         ->and(hits(LinkPageHitKind::Visit))->toBe(0);
+});
+
+// Pasó en producción: el lector de QR abre /qr con sus propias cookies y el
+// navegador abre /enlaces sin ellas. La marca va en la URL.
+test('arriving from /qr in another app, without the cookie, does not count a visit', function () {
+    $this->withHeader('User-Agent', BROWSER)->get('/enlaces?origen=qr')->assertOk();
+
+    expect(hits(LinkPageHitKind::Visit))->toBe(0);
 });
 
 test('a direct visit counts once per browser every 30 minutes', function () {
@@ -72,7 +80,7 @@ test('a repeated scan within 30 minutes does not count again', function () {
     $this->withHeader('User-Agent', BROWSER)
         ->withCookie(RecordLinkPageHit::COOKIE, '1')
         ->get('/qr')
-        ->assertRedirect(route('links.show'));
+        ->assertRedirect(route('links.show', ['origen' => 'qr']));
 
     expect(hits(LinkPageHitKind::Scan))->toBe(0);
 });

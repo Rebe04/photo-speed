@@ -822,8 +822,8 @@ link_page_hits        id, kind (enum: scan|visit|click), link_page_link_id nulla
 
 - **Para qué:** un solo QR impreso en todos los pendones (`photospeed.com.co/qr`), que nunca cambia. Lleva a una página de enlaces propia, como Linktree, que el superadmin gestiona. Es también el enlace de la bio en las redes.
 - **Rutas,** con cuenta o sin ella:
-    - `/qr` registra un escaneo y redirige a `/enlaces`. Ignora los parámetros que traiga.
-    - `/enlaces` es la página. Registra una visita solo si la persona llegó directo, no desde `/qr`.
+    - `/qr` registra un escaneo y redirige a `/enlaces?origen=qr`. Ignora los parámetros que traiga.
+    - `/enlaces` es la página. Registra una visita solo si la persona llegó directo, no desde `/qr`. La marca `origen=qr` va en la URL porque el lector de QR suele abrir `/qr` con sus propias cookies y el navegador abre `/enlaces` sin ellas (pasó en producción, 2026-11-24).
     - Cada fila pasa por `/enlaces/ir/{enlace}` o `/enlaces/evento/{slug}`, que registran el clic y redirigen. El destino sale del enlace guardado, nunca de la URL (sin redirección abierta). Un enlace borrado o inactivo, o un evento que ya no es público, redirige a `/enlaces`.
 - **La página:** una columna angosta pensada para el celular, con los colores y tipografía de la marca (`docs/BRAND.md`), sin el menú del sitio. Arriba, el logo y un texto corto opcional. Todas las filas tienen el mismo formato: una miniatura cuadrada pequeña a la izquierda y el texto.
     - **Primero, los eventos:** los N públicos más recientes por fecha (N de 0 a 3, lo fija el superadmin). La miniatura es la portada del evento; sin portada, el color de la marca. Debajo del nombre: «15 nov · 1.240 fotos» si ya tiene fotos listas, o «15 nov · Fotos pronto» si todavía no.
