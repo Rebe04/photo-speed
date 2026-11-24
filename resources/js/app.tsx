@@ -15,6 +15,9 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
+            // La página de enlaces (1.31) va sin el menú del sitio, como Linktree.
+            case name === 'public/links':
+                return null;
             case name === 'welcome':
             case name.startsWith('public/'):
                 return PublicLayout;

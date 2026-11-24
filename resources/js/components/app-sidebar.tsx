@@ -11,6 +11,7 @@ import {
     HeartHandshake,
     Landmark,
     LayoutTemplate,
+    QrCode,
     Medal,
     Percent,
     ReceiptText,
@@ -38,6 +39,7 @@ import { index as adminBibs } from '@/routes/admin/bibs';
 import { index as adminCoupons } from '@/routes/admin/coupons';
 import { index as finances } from '@/routes/admin/finances';
 import { edit as homeContent } from '@/routes/admin/home-content';
+import { index as adminLinks } from '@/routes/admin/links';
 import { index as hiddenPhotos } from '@/routes/admin/photos/hidden';
 import { index as adminSales } from '@/routes/admin/sales';
 import { index as adminSponsored } from '@/routes/admin/sponsored';
@@ -152,6 +154,10 @@ function mainNavItems(roles: RoleName[], isSuperAdmin: boolean): NavItem[] {
                       href: homeContent(),
                       icon: LayoutTemplate,
                   },
+                  // La página de enlaces del QR de los pendones, solo el superadmin (1.31).
+                  ...(isSuperAdmin
+                      ? [{ title: 'Enlaces', href: adminLinks(), icon: QrCode }]
+                      : []),
                   {
                       title: 'Comisiones',
                       href: platformSettings(),
