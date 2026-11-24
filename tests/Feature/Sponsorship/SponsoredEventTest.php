@@ -163,6 +163,28 @@ test('the super admin registers the packages the organizer paid, only in a spons
             ->where('results.0.lockedReason', null));
 });
 
+test('the search ignores accents and case, and shows the events that can no longer change with the reason', function () {
+    $draft = Event::factory()->for($this->organizer, 'organizer')->create(['name' => 'CUADRILLAS DE SAN MARTÍN']);
+    $selling = Event::factory()->for($this->organizer, 'organizer')->published()
+        ->create(['name' => 'Cuadrillas de San Martín 2025', 'status' => EventStatus::Selling, 'event_date' => '2026-11-15']);
+    Photo::factory()->uploadedBy(sponsoredEnrollment($selling))->create();
+    $closed = Event::factory()->for($this->organizer, 'organizer')->published()
+        ->create(['name' => 'Cuadrillas de San Martin 2024', 'status' => EventStatus::Closed, 'event_date' => '2026-11-15']);
+
+    $expected = collect([
+        $draft->id => null,
+        $selling->id => 'El evento ya tiene fotos: su modo ya no puede cambiar.',
+        $closed->id => 'Este evento ya cerró.',
+    ])->sortKeys()->all();
+
+    foreach (['cuadrillas de san martin', 'San Martín', 'CUADRILLAS'] as $search) {
+        $this->actingAs($this->super)
+            ->get(route('admin.sponsored.index', ['q' => $search]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('results', fn ($results) => collect($results)->pluck('lockedReason', 'id')->sortKeys()->all() === $expected));
+    }
+});
+
 test('the photographer accepts the conditions of the sponsored event to enroll', function () {
     $photographer = sponsoredPhotographer();
 

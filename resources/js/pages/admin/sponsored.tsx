@@ -165,8 +165,7 @@ export default function Sponsored({
                     {search !== '' &&
                         (results.length === 0 ? (
                             <p className="text-sm text-muted-foreground">
-                                Ningún evento en borrador o publicado se llama
-                                así.
+                                Ningún evento sin patrocinar se llama así.
                             </p>
                         ) : (
                             <ul className="divide-y rounded-lg border bg-card">
