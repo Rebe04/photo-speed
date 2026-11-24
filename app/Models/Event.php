@@ -327,6 +327,10 @@ class Event extends Model
             return null;
         }
 
+        if ($this->status === EventStatus::Closed) {
+            return __('This event is closed.');
+        }
+
         if ($this->photos()->exists()) {
             return __('The event already has photos: its mode can no longer change.');
         }

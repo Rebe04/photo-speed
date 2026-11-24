@@ -2,7 +2,6 @@
 
 namespace App\Actions\Sponsorship;
 
-use App\Enums\EventStatus;
 use App\Enums\OrderStatus;
 use App\Enums\SponsorPackageStatus;
 use App\Enums\SponsorPaymentMethod;
@@ -11,6 +10,7 @@ use App\Models\PhotoDownload;
 use App\Models\SponsorPackage;
 use App\Support\Media;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 /**
  * Props de resources/js/pages/admin/sponsored.tsx (docs/ESPECIFICACION.md
@@ -85,19 +85,20 @@ class GetSponsoredEvents
 
     /**
      * Los eventos todavía no patrocinados con ese nombre, para activarles el
-     * modo: en borrador o publicados (después de publicado, solo si el modo
-     * aún puede cambiar).
+     * modo. Sin importar tildes ni mayúsculas, aunque la base no sepa pasar
+     * a minúscula una letra con tilde («MARTÍN»). Salen todos, también los
+     * que ya no pueden cambiar (con fotos, empezados o cerrados), con el
+     * motivo, para que el superadmin sepa por qué no se activa.
      *
      * @return array<int, array<string, mixed>>
      */
     private function search(string $search): array
     {
-        $like = '%'.addcslashes(mb_strtolower($search), '\%_').'%';
+        $like = '%'.addcslashes(Str::lower(Str::ascii($search)), '\%_').'%';
 
         return Event::query()
             ->where('sponsored', false)
-            ->whereIn('status', [EventStatus::Draft, EventStatus::Published])
-            ->whereRaw('lower(name) like ?', [$like])
+            ->whereRaw("translate(lower(name), 'ÁÉÍÓÚÜÑáéíóúüñ', 'aeiouunaeiouun') like ?", [$like])
             ->with('organizer:id,name')
             ->latest('event_date')
             ->limit(10)
