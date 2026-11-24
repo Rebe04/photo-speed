@@ -20,6 +20,9 @@ use Inertia\Response;
  */
 class LinkPageController extends Controller
 {
+    /** Marca en la URL de quien llega desde /qr. */
+    public const string FROM_QR = 'qr';
+
     /**
      * /qr, la dirección impresa en los pendones: cuenta el escaneo y lleva a
      * la página. Ignora los parámetros que traiga.
@@ -28,12 +31,19 @@ class LinkPageController extends Controller
     {
         $record->arrival($request, LinkPageHitKind::Scan);
 
-        return to_route('links.show');
+        return to_route('links.show', ['origen' => self::FROM_QR]);
     }
 
+    /**
+     * Quien llega desde /qr no suma además una visita. La marca va en la URL
+     * porque el lector de QR suele abrir /qr con sus propias cookies y el
+     * navegador abre /enlaces sin ellas (pasó en producción).
+     */
     public function show(Request $request, GetLinkPage $page, RecordLinkPageHit $record): Response
     {
-        $record->arrival($request, LinkPageHitKind::Visit);
+        if ($request->query('origen') !== self::FROM_QR) {
+            $record->arrival($request, LinkPageHitKind::Visit);
+        }
 
         return Inertia::render('public/links', $page->handle());
     }
