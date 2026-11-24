@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\HiddenPhotoController;
 use App\Http\Controllers\Admin\HomeContentController;
+use App\Http\Controllers\Admin\LinkPageController;
 use App\Http\Controllers\Admin\OrderPhotoController;
 use App\Http\Controllers\Admin\OrderSupportController;
 use App\Http\Controllers\Admin\OrganizerReviewController;
@@ -101,6 +102,14 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::put('settings', [PlatformSettingsController::class, 'update'])->name('settings.update');
         // Los precios de los paquetes del evento patrocinado (§3.6, 1.28b).
         Route::put('settings/sponsored', [PlatformSettingsController::class, 'updateSponsored'])->name('settings.sponsored.update');
+
+        // La página de enlaces y el QR de los pendones, solo el superadmin (1.31, LinkPageLinkPolicy).
+        Route::get('links', [LinkPageController::class, 'index'])->name('links.index');
+        Route::put('links/settings', [LinkPageController::class, 'updateSettings'])->name('links.settings.update');
+        Route::post('links', [LinkPageController::class, 'store'])->name('links.store');
+        Route::put('links/{linkPageLink}', [LinkPageController::class, 'update'])->name('links.update');
+        Route::post('links/{linkPageLink}/move', [LinkPageController::class, 'move'])->name('links.move');
+        Route::delete('links/{linkPageLink}', [LinkPageController::class, 'destroy'])->name('links.destroy');
 
         // Gestor de contenidos del inicio (1.24).
         Route::get('home-content', [HomeContentController::class, 'edit'])->name('home-content.edit');

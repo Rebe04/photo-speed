@@ -375,5 +375,14 @@
     "Write where the organizers transfer.": "Escribe a dónde transfieren los organizadores.",
     "The minimum cannot be over the price per photo.": "El mínimo no puede ser mayor que el precio por foto.",
     "We refunded :amount of a payment we received for the photo package of :event.": "Te devolvimos :amount de un pago que recibimos por el paquete de fotos de :event.",
-    "The package was already paid, or the payment did not match its price, so that payment was extra.": "El paquete ya estaba pagado, o el pago no coincidía con su precio, así que ese pago sobraba."
+    "The package was already paid, or the payment did not match its price, so that payment was extra.": "El paquete ya estaba pagado, o el pago no coincidía con su precio, así que ese pago sobraba.",
+    "Link page saved.": "Guardamos la página de enlaces.",
+    "Link added.": "Agregamos el enlace.",
+    "Link saved.": "Guardamos el enlace.",
+    "Link removed.": "Borramos el enlace.",
+    "title": "título",
+    "link": "enlace",
+    "icon": "ícono",
+    "events to show": "eventos a mostrar",
+    "short text": "texto bajo el logo"
 }

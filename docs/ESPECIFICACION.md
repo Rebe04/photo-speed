@@ -709,6 +709,15 @@ payouts               id, beneficiary_id, amount, method, destination (encrypted
 
 login_link_uses       nonce_hash (pk), user_id, expires_at
                       -- enlaces para entrar sin contraseña ya usados (1.16); se borran al vencer
+
+link_page_links       id, title, url, icon (enum), image_path nullable, position, is_active
+                      -- los enlaces propios de la página de enlaces (1.31); url solo https://
+                      -- image_path: la imagen opcional que reemplaza al ícono (1.31b)
+link_page_hits        id, kind (enum: scan|visit|click), link_page_link_id nullable, event_id nullable,
+                      label nullable, created_at
+                      -- un escaneo de /qr, una visita directa a /enlaces o un clic en una fila (1.31)
+                      -- label: copia del título del enlace o del nombre del evento al hacer clic, para que
+                      -- el historial conserve el nombre si después se borra. Sin IP ni datos de la persona
 ```
 
 **Fórmula de acceso:** un comprador puede descargar la foto X si existe un entitlement `photo` con `photo_id = X`, o un entitlement `package` en el mismo evento que cumple una de estas:
@@ -726,6 +735,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Galería de resultados: grilla, vista ampliada, botón de paquete destacado
 - Carrito y checkout
 - "Mis compras": eventos comprados y descargas, con acceso por enlace mágico al correo
+- Página de enlaces (`/enlaces`), a la que lleva el QR de los pendones (`/qr`) (1.31)
 
 **Fotógrafo**
 
@@ -778,6 +788,7 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - Fotos ocultas por un reclamo (1.19b)
 - Finanzas: libro contable, liquidaciones y devoluciones de pagos sobrantes (1.18 y 1.18b)
 - Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y días de retención
+- Enlaces, solo el superadmin: la página de enlaces, sus enlaces y sus estadísticas (1.31)
 
 **Detalles de Finanzas (1.18)**
 
@@ -806,6 +817,30 @@ login_link_uses       nonce_hash (pk), user_id, expires_at
 - **Lo que no cambia:** la vista previa con marca de agua y la miniatura siguen en sus direcciones públicas de Spaces (y en la caché del CDN). Nada las enlaza, pero quien guardó la dirección las sigue viendo. Si un reclamo lo exige (por ejemplo, de un menor), se borran a mano del bucket.
 - **El admin que ocultó fotos** no se puede borrar de la base de datos (`hidden_by` lo impide, como `refunded_by`): conserva quién lo hizo.
 - **Volver a mostrarla:** vuelve a estar lista, a verse y a venderse. Si nunca registró sus caras, el rescate (1.10b) la encola.
+
+**Detalles de la página de enlaces (1.31)**
+
+- **Para qué:** un solo QR impreso en todos los pendones (`photospeed.com.co/qr`), que nunca cambia. Lleva a una página de enlaces propia, como Linktree, que el superadmin gestiona. Es también el enlace de la bio en las redes.
+- **Rutas,** con cuenta o sin ella:
+    - `/qr` registra un escaneo y redirige a `/enlaces`. Ignora los parámetros que traiga.
+    - `/enlaces` es la página. Registra una visita solo si la persona llegó directo, no desde `/qr`.
+    - Cada fila pasa por `/enlaces/ir/{enlace}` o `/enlaces/evento/{slug}`, que registran el clic y redirigen. El destino sale del enlace guardado, nunca de la URL (sin redirección abierta). Un enlace borrado o inactivo, o un evento que ya no es público, redirige a `/enlaces`.
+- **La página:** una columna angosta pensada para el celular, con los colores y tipografía de la marca (`docs/BRAND.md`), sin el menú del sitio. Arriba, el logo y un texto corto opcional. Todas las filas tienen el mismo formato: una miniatura cuadrada pequeña a la izquierda y el texto.
+    - **Primero, los eventos:** los N públicos más recientes por fecha (N de 0 a 3, lo fija el superadmin). La miniatura es la portada del evento; sin portada, el color de la marca. Debajo del nombre: «15 nov · 1.240 fotos» si ya tiene fotos listas, o «15 nov · Fotos pronto» si todavía no.
+    - **Después, los enlaces propios,** en el orden del superadmin: el ícono elegido (o la imagen, 1.31b) y el título. Las redes sociales son enlaces como los demás, no una fila aparte.
+    - **Al final,** «Hecho con PhotoSpeed», que lleva al inicio.
+    - **Sin eventos ni enlaces activos:** el logo y «Ver eventos», que lleva al inicio (`/#eventos`).
+- **Íconos:** una lista cerrada que incluye las redes: enlace, cámara, calendario, información, tienda, correo, teléfono, ubicación, sitio web, estrella, Instagram, Facebook, TikTok, WhatsApp y YouTube.
+- **Admin → Enlaces,** solo el superadmin:
+    - **Página:** cuántos eventos mostrar y el texto corto (en `platform_settings`), con un botón «Ver página».
+    - **Enlaces:** crear, editar, activar o desactivar, borrar y ordenar con ↑↓. Título, URL (solo `https://`) e ícono.
+    - **Estadísticas:** filtro por hoy, 7 días, 30 días o un rango de fechas, en hora de Colombia. Muestra el total de escaneos, visitas y clics; los escaneos y visitas de cada día; y los clics por enlace y por evento, también de los borrados (con su nombre copiado).
+- **Qué se cuenta:**
+    - El QR es el mismo en todos los pendones, así que un escaneo no dice de qué evento viene. Se sabe por la fecha (el filtro por día) y por el clic que hace después.
+    - Solo se guarda el tipo, el enlace o evento tocado y la fecha y hora. Nada de IP, User-Agent ni datos de la persona.
+    - No cuentan los robots que leen el enlace para su vista previa (WhatsApp, Facebook, Google y otros, por el User-Agent) ni las peticiones `HEAD`.
+    - Un mismo navegador no suma otro escaneo ni otra visita antes de 30 minutos: una cookie anónima, sin identificador, lo recuerda. Los clics cuentan todos.
+    - Guardar un escaneo, una visita o un clic es una fila pequeña: se guarda en el request, sin cola.
 
 ## 9. Pagos
 
@@ -1084,6 +1119,19 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - **Cuenta como entregada:** la descarga del admin o del organizador es la misma del comprador (`photo_downloads`), así que la orden ya no se puede deshacer (§9). Queda en el log quién la bajó (cuenta y rol), la orden y la foto; también cada orden que abre el organizador.
     - **Ver en grande** (la orden pagada, Mis compras, la orden del admin, la del organizador y las fotos vendidas del fotógrafo, solo las suyas): al tocar una foto se abre el visor del evento con la vista previa con marca de agua, y en la orden, con el botón de descarga debajo. Verla no cuenta como descarga, para nadie.
     - Hecho (2026-11-19).
+- [x] 1.31 Página de enlaces y QR de los pendones (§8, «Detalles de la página de enlaces»)
+    - Un solo QR impreso en todos los pendones (`/qr`, ya diseñado así) que lleva a una página de enlaces propia, como Linktree, en vez de un QR por evento.
+    - `/qr`, `/enlaces` y las rutas de clic; `link_page_links`, `link_page_hits` y las dos columnas nuevas de `platform_settings` (cuántos eventos y el texto corto).
+    - Admin → Enlaces (solo el superadmin): la página, los enlaces con su ícono y las estadísticas por día o rango.
+    - La fila de la página en `/styleguide` y enlaces de ejemplo en `DemoSeeder`.
+    - Hecho (2026-11-24):
+        - La página va siempre en modo oscuro, como las demás páginas públicas (docs/BRAND.md §4.4), sin el layout público (`app.tsx`).
+        - Los íconos de Instagram, Facebook y YouTube son los de lucide; TikTok y WhatsApp, dibujos propios en el mismo trazo (`link-row.tsx`).
+        - La cookie que evita contar dos veces es `link_page_seen`, de 30 minutos y sin identificador. Las rutas públicas tienen un límite de 120 por minuto por IP.
+        - En Admin → Enlaces, «Por día» es una tabla con una barra de los escaneos; los clics de un enlace o evento borrado salen como «Borrado», con su nombre.
+- [ ] 1.31b Imagen opcional en los enlaces de la página de enlaces
+    - Reemplaza al ícono. Se sube directo a Spaces con URL prefirmada y un job la recorta en cuadrado y la pasa a WebP, como Admin → Inicio (1.24).
+- Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2
 

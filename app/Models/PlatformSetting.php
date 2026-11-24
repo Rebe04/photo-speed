@@ -23,6 +23,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property list<array{photos: int, discount_bps: int}>|null $sponsored_tiers los paquetes predefinidos
  * @property bool $sponsored_accepts_transfers
  * @property string|null $sponsored_transfer_instructions
+ * @property int $link_page_event_count cuántos eventos recientes muestra la página de enlaces, de 0 a 3 (1.31)
+ * @property string|null $link_page_tagline el texto corto bajo el logo de la página de enlaces
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -30,6 +32,7 @@ use Illuminate\Database\Eloquent\Model;
     'platform_fee_bps', 'max_organizer_fee_bps', 'min_photo_fee', 'min_package_fee', 'balance_hold_days',
     'sponsored_photo_price', 'sponsored_min_photo_net', 'sponsored_min_photos', 'sponsored_tiers',
     'sponsored_accepts_transfers', 'sponsored_transfer_instructions',
+    'link_page_event_count', 'link_page_tagline',
 ])]
 class PlatformSetting extends Model
 {

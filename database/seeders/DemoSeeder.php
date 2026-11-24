@@ -12,6 +12,7 @@ use App\Enums\DocumentType;
 use App\Enums\EnrollmentMode;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
+use App\Enums\LinkIcon;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Enums\OrganizerProfileStatus;
@@ -26,6 +27,7 @@ use App\Jobs\ProcessPhotoJob;
 use App\Models\Coupon;
 use App\Models\Event;
 use App\Models\EventPhotographer;
+use App\Models\LinkPageLink;
 use App\Models\Order;
 use App\Models\Photo;
 use App\Models\PlatformSetting;
@@ -124,6 +126,30 @@ class DemoSeeder extends Seeder
         $this->coupons($users['admin@example.com']);
         $this->organizerCoupons($users['organizador@example.com']);
         $this->sponsored($users['admin@example.com']);
+        $this->linkPage();
+    }
+
+    /**
+     * Los enlaces de ejemplo de la página de enlaces (/enlaces, tarea 1.31),
+     * debajo de los dos eventos más recientes.
+     */
+    private function linkPage(): void
+    {
+        if (LinkPageLink::query()->exists()) {
+            return;
+        }
+
+        PlatformSetting::current()->update(['link_page_tagline' => 'Encuentra tus fotos del evento']);
+
+        foreach ([
+            ['Síguenos en Instagram', 'https://instagram.com/photospeed', LinkIcon::Instagram],
+            ['Escríbenos por WhatsApp', 'https://wa.me/573001234567', LinkIcon::Whatsapp],
+            ['Inscríbete como fotógrafo', 'https://photospeed.test/register?como=fotografo', LinkIcon::Camera],
+        ] as $position => [$title, $url, $icon]) {
+            LinkPageLink::query()->create(['title' => $title, 'url' => $url, 'icon' => $icon, 'is_active' => true])
+                ->forceFill(['position' => $position])
+                ->save();
+        }
     }
 
     /**

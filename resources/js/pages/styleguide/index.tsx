@@ -53,6 +53,7 @@ import { PercentInput } from '@/components/percent-input';
 import { PhotoDropzone } from '@/components/photo-dropzone';
 import { MyPhotoCard } from '@/components/photo/my-photo-card';
 import { CartToast, useCartToast } from '@/components/public/cart-toast';
+import { LinkRow } from '@/components/public/link-row';
 import { PackagePrice } from '@/components/public/package-price';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import { PurchasedEventCard } from '@/components/public/purchased-event-card';
@@ -268,6 +269,11 @@ function CropperDemo({
         </div>
     );
 }
+
+/** Portada de ejemplo para LinkRow: un degradado, sin depender de las fotos de demo. */
+const SAMPLE_COVER = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#ff3b30"/><stop offset="1" stop-color="#1c1c1e"/></linearGradient></defs><rect width="48" height="48" fill="url(#g)"/></svg>',
+)}`;
 
 function Section({
     id,
@@ -1580,6 +1586,50 @@ export default function Styleguide({
                                     <MyPhotoCard
                                         photo={photo}
                                         className="h-full"
+                                    />
+                                </li>
+                            ))}
+                        </ul>
+                    </Section>
+
+                    <Section id="enlaces" title="Página de enlaces">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            LinkRow (tarea 1.31): la fila de /enlaces, la página
+                            del QR de los pendones. Todas iguales, como en
+                            Linktree: un evento con su portada, uno sin portada
+                            (el color de la marca) y los enlaces con su ícono,
+                            también las redes.
+                        </p>
+                        <ul className="dark mt-6 flex max-w-[480px] flex-col gap-3 rounded-2xl bg-background p-4 text-foreground">
+                            <li>
+                                <LinkRow
+                                    href="#enlaces"
+                                    title="Festival de Cuadrillas de San Martín"
+                                    subtitle="15 nov · 1.240 fotos"
+                                    thumbnail={SAMPLE_COVER}
+                                />
+                            </li>
+                            <li>
+                                <LinkRow
+                                    href="#enlaces"
+                                    title="Media maratón del Meta"
+                                    subtitle="1 dic · Fotos pronto"
+                                    thumbnail={null}
+                                />
+                            </li>
+                            {(
+                                [
+                                    ['instagram', 'Síguenos en Instagram'],
+                                    ['whatsapp', 'Escríbenos por WhatsApp'],
+                                    ['tiktok', 'TikTok'],
+                                    ['camera', 'Inscríbete como fotógrafo'],
+                                ] as const
+                            ).map(([icon, title]) => (
+                                <li key={icon}>
+                                    <LinkRow
+                                        href="#enlaces"
+                                        title={title}
+                                        icon={icon}
                                     />
                                 </li>
                             ))}

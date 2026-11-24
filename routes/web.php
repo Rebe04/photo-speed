@@ -16,11 +16,21 @@ use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\PublicEvents\CheckoutController;
 use App\Http\Controllers\PublicEvents\EventPageController;
 use App\Http\Controllers\PublicEvents\SelfieSearchController;
+use App\Http\Controllers\PublicLinks\LinkPageController;
 use App\Http\Controllers\Purchases\PurchaseController;
 use App\Support\Media;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+
+// Página de enlaces y QR de los pendones (§8, 1.31): con cuenta o sin ella.
+// El límite es por IP, para que nadie infle las estadísticas a mano.
+Route::controller(LinkPageController::class)->middleware('throttle:120,1,link-page')->name('links.')->group(function () {
+    Route::get('qr', 'qr')->name('qr');
+    Route::get('enlaces', 'show')->name('show');
+    Route::get('enlaces/ir/{link}', 'link')->whereNumber('link')->name('go');
+    Route::get('enlaces/evento/{slug}', 'event')->name('event');
+});
 
 // Páginas públicas del evento (1.12): con cuenta o sin ella.
 Route::controller(EventPageController::class)->prefix('eventos/{event:slug}')->name('events.')->group(function () {
