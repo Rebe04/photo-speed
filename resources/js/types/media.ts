@@ -79,8 +79,19 @@ export type PublicEvent = {
     /** Precio vigente: el de preventa mientras está abierta. */
     packagePrice: number;
     regularPackagePrice: number;
-    /** Cierre de la preventa (ISO), solo mientras está abierta. */
+    /** La preventa del paquete está abierta. */
+    presaleOpen: boolean;
+    /**
+     * Cierre de la preventa (ISO), solo mientras está abierta. null también
+     * con la preventa abierta en la apertura manual sin abrir (1.33).
+     */
     presaleEndsAt: string | null;
+    /** Las ventas ya abrieron (1.33); antes solo se vende el paquete en preventa. */
+    salesOpen: boolean;
+    /** Cuándo abren las ventas programadas (ISO); null si ya abrieron o son manuales. */
+    salesOpensAt: string | null;
+    /** Se puede buscar y ver fotos: ventas abiertas o, antes, con preventa (1.33). */
+    showsPhotos: boolean;
     salesEndAt: string | null;
     /** Ya pasó el fin de ventas: las fotos se ven pero no se venden. */
     salesEnded: boolean;

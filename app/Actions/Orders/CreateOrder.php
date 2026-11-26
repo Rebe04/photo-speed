@@ -52,6 +52,14 @@ class CreateOrder
             throw ValidationException::withMessages(['cart' => __('Sales for this event have ended.')]);
         }
 
+        // Antes de abrir las ventas solo se vende el paquete en preventa
+        // (1.33), también en la orden manual del admin. PriceCart ya quitó
+        // lo demás; esto cubre que la apertura cambie entre el resumen y aquí.
+        if (! $event->salesOpen()
+            && (! $event->isPresaleOpen() || array_any($cart->lines, fn (CartLine $line): bool => $line->type !== OrderItemType::Package))) {
+            throw ValidationException::withMessages(['cart' => __('Sales for this event have not opened yet.')]);
+        }
+
         if ($cart->isEmpty()) {
             throw ValidationException::withMessages(['cart' => __('Your cart is empty.')]);
         }

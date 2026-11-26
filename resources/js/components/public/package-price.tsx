@@ -14,7 +14,7 @@ export function PackagePrice({
 }: {
     event: Pick<
         PublicEvent,
-        'packagePrice' | 'regularPackagePrice' | 'presaleEndsAt'
+        'packagePrice' | 'regularPackagePrice' | 'presaleOpen' | 'presaleEndsAt'
     >;
     align?: 'start' | 'end';
     className?: string;
@@ -25,7 +25,7 @@ export function PackagePrice({
         </span>
     );
 
-    if (!event.presaleEndsAt) {
+    if (!event.presaleOpen) {
         return <span className={className}>{price}</span>;
     }
 
@@ -46,7 +46,10 @@ export function PackagePrice({
                 {price}
             </span>
             <span className="text-xs text-muted-foreground">
-                Preventa hasta el {formatDateTime(event.presaleEndsAt)}
+                {/* En la apertura manual sin abrir no hay hora (1.33). */}
+                {event.presaleEndsAt
+                    ? `Preventa hasta el ${formatDateTime(event.presaleEndsAt)}`
+                    : 'Preventa hasta que abran las ventas'}
             </span>
         </span>
     );

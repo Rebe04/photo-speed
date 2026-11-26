@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { Lock, UserCheck, Users } from 'lucide-react';
+import { CalendarClock, Hand, Lock, UserCheck, Users, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -10,6 +10,8 @@ import { EventTabs } from '@/components/event-tabs';
 import { FeeSplit } from '@/components/fee-split';
 import InputError from '@/components/input-error';
 import { MoneyInput } from '@/components/money-input';
+import { OpenSalesCard } from '@/components/open-sales-card';
+import type { SalesOpeningMode } from '@/components/open-sales-card';
 import { PercentInput } from '@/components/percent-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatBps, formatCop, formatEventDate } from '@/lib/format';
 import { edit, index } from '@/routes/organizer/events';
 import { edit as editRules } from '@/routes/organizer/events/rules';
+import { open as openSales } from '@/routes/organizer/events/sales';
 import type {
     EnrollmentMode,
     EventFees,
@@ -66,7 +69,42 @@ type RulesPageProps = {
     watermarkDefault: string;
     /** El cupo de fotógrafos no baja de los ya aprobados. */
     approvedPhotographers: number;
+    /** La tarjeta «Apertura de ventas» (1.33). */
+    salesOpening: {
+        mode: SalesOpeningMode;
+        /** ISO 8601; null en la inmediata o en la manual sin abrir. */
+        opensAt: string | null;
+        opened: boolean;
+        canOpen: boolean;
+    };
 };
+
+const salesOpeningOptions: {
+    value: SalesOpeningMode;
+    title: string;
+    description: string;
+    icon: LucideIcon;
+}[] = [
+    {
+        value: 'immediate',
+        title: 'Inmediata',
+        description: 'Cada foto se vende apenas está lista.',
+        icon: Zap,
+    },
+    {
+        value: 'scheduled',
+        title: 'Programada',
+        description: 'Abren solas a la fecha y hora que elijas.',
+        icon: CalendarClock,
+    },
+    {
+        value: 'manual',
+        title: 'Manual',
+        description:
+            'Tú las abres con un botón, cuando los fotógrafos terminen de subir.',
+        icon: Hand,
+    },
+];
 
 /** El día anterior a una fecha AAAA-MM-DD. */
 function dayBefore(date: string): string {
@@ -87,6 +125,7 @@ export default function EventRulesPage({
     fees,
     watermarkDefault,
     approvedPhotographers,
+    salesOpening,
 }: RulesPageProps) {
     const lastEnrollmentDay = dayBefore(event.eventDate);
 
@@ -106,6 +145,10 @@ export default function EventRulesPage({
         rules?.organizerFeeBps ?? null,
     );
     const [guidelines, setGuidelines] = useState(rules?.guidelines ?? '');
+    const [openingMode, setOpeningMode] = useState<SalesOpeningMode>(
+        rules?.salesOpening ?? 'immediate',
+    );
+    const openingLocked = rules?.salesOpeningLocked ?? false;
 
     // La preventa cierra entre el inicio del evento y el cierre de la subida.
     // Las horas llegan en hora de Colombia, igual que el campo.
@@ -134,6 +177,15 @@ export default function EventRulesPage({
                     usesBibs={event.usesBibs}
                     sponsored={event.sponsored}
                     rulesMissing={rules === null}
+                />
+
+                {/* Fuera del formulario: su diálogo envía otro formulario (1.33). */}
+                <OpenSalesCard
+                    form={openSales.form(event.id)}
+                    mode={salesOpening.mode}
+                    opensAt={salesOpening.opensAt}
+                    opened={salesOpening.opened}
+                    canOpen={salesOpening.canOpen}
                 />
 
                 <Form
@@ -223,32 +275,40 @@ export default function EventRulesPage({
                                             className="h-11 sm:h-9"
                                         />
                                     </Field>
-                                    <Field
-                                        id="presale_ends_at"
-                                        label="Cierre de la preventa"
-                                        hint="Opcional. Si lo dejas vacío, la preventa dura hasta el cierre de la subida."
-                                        error={errors.presale_ends_at}
-                                    >
-                                        {/* Sin precio de preventa no hay preventa que cerrar: deshabilitado, no se envía. */}
-                                        <Input
+                                    {openingMode !== 'immediate' ? (
+                                        // Con apertura programada o manual, la preventa termina al abrir las ventas (1.33).
+                                        <p className="self-end text-sm text-muted-foreground">
+                                            La preventa termina cuando abran las
+                                            ventas.
+                                        </p>
+                                    ) : (
+                                        <Field
                                             id="presale_ends_at"
-                                            name="presale_ends_at"
-                                            type="datetime-local"
-                                            min={presaleEndsMin}
-                                            max={presaleEndsMax}
-                                            defaultValue={
-                                                rules?.presaleEndsAt ?? ''
-                                            }
-                                            disabled={presalePrice === null}
-                                            aria-describedby="presale_ends_at-hint"
-                                            aria-invalid={
-                                                errors.presale_ends_at
-                                                    ? true
-                                                    : undefined
-                                            }
-                                            className="h-11 font-mono tabular-nums sm:h-9"
-                                        />
-                                    </Field>
+                                            label="Cierre de la preventa"
+                                            hint="Opcional. Si lo dejas vacío, la preventa dura hasta el cierre de la subida."
+                                            error={errors.presale_ends_at}
+                                        >
+                                            {/* Sin precio de preventa no hay preventa que cerrar: deshabilitado, no se envía. */}
+                                            <Input
+                                                id="presale_ends_at"
+                                                name="presale_ends_at"
+                                                type="datetime-local"
+                                                min={presaleEndsMin}
+                                                max={presaleEndsMax}
+                                                defaultValue={
+                                                    rules?.presaleEndsAt ?? ''
+                                                }
+                                                disabled={presalePrice === null}
+                                                aria-describedby="presale_ends_at-hint"
+                                                aria-invalid={
+                                                    errors.presale_ends_at
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 font-mono tabular-nums sm:h-9"
+                                            />
+                                        </Field>
+                                    )}
                                 </div>
                             </Fieldset>
 
@@ -578,6 +638,108 @@ export default function EventRulesPage({
                                     </Field>
                                 </div>
                             </Fieldset>
+
+                            <fieldset className="grid gap-4">
+                                <legend className="mb-1 font-display text-lg font-bold font-stretch-semi-expanded">
+                                    Apertura de ventas
+                                </legend>
+                                <p className="text-sm text-muted-foreground">
+                                    Antes de abrir, la página del evento avisa
+                                    que estás preparando las fotos o, si hay
+                                    preventa, solo vende el paquete en preventa.
+                                    Abrir no cierra la subida y no se puede
+                                    deshacer.
+                                </p>
+                                {openingLocked ? (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="sales_opening"
+                                            value={openingMode}
+                                        />
+                                        <p className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm">
+                                            <Lock
+                                                aria-hidden
+                                                className="size-4 text-muted-foreground"
+                                            />
+                                            Las ventas ya abrieron: no se cambia
+                                            cómo abren.
+                                        </p>
+                                    </>
+                                ) : (
+                                    <div className="grid gap-3 sm:grid-cols-3">
+                                        {salesOpeningOptions.map((option) => (
+                                            <label
+                                                key={option.value}
+                                                className="group relative flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-card p-4 transition-colors duration-(--motion-instant) hover:border-foreground/40 has-checked:border-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                                            >
+                                                <FrameCorners
+                                                    size={10}
+                                                    className="absolute -inset-1 opacity-0 group-has-checked:opacity-100"
+                                                />
+                                                <input
+                                                    type="radio"
+                                                    name="sales_opening"
+                                                    value={option.value}
+                                                    checked={
+                                                        openingMode ===
+                                                        option.value
+                                                    }
+                                                    onChange={() =>
+                                                        setOpeningMode(
+                                                            option.value,
+                                                        )
+                                                    }
+                                                    className="sr-only"
+                                                />
+                                                <option.icon
+                                                    aria-hidden
+                                                    className="mt-0.5 size-5 shrink-0 text-muted-foreground group-has-checked:text-foreground"
+                                                />
+                                                <span className="grid gap-1">
+                                                    <span className="text-sm font-medium">
+                                                        {option.title}
+                                                    </span>
+                                                    <span className="text-sm text-muted-foreground">
+                                                        {option.description}
+                                                    </span>
+                                                </span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                                <InputError message={errors.sales_opening} />
+                                {openingMode === 'scheduled' &&
+                                    !openingLocked && (
+                                        <div className="grid gap-6 sm:grid-cols-2">
+                                            <Field
+                                                id="sales_start_at"
+                                                label="Abren el"
+                                                hint="Fecha y hora, en hora de Colombia. Puede ser después del cierre de la subida."
+                                                error={errors.sales_start_at}
+                                            >
+                                                <Input
+                                                    id="sales_start_at"
+                                                    name="sales_start_at"
+                                                    type="datetime-local"
+                                                    min={presaleEndsMin}
+                                                    defaultValue={
+                                                        rules?.salesStartAt ??
+                                                        ''
+                                                    }
+                                                    required
+                                                    aria-describedby="sales_start_at-hint"
+                                                    aria-invalid={
+                                                        errors.sales_start_at
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    className="h-11 font-mono tabular-nums sm:h-9"
+                                                />
+                                            </Field>
+                                        </div>
+                                    )}
+                            </fieldset>
 
                             {/* Sin dorsales el servidor conserva el rango guardado (1.23). */}
                             {event.usesBibs && (

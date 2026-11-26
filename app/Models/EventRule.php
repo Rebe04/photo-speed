@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EnrollmentMode;
+use App\Enums\SalesOpening;
 use Carbon\CarbonImmutable;
 use Database\Factories\EventRuleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -31,6 +32,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property EnrollmentMode $enrollment_mode
  * @property CarbonImmutable|null $enrollment_deadline
  * @property CarbonImmutable $upload_deadline
+ * @property SalesOpening $sales_opening cuándo abren las ventas (1.33)
+ * @property CarbonImmutable|null $sales_start_at la hora programada o en que se abrieron; null: manual sin abrir
+ * @property CarbonImmutable|null $sales_opening_reminded_at cuándo se avisó al organizador que no ha abierto las ventas
  * @property CarbonImmutable|null $sales_end_at
  * @property int|null $bib_min
  * @property int|null $bib_max
@@ -44,13 +48,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'photo_price', 'package_price', 'organizer_fee_bps', 'max_shared_discount_bps',
     'presale_package_price', 'presale_ends_at',
     'max_photographers', 'max_photos_per_photographer', 'enrollment_mode', 'enrollment_deadline',
-    'upload_deadline', 'sales_end_at', 'bib_min', 'bib_max',
+    'upload_deadline', 'sales_opening', 'sales_start_at', 'sales_end_at', 'bib_min', 'bib_max',
     'watermark_text', 'guidelines',
 ])]
 class EventRule extends Model
 {
     /** @use HasFactory<EventRuleFactory> */
     use HasFactory;
+
+    /**
+     * Igual que el valor por defecto de la columna: sin elegir, las ventas
+     * abren como siempre (1.33).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'sales_opening' => 'immediate',
+    ];
 
     /**
      * @return BelongsTo<Event, $this>
@@ -87,6 +101,9 @@ class EventRule extends Model
             'enrollment_mode' => EnrollmentMode::class,
             'enrollment_deadline' => 'datetime',
             'upload_deadline' => 'datetime',
+            'sales_opening' => SalesOpening::class,
+            'sales_start_at' => 'datetime',
+            'sales_opening_reminded_at' => 'datetime',
             'sales_end_at' => 'datetime',
             'bib_min' => 'integer',
             'bib_max' => 'integer',

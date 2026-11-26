@@ -33,10 +33,14 @@ export default function Results({ event, bib, photos }: ResultsProps) {
     const cart = useCart();
     const [confirmation, confirm] = useCartToast();
 
-    const presale = event.presaleEndsAt !== null;
-    // El paquete solo se vende a quien ya tiene fotos, también en preventa (§3.3).
+    const presale = event.presaleOpen;
+    // El paquete solo se vende a quien ya tiene fotos, también en preventa
+    // (§3.3). Antes de abrir las ventas, solo en preventa (1.33).
     const sellsPackage =
-        !event.sponsored && !event.salesEnded && photos.length > 0;
+        !event.sponsored &&
+        !event.salesEnded &&
+        (event.salesOpen || event.presaleOpen) &&
+        photos.length > 0;
     // Patrocinado (1.28): el paquete del dorsal se descarga gratis.
     const freePackage =
         event.sponsored && !event.salesEnded && photos.length > 0;
@@ -53,6 +57,10 @@ export default function Results({ event, bib, photos }: ResultsProps) {
 
         if (packageInCart) {
             return 'in-package';
+        }
+
+        if (!event.salesOpen) {
+            return 'presale-only';
         }
 
         return cart.has(`photo-${photo.id}`) ? 'in-cart' : 'available';

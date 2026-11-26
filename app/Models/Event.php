@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Enums\CoverStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\EventStatus;
+use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\PhotoStatus;
+use App\Enums\SalesOpening;
 use App\Enums\SponsorPackageStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\EventFactory;
@@ -128,6 +130,13 @@ class Event extends Model
             return null;
         }
 
+        // Con apertura programada o manual (1.33), la preventa es lo que se
+        // vende antes de abrir: termina al abrir las ventas, aunque sea
+        // después del cierre de la subida. Null: manual, todavía sin abrir.
+        if ($this->salesOpening() !== SalesOpening::Immediate) {
+            return $this->rules?->sales_start_at;
+        }
+
         $uploadClosesAt = $this->uploadClosesAt();
         $endsAt = $this->rules?->presale_ends_at;
 
@@ -148,10 +157,11 @@ class Event extends Model
         $endsAt = $this->presaleEndsAt();
 
         // En el evento patrocinado el paquete es gratis: no hay preventa (§3.6).
-        return ! $this->isDraft()
+        // Sin cierre solo queda la apertura manual sin abrir (1.33): sigue abierta.
+        return $this->hasPresale()
+            && ! $this->isDraft()
             && ! $this->sponsored
-            && $endsAt !== null
-            && $at->lessThan($endsAt)
+            && ($endsAt === null || $at->lessThan($endsAt))
             && $this->photos()->where('status', PhotoStatus::Ready)->exists();
     }
 
@@ -407,6 +417,63 @@ class Event extends Model
         $endsAt = $this->rules?->sales_end_at;
 
         return $endsAt !== null && ($at ?? now())->greaterThan($endsAt);
+    }
+
+    /**
+     * Cómo abren las ventas (§3.1, 1.33). Sin reglas, como siempre.
+     */
+    public function salesOpening(): SalesOpening
+    {
+        return $this->rules === null ? SalesOpening::Immediate : $this->rules->sales_opening;
+    }
+
+    /**
+     * Cuándo abren (o abrieron) las ventas: null si abren con cada foto
+     * (inmediata) o si son manuales y nadie las ha abierto.
+     */
+    public function salesOpensAt(): ?CarbonImmutable
+    {
+        return $this->salesOpening() === SalesOpening::Immediate ? null : $this->rules?->sales_start_at;
+    }
+
+    /**
+     * Si las ventas ya abrieron (1.33): siempre en la apertura inmediata y,
+     * en la programada o la manual, desde `sales_start_at`. Antes solo se
+     * vende el paquete en preventa. El fin de ventas es aparte (salesEnded).
+     */
+    public function salesOpen(?CarbonImmutable $at = null): bool
+    {
+        if ($this->salesOpening() === SalesOpening::Immediate) {
+            return true;
+        }
+
+        $opensAt = $this->rules?->sales_start_at;
+
+        return $opensAt !== null && ($at ?? now())->greaterThanOrEqualTo($opensAt);
+    }
+
+    /**
+     * Si el competidor puede buscar y ver sus fotos (1.33): con las ventas
+     * abiertas o, antes, si hay preventa (abre con la primera foto). Sin
+     * preventa, la página del evento solo avisa que las fotos vienen pronto.
+     */
+    public function showsPhotos(?CarbonImmutable $at = null): bool
+    {
+        return $this->salesOpen($at) || ($this->hasPresale() && ! $this->sponsored);
+    }
+
+    /**
+     * Si ya no se puede cambiar cómo abren las ventas (1.33): abrir no se
+     * deshace. En la programada o la manual, desde que abrieron; en la
+     * inmediata, desde la primera orden pagada.
+     */
+    public function salesOpeningLocked(): bool
+    {
+        if ($this->salesOpening() !== SalesOpening::Immediate) {
+            return $this->salesOpen();
+        }
+
+        return $this->orders()->where('status', OrderStatus::Paid)->exists();
     }
 
     /**

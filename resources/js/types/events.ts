@@ -86,6 +86,12 @@ export type EventRules = {
     salesEndAt: string | null;
     /** HH:MM en hora de Colombia; null: las ventas terminan al terminar el día (1.32). */
     salesEndTime: string | null;
+    /** Cuándo abren las ventas (1.33). */
+    salesOpening: 'immediate' | 'scheduled' | 'manual';
+    /** AAAA-MM-DDTHH:MM en hora de Colombia: la apertura programada o en que abrieron. */
+    salesStartAt: string | null;
+    /** Las ventas ya abrieron: no se cambia cómo. */
+    salesOpeningLocked: boolean;
     bibMin: number | null;
     bibMax: number | null;
     watermarkText: string | null;
