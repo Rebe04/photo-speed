@@ -99,6 +99,9 @@ export default function EventRulesPage({
     const [uploadDeadline, setUploadDeadline] = useState(
         rules?.uploadDeadline ?? '',
     );
+    const [uploadDeadlineTime, setUploadDeadlineTime] = useState(
+        rules?.uploadDeadlineTime ?? '',
+    );
     const [organizerFeeBps, setOrganizerFeeBps] = useState(
         rules?.organizerFeeBps ?? null,
     );
@@ -109,7 +112,7 @@ export default function EventRulesPage({
     const presaleEndsMin =
         event.startsAt?.slice(0, 16) ?? `${event.eventDate}T00:00`;
     const presaleEndsMax = uploadDeadline
-        ? `${uploadDeadline}T23:59`
+        ? `${uploadDeadline}T${uploadDeadlineTime || '23:59'}`
         : undefined;
 
     return (
@@ -454,7 +457,7 @@ export default function EventRulesPage({
 
                             <Fieldset
                                 legend="Fechas"
-                                hint={`El evento es el ${formatEventDate(event.eventDate)}. Cada fecha cubre el día completo.`}
+                                hint={`El evento es el ${formatEventDate(event.eventDate)}. Cada fecha cubre el día completo, salvo que le pongas hora.`}
                             >
                                 <div className="grid gap-6 sm:grid-cols-2">
                                     <Field
@@ -483,50 +486,95 @@ export default function EventRulesPage({
                                     <Field
                                         id="upload_deadline"
                                         label="Límite para subir fotos"
-                                        error={errors.upload_deadline}
+                                        hint="Hora opcional. Sin hora, la subida cierra a la medianoche."
+                                        error={
+                                            errors.upload_deadline ??
+                                            errors.upload_deadline_time
+                                        }
                                     >
-                                        <Input
-                                            id="upload_deadline"
-                                            name="upload_deadline"
-                                            type="date"
-                                            min={event.eventDate}
-                                            value={uploadDeadline}
-                                            onChange={(e) =>
-                                                setUploadDeadline(
-                                                    e.target.value,
-                                                )
-                                            }
-                                            required
-                                            aria-invalid={
-                                                errors.upload_deadline
-                                                    ? true
-                                                    : undefined
-                                            }
-                                            className="h-11 font-mono tabular-nums sm:h-9"
-                                        />
+                                        <div className="grid grid-cols-[1fr_auto] gap-2">
+                                            <Input
+                                                id="upload_deadline"
+                                                name="upload_deadline"
+                                                type="date"
+                                                min={event.eventDate}
+                                                value={uploadDeadline}
+                                                onChange={(e) =>
+                                                    setUploadDeadline(
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                aria-describedby="upload_deadline-hint"
+                                                aria-invalid={
+                                                    errors.upload_deadline
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 font-mono tabular-nums sm:h-9"
+                                            />
+                                            <Input
+                                                name="upload_deadline_time"
+                                                type="time"
+                                                aria-label="Hora de cierre de la subida"
+                                                value={uploadDeadlineTime}
+                                                onChange={(e) =>
+                                                    setUploadDeadlineTime(
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                aria-describedby="upload_deadline-hint"
+                                                aria-invalid={
+                                                    errors.upload_deadline_time
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 w-32 font-mono tabular-nums sm:h-9"
+                                            />
+                                        </div>
                                     </Field>
                                     <Field
                                         id="sales_end_at"
                                         label="Fin de ventas"
-                                        hint="Vacío: las fotos siguen a la venta."
-                                        error={errors.sales_end_at}
+                                        hint="Hora opcional. Vacío: las fotos siguen a la venta."
+                                        error={
+                                            errors.sales_end_at ??
+                                            errors.sales_end_time
+                                        }
                                     >
-                                        <Input
-                                            id="sales_end_at"
-                                            name="sales_end_at"
-                                            type="date"
-                                            min={event.eventDate}
-                                            defaultValue={
-                                                rules?.salesEndAt ?? ''
-                                            }
-                                            aria-describedby="sales_end_at-hint"
-                                            aria-invalid={
-                                                errors.sales_end_at
-                                                    ? true
-                                                    : undefined
-                                            }
-                                            className="h-11 font-mono tabular-nums sm:h-9"
-                                        />
+                                        <div className="grid grid-cols-[1fr_auto] gap-2">
+                                            <Input
+                                                id="sales_end_at"
+                                                name="sales_end_at"
+                                                type="date"
+                                                min={event.eventDate}
+                                                defaultValue={
+                                                    rules?.salesEndAt ?? ''
+                                                }
+                                                aria-describedby="sales_end_at-hint"
+                                                aria-invalid={
+                                                    errors.sales_end_at
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 font-mono tabular-nums sm:h-9"
+                                            />
+                                            <Input
+                                                name="sales_end_time"
+                                                type="time"
+                                                aria-label="Hora del fin de ventas"
+                                                defaultValue={
+                                                    rules?.salesEndTime ?? ''
+                                                }
+                                                aria-describedby="sales_end_at-hint"
+                                                aria-invalid={
+                                                    errors.sales_end_time
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                className="h-11 w-32 font-mono tabular-nums sm:h-9"
+                                            />
+                                        </div>
                                     </Field>
                                 </div>
                             </Fieldset>

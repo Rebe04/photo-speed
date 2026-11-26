@@ -5,12 +5,14 @@ namespace App\Http\Requests\Organizer;
 use App\Enums\EnrollmentMode;
 use App\Models\Coupon;
 use App\Models\Event;
+use App\Support\Deadline;
 use App\Support\Money;
 use App\Support\Percent;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Reglas del evento (docs/ESPECIFICACION.md §3.1). La comisión de la
@@ -66,7 +68,7 @@ class EventRulesRequest extends FormRequest
         $eventDate = $this->event()->event_date->toDateString();
         // Sin hora de inicio, desde el comienzo del día del evento.
         $presaleFrom = ($this->event()->startsAt() ?? $this->event()->event_date->startOfDay())->format(self::DATETIME_LOCAL);
-        $uploadDeadline = $this->uploadDeadlineInput();
+        $uploadClosesAt = $this->uploadClosesAt();
 
         return [
             'photo_price' => ['required', ...$price('photo_price')],
@@ -87,8 +89,8 @@ class EventRulesRequest extends FormRequest
             // el inicio del evento y el cierre de la subida, en hora de
             // Colombia. Vacío: cierra con la subida.
             'presale_ends_at' => ['nullable', 'bail', 'date_format:'.self::DATETIME_LOCAL, 'after_or_equal:'.$presaleFrom, Rule::when(
-                $uploadDeadline !== null,
-                'before_or_equal:'.$uploadDeadline.'T23:59',
+                $uploadClosesAt !== null,
+                fn (): string => 'before_or_equal:'.$uploadClosesAt?->format(self::DATETIME_LOCAL),
             )],
             'organizer_fee_bps' => ['required', 'integer', 'min:0', 'max:'.$this->event()->organizerFeeCapBps()],
             // El compartido del evento máximo (§3.5, 1.27b): nunca toca la
@@ -100,12 +102,16 @@ class EventRulesRequest extends FormRequest
             'max_photos_per_photographer' => ['nullable', 'integer', 'min:1', 'max:100000'],
             // Vacía: el día antes del evento (Event::enrollmentClosesAt()).
             'enrollment_deadline' => ['nullable', 'date_format:Y-m-d', 'before:'.$eventDate],
-            // Se sube después de la carrera; la fecha del evento cuenta.
+            // Se sube después de la carrera; la fecha del evento cuenta. La
+            // hora es opcional (1.32): sin ella, el día entero. Que no cierre
+            // antes de la hora de inicio lo revisa after().
             'upload_deadline' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$eventDate],
-            'sales_end_at' => ['nullable', 'date_format:Y-m-d', Rule::when(
+            'upload_deadline_time' => ['nullable', 'date_format:H:i'],
+            'sales_end_at' => ['nullable', 'required_with:sales_end_time', 'date_format:Y-m-d', Rule::when(
                 $this->filled('upload_deadline'),
                 'after_or_equal:upload_deadline',
             )],
+            'sales_end_time' => ['nullable', 'date_format:H:i'],
             'bib_min' => ['nullable', 'required_with:bib_max', 'integer', 'min:0', 'max:999999'],
             'bib_max' => ['nullable', 'required_with:bib_min', 'integer', 'min:0', 'max:999999', Rule::when(
                 is_numeric($this->input('bib_min')),
@@ -138,13 +144,50 @@ class EventRulesRequest extends FormRequest
             'max_shared_discount_bps.max' => __('The shared discount can be up to :cap.', ['cap' => Percent::format($this->maxSharedDiscountBps())]),
             'upload_deadline.after_or_equal' => __('The upload deadline cannot be before the event.'),
             'sales_end_at.after_or_equal' => __('Sales cannot end before the upload deadline.'),
+            'sales_end_at.required_with' => __('Choose the day sales end.'),
             'bib_max.gte' => __('The last bib number cannot be lower than the first one.'),
         ];
     }
 
     /**
-     * Las fechas límite cubren el día entero, en hora de Colombia. El cierre
-     * de la preventa llega con fecha y hora de Colombia, al minuto.
+     * Las reglas que comparan día y hora juntos (1.32). Solo corren si los
+     * campos de cada una ya pasaron sus propias reglas.
+     *
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $errors = $validator->errors();
+                $uploadClosesAt = $this->uploadClosesAt();
+
+                if ($uploadClosesAt === null || $errors->hasAny(['upload_deadline', 'upload_deadline_time'])) {
+                    return;
+                }
+
+                // La subida abre a la hora de inicio (§4.2): cerrar antes,
+                // o a esa misma hora, la dejaría sin ventana.
+                $startsAt = $this->event()->startsAt() ?? $this->event()->event_date->startOfDay();
+
+                if ($uploadClosesAt->lessThanOrEqualTo($startsAt)) {
+                    $errors->add('upload_deadline_time', __('The upload cannot close before the event starts.'));
+                }
+
+                $salesEndAt = $this->salesEndAt();
+
+                if ($salesEndAt !== null && ! $errors->hasAny(['sales_end_at', 'sales_end_time'])
+                    && $salesEndAt->lessThan($uploadClosesAt)) {
+                    $errors->add('sales_end_time', __('Sales cannot end before the upload deadline.'));
+                }
+            },
+        ];
+    }
+
+    /**
+     * Las fechas límite cubren el día entero, en hora de Colombia, salvo que
+     * la subida o el fin de ventas traigan hora (1.32). El cierre de la
+     * preventa llega con fecha y hora de Colombia, al minuto.
      *
      * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
      */
@@ -163,8 +206,8 @@ class EventRulesRequest extends FormRequest
             'enrollment_deadline' => $this->endOfDay('enrollment_deadline'),
             'max_photographers' => $this->filled('max_photographers') ? $this->integer('max_photographers') : null,
             'max_photos_per_photographer' => $this->filled('max_photos_per_photographer') ? $this->integer('max_photos_per_photographer') : null,
-            'upload_deadline' => $this->endOfDay('upload_deadline') ?? CarbonImmutable::now()->endOfDay(),
-            'sales_end_at' => $this->endOfDay('sales_end_at'),
+            'upload_deadline' => $this->uploadClosesAt() ?? CarbonImmutable::now()->endOfDay(),
+            'sales_end_at' => $this->salesEndAt(),
             'bib_min' => $this->filled('bib_min') ? $this->integer('bib_min') : null,
             'bib_max' => $this->filled('bib_max') ? $this->integer('bib_max') : null,
             'watermark_text' => $this->filled('watermark_text') ? $this->string('watermark_text')->toString() : null,
@@ -173,17 +216,22 @@ class EventRulesRequest extends FormRequest
     }
 
     /**
-     * La fecha límite de subida recibida (AAAA-MM-DD), si es una fecha
-     * válida. Si no, su propia regla ya da el error.
+     * El cierre de la subida recibido: el día y la hora, o el día entero sin
+     * hora. Null si alguno no es válido; su propia regla ya da el error.
      */
-    private function uploadDeadlineInput(): ?string
+    private function uploadClosesAt(): ?CarbonImmutable
     {
-        $date = $this->input('upload_deadline');
+        return Deadline::at($this->input('upload_deadline'), $this->input('upload_deadline_time'));
+    }
 
-        return is_string($date)
-            && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $parts) === 1
-            && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
-            ? $date
+    /**
+     * El fin de ventas recibido, igual que el cierre de la subida. Null si
+     * está vacío o no es válido.
+     */
+    private function salesEndAt(): ?CarbonImmutable
+    {
+        return $this->filled('sales_end_at')
+            ? Deadline::at($this->input('sales_end_at'), $this->input('sales_end_time'))
             : null;
     }
 

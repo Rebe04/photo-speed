@@ -5,6 +5,7 @@ namespace App\Actions\Events;
 use App\Http\Requests\Organizer\EventRulesRequest;
 use App\Models\Coupon;
 use App\Models\Event;
+use App\Support\Deadline;
 
 /**
  * Props del formulario de reglas (resources/js/pages/organizer/events/rules.tsx).
@@ -44,8 +45,12 @@ class GetEventRulesFormData
                 'enrollmentDeadline' => $rules->enrollment_deadline?->toDateString(),
                 'maxPhotographers' => $rules->max_photographers,
                 'maxPhotosPerPhotographer' => $rules->max_photos_per_photographer,
+                // El día (AAAA-MM-DD) y la hora (HH:MM, en hora de Colombia)
+                // por separado; la hora es null si cubre el día entero (1.32).
                 'uploadDeadline' => $rules->upload_deadline->toDateString(),
+                'uploadDeadlineTime' => Deadline::timeOf($rules->upload_deadline),
                 'salesEndAt' => $rules->sales_end_at?->toDateString(),
+                'salesEndTime' => Deadline::timeOf($rules->sales_end_at),
                 'bibMin' => $rules->bib_min,
                 'bibMax' => $rules->bib_max,
                 'watermarkText' => $rules->watermark_text,

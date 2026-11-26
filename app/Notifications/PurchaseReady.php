@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\OrderItemType;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\Deadline;
 use App\Support\LoginLink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -43,7 +44,7 @@ class PurchaseReady extends Notification implements ShouldQueueAfterCommit
 
         if ($hasPackage && $closesAt?->isFuture()) {
             $mail->line(__('The photos of your package keep arriving until :date, when the photo upload closes. You will find them in the same place.', [
-                'date' => $closesAt->translatedFormat('j \d\e F'),
+                'date' => Deadline::format($closesAt),
             ]));
         }
 

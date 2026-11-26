@@ -78,9 +78,14 @@ export type EventRules = {
     enrollmentDeadline: string | null;
     maxPhotographers: number | null;
     maxPhotosPerPhotographer: number | null;
-    /** AAAA-MM-DD; cubre el día entero. */
+    /** AAAA-MM-DD. */
     uploadDeadline: string;
+    /** HH:MM en hora de Colombia; null: la subida cierra al terminar el día (1.32). */
+    uploadDeadlineTime: string | null;
+    /** AAAA-MM-DD; null: sin fin de ventas. */
     salesEndAt: string | null;
+    /** HH:MM en hora de Colombia; null: las ventas terminan al terminar el día (1.32). */
+    salesEndTime: string | null;
     bibMin: number | null;
     bibMax: number | null;
     watermarkText: string | null;

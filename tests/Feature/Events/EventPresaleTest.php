@@ -98,6 +98,14 @@ test('the presale can close any moment from the start of the event to the upload
     'the last minute of the upload' => '2026-11-16T23:59',
 ]);
 
+test('without its own end time the presale closes at the exact upload time', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), presaleRules(['upload_deadline_time' => '18:00']))
+        ->assertSessionHasNoErrors();
+
+    expect($this->event->fresh()->presaleEndsAt()->toIso8601String())->toBe('2026-11-16T18:00:00-05:00');
+});
+
 test('a presale end time outside that range is refused', function (array $overrides, string $message) {
     $this->actingAs($this->organizer)
         ->put(route('organizer.events.rules.update', $this->event), presaleRules($overrides))
@@ -108,6 +116,7 @@ test('a presale end time outside that range is refused', function (array $overri
     'before the start of the event' => [['presale_ends_at' => '2026-11-15T05:59'], 'La preventa no puede cerrar antes de que empiece el evento.'],
     'after the upload deadline' => [['presale_ends_at' => '2026-11-17T00:00'], 'La preventa no puede cerrar después del cierre de la subida.'],
     'after a closer upload deadline' => [['presale_ends_at' => '2026-11-16T08:00', 'upload_deadline' => '2026-11-15'], 'La preventa no puede cerrar después del cierre de la subida.'],
+    'after the exact upload time' => [['presale_ends_at' => '2026-11-16T18:01', 'upload_deadline_time' => '18:00'], 'La preventa no puede cerrar después del cierre de la subida.'],
     'not a date and time' => [['presale_ends_at' => '2026-11-15'], 'El campo cierre de la preventa debe coincidir con el formato Y-m-d\TH:i.'],
 ]);
 

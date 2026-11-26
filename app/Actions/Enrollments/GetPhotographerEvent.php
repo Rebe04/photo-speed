@@ -55,7 +55,8 @@ class GetPhotographerEvent
                 'enrollmentMode' => $rules->enrollment_mode->value,
                 'maxPhotographers' => $rules->max_photographers,
                 'maxPhotosPerPhotographer' => $rules->max_photos_per_photographer,
-                'uploadDeadline' => $rules->upload_deadline->toDateString(),
+                // ISO 8601: el día y, si el organizador la fijó, la hora (1.32).
+                'uploadDeadline' => $rules->upload_deadline->toIso8601String(),
                 'guidelines' => $rules->guidelines,
             ],
             'enrollment' => [

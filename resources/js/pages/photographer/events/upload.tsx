@@ -25,7 +25,7 @@ type UploadPageProps = {
         needsSharedDiscount: boolean;
         /** El superadmin cambió el modo del evento (1.28): se aceptan las condiciones en la página del evento. */
         needsSponsored: boolean;
-        /** ISO 8601; último segundo del día límite de subida. */
+        /** ISO 8601; cierre de la subida: el fin del día límite o la hora fijada (1.32). */
         closesAt: string | null;
     };
     quota: {
