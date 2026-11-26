@@ -74,7 +74,15 @@ class GetPublicEvent
             // Patrocinado: el competidor descarga gratis el paquete de su
             // dorsal o de su persona; no hay fotos sueltas (§3.6, 1.28).
             'sponsored' => $event->sponsored,
+            // La preventa abierta; su cierre es null en la apertura manual
+            // todavía sin abrir (1.33), que no tiene hora.
+            'presaleOpen' => $presaleOpen,
             'presaleEndsAt' => $presaleOpen ? $event->presaleEndsAt()?->toIso8601String() : null,
+            // Apertura de ventas (1.33): antes solo se vende el paquete en
+            // preventa y, sin preventa, no se muestran fotos.
+            'salesOpen' => $event->salesOpen(),
+            'salesOpensAt' => $event->salesOpen() ? null : $event->salesOpensAt()?->toIso8601String(),
+            'showsPhotos' => $event->showsPhotos(),
             'salesEndAt' => $rules->sales_end_at?->toIso8601String(),
             'salesEnded' => $event->salesEnded(),
             'photoCount' => $photoCount,

@@ -46,11 +46,13 @@ export default function SelfieResults({
     const cart = useCart();
     const [confirmation, confirm] = useCartToast();
 
-    const presale = event.presaleEndsAt !== null;
+    const presale = event.presaleOpen;
     const total = photos.length + otherPhotos.length;
+    // Antes de abrir las ventas, solo el paquete en preventa (1.33).
     const sellsPackage =
         !event.sponsored &&
         !event.salesEnded &&
+        (event.salesOpen || event.presaleOpen) &&
         owner !== null &&
         photos.length > 0;
     // Patrocinado (1.28): el paquete de su persona se descarga gratis.
@@ -82,6 +84,10 @@ export default function SelfieResults({
 
             if (covered && packageInCart) {
                 return 'in-package';
+            }
+
+            if (!event.salesOpen) {
+                return 'presale-only';
             }
 
             return cart.has(`photo-${photo.id}`) ? 'in-cart' : 'available';

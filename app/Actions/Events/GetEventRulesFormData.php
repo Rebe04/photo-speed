@@ -2,6 +2,7 @@
 
 namespace App\Actions\Events;
 
+use App\Enums\SalesOpening;
 use App\Http\Requests\Organizer\EventRulesRequest;
 use App\Models\Coupon;
 use App\Models\Event;
@@ -51,6 +52,12 @@ class GetEventRulesFormData
                 'uploadDeadlineTime' => Deadline::timeOf($rules->upload_deadline),
                 'salesEndAt' => $rules->sales_end_at?->toDateString(),
                 'salesEndTime' => Deadline::timeOf($rules->sales_end_at),
+                // Apertura de ventas (1.33): AAAA-MM-DDTHH:MM en hora de
+                // Colombia para el campo datetime-local. Ya abiertas no se
+                // cambia (salesOpeningLocked).
+                'salesOpening' => $rules->sales_opening->value,
+                'salesStartAt' => $rules->sales_start_at?->format(EventRulesRequest::DATETIME_LOCAL),
+                'salesOpeningLocked' => $event->salesOpeningLocked(),
                 'bibMin' => $rules->bib_min,
                 'bibMax' => $rules->bib_max,
                 'watermarkText' => $rules->watermark_text,
@@ -64,6 +71,13 @@ class GetEventRulesFormData
                 // Publicado, la comisión de la plataforma ya no sigue a la global.
                 'platformFeeLocked' => ! $event->isDraft(),
                 'minimumPrices' => $event->minimumPrices(),
+            ],
+            // La tarjeta «Apertura de ventas» con el botón «Abrir ventas» (1.33).
+            'salesOpening' => [
+                'mode' => $event->salesOpening()->value,
+                'opensAt' => $event->salesOpensAt()?->toIso8601String(),
+                'opened' => $event->salesOpening() !== SalesOpening::Immediate && $event->salesOpen(),
+                'canOpen' => ! $event->isDraft() && $event->salesOpening() !== SalesOpening::Immediate && ! $event->salesOpen(),
             ],
             'watermarkDefault' => (string) config('app.name'),
             // El cupo de fotógrafos no baja de los ya aprobados.

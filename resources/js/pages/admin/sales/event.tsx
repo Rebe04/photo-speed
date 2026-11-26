@@ -22,12 +22,14 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { OpenSalesCard } from '@/components/open-sales-card';
+import type { SalesOpeningMode } from '@/components/open-sales-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCop, formatDateTime, formatEventDate } from '@/lib/format';
 import { show as adminOrder } from '@/routes/admin/orders';
 import { index as sales } from '@/routes/admin/sales';
-import { show } from '@/routes/admin/sales/events';
+import { open as openSales, show } from '@/routes/admin/sales/events';
 import type { EventSalesFigures, FinancePagination, SalesEvent } from '@/types';
 
 type EventSalesProps = {
@@ -36,6 +38,13 @@ type EventSalesProps = {
     search: string;
     /** «Liquidar ahora»: solo el superadmin la recibe (ReleaseEventBalances). */
     release: { uploadClosed: boolean; pending: number } | null;
+    /** «Abrir ventas» (1.33). */
+    salesOpening: {
+        mode: SalesOpeningMode;
+        opensAt: string | null;
+        opened: boolean;
+        canOpen: boolean;
+    };
     orders: {
         id: number;
         buyer: { name: string; email: string };
@@ -60,6 +69,7 @@ export default function EventSales({
     sales: figures,
     search,
     release,
+    salesOpening,
     orders,
     pagination,
 }: EventSalesProps) {
@@ -81,6 +91,14 @@ export default function EventSales({
                 </header>
 
                 <SalesFigures sales={figures} />
+
+                <OpenSalesCard
+                    form={openSales.form(event.id)}
+                    mode={salesOpening.mode}
+                    opensAt={salesOpening.opensAt}
+                    opened={salesOpening.opened}
+                    canOpen={salesOpening.canOpen}
+                />
 
                 {release && <ReleaseNow eventId={event.id} release={release} />}
 

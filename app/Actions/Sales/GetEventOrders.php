@@ -5,6 +5,7 @@ namespace App\Actions\Sales;
 use App\Actions\Payouts\ReleaseEventBalances;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
+use App\Enums\SalesOpening;
 use App\Models\Event;
 use App\Models\Order;
 use App\Models\Payout;
@@ -52,6 +53,13 @@ class GetEventOrders
             'sales' => EventSales::row($totals->first() ?? (object) []),
             'search' => $search,
             'release' => $this->release($event, $admin),
+            // «Abrir ventas» (1.33), la misma tarjeta del organizador.
+            'salesOpening' => [
+                'mode' => $event->salesOpening()->value,
+                'opensAt' => $event->salesOpensAt()?->toIso8601String(),
+                'opened' => $event->salesOpening() !== SalesOpening::Immediate && $event->salesOpen(),
+                'canOpen' => $admin->can('openSales', $event),
+            ],
             'orders' => array_values(array_map(fn (Order $order): array => [
                 'id' => $order->id,
                 'buyer' => ['name' => $order->buyer->name, 'email' => $order->buyer->email],

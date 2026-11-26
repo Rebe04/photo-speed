@@ -45,6 +45,11 @@ export default function Unidentified({
             return 'free';
         }
 
+        // Antes de abrir las ventas no hay sueltas (1.33).
+        if (!event.salesOpen) {
+            return 'presale-only';
+        }
+
         return cart.has(`photo-${photo.id}`) ? 'in-cart' : 'available';
     };
 

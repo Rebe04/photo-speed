@@ -28,6 +28,12 @@ class SelfieSearchController extends Controller
 {
     public function store(SearchSelfieRequest $request, Event $event, RecordFaceConsent $consent, SearchPhotosBySelfie $search): RedirectResponse
     {
+        // Antes de abrir las ventas y sin preventa no se buscan fotos (1.33):
+        // el selfie no se procesa ni deja consentimiento.
+        if (! $event->showsPhotos()) {
+            return to_route('events.show', $event);
+        }
+
         $consent->handle($request, FaceConsentPurpose::Search, event: $event);
 
         try {
@@ -49,8 +55,9 @@ class SelfieSearchController extends Controller
 
         $match = SelfieMatch::fromSession($request->session()->get(SelfieMatch::sessionKey($event->id)));
 
-        // Sin una búsqueda en esta sesión, el selfie se sube desde la página del evento.
-        if ($match === null) {
+        // Sin una búsqueda en esta sesión, el selfie se sube desde la página
+        // del evento; sin fotos a la vista (1.33), esa página da el aviso.
+        if ($match === null || ! $event->showsPhotos()) {
             return to_route('events.show', $event);
         }
 

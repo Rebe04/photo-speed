@@ -84,7 +84,7 @@ class PriceCart
                 continue;
             }
 
-            $keep($item, $this->photo($event, $item['id'], $photos->get((int) ($item['photo'] ?? 0)), $packages));
+            $keep($item, $this->photo($event, $item['id'], $photos->get((int) ($item['photo'] ?? 0)), $packages, $at));
         }
 
         // En el orden del carrito.
@@ -105,6 +105,11 @@ class PriceCart
      */
     private function package(Event $event, array $item, ?SelfieMatch $match, CarbonImmutable $at): CartLine|string
     {
+        // Antes de abrir las ventas solo se vende el paquete en preventa (1.33).
+        if (! $event->salesOpen($at) && ! $event->isPresaleOpen($at)) {
+            return __('Sales for this event have not opened yet.');
+        }
+
         if (($item['person'] ?? null) !== null) {
             return $this->personPackage($event, $item['id'], (int) $item['person'], $match, $at);
         }
@@ -123,11 +128,16 @@ class PriceCart
      *
      * @param  list<CartLine>  $packages
      */
-    private function photo(Event $event, string $id, ?Photo $photo, array $packages): CartLine|string
+    private function photo(Event $event, string $id, ?Photo $photo, array $packages, CarbonImmutable $at): CartLine|string
     {
         // En el evento patrocinado se descarga gratis el paquete (§3.6, 1.28).
         if ($event->sponsored) {
             return __('In this event your photos are free with the package of your bib.');
+        }
+
+        // Las sueltas esperan a que abran las ventas (1.33).
+        if (! $event->salesOpen($at)) {
+            return __('Single photos go on sale when sales open.');
         }
 
         if ($photo === null) {

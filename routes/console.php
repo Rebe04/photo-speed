@@ -33,6 +33,9 @@ Schedule::command('orders:expire')->hourly()->withoutOverlapping()->onOneServer(
 // Paquetes por repartir al cerrar la subida, y ventas que no se registraron (docs/ESPECIFICACION.md §3.3).
 Schedule::command('sales:settle')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 
+// Ventas manuales sin abrir después del cierre de la subida: aviso al organizador (§3.1, 1.33).
+Schedule::command('sales:remind-opening')->hourly()->withoutOverlapping()->onOneServer();
+
 // Saldos que cumplieron sus días de retención (docs/ESPECIFICACION.md §3.4, 1.18).
 Schedule::command('ledger:release')->hourly()->withoutOverlapping()->onOneServer();
 
