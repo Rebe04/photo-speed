@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\SportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Bibs\PhotoBibController;
+use App\Http\Controllers\EventSalesOpeningController;
 use Illuminate\Support\Facades\Route;
 
 // La autorización fina va en las Policies; el middleware de rol cierra la
@@ -64,6 +65,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('sales/events/{event}', [SalesController::class, 'event'])->name('sales.events.show');
         // «Liquidar ahora», solo el superadmin (ReleaseEventBalances).
         Route::post('sales/events/{event}/release', [PayoutController::class, 'releaseEvent'])->name('sales.events.release');
+        // «Abrir ventas» (1.33), la misma acción del organizador.
+        Route::post('sales/events/{event}/open', EventSalesOpeningController::class)->name('sales.events.open');
         Route::get('orders/{order}', [SalesController::class, 'order'])->name('orders.show');
         // Entregar las fotos de la orden por otro medio, como WhatsApp (1.30).
         Route::get('orders/{order}/photos/{photo}/download', OrderPhotoController::class)->name('orders.photos.download');

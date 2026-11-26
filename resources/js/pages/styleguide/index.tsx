@@ -55,6 +55,7 @@ import { MyPhotoCard } from '@/components/photo/my-photo-card';
 import { CartToast, useCartToast } from '@/components/public/cart-toast';
 import { LinkRow } from '@/components/public/link-row';
 import { PackagePrice } from '@/components/public/package-price';
+import { SalesOpeningNotice } from '@/components/public/sales-opening-notice';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import { PurchasedEventCard } from '@/components/public/purchased-event-card';
 import { PurchasedPackages } from '@/components/public/purchased-packages';
@@ -963,9 +964,30 @@ export default function Styleguide({
                                 event={{
                                     packagePrice: 35000,
                                     regularPackagePrice: 45000,
+                                    presaleOpen: true,
                                     presaleEndsAt: '2026-10-05T23:59:59-05:00',
                                 }}
                                 align="start"
+                            />
+                            {/* Apertura manual sin abrir (1.33): la preventa no tiene hora. */}
+                            <PackagePrice
+                                className="mt-3"
+                                event={{
+                                    packagePrice: 35000,
+                                    regularPackagePrice: 45000,
+                                    presaleOpen: true,
+                                    presaleEndsAt: null,
+                                }}
+                                align="start"
+                            />
+                            {/* Antes de abrir las ventas y sin preventa (1.33): programada y manual. */}
+                            <SalesOpeningNotice
+                                className="mt-6"
+                                opensAt="2026-11-16T08:00:00-05:00"
+                            />
+                            <SalesOpeningNotice
+                                className="mt-3"
+                                opensAt={null}
                             />
                             <PackageOffer
                                 className="mt-6"
@@ -973,6 +995,7 @@ export default function Styleguide({
                                     photoPrice: 12000,
                                     packagePrice: 35000,
                                     regularPackagePrice: 45000,
+                                    presaleOpen: true,
                                     presaleEndsAt: '2026-10-05T23:59:59-05:00',
                                 }}
                                 photoCount={4}

@@ -40,16 +40,22 @@ class EventPageController extends Controller
     public function results(SearchBibRequest $request, Event $event, SearchPhotosByBib $search): Response|RedirectResponse
     {
         // Sin dorsales (1.23) no hay qué buscar: la página del evento ofrece el selfie.
-        if (! $event->uses_bibs) {
+        // Antes de abrir las ventas y sin preventa (1.33), la página del
+        // evento solo avisa que las fotos vienen pronto.
+        if (! $event->uses_bibs || ! $event->showsPhotos()) {
             return to_route('events.show', $event);
         }
 
         return Inertia::render('public/events/results', $search->handle($event, $request->bibNumber()));
     }
 
-    public function unidentified(Event $event, GetUnidentifiedPhotos $photos): Response
+    public function unidentified(Event $event, GetUnidentifiedPhotos $photos): Response|RedirectResponse
     {
         Gate::authorize('view', $event);
+
+        if (! $event->showsPhotos()) {
+            return to_route('events.show', $event);
+        }
 
         return Inertia::render('public/events/unidentified', $photos->handle($event));
     }

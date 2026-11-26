@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Bibs\PhotoBibController;
+use App\Http\Controllers\EventSalesOpeningController;
 use App\Http\Controllers\Organizer\EventBibController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\EventCouponController;
@@ -41,6 +42,8 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
             ->name('events.photographers.reject');
 
         Route::get('events/{event}/sales', [EventSalesController::class, 'index'])->name('events.sales.index');
+        // «Abrir ventas» (1.33): apertura manual, o antes de la hora en la programada.
+        Route::post('events/{event}/sales/open', EventSalesOpeningController::class)->name('events.sales.open');
 
         // Entregar las fotos de una orden (1.30): se abre con su número y el
         // correo del comprador, con límite de intentos.

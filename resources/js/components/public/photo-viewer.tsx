@@ -23,13 +23,15 @@ import type { EventPhoto } from '@/types/media';
 /**
  * sales-ended: ya pasó el fin de ventas del evento; la foto se ve pero no se vende.
  * free: evento patrocinado (1.28); no se vende suelta, va gratis con todas tus fotos.
+ * presale-only: las ventas no han abierto (1.33); por ahora solo se vende el paquete en preventa.
  */
 export type PhotoCartState =
     | 'available'
     | 'in-cart'
     | 'in-package'
     | 'sales-ended'
-    | 'free';
+    | 'free'
+    | 'presale-only';
 
 type PhotoViewerProps = {
     photos: EventPhoto[];
@@ -386,7 +388,8 @@ function ViewerDialog({
                             ) : (
                                 <p className="flex h-12 items-center justify-center gap-2 rounded-md border border-border text-sm">
                                     {state !== 'sales-ended' &&
-                                        state !== 'free' && (
+                                        state !== 'free' &&
+                                        state !== 'presale-only' && (
                                             <Check
                                                 aria-hidden
                                                 className="size-4 text-success-foreground"
@@ -398,7 +401,9 @@ function ViewerDialog({
                                           ? 'Incluida en tu paquete'
                                           : state === 'free'
                                             ? 'Gratis con todas tus fotos, cortesía del organizador'
-                                            : 'Las ventas de este evento cerraron'}
+                                            : state === 'presale-only'
+                                              ? 'Por ahora va en el paquete en preventa; suelta, cuando abran las ventas'
+                                              : 'Las ventas de este evento cerraron'}
                                 </p>
                             )}
                             <p className="text-center text-xs text-muted-foreground sm:hidden">

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Organizer;
 
 use App\Enums\EnrollmentMode;
+use App\Enums\SalesOpening;
 use App\Models\Coupon;
 use App\Models\Event;
 use App\Support\Deadline;
@@ -29,6 +30,8 @@ class EventRulesRequest extends FormRequest
 
     private ?int $approvedPhotographers = null;
 
+    private ?bool $salesOpeningLocked = null;
+
     /** @var array{photo: int, package: int}|null */
     private ?array $minimumPrices = null;
 
@@ -42,11 +45,31 @@ class EventRulesRequest extends FormRequest
         $guidelines = str_replace("\r\n", "\n", trim((string) $this->input('guidelines')));
         $watermark = trim((string) $this->input('watermark_text'));
 
+        // Abrir las ventas no se deshace (1.33): ya abiertas, se conserva
+        // cómo y cuándo abrieron. Sin el campo, también lo guardado (o la
+        // apertura inmediata, la de siempre).
+        if ($this->salesOpeningLocked() || ! $this->has('sales_opening')) {
+            $rules = $this->event()->rules;
+            $this->merge([
+                'sales_opening' => $rules?->sales_opening->value ?? SalesOpening::Immediate->value,
+                'sales_start_at' => $rules?->sales_start_at?->format(self::DATETIME_LOCAL),
+            ]);
+        }
+
+        $opening = $this->input('sales_opening');
+
         $this->merge([
             'watermark_text' => $watermark === '' ? null : $watermark,
             'guidelines' => $guidelines === '' ? null : $guidelines,
-            // Sin precio de preventa no hay preventa que cerrar.
-            'presale_ends_at' => $this->filled('presale_package_price') ? $this->input('presale_ends_at') : null,
+            // Sin precio de preventa no hay preventa que cerrar. Con apertura
+            // programada o manual, la preventa termina al abrir (1.33).
+            'presale_ends_at' => $this->filled('presale_package_price') && $opening === SalesOpening::Immediate->value
+                ? $this->input('presale_ends_at')
+                : null,
+            // Solo la apertura programada lleva hora; la manual la pone el botón.
+            'sales_start_at' => $opening === SalesOpening::Scheduled->value || $this->salesOpeningLocked()
+                ? $this->input('sales_start_at')
+                : null,
         ]);
 
         // Sin dorsales (1.23) el formulario no muestra su rango: se conserva
@@ -112,6 +135,13 @@ class EventRulesRequest extends FormRequest
                 'after_or_equal:upload_deadline',
             )],
             'sales_end_time' => ['nullable', 'date_format:H:i'],
+            // Apertura de ventas (1.33). La programada, en el futuro y desde
+            // el inicio del evento; que no pase del fin de ventas lo revisa
+            // after(). Ya abiertas, lo guardado no se valida otra vez.
+            'sales_opening' => ['required', Rule::enum(SalesOpening::class)],
+            'sales_start_at' => $this->salesOpeningLocked()
+                ? ['nullable']
+                : ['nullable', 'required_if:sales_opening,'.SalesOpening::Scheduled->value, 'bail', 'date_format:'.self::DATETIME_LOCAL, 'after:now', 'after_or_equal:'.$presaleFrom],
             'bib_min' => ['nullable', 'required_with:bib_max', 'integer', 'min:0', 'max:999999'],
             'bib_max' => ['nullable', 'required_with:bib_min', 'integer', 'min:0', 'max:999999', Rule::when(
                 is_numeric($this->input('bib_min')),
@@ -145,6 +175,9 @@ class EventRulesRequest extends FormRequest
             'upload_deadline.after_or_equal' => __('The upload deadline cannot be before the event.'),
             'sales_end_at.after_or_equal' => __('Sales cannot end before the upload deadline.'),
             'sales_end_at.required_with' => __('Choose the day sales end.'),
+            'sales_start_at.required_if' => __('Choose when sales open.'),
+            'sales_start_at.after' => __('The scheduled opening must be in the future.'),
+            'sales_start_at.after_or_equal' => __('Sales cannot open before the event starts.'),
             'bib_max.gte' => __('The last bib number cannot be lower than the first one.'),
         ];
     }
@@ -181,6 +214,17 @@ class EventRulesRequest extends FormRequest
                     $errors->add('sales_end_time', __('Sales cannot end before the upload deadline.'));
                 }
             },
+            function (Validator $validator): void {
+                $errors = $validator->errors();
+                $opensAt = $this->salesStartAt();
+                $salesEndAt = $this->salesEndAt();
+
+                if ($opensAt !== null && $salesEndAt !== null && ! $this->salesOpeningLocked()
+                    && ! $errors->hasAny(['sales_start_at', 'sales_end_at', 'sales_end_time'])
+                    && $opensAt->greaterThanOrEqualTo($salesEndAt)) {
+                    $errors->add('sales_start_at', __('Sales must open before they end.'));
+                }
+            },
         ];
     }
 
@@ -189,7 +233,7 @@ class EventRulesRequest extends FormRequest
      * la subida o el fin de ventas traigan hora (1.32). El cierre de la
      * preventa llega con fecha y hora de Colombia, al minuto.
      *
-     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
+     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_opening: SalesOpening, sales_start_at: CarbonImmutable|null, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
      */
     public function rulesData(): array
     {
@@ -207,6 +251,8 @@ class EventRulesRequest extends FormRequest
             'max_photographers' => $this->filled('max_photographers') ? $this->integer('max_photographers') : null,
             'max_photos_per_photographer' => $this->filled('max_photos_per_photographer') ? $this->integer('max_photos_per_photographer') : null,
             'upload_deadline' => $this->uploadClosesAt() ?? CarbonImmutable::now()->endOfDay(),
+            'sales_opening' => $this->enum('sales_opening', SalesOpening::class) ?? SalesOpening::Immediate,
+            'sales_start_at' => $this->salesStartAt(),
             'sales_end_at' => $this->salesEndAt(),
             'bib_min' => $this->filled('bib_min') ? $this->integer('bib_min') : null,
             'bib_max' => $this->filled('bib_max') ? $this->integer('bib_max') : null,
@@ -222,6 +268,32 @@ class EventRulesRequest extends FormRequest
     private function uploadClosesAt(): ?CarbonImmutable
     {
         return Deadline::at($this->input('upload_deadline'), $this->input('upload_deadline_time'));
+    }
+
+    /**
+     * La apertura programada recibida, en hora de Colombia, o la guardada
+     * si las ventas ya abrieron. Null en la inmediata, en la manual sin
+     * abrir o si no es válida.
+     */
+    private function salesStartAt(): ?CarbonImmutable
+    {
+        $value = $this->input('sales_start_at');
+
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        $opensAt = CarbonImmutable::createFromFormat('!'.self::DATETIME_LOCAL, $value, config('app.timezone'));
+
+        return $opensAt instanceof CarbonImmutable && $opensAt->format(self::DATETIME_LOCAL) === $value ? $opensAt : null;
+    }
+
+    /**
+     * Si ya no se puede cambiar cómo abren las ventas: abrieron (1.33).
+     */
+    private function salesOpeningLocked(): bool
+    {
+        return $this->salesOpeningLocked ??= $this->event()->salesOpeningLocked();
     }
 
     /**

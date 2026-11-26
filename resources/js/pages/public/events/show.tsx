@@ -6,6 +6,7 @@ import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { Viewfinder } from '@/components/photo/viewfinder';
 import { BibSearch } from '@/components/public/bib-search';
 import { PackagePrice } from '@/components/public/package-price';
+import { SalesOpeningNotice } from '@/components/public/sales-opening-notice';
 import { SelfieSearch } from '@/components/public/selfie-search';
 import { SponsoredOffer } from '@/components/public/sponsored-offer';
 import {
@@ -139,7 +140,7 @@ export default function EventShow({
                             <h2 className="font-display text-xl font-bold font-stretch-semi-expanded">
                                 Encuentra tus fotos
                             </h2>
-                            {event.photoCount === 0 && (
+                            {event.showsPhotos && event.photoCount === 0 && (
                                 <p className="mt-2 text-sm text-muted-foreground">
                                     Las fotos aparecen aquí después de la
                                     carrera, a medida que los fotógrafos las
@@ -147,7 +148,10 @@ export default function EventShow({
                                 </p>
                             )}
                         </div>
-                        {event.usesBibs ? (
+                        {/* Antes de abrir las ventas y sin preventa, solo el aviso (1.33). */}
+                        {!event.showsPhotos ? (
+                            <SalesOpeningNotice opensAt={event.salesOpensAt} />
+                        ) : event.usesBibs ? (
                             <>
                                 <BibSearch
                                     action={events.results.url(event.slug)}
@@ -206,10 +210,21 @@ export default function EventShow({
                                         <PackagePrice event={event} />
                                     </dd>
                                 </div>
+                                {/* Antes de abrir, con preventa: solo el paquete (1.33). */}
+                                {event.showsPhotos && !event.salesOpen && (
+                                    <div className="text-xs text-muted-foreground">
+                                        <dt className="sr-only">Ahora</dt>
+                                        <dd>
+                                            Por ahora solo se vende el paquete
+                                            en preventa. Las fotos sueltas,
+                                            cuando abran las ventas.
+                                        </dd>
+                                    </div>
+                                )}
                             </dl>
                         )}
 
-                        {event.unidentifiedCount > 0 && (
+                        {event.showsPhotos && event.unidentifiedCount > 0 && (
                             <Link
                                 href={events.unidentified(event.slug)}
                                 className="-my-2 inline-flex min-h-11 items-center gap-2 text-sm text-foreground/85 hover:text-foreground"

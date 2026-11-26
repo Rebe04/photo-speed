@@ -8,7 +8,11 @@ import type { PublicEvent } from '@/types/media';
 
 type OfferEvent = Pick<
     PublicEvent,
-    'photoPrice' | 'packagePrice' | 'regularPackagePrice' | 'presaleEndsAt'
+    | 'photoPrice'
+    | 'packagePrice'
+    | 'regularPackagePrice'
+    | 'presaleOpen'
+    | 'presaleEndsAt'
 >;
 
 /**
@@ -29,7 +33,7 @@ export function PackageOffer({
     includes: string;
     className?: string;
 }) {
-    const presale = event.presaleEndsAt !== null;
+    const presale = event.presaleOpen;
     const separately = event.photoPrice * photoCount;
     const savings = Math.max(separately - event.packagePrice, 0);
 
@@ -101,9 +105,7 @@ export function PackageBar({
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
                 <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
-                        {event.presaleEndsAt !== null
-                            ? 'Paquete en preventa'
-                            : 'Paquete'}
+                        {event.presaleOpen ? 'Paquete en preventa' : 'Paquete'}
                         {photoCount > 0 &&
                             ` · ${photoCount} ${photoCount === 1 ? 'foto' : 'fotos'}`}
                     </p>

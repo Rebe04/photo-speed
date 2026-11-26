@@ -257,6 +257,8 @@ return [
         'upload_deadline_time' => 'hora de cierre de la subida',
         'sales_end_at' => 'fin de ventas',
         'sales_end_time' => 'hora del fin de ventas',
+        'sales_opening' => 'apertura de ventas',
+        'sales_start_at' => 'apertura programada',
         'bib_min' => 'primer dorsal',
         'bib_max' => 'último dorsal',
         'watermark_text' => 'texto de la marca de agua',

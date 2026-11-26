@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\EnrollmentStatus;
 use App\Enums\Role;
+use App\Enums\SalesOpening;
 use App\Models\Event;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -39,6 +40,21 @@ class EventPolicy
     public function update(User $user, Event $event): bool
     {
         return $user->hasRole(Role::Organizer) && $event->organizer_id === $user->id;
+    }
+
+    /**
+     * «Abrir ventas» (§3.1, 1.33): el organizador de su evento o el admin,
+     * con el evento publicado, apertura programada o manual y las ventas
+     * todavía cerradas. La programada también se puede abrir antes.
+     */
+    public function openSales(User $user, Event $event): bool
+    {
+        $event->loadMissing('rules');
+
+        return ($this->update($user, $event) || $user->hasRole(Role::Admin))
+            && ! $event->isDraft()
+            && $event->salesOpening() !== SalesOpening::Immediate
+            && ! $event->salesOpen();
     }
 
     /**

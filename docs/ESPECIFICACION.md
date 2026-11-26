@@ -64,6 +64,7 @@ Un mismo usuario puede tener varios roles.
 | Cierre de inscripciones  | `enrollment_deadline`         | `null` = el día antes del evento, hasta la medianoche                |
 | Fecha límite de subida   | `upload_deadline`             | Día y hora opcional (1.32); sin hora, hasta la medianoche            |
 | Fin de ventas            | `sales_end_at`                | `null` = indefinido. Día y hora opcional (1.32)                      |
+| Apertura de ventas       | `sales_opening`, `sales_start_at` | `immediate` (como siempre) / `scheduled` / `manual` (1.33)       |
 | Rango de dorsales        | `bib_min`, `bib_max`          | Filtra lecturas OCR erróneas                                         |
 | Texto de marca de agua   | `watermark_text`              | Default: nombre de la plataforma                                     |
 | Instrucciones            | `guidelines`                  | Texto libre del organizador para los fotógrafos (ver abajo)          |
@@ -86,6 +87,14 @@ Detalles (tarea 1.5):
     - **Cierre (`presale_ends_at`, 1.21):** fecha y hora, en hora de Colombia, en cualquier momento entre el inicio del evento (sin hora de inicio, desde el comienzo de su día) y el cierre de la subida (el último minuto del día de `upload_deadline` o, si tiene hora, esa hora; 1.32). Vacío, la preventa cierra con la subida. Sin precio de preventa no se guarda. Si después la fecha límite de subida queda antes de esa hora, la preventa cierra con la subida: nunca dura más que ella (`Event::presaleEndsAt()`).
     - **Ejemplo:** en una media maratón la preventa cierra a las 8 p. m. del día de la carrera y después rige el precio normal del paquete, aunque los fotógrafos siguen subiendo hasta la medianoche. Las fotos que suban después se suman a los paquetes ya comprados, y el reparto se calcula al cerrar la subida, como siempre (§12, decisión 12).
 - Las preventas se configuran en la 1.6b; el cobro con su precio se conecta en la 1.13 (`Event::packagePriceAt()`) y su reparto en la 1.15 (ver §12, decisión 12). La 1.15c cambió cuándo abre y cierra, y dejó de vender paquetes sin fotos (§12, decisión 15). La 1.21 le devolvió al organizador la hora de cierre, opcional.
+- **Apertura de ventas (`sales_opening`, tarea 1.33):** el organizador elige cuándo empiezan a venderse las fotos, para darles tiempo a los fotógrafos de subir.
+    - **Inmediata** (la de siempre, y la de los eventos que ya existían): cada foto se vende apenas está lista.
+    - **Programada:** abren solas en `sales_start_at` (fecha y hora de Colombia, al minuto). Tiene que ser en el futuro, desde el inicio del evento y antes del fin de ventas; puede ser después del cierre de la subida.
+    - **Manual:** abren cuando el organizador de su evento o el admin toca «Abrir ventas» (en Reglas, o en Admin → Ventas → el evento) y confirma; `sales_start_at` guarda ese momento. En la programada el mismo botón las abre antes.
+    - **Antes de abrir:** sin preventa, la página del evento no ofrece buscar (ni por dorsal ni por selfie, que no se procesa) y solo dice «Estamos preparando tus fotos», con la hora de apertura si está programada. Con preventa, la preventa abre con la primera foto, como siempre: el competidor busca y ve sus fotos, pero solo se vende el paquete en preventa; las sueltas esperan a la apertura. El evento patrocinado, que no tiene preventa, también espera.
+    - **Al abrir** termina la preventa (aunque sea después del cierre de la subida) y se vende todo a su precio normal. En estos modos no hay hora de cierre de la preventa propia (`presale_ends_at` se ignora). Abrir no cierra la subida, que sigue su fecha límite, y no se deshace: abiertas, no se cambia cómo abren. En la inmediata tampoco, desde la primera orden pagada.
+    - **Aplica a todo:** el carrito quita lo que todavía no se vende, con el motivo, y la orden lo rechaza, también la orden manual del admin (`CreateOrder`).
+    - **Si nadie las abre:** `sales:remind-opening` (cada hora) le escribe al organizador una vez cuando la subida cerró con las ventas manuales sin abrir (`sales_opening_reminded_at`). En Reglas, la tarjeta «Apertura de ventas» muestra el estado. Queda en el log quién abrió las ventas.
 - **Reconocimiento facial:** no es una regla. Todos los eventos usan las caras para identificar (§5.1) y para la búsqueda por selfie, y el organizador no lo puede apagar: es quien recoge la autorización de los participantes (§6, §12, decisión 18). La columna `face_search_enabled` que existía para esto se elimina en la 1.11b con una migración nueva.
 
 ### 3.2 Reparto del dinero (por venta)
@@ -270,8 +279,8 @@ Detalles del subidor (tarea 1.8):
 
 Cuándo se ve y se vende qué (§12, decisión 14):
 
-- **Las fotos se ven y se venden sueltas apenas existen:** desde que algún fotógrafo sube fotos y la búsqueda del competidor (por dorsal o por selfie) tiene resultados. No importa si la preventa está abierta.
-- **La preventa abre con la primera foto del evento y cierra a la hora que fije el organizador o, si no fija ninguna, con la subida** (§3.1). Mientras tanto el competidor que ya tiene fotos elige entre las sueltas, a su precio normal, o el paquete al precio de preventa. El paquete incluye también las fotos que los demás fotógrafos suban después.
+- **Las fotos se ven y se venden sueltas apenas existen:** desde que algún fotógrafo sube fotos y la búsqueda del competidor (por dorsal o por selfie) tiene resultados. No importa si la preventa está abierta. Salvo que el organizador programe la apertura de ventas o la haga manual (§3.1, 1.33): antes de abrir solo se vende el paquete en preventa y, sin preventa, no se muestran fotos.
+- **La preventa abre con la primera foto del evento y cierra a la hora que fije el organizador o, si no fija ninguna, con la subida** (§3.1). Con apertura de ventas programada o manual, cierra al abrir las ventas (1.33). Mientras tanto el competidor que ya tiene fotos elige entre las sueltas, a su precio normal, o el paquete al precio de preventa. El paquete incluye también las fotos que los demás fotógrafos suban después.
 - **El paquete se vende solo a quien ya tiene fotos** (§3.3), en preventa o no: un dorsal sin fotos espera a que aparezca la primera suya.
 - **El precio de preventa aplica solo al paquete,** nunca a las fotos sueltas. Al cerrar la preventa el paquete vuelve a su precio normal.
 - **Una foto, varios competidores:** si en la foto salen varios competidores con su dorsal confirmado (dos amigos abrazados), aparece al buscar cada dorsal y se vende a cada uno por su lado: cada comprador paga su foto suelta o la recibe en su paquete.
@@ -1137,10 +1146,15 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Hecho (2026-11-25):
         - Campos `upload_deadline_time` y `sales_end_time` (HH:MM) junto a su día; `App\Support\Deadline` arma el cierre y lo muestra.
         - En el frontend, `formatDeadline` agrega la hora solo si el cierre no es a las 23:59:59; los demás cierres (inscripciones, retracto) cubren siempre el día entero.
-- [ ] 1.33 Apertura de ventas: inmediata, programada o manual (§3.1 y §3.3)
+- [x] 1.33 Apertura de ventas: inmediata, programada o manual (§3.1, «Apertura de ventas», y §3.3)
     - `sales_opening` (`immediate`, `scheduled`, `manual`) y `sales_start_at`. Manual: botón «Abrir ventas» con confirmación, para el organizador y el admin; programada: también se puede abrir antes. Abrir es irreversible y no cierra la subida.
     - Antes de abrir, sin preventa: solo el aviso «Estamos preparando tus fotos», sin búsqueda. Con preventa: abre con la primera foto, se ven las fotos y solo se vende el paquete en preventa; termina al abrir las ventas, aunque sea después del cierre de la subida (en estos modos no hay `presale_ends_at`).
-    - Aplica a todos: órdenes manuales del admin y eventos patrocinados. Correo al organizador si la subida cierra con las ventas manuales sin abrir, y una franja en su panel.
+    - Aplica a todos: órdenes manuales del admin y eventos patrocinados. Correo al organizador si la subida cierra con las ventas manuales sin abrir.
+    - Hecho (2026-11-25):
+        - Migración nueva en `event_rules`: `sales_opening` (por defecto `immediate`), `sales_start_at` y `sales_opening_reminded_at`.
+        - En `Event`: `salesOpen()`, `salesOpensAt()`, `showsPhotos()` y `salesOpeningLocked()`; `presaleEndsAt()` e `isPresaleOpen()` siguen al modo. `OpenEventSales` abre las ventas y la Policy `openSales` decide quién.
+        - La «franja en su panel» quedó como la tarjeta «Apertura de ventas» arriba de Reglas (la misma en Admin → Ventas → el evento), con el estado y el botón. La página pública recibe `presaleOpen`, aparte de `presaleEndsAt`, porque la preventa manual sin abrir no tiene hora.
+        - Sin el campo `sales_opening` en el formulario se conserva lo guardado.
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2
