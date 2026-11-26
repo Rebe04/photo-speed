@@ -8,6 +8,7 @@ use App\Models\EventPhotographer;
 use App\Models\EventRule;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -92,8 +93,77 @@ test('the deadlines cover the whole day in Colombia', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->where('rules.enrollmentDeadline', '2026-11-10')
             ->where('rules.uploadDeadline', '2026-11-18')
-            ->where('rules.salesEndAt', '2026-12-31'));
+            ->where('rules.uploadDeadlineTime', null)
+            ->where('rules.salesEndAt', '2026-12-31')
+            ->where('rules.salesEndTime', null));
 });
+
+test('the upload and the end of sales can close at an exact time', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm([
+            'upload_deadline_time' => '18:00',
+            'sales_end_time' => '20:30',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $event = $this->event->fresh();
+
+    expect($event->rules->upload_deadline->toIso8601String())->toBe('2026-11-18T18:00:00-05:00')
+        ->and($event->rules->sales_end_at->toIso8601String())->toBe('2026-12-31T20:30:00-05:00')
+        ->and($event->uploadClosesAt()->toIso8601String())->toBe('2026-11-18T18:00:00-05:00');
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.rules.edit', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('rules.uploadDeadline', '2026-11-18')
+            ->where('rules.uploadDeadlineTime', '18:00')
+            ->where('rules.salesEndAt', '2026-12-31')
+            ->where('rules.salesEndTime', '20:30'));
+});
+
+test('uploads close at the exact time and sales end at theirs', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm([
+            'upload_deadline_time' => '18:00',
+            'sales_end_at' => '2026-11-18',
+            'sales_end_time' => '20:30',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $event = $this->event->fresh();
+    $event->status = EventStatus::Selling;
+    $at = fn (string $time) => CarbonImmutable::parse("2026-11-18 {$time}", 'America/Bogota');
+
+    expect($event->acceptsUploadsAt($at('18:00:00')))->toBeTrue()
+        ->and($event->acceptsUploadsAt($at('18:00:01')))->toBeFalse()
+        ->and($event->salesEnded($at('20:30:00')))->toBeFalse()
+        ->and($event->salesEnded($at('20:30:01')))->toBeTrue();
+});
+
+test('sales can end the same day the upload closes, after its time', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm([
+            'upload_deadline_time' => '18:00',
+            'sales_end_at' => '2026-11-18',
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect($this->event->fresh()->rules->sales_end_at->format('Y-m-d H:i:s'))->toBe('2026-11-18 23:59:59');
+});
+
+test('exact times that do not fit are refused', function (array $overrides, string $field, string $message) {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm($overrides))
+        ->assertSessionHasErrors([$field => $message]);
+
+    expect($this->event->fresh()->rules)->toBeNull();
+})->with([
+    'upload closing when the event starts' => [['upload_deadline' => '2026-11-15', 'upload_deadline_time' => '06:00'], 'upload_deadline_time', 'La subida no puede cerrar antes de que empiece el evento.'],
+    'upload closing before the event starts' => [['upload_deadline' => '2026-11-15', 'upload_deadline_time' => '05:00'], 'upload_deadline_time', 'La subida no puede cerrar antes de que empiece el evento.'],
+    'sales ending before the upload time' => [['upload_deadline_time' => '18:00', 'sales_end_at' => '2026-11-18', 'sales_end_time' => '17:59'], 'sales_end_time', 'Las ventas no pueden terminar antes del cierre de la subida.'],
+    'a time without the sales day' => [['sales_end_at' => '', 'sales_end_time' => '20:00'], 'sales_end_at', 'Elige el día del fin de ventas.'],
+    'not a time' => [['upload_deadline_time' => '6pm'], 'upload_deadline_time', 'El campo hora de cierre de la subida debe coincidir con el formato H:i.'],
+]);
 
 test('the optional rules can stay empty', function () {
     $this->actingAs($this->organizer)

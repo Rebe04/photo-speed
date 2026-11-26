@@ -69,7 +69,7 @@ type EventPageProps = {
         enrollmentMode: EnrollmentMode;
         maxPhotographers: number | null;
         maxPhotosPerPhotographer: number | null;
-        /** AAAA-MM-DD; cubre el día entero. */
+        /** ISO 8601; el día entero o la hora que fijó el organizador (1.32). */
         uploadDeadline: string;
         guidelines: string | null;
     } | null;
@@ -177,9 +177,7 @@ export default function PhotographerEventPage({
                                 )}
                                 <Detail
                                     label="Límite para subir fotos"
-                                    value={formatEventDate(
-                                        rules.uploadDeadline,
-                                    )}
+                                    value={formatDeadline(rules.uploadDeadline)}
                                 />
                                 <Detail
                                     label="Fotógrafos"
@@ -308,7 +306,7 @@ function EnrollmentPanel({
                 )}
                 <StatusNotice tone="success" title="Estás inscrito">
                     Puedes tomar fotos en el evento y subirlas hasta el{' '}
-                    {rules ? formatEventDate(rules.uploadDeadline) : ''}.
+                    {rules ? formatDeadline(rules.uploadDeadline) : ''}.
                 </StatusNotice>
                 {enrollment.downloads !== null && (
                     <p className="rounded-lg border bg-card p-4 text-sm">

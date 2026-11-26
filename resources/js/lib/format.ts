@@ -32,10 +32,14 @@ export function formatEventDate(date: string): string {
 
 /**
  * «sábado 14 de noviembre de 2026» a partir de un cierre ISO en hora de
- * Colombia. Los cierres cubren el día entero, así que basta la fecha.
+ * Colombia. Un cierre que cubre el día entero (23:59:59) muestra solo la
+ * fecha; uno con hora fija (la subida o el fin de ventas, 1.32), también la
+ * hora: «sábado 14 de noviembre de 2026, 6:00 p. m.».
  */
 export function formatDeadline(iso: string): string {
-    return formatEventDate(iso.slice(0, 10));
+    return iso.slice(11, 19) === '23:59:59'
+        ? formatEventDate(iso.slice(0, 10))
+        : formatDateTime(iso);
 }
 
 /**
