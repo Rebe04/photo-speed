@@ -41,6 +41,7 @@ final class FaceBibPlanner
     public function __construct(
         private readonly int $firmReadings = FaceRules::FIRM_BIB_READINGS,
         private readonly int $notABibPeople = FaceRules::NOT_A_BIB_PEOPLE,
+        private readonly int $firmDespiteStrays = FaceRules::FIRM_BIB_DESPITE_STRAY_READINGS,
     ) {}
 
     /**
@@ -208,7 +209,10 @@ final class FaceBibPlanner
 
         // Un número suelto que no es un pedazo del dorsal: puede ser otra
         // persona que la cara unió (en la calibración, las corredoras del
-        // 1224 y el 1226). El dorsal ya no es firme en ninguna de sus fotos.
+        // 1224 y el 1226). El dorsal ya no es firme en ninguna de sus fotos,
+        // salvo que se haya leído en muchas: entonces el suelto es el dorsal
+        // de un compañero en una foto de grupo (la corredora del 336, leído
+        // en 53 fotos, perdía 41 por un 423 leído una vez).
         $strays = array_flip(array_filter(
             array_map('strval', array_keys($stats)),
             fn (string $number): bool => $number !== $top && ! self::isCorrectable($number, $top, $stats),
@@ -217,8 +221,9 @@ final class FaceBibPlanner
         // Un número que no es dorsal se queda con quien lo tiene como único
         // número, pero no se da como firme a sus demás fotos: el «21» del
         // «21K» le daría sus fotos al corredor del dorsal 21.
-        $firm = ! $onlyNotBibs && $strays === []
-            && ($stats[$top]['reviewed'] || $stats[$top]['readings'] >= $this->firmReadings);
+        $firm = ! $onlyNotBibs
+            && ($stats[$top]['reviewed'] || $stats[$top]['readings'] >= $this->firmReadings)
+            && ($strays === [] || $stats[$top]['readings'] >= $this->firmDespiteStrays);
 
         foreach ($faces as $face) {
             $status = $firm ? BibDetectionStatus::Confirmed : BibDetectionStatus::Suggested;

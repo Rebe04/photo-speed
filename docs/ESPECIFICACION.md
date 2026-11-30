@@ -50,24 +50,24 @@ Un mismo usuario puede tener varios roles.
 
 ### 3.1 Reglas configurables por evento
 
-| Regla                    | Campo                         | Notas                                                                |
-| ------------------------ | ----------------------------- | -------------------------------------------------------------------- |
-| Precio foto individual   | `photo_price`                 | COP entero                                                           |
-| Precio paquete           | `package_price`               | Todas las fotos del competidor en el evento                          |
-| Precio paquete preventa  | `presale_package_price`       | Opcional. Menor que el paquete y no menos que una foto suelta        |
-| Cierre de la preventa    | `presale_ends_at`             | Opcional. Abre con la primera foto lista; `null` = con la subida     |
-| Comisión plataforma      | `platform_fee_bps`            | La fija el admin (global). El organizador no la puede cambiar        |
-| Comisión organizador     | `organizer_fee_bps`           | La fija el organizador, de 0% hasta el tope que define el admin      |
-| Cupo de fotógrafos       | `max_photographers`           | `null` = sin límite                                                  |
-| Máx. fotos por fotógrafo | `max_photos_per_photographer` | `null` = sin límite                                                  |
-| Tipo de inscripción      | `enrollment_mode`             | `open` (aprobación automática) / `approval` (el organizador aprueba) |
-| Cierre de inscripciones  | `enrollment_deadline`         | `null` = el día antes del evento, hasta la medianoche                |
-| Fecha límite de subida   | `upload_deadline`             | Día y hora opcional (1.32); sin hora, hasta la medianoche            |
-| Fin de ventas            | `sales_end_at`                | `null` = indefinido. Día y hora opcional (1.32)                      |
-| Apertura de ventas       | `sales_opening`, `sales_start_at` | `immediate` (como siempre) / `scheduled` / `manual` (1.33)       |
-| Rango de dorsales        | `bib_min`, `bib_max`          | Filtra lecturas OCR erróneas                                         |
-| Texto de marca de agua   | `watermark_text`              | Default: nombre de la plataforma                                     |
-| Instrucciones            | `guidelines`                  | Texto libre del organizador para los fotógrafos (ver abajo)          |
+| Regla                    | Campo                             | Notas                                                                |
+| ------------------------ | --------------------------------- | -------------------------------------------------------------------- |
+| Precio foto individual   | `photo_price`                     | COP entero                                                           |
+| Precio paquete           | `package_price`                   | Todas las fotos del competidor en el evento                          |
+| Precio paquete preventa  | `presale_package_price`           | Opcional. Menor que el paquete y no menos que una foto suelta        |
+| Cierre de la preventa    | `presale_ends_at`                 | Opcional. Abre con la primera foto lista; `null` = con la subida     |
+| Comisión plataforma      | `platform_fee_bps`                | La fija el admin (global). El organizador no la puede cambiar        |
+| Comisión organizador     | `organizer_fee_bps`               | La fija el organizador, de 0% hasta el tope que define el admin      |
+| Cupo de fotógrafos       | `max_photographers`               | `null` = sin límite                                                  |
+| Máx. fotos por fotógrafo | `max_photos_per_photographer`     | `null` = sin límite                                                  |
+| Tipo de inscripción      | `enrollment_mode`                 | `open` (aprobación automática) / `approval` (el organizador aprueba) |
+| Cierre de inscripciones  | `enrollment_deadline`             | `null` = el día antes del evento, hasta la medianoche                |
+| Fecha límite de subida   | `upload_deadline`                 | Día y hora opcional (1.32); sin hora, hasta la medianoche            |
+| Fin de ventas            | `sales_end_at`                    | `null` = indefinido. Día y hora opcional (1.32)                      |
+| Apertura de ventas       | `sales_opening`, `sales_start_at` | `immediate` (como siempre) / `scheduled` / `manual` (1.33)           |
+| Rango de dorsales        | `bib_min`, `bib_max`              | Filtra lecturas OCR erróneas                                         |
+| Texto de marca de agua   | `watermark_text`                  | Default: nombre de la plataforma                                     |
+| Instrucciones            | `guidelines`                      | Texto libre del organizador para los fotógrafos (ver abajo)          |
 
 Detalles (tarea 1.5):
 
@@ -478,7 +478,7 @@ Detalles de la identificación por cara (tarea 1.11c):
 - **El dorsal de la persona:** el número leído en más fotos, sumando los pedazos que se corrigen con él («867» leído tres veces y «1867» dos es la persona del 1867). Es firme desde 2 lecturas en fotos distintas, si ningún otro número lo disputa: entonces corrige y se da confirmado. Si no es firme, se da como sugerencia y no corrige nada. Solo el firme queda en `face_people.bib_number`.
 - **Números que no son dorsales:** los que salen en 4 personas o más. Sus lecturas se descartan en esas personas, salvo en la que es su único número.
 - **Correcciones:** solo los pedazos («867» de 1867, «12» de 612), y siempre, aunque se repitan: el mismo dedo tapa el 6 en toda la ráfaga. El dorsal correcto queda en el recuadro de la lectura descartada.
-- **Otro número en la persona,** suelto (leído en una sola foto) y que no es un pedazo de su dorsal, también un dígito confundido: puede ser otra persona que la cara unió. Esa lectura pasa a `suggested` y el dorsal de la persona deja de ser firme: se sugiere en todas sus fotos sin dorsal y no corrige nada. Mientras tanto la foto no aparece al buscar ese número, aunque el OCR lo hubiera confirmado.
+- **Otro número en la persona,** suelto (leído en una sola foto) y que no es un pedazo de su dorsal, también un dígito confundido: puede ser otra persona que la cara unió. Esa lectura pasa a `suggested` y el dorsal de la persona deja de ser firme: se sugiere en todas sus fotos sin dorsal y no corrige nada. **Salvo** si el dorsal de la persona se leyó en 5 fotos o más (`FIRM_BIB_DESPITE_STRAY_READINGS`): entonces el suelto es casi siempre el dorsal de un compañero en una foto de grupo, y el dorsal sigue firme. El suelto y el dorsal de esa foto quedan sugeridos para la revisión. Se ajustó en producción: la corredora del 336, leído en 53 fotos, perdía 41 por un 423 leído una vez, y había 164 personas así. Mientras tanto la foto no aparece al buscar ese número, aunque el OCR lo hubiera confirmado.
 - **Un número que no es dorsal** (§5.1) que es el único de la persona no es firme: sus lecturas quedan como las dejó el OCR y en sus demás fotos solo se sugiere. Si el organizador o el admin lo confirmaron en esa persona, es su dorsal (el corredor del 10) y es firme.
 - **Desempate:** si la persona tiene dos números que se repiten, o dos leídos una vez cada uno, no se corrige nada y los dos se sugieren en sus fotos sin dorsal leído.
 - **Propagación:** cada foto donde sale la cara de la persona recibe su dorsal con origen `face`, unido a esa cara. Si la foto ya tiene ese número leído por el OCR (también lejos de la cara), se reusa su fila: se confirma si el dorsal es firme y nunca se le baja el estado.

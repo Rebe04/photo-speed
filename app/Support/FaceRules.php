@@ -43,6 +43,14 @@ class FaceRules
     public const int FIRM_BIB_READINGS = 2;
 
     /**
+     * Lecturas (en fotos distintas) desde las que el dorsal de una persona
+     * sigue firme aunque tenga otro número suelto, leído en una sola foto:
+     * en una foto de grupo, el dorsal de un compañero queda unido a su cara.
+     * El número suelto se sigue sugiriendo en su foto (1.11c).
+     */
+    public const int FIRM_BIB_DESPITE_STRAY_READINGS = 5;
+
+    /**
      * Desde cuántas personas distintas un número deja de ser dorsal: el «10»
      * del «10K» y el «2026» del año salen en todas las camisetas (1.11c).
      */

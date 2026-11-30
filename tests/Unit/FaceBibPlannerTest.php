@@ -244,6 +244,43 @@ test('a confused digit is not corrected: it goes to review with the bib of the p
         ->and(faceBibs($plan))->toBe(['3:1224' => BibDetectionStatus::Suggested]);
 });
 
+test('a bib read in five photos stays firm despite a stray number, which stays in review on its photo', function () {
+    $scene = new PlannerScene;
+
+    foreach (range(1, 5) as $photo) {
+        $scene->face(1, $photo, '336');
+    }
+
+    // El dorsal de un compañero, unido a su cara en una foto de grupo.
+    $stray = $scene->face(1, 6, '423');
+    $scene->face(1, 7);
+
+    $plan = $scene->plan();
+
+    expect($plan->personBibs)->toBe([1 => '336'])
+        ->and($plan->readingStatuses[$stray])->toBe(BibDetectionStatus::Suggested)
+        ->and(faceBibs($plan))->toMatchArray([
+            '6:336' => BibDetectionStatus::Suggested,
+            '7:336' => BibDetectionStatus::Confirmed,
+        ]);
+});
+
+test('four readings are not enough against a stray number', function () {
+    $scene = new PlannerScene;
+
+    foreach (range(1, 4) as $photo) {
+        $scene->face(1, $photo, '336');
+    }
+
+    $scene->face(1, 5, '423');
+    $scene->face(1, 6);
+
+    $plan = $scene->plan();
+
+    expect($plan->personBibs)->toBe([1 => null])
+        ->and(faceBibs($plan))->toMatchArray(['6:336' => BibDetectionStatus::Suggested]);
+});
+
 test('a short number that is not inside the bib is not a piece of it', function () {
     $scene = new PlannerScene;
     $scene->face(1, 1, '1867');
