@@ -7,6 +7,7 @@ import {
     Maximize2,
     Pencil,
     RotateCcw,
+    UserRound,
     X,
 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
@@ -27,16 +28,19 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatBib, isShortReading } from '@/lib/bib';
-import { formatBps, formatCameraTime } from '@/lib/format';
+import { formatBps, formatCameraTime, formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type organizerBibs from '@/routes/organizer/events/bibs';
 import type {
+    BibAssignment,
+    BibBox,
     BibPhotoView,
     BibReviewFilter,
     BibReviewPhoto,
     BibReviewProps,
     BoxedBib,
     PhotoBib,
+    PhotoFace,
 } from '@/types/bibs';
 
 /**
@@ -102,6 +106,16 @@ const filters: {
                 'Cuando los fotógrafos suban fotos y terminemos de leer sus dorsales, aparecen aquí.',
         },
     },
+    {
+        key: 'assigned',
+        label: 'Asignados a mano',
+        hint: 'Personas a las que les asignaste su dorsal. Ese dorsal manda sobre lo que leyó el OCR en todas sus fotos.',
+        empty: {
+            title: 'Ninguna persona con dorsal asignado',
+            description:
+                'En una foto, toca «Asignar dorsal a una persona» y escribe el dorsal de su cara.',
+        },
+    },
 ];
 
 /**
@@ -117,6 +131,7 @@ export function BibReview({
     routes: BibRoutes;
 }) {
     const { event, filter, counts, photos, pagination } = review;
+    const assignments = review.assignments ?? [];
     const current = filters.find((item) => item.key === filter) ?? filters[0];
 
     return (
@@ -159,7 +174,14 @@ export function BibReview({
                 </p>
             </div>
 
-            {photos.length === 0 ? (
+            {filter === 'assigned' && assignments.length > 0 ? (
+                <AssignmentList
+                    assignments={assignments}
+                    eventId={event.id}
+                    routes={routes}
+                    bibDigits={event.bibDigits}
+                />
+            ) : photos.length === 0 ? (
                 <EmptyState
                     icon={Images}
                     title={current.empty.title}
@@ -392,6 +414,16 @@ export function PhotoBibCard({
                 </Form>
 
                 <InputError message={photoError} />
+
+                {received.faces && received.faces.length > 0 && (
+                    <PhotoPeople
+                        faces={received.faces}
+                        photo={received}
+                        eventId={eventId}
+                        routes={routes}
+                        bibDigits={bibDigits}
+                    />
+                )}
 
                 {photo.withoutBib ? (
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
@@ -744,5 +776,299 @@ export function BibPhotoThumb({
                 </BibPhotoZoom>
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** Margen alrededor de la cara, en tamaños de la cara: se ve el pelo y la barbilla. */
+const FACE_MARGIN = 0.35;
+
+/**
+ * Recorte de una cara de la foto (1.35), sobre la versión para OCR: un
+ * fondo posicionado, sin guardar ni pedir otra imagen. La caja toma la
+ * proporción del recorte para no deformarla.
+ */
+function FaceCrop({
+    src,
+    bbox,
+    width,
+    height,
+    className,
+}: {
+    src: string | null;
+    bbox: BibBox;
+    width: number | null;
+    height: number | null;
+    className?: string;
+}) {
+    const left = Math.max(0, bbox.left - bbox.width * FACE_MARGIN);
+    const top = Math.max(0, bbox.top - bbox.height * FACE_MARGIN);
+    const right = Math.min(1, bbox.left + bbox.width * (1 + FACE_MARGIN));
+    const bottom = Math.min(1, bbox.top + bbox.height * (1 + FACE_MARGIN));
+    const w = right - left;
+    const h = bottom - top;
+    const ratio = width && height ? (w * width) / (h * height) : 1;
+
+    return (
+        <div
+            aria-hidden
+            className={cn(
+                'shrink-0 overflow-hidden rounded-md bg-muted bg-no-repeat',
+                className,
+            )}
+            style={{
+                aspectRatio: ratio,
+                backgroundImage: src ? `url("${src}")` : undefined,
+                backgroundSize: `${100 / w}% ${100 / h}%`,
+                backgroundPosition: `${w < 1 ? (left / (1 - w)) * 100 : 0}% ${h < 1 ? (top / (1 - h)) * 100 : 0}%`,
+            }}
+        />
+    );
+}
+
+/**
+ * Las personas de la foto (1.35): su cara y el campo para asignarles su
+ * dorsal. Se abre al tocar «Asignar dorsal a una persona»: así los recortes
+ * no piden la versión para OCR de todas las fotos de la página.
+ */
+function PhotoPeople({
+    faces,
+    photo,
+    eventId,
+    routes,
+    bibDigits,
+}: {
+    faces: PhotoFace[];
+    photo: BibReviewPhoto;
+    eventId: number;
+    routes: BibRoutes;
+    bibDigits: number | null;
+}) {
+    const [open, setOpen] = useState(false);
+    // Lo más probable: el dorsal que ya tiene la foto.
+    const photoBib =
+        photo.bibs.find((bib) => bib.status === 'confirmed')?.number ??
+        photo.bibs.find((bib) => bib.status === 'suggested')?.number ??
+        '';
+
+    if (!open) {
+        return (
+            <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(true)}
+                className="h-11 justify-start sm:h-9"
+            >
+                <UserRound aria-hidden />
+                Asignar dorsal a una persona
+            </Button>
+        );
+    }
+
+    return (
+        <section
+            aria-label="Personas de la foto"
+            className="grid gap-3 rounded-md border p-3"
+        >
+            <div className="flex items-start justify-between gap-2">
+                <p className="text-sm text-muted-foreground">
+                    El dorsal que asignes manda en todas las fotos de esa
+                    persona.
+                </p>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setOpen(false)}
+                    aria-label="Cerrar"
+                    className="size-11 shrink-0 sm:size-9"
+                >
+                    <X aria-hidden />
+                </Button>
+            </div>
+            <ul className="grid gap-3">
+                {faces.map((face) => (
+                    <PersonBibForm
+                        key={face.id}
+                        face={face}
+                        photo={photo}
+                        eventId={eventId}
+                        routes={routes}
+                        bibDigits={bibDigits}
+                        defaultBib={face.assignedBib ?? photoBib}
+                    />
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+function PersonBibForm({
+    face,
+    photo,
+    eventId,
+    routes,
+    bibDigits,
+    defaultBib,
+}: {
+    face: PhotoFace;
+    photo: BibReviewPhoto;
+    eventId: number;
+    routes: BibRoutes;
+    bibDigits: number | null;
+    defaultBib: string;
+}) {
+    const errorBag = `person-${face.personId}-${photo.id}`;
+    const fieldId = `person-bib-${face.id}`;
+    const errorId = `person-bib-error-${face.id}`;
+    const args = [eventId, face.personId] as [number, number];
+
+    return (
+        <li className="grid gap-2">
+            <div className="flex items-center gap-3">
+                <FaceCrop
+                    src={photo.zoomUrl}
+                    bbox={face.bbox}
+                    width={photo.width}
+                    height={photo.height}
+                    className="h-16"
+                />
+                <div className="grid min-w-0 gap-0.5 text-sm">
+                    <p>
+                        Sale en{' '}
+                        <span className="text-figure">{face.photoCount}</span>{' '}
+                        {face.photoCount === 1 ? 'foto' : 'fotos'}
+                    </p>
+                    <p className="truncate text-muted-foreground">
+                        {face.assignedBib
+                            ? `Dorsal asignado: ${formatBib(face.assignedBib, bibDigits)}`
+                            : face.personBib
+                              ? `Dorsal por cara: ${formatBib(face.personBib, bibDigits)}`
+                              : 'Sin dorsal firme'}
+                    </p>
+                </div>
+            </div>
+            <Form
+                {...routes.people.store.form(args)}
+                errorBag={errorBag}
+                options={formOptions}
+                className="grid gap-1"
+            >
+                {({ processing, errors }) => (
+                    <>
+                        <Label htmlFor={fieldId} className="sr-only">
+                            Dorsal de esta persona
+                        </Label>
+                        <div className="flex gap-2">
+                            <Input
+                                id={fieldId}
+                                name="bib_number"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                enterKeyHint="done"
+                                maxLength={20}
+                                defaultValue={
+                                    defaultBib
+                                        ? formatBib(defaultBib, bibDigits)
+                                        : ''
+                                }
+                                placeholder="Dorsal"
+                                aria-invalid={
+                                    errors.bib_number ? true : undefined
+                                }
+                                aria-describedby={
+                                    errors.bib_number ? errorId : undefined
+                                }
+                                className="h-11 font-mono tabular-nums sm:h-9"
+                            />
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                className="h-11 sm:h-9"
+                            >
+                                Asignar
+                            </Button>
+                        </div>
+                        <InputError id={errorId} message={errors.bib_number} />
+                    </>
+                )}
+            </Form>
+        </li>
+    );
+}
+
+/**
+ * Apartado «Asignados a mano» (1.35): cada persona con su dorsal, su cara
+ * más grande y el botón para deshacerlo.
+ */
+function AssignmentList({
+    assignments,
+    eventId,
+    routes,
+    bibDigits,
+}: {
+    assignments: BibAssignment[];
+    eventId: number;
+    routes: BibRoutes;
+    bibDigits: number | null;
+}) {
+    return (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {assignments.map((assignment) => (
+                <li
+                    key={assignment.personId}
+                    className="flex items-center gap-3 rounded-lg border bg-card p-3"
+                >
+                    {assignment.face ? (
+                        <FaceCrop
+                            src={assignment.face.imageUrl}
+                            bbox={assignment.face.bbox}
+                            width={assignment.face.width}
+                            height={assignment.face.height}
+                            className="h-16"
+                        />
+                    ) : (
+                        <div
+                            aria-hidden
+                            className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+                        >
+                            <UserRound className="size-6" />
+                        </div>
+                    )}
+                    <div className="grid min-w-0 flex-1 gap-0.5">
+                        <p className="text-figure text-base font-medium">
+                            {formatBib(assignment.bib, bibDigits)}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                            <span className="text-figure">
+                                {assignment.photoCount}
+                            </span>{' '}
+                            {assignment.photoCount === 1 ? 'foto' : 'fotos'}
+                            {assignment.assignedBy &&
+                                ` · por ${assignment.assignedBy}`}
+                            {assignment.assignedAt &&
+                                ` · ${formatDateTime(assignment.assignedAt)}`}
+                        </p>
+                    </div>
+                    <Form
+                        {...routes.people.destroy.form([
+                            eventId,
+                            assignment.personId,
+                        ])}
+                        options={formOptions}
+                    >
+                        {({ processing }) => (
+                            <Button
+                                variant="ghost"
+                                disabled={processing}
+                                className="h-11 sm:h-9"
+                            >
+                                <RotateCcw aria-hidden />
+                                Deshacer
+                            </Button>
+                        )}
+                    </Form>
+                </li>
+            ))}
+        </ul>
     );
 }

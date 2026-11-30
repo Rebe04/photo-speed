@@ -39,8 +39,11 @@ final class FaceBibPlanner
     private array $faceBibs = [];
 
     /**
-     * @var array<int, true> lecturas del OCR sin revisar fuera del rango de
-     *                       dorsales del evento o con menos cifras que sus dorsales (1.34)
+     * @var array<int, true> lecturas sin revisar que no cuentan: fuera del
+     *                       rango de dorsales del evento, con menos cifras que
+     *                       sus dorsales (1.34) o de un dorsal asignado a otra
+     *                       persona (1.35). Se descartan, salvo que la cara de
+     *                       quien tiene ese dorsal salga en la foto.
      */
     private array $outOfRange = [];
 
@@ -69,8 +72,13 @@ final class FaceBibPlanner
      *                               ahora (1.34): una lectura del OCR sin revisar
      *                               con menos («6» con dorsales de 3 cifras) cuenta
      *                               como fuera del rango. Solo con rango.
+     * @param  array<int, string>  $assigned  persona => el dorsal que le asignó
+     *                                        alguien (1.35): es su dorsal, firme,
+     *                                        y una lectura sin revisar de ese
+     *                                        número unida a la cara de otra
+     *                                        persona no cuenta
      */
-    public function plan(iterable $readings, iterable $faces, array $withoutBib, ?int $bibMin = null, ?int $bibMax = null, ?int $bibDigits = null): FaceBibPlan
+    public function plan(iterable $readings, iterable $faces, array $withoutBib, ?int $bibMin = null, ?int $bibMax = null, ?int $bibDigits = null, array $assigned = []): FaceBibPlan
     {
         $this->rows = $this->demotions = $this->promotions = $this->faceBibs = $this->outOfRange = [];
         [$this->bibMin, $this->bibMax] = $bibMin !== null && $bibMax !== null ? [$bibMin, $bibMax] : [null, null];
@@ -87,6 +95,13 @@ final class FaceBibPlanner
                 $personOfFace[$face['id']] = $face['face_person_id'];
                 $facesOfPerson[$face['face_person_id']][] = $face;
             }
+        }
+
+        /** @var array<string, array<int, true>> $assignedTo dorsal => las personas a las que se lo asignaron */
+        $assignedTo = [];
+
+        foreach ($assigned as $person => $bib) {
+            $assignedTo[(string) $bib][$person] = true;
         }
 
         /** @var array<int, array<string, list<Reading>>> $evidence persona => dorsal => sus lecturas */
@@ -109,6 +124,16 @@ final class FaceBibPlanner
 
             $person = $reading['face_detection_id'] !== null ? ($personOfFace[$reading['face_detection_id']] ?? null) : null;
 
+            // Un dorsal que alguien asignó a otras personas (1.35): la lectura
+            // quedó unida a una cara que no es la suya. Si una de esas personas
+            // sale en la foto, su asignación se lo devuelve (readingStatuses()).
+            if (! $reading['reviewed'] && $person !== null
+                && isset($assignedTo[$reading['bib_number']]) && ! isset($assignedTo[$reading['bib_number']][$person])) {
+                $this->outOfRange[$reading['id']] = true;
+
+                continue;
+            }
+
             if ($person !== null && self::isEvidence($reading)) {
                 $evidence[$person][$reading['bib_number']][] = $reading;
                 $readingsOfFace[(int) $reading['face_detection_id']][] = $reading;
@@ -119,6 +144,12 @@ final class FaceBibPlanner
         $personBibs = [];
 
         foreach ($facesOfPerson as $person => $personFaces) {
+            if (isset($assigned[$person])) {
+                $personBibs[$person] = $this->assign($personFaces, (string) $assigned[$person]);
+
+                continue;
+            }
+
             $personBibs[$person] = $this->identify($evidence[$person] ?? [], $personFaces, $readingsOfFace, $notBibs);
         }
 
@@ -174,6 +205,23 @@ final class FaceBibPlanner
         }
 
         return array_fill_keys(array_map('strval', array_keys(array_filter($people, fn (int $count): bool => $count >= $this->notABibPeople))), true);
+    }
+
+    /**
+     * El dorsal que alguien le asignó a la persona (1.35): confirmado en
+     * todas sus fotos, sin importar lo que se leyó. Las lecturas de otros
+     * números en sus caras se quedan como están: en una foto de grupo pueden
+     * ser el dorsal de un compañero.
+     *
+     * @param  list<Face>  $faces
+     */
+    private function assign(array $faces, string $bib): string
+    {
+        foreach ($faces as $face) {
+            $this->propose($face, $bib, null, BibDetectionStatus::Confirmed);
+        }
+
+        return $bib;
     }
 
     /**

@@ -62,7 +62,7 @@ test('the organizer opens the photos with suggestions first', function () {
             ->component('organizer/events/bibs')
             ->where('event.id', $this->event->id)
             ->where('filter', 'suggested')
-            ->where('counts', ['sold-bibs' => 0, 'suggested' => 2, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 6])
+            ->where('counts', ['sold-bibs' => 0, 'suggested' => 2, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 6, 'assigned' => 0])
             ->has('photos', 2)
             ->where('photos.0.id', $photos['suggested']->id)
             ->where('photos.0.name', $photos['suggested']->original_name)
@@ -131,7 +131,7 @@ test('with sold bibs to confirm it opens their photos first, one buyer after ano
         ->get(route('organizer.events.bibs.index', $this->event))
         ->assertInertia(fn (Assert $page) => $page
             ->where('filter', 'sold-bibs')
-            ->where('counts', ['sold-bibs' => 2, 'suggested' => 3, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 7])
+            ->where('counts', ['sold-bibs' => 2, 'suggested' => 3, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 7, 'assigned' => 0])
             // Por dorsal (575 antes que 1000), no por la hora de la foto.
             ->where('photos', fn ($list) => collect($list)->pluck('id')->all() === [$photos['mixed']->id, $early->id])
             ->where('photos.0.bibs.0.number', '575')

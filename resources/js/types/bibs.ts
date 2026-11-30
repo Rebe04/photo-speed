@@ -13,7 +13,8 @@ export type BibReviewFilter =
     | 'suggested'
     | 'unsuggested'
     | 'without-bib'
-    | 'all';
+    | 'all'
+    | 'assigned';
 
 /** Recuadro del dorsal en proporciones de la imagen (0 a 1). */
 export type BibBox = {
@@ -71,6 +72,40 @@ export type BibReviewPhoto = {
     /** Revisada sin dorsal visible. */
     withoutBib: boolean;
     bibs: PhotoBib[];
+    /** Las caras con persona, para asignarles un dorsal (1.35). */
+    faces?: PhotoFace[];
+};
+
+/** Una cara de la foto y su persona (GetBibReview::photo, 1.35). */
+export type PhotoFace = {
+    id: number;
+    personId: number;
+    /** En proporciones de la versión para OCR (0 a 1). */
+    bbox: BibBox;
+    /** El dorsal que alguien le asignó a la persona, sin ceros. */
+    assignedBib: string | null;
+    /** El que decidió la identificación por cara, si es firme. */
+    personBib: string | null;
+    /** En cuántas fotos listas sale la persona. */
+    photoCount: number;
+};
+
+/** Una persona con su dorsal asignado a mano (apartado «Asignados a mano», 1.35). */
+export type BibAssignment = {
+    personId: number;
+    /** Sin ceros. */
+    bib: string;
+    assignedBy: string | null;
+    /** ISO 8601. */
+    assignedAt: string | null;
+    photoCount: number;
+    /** Su cara más grande, en la versión para OCR (enlace temporal). */
+    face: {
+        bbox: BibBox;
+        width: number | null;
+        height: number | null;
+        imageUrl: string;
+    } | null;
 };
 
 export type BibReviewPagination = Pagination;
@@ -89,5 +124,7 @@ export type BibReviewProps = {
     filter: BibReviewFilter;
     counts: Record<BibReviewFilter, number>;
     photos: BibReviewPhoto[];
+    /** Solo en el apartado «Asignados a mano». */
+    assignments: BibAssignment[];
     pagination: BibReviewPagination;
 };
