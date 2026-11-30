@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Bibs\PersonBibController;
 use App\Http\Controllers\Bibs\PhotoBibController;
 use App\Http\Controllers\EventSalesOpeningController;
 use App\Http\Controllers\Organizer\EventBibController;
@@ -81,4 +82,7 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
                 Route::post('without-bib', [PhotoBibController::class, 'markWithoutBib'])->name('without-bib.store');
                 Route::delete('without-bib', [PhotoBibController::class, 'reopen'])->name('without-bib.destroy');
             });
+        // El dorsal asignado a mano a una persona (1.35).
+        Route::post('events/{event}/bibs/people/{facePerson}', [PersonBibController::class, 'store'])->scopeBindings()->name('events.bibs.people.store');
+        Route::delete('events/{event}/bibs/people/{facePerson}', [PersonBibController::class, 'destroy'])->scopeBindings()->name('events.bibs.people.destroy');
     });

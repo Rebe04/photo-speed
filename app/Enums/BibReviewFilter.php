@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Builder;
  *   o ya se rechazó lo que sugirió).
  * - WithoutBib: no identificadas que alguien marcó como revisadas sin dorsal visible.
  * - All: todas las fotos listas, también las identificadas, para corregirlas.
+ * - Assigned: no son fotos sino las personas con un dorsal asignado a mano
+ *   (1.35), para deshacerlo. Las arma GetBibReview.
  */
 enum BibReviewFilter: string
 {
@@ -27,6 +29,7 @@ enum BibReviewFilter: string
     case Unsuggested = 'unsuggested';
     case WithoutBib = 'without-bib';
     case All = 'all';
+    case Assigned = 'assigned';
 
     /**
      * @param  Builder<Photo>  $query
@@ -44,6 +47,8 @@ enum BibReviewFilter: string
             self::Unsuggested => $query->pendingBibReview()->whereDoesntHave('bibDetections', $suggested),
             self::WithoutBib => $query->unidentified()->whereNotNull('bibs_reviewed_at'),
             self::All => $query->where('status', PhotoStatus::Ready),
+            // Personas, no fotos.
+            self::Assigned => $query->whereRaw('false'),
         };
     }
 

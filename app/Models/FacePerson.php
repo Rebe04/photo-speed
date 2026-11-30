@@ -17,10 +17,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $event_id
  * @property string|null $bib_number su dorsal según la 1.11c
+ * @property string|null $assigned_bib_number el que le asignó el organizador o el admin (1.35): manda sobre lo leído
+ * @property int|null $bib_assigned_by
+ * @property CarbonImmutable|null $bib_assigned_at
  * @property CarbonImmutable|null $faces_erased_at cuándo el titular borró sus caras (1.11d): conserva su dorsal
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Event $event
+ * @property-read User|null $bibAssigner
  * @property-read Collection<int, FaceDetection> $faceDetections
  * @property-read Collection<int, OrderItem> $orderItems
  */
@@ -37,6 +41,16 @@ class FacePerson extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * Quien le asignó el dorsal (1.35).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function bibAssigner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'bib_assigned_by');
     }
 
     /**
@@ -65,6 +79,7 @@ class FacePerson extends Model
     {
         return [
             'faces_erased_at' => 'datetime',
+            'bib_assigned_at' => 'datetime',
         ];
     }
 }

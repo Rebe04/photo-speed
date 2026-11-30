@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\SponsorshipController;
 use App\Http\Controllers\Admin\SportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VerificationController;
+use App\Http\Controllers\Bibs\PersonBibController;
 use App\Http\Controllers\Bibs\PhotoBibController;
 use App\Http\Controllers\EventSalesOpeningController;
 use Illuminate\Support\Facades\Route;
@@ -138,4 +139,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
                 Route::post('without-bib', [PhotoBibController::class, 'markWithoutBib'])->name('without-bib.store');
                 Route::delete('without-bib', [PhotoBibController::class, 'reopen'])->name('without-bib.destroy');
             });
+        // El dorsal asignado a mano a una persona (1.35).
+        Route::post('events/{event}/bibs/people/{facePerson}', [PersonBibController::class, 'store'])->scopeBindings()->name('events.bibs.people.store');
+        Route::delete('events/{event}/bibs/people/{facePerson}', [PersonBibController::class, 'destroy'])->scopeBindings()->name('events.bibs.people.destroy');
     });

@@ -4,11 +4,15 @@ namespace App\Actions\Bibs;
 
 use App\Enums\BibDetectionStatus;
 use App\Enums\BibReviewFilter;
+use App\Enums\PhotoStatus;
 use App\Models\BibDetection;
 use App\Models\Event;
+use App\Models\FaceDetection;
+use App\Models\FacePerson;
 use App\Models\Photo;
 use App\Support\Media;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * Props de la identificación de dorsales de un evento (tarea 1.11), la misma
@@ -35,7 +39,9 @@ class GetBibReview
         $counts = [];
 
         foreach (BibReviewFilter::cases() as $case) {
-            $counts[$case->value] = $this->query($event, $case)->count();
+            $counts[$case->value] = $case === BibReviewFilter::Assigned
+                ? $this->assignedPeople($event)->count()
+                : $this->query($event, $case)->count();
         }
 
         $filter ??= match (true) {
@@ -52,7 +58,13 @@ class GetBibReview
             ->all();
 
         $photos = $this->query($event, $filter)
-            ->with(['bibDetections.reviewer', 'photographer.photographerProfile'])
+            ->with([
+                'bibDetections.reviewer',
+                'photographer.photographerProfile',
+                // Las caras con persona, para asignarles un dorsal (1.35).
+                'faceDetections' => fn (Relation $faces) => $faces->whereNotNull('face_person_id')->orderBy('id'),
+                'faceDetections.person:id,bib_number,assigned_bib_number',
+            ])
             // Las fotos de un mismo comprador seguidas: se revisan más rápido.
             ->when($filter === BibReviewFilter::SoldBibs, fn (Builder $query) => $query->orderBy(
                 BibDetection::query()
@@ -66,6 +78,13 @@ class GetBibReview
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
+        $photoCounts = $this->photoCounts(collect($photos->items())
+            ->flatMap(fn (Photo $photo) => $photo->faceDetections->pluck('face_person_id'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all());
+
         return [
             'event' => [
                 'id' => $event->id,
@@ -78,7 +97,9 @@ class GetBibReview
             ],
             'filter' => $filter->value,
             'counts' => $counts,
-            'photos' => array_values(array_map(fn (Photo $photo): array => $this->photo($photo, $sold), $photos->items())),
+            'photos' => array_values(array_map(fn (Photo $photo): array => $this->photo($photo, $sold, $photoCounts), $photos->items())),
+            // Apartado «Asignados a mano» (1.35): las personas, no fotos.
+            'assignments' => $filter === BibReviewFilter::Assigned ? $this->assignments($event) : [],
             'pagination' => [
                 'currentPage' => $photos->currentPage(),
                 'lastPage' => $photos->lastPage(),
@@ -103,10 +124,89 @@ class GetBibReview
     }
 
     /**
+     * Las personas del evento con un dorsal asignado a mano (1.35).
+     *
+     * @return Builder<FacePerson>
+     */
+    private function assignedPeople(Event $event): Builder
+    {
+        return FacePerson::query()->where('event_id', $event->id)->whereNotNull('assigned_bib_number');
+    }
+
+    /**
+     * En cuántas fotos listas sale cada persona: ayuda a ver si la cara junta
+     * a dos corredores (una persona con muchas más fotos de las normales).
+     *
+     * @param  array<mixed>  $people  ids de las personas
+     * @return array<int, int> persona => fotos
+     */
+    private function photoCounts(array $people): array
+    {
+        if ($people === []) {
+            return [];
+        }
+
+        /** @var array<int, int> */
+        return FaceDetection::query()
+            ->join('photos', 'photos.id', '=', 'face_detections.photo_id')
+            ->where('photos.status', PhotoStatus::Ready)
+            ->whereIn('face_detections.face_person_id', $people)
+            ->groupBy('face_detections.face_person_id')
+            ->selectRaw('face_detections.face_person_id as person, count(distinct face_detections.photo_id) as photos')
+            ->pluck('photos', 'person')
+            ->map(fn (mixed $count): int => (int) $count)
+            ->all();
+    }
+
+    /**
+     * El apartado «Asignados a mano» (1.35): cada persona con su dorsal,
+     * quién y cuándo se lo asignó, en cuántas fotos sale y su cara más
+     * grande, para reconocerla.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function assignments(Event $event): array
+    {
+        $people = $this->assignedPeople($event)
+            ->with('bibAssigner:id,name')
+            ->orderByRaw('lpad(assigned_bib_number, 10, \'0\')')
+            ->orderBy('id')
+            ->get();
+        $photoCounts = $this->photoCounts($people->pluck('id')->all());
+        $disk = Media::disk();
+
+        return array_values($people->map(function (FacePerson $person) use ($photoCounts, $disk): array {
+            /** @var FaceDetection|null $face */
+            $face = FaceDetection::query()
+                ->with('photo:id,ocr_path,width,height')
+                ->where('face_person_id', $person->id)
+                ->whereHas('photo', fn (Builder $photos) => $photos->where('status', PhotoStatus::Ready))
+                ->orderByDesc('width_px')
+                ->first();
+
+            return [
+                'personId' => $person->id,
+                'bib' => (string) $person->assigned_bib_number,
+                'assignedBy' => $person->bibAssigner?->name,
+                'assignedAt' => $person->bib_assigned_at?->toIso8601String(),
+                'photoCount' => $photoCounts[$person->id] ?? 0,
+                'face' => $face?->photo->ocr_path !== null ? [
+                    'bbox' => $face->bbox,
+                    // Para recortarla sin deformarla.
+                    'width' => $face->photo->width,
+                    'height' => $face->photo->height,
+                    'imageUrl' => $disk->temporaryUrl($face->photo->ocr_path, now()->addMinutes(self::ZOOM_MINUTES)),
+                ] : null,
+            ];
+        })->all());
+    }
+
+    /**
      * @param  array<int, string>  $sold  dorsales comprados en paquete en este evento
+     * @param  array<int, int>  $photoCounts  persona => fotos donde sale
      * @return array<string, mixed>
      */
-    private function photo(Photo $photo, array $sold): array
+    private function photo(Photo $photo, array $sold, array $photoCounts): array
     {
         $disk = Media::disk();
         $order = [BibDetectionStatus::Suggested, BibDetectionStatus::Confirmed, BibDetectionStatus::Rejected];
@@ -145,6 +245,19 @@ class GetBibReview
                 'reviewedBy' => $detection->reviewer?->name,
                 'sold' => in_array($detection->bib_number, $sold, true),
             ])->all()),
+            // Las caras con persona (1.35): en proporciones de la versión para
+            // OCR, como los recuadros de los dorsales.
+            'faces' => array_values($photo->faceDetections
+                ->filter(fn (FaceDetection $face): bool => $face->person !== null)
+                ->map(fn (FaceDetection $face): array => [
+                    'id' => $face->id,
+                    'personId' => (int) $face->face_person_id,
+                    'bbox' => $face->bbox,
+                    // El que le asignaron a mano y el que decidió la cara.
+                    'assignedBib' => $face->person?->assigned_bib_number,
+                    'personBib' => $face->person?->bib_number,
+                    'photoCount' => $photoCounts[(int) $face->face_person_id] ?? 0,
+                ])->all()),
         ];
     }
 }

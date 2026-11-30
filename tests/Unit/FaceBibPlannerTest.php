@@ -68,10 +68,11 @@ final class PlannerScene
      * @param  list<int>  $withoutBib
      * @param  array{int, int}|null  $range  rango de dorsales del evento
      * @param  int|null  $digits  cifras de sus dorsales, si llevan ceros (1.34)
+     * @param  array<int, string>  $assigned  persona => dorsal asignado a mano (1.35)
      */
-    public function plan(array $withoutBib = [], ?array $range = null, ?int $digits = null): FaceBibPlan
+    public function plan(array $withoutBib = [], ?array $range = null, ?int $digits = null, array $assigned = []): FaceBibPlan
     {
-        return (new FaceBibPlanner(firmReadings: 2, notABibPeople: 4))->plan($this->readings, $this->faces, $withoutBib, $range[0] ?? null, $range[1] ?? null, $digits);
+        return (new FaceBibPlanner(firmReadings: 2, notABibPeople: 4))->plan($this->readings, $this->faces, $withoutBib, $range[0] ?? null, $range[1] ?? null, $digits, $assigned);
     }
 }
 
@@ -183,6 +184,100 @@ test('a shorter reading is kept without zero padding, when someone reviewed it o
             $short => BibDetectionStatus::Rejected,
             $old => BibDetectionStatus::Confirmed,
         ]);
+});
+
+test('an assigned bib is firm in every photo of the person, whatever was read', function () {
+    $scene = new PlannerScene;
+    // La persona junta a dos corredoras: el 201 y el 005 se disputan.
+    $scene->face(1, 1, '201');
+    $scene->face(1, 2, '201');
+    $other = $scene->face(1, 3, '5');
+    $scene->face(1, 4, '5');
+    $scene->face(1, 5);
+
+    $plan = $scene->plan(assigned: [1 => '201']);
+
+    expect($plan->personBibs)->toBe([1 => '201'])
+        ->and(faceBibs($plan))->toBe([
+            // Su cara tiene leído otro dorsal: puede ser la otra corredora.
+            '3:201' => BibDetectionStatus::Suggested,
+            '4:201' => BibDetectionStatus::Suggested,
+            '5:201' => BibDetectionStatus::Confirmed,
+        ])
+        // El 005 se queda: en una foto de grupo puede ser de una compañera.
+        ->and($plan->readingStatuses[$other])->toBe(BibDetectionStatus::Confirmed);
+});
+
+test('an assigned bib stays confirmed next to a piece of it, a number that is not a bib or its own reading', function () {
+    $scene = new PlannerScene;
+    // El «20» del 201 tapado y el «10» del «10K», que sale en 4 personas.
+    $scene->face(1, 1, '20');
+    $scene->face(1, 2, '10');
+    foreach ([2, 3, 4, 5] as $person) {
+        $scene->face($person, 10 + $person, '10');
+    }
+    // El 201 leído junto con el dorsal de una compañera.
+    $own = $scene->face(1, 3, '201');
+    $mate = $scene->reading(3, '336', $own);
+
+    $plan = $scene->plan(assigned: [1 => '201']);
+
+    expect(faceBibs($plan))->toBe([
+        '1:201' => BibDetectionStatus::Confirmed,
+        '2:201' => BibDetectionStatus::Confirmed,
+    ])
+        ->and($plan->readingStatuses[$own])->toBe(BibDetectionStatus::Confirmed)
+        ->and($plan->readingStatuses[$mate])->toBe(BibDetectionStatus::Confirmed);
+});
+
+test('the assigned bib read on the face of another person does not count for her', function () {
+    $scene = new PlannerScene;
+    $scene->face(1, 1);
+    // El 9 leído en otra persona: es de la persona 1.
+    $first = $scene->face(2, 2, '9');
+    $second = $scene->face(2, 3, '9');
+    $scene->face(2, 4);
+
+    $plan = $scene->plan(assigned: [1 => '9']);
+
+    expect($plan->personBibs)->toBe([1 => '9', 2 => null])
+        ->and(faceBibs($plan))->toBe(['1:9' => BibDetectionStatus::Confirmed])
+        ->and($plan->readingStatuses)->toBe([$first => BibDetectionStatus::Rejected, $second => BibDetectionStatus::Rejected]);
+});
+
+test('the assigned bib stays in a group photo where the person shows', function () {
+    $scene = new PlannerScene;
+    // La lectura quedó unida a la cara de la persona 2, pero la 1 está al lado.
+    $reading = $scene->face(2, 1, '9');
+    $scene->face(1, 1);
+
+    $plan = $scene->plan(assigned: [1 => '9']);
+
+    expect($plan->readingStatuses[$reading])->toBe(BibDetectionStatus::Confirmed)
+        ->and(faceBibs($plan))->toBe([]);
+});
+
+test('a repeated bib can be assigned to several people', function () {
+    $scene = new PlannerScene;
+    $scene->face(1, 1, '428');
+    $scene->face(2, 2, '428');
+    $scene->face(1, 3);
+    $scene->face(2, 4);
+
+    $plan = $scene->plan(assigned: [1 => '428', 2 => '428']);
+
+    expect($plan->personBibs)->toBe([1 => '428', 2 => '428'])
+        ->and(faceBibs($plan))->toBe(['3:428' => BibDetectionStatus::Confirmed, '4:428' => BibDetectionStatus::Confirmed]);
+});
+
+test('a reading someone reviewed is kept even if its bib is assigned to another person', function () {
+    $scene = new PlannerScene;
+    $scene->face(1, 1);
+    $scene->face(2, 2, '9', ['reviewed' => true]);
+
+    $plan = $scene->plan(assigned: [1 => '9']);
+
+    expect($plan->readingStatuses)->toBe([]);
 });
 
 test('a bib confirmed by someone out of the range is kept but not handed out', function () {

@@ -58,7 +58,7 @@ class IdentifyBibsByFace
         $withoutBib = $this->withoutBib($event);
         // El rango de ahora, no el de cuando se leyeron las fotos (§5).
         $rules = $event->rules()->first();
-        $plan = $this->planner->plan($readings, $this->faces($event), $withoutBib, $rules?->bib_min, $rules?->bib_max, $rules?->bib_digits);
+        $plan = $this->planner->plan($readings, $this->faces($event), $withoutBib, $rules?->bib_min, $rules?->bib_max, $rules?->bib_digits, $this->assigned($event));
 
         // El borrado marca el evento antes de borrar las caras: si empezó
         // mientras se leían, el plan pudo verlas a medias.
@@ -158,6 +158,23 @@ class IdentifyBibsByFace
             });
 
         return $faces;
+    }
+
+    /**
+     * Los dorsales que el organizador o el admin les asignaron a las
+     * personas del evento (1.35).
+     *
+     * @return array<int, string> persona => dorsal
+     */
+    private function assigned(Event $event): array
+    {
+        /** @var array<int, string> */
+        return FacePerson::query()
+            ->where('event_id', $event->id)
+            ->whereNotNull('assigned_bib_number')
+            ->pluck('assigned_bib_number', 'id')
+            ->map(fn (mixed $bib): string => (string) $bib)
+            ->all();
     }
 
     /**
