@@ -494,10 +494,12 @@ function BibRow({
     const args = [eventId, photoId, bib.id] as [number, number, number];
 
     return (
-        <li className="flex min-h-11 items-center gap-3 sm:min-h-9">
+        // min-w-0: sin él, la fila de la descripción más larga ensancha la
+        // columna del grid y la tarjeta recorta la ✕ de todas las filas.
+        <li className="flex min-h-11 min-w-0 items-center gap-3 sm:min-h-9">
             <span
                 className={cn(
-                    'text-figure text-base font-medium',
+                    'shrink-0 text-figure text-base font-medium',
                     rejected && 'text-muted-foreground line-through',
                 )}
             >
