@@ -1,5 +1,6 @@
-import { Head, Link } from '@inertiajs/react';
-import { ArrowRight } from 'lucide-react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { ArrowRight, Hash } from 'lucide-react';
+import { useState } from 'react';
 import SelfieSearchController from '@/actions/App/Http/Controllers/PublicEvents/SelfieSearchController';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
@@ -9,6 +10,7 @@ import { PackagePrice } from '@/components/public/package-price';
 import { SalesOpeningNotice } from '@/components/public/sales-opening-notice';
 import { SelfieSearch } from '@/components/public/selfie-search';
 import { SponsoredOffer } from '@/components/public/sponsored-offer';
+import { Button } from '@/components/ui/button';
 import {
     formatCameraTime,
     formatDeadline,
@@ -27,16 +29,20 @@ type EventShowProps = {
 };
 
 /**
- * Página pública del evento (EventPageController@show): el buscador por
- * dorsal es la acción principal, con la búsqueda por selfie debajo. En un
- * evento sin dorsales (1.23) el selfie es la acción principal y el enlace
- * lleva a todas las fotos del evento.
+ * Página pública del evento (EventPageController@show): la búsqueda por
+ * selfie es la acción principal y el buscador por dorsal se abre desde un
+ * botón secundario. Si el evento no tiene búsqueda por selfie, el dorsal
+ * queda a la vista. En un evento sin dorsales (1.23) el enlace lleva a todas
+ * las fotos del evento.
  */
 export default function EventShow({
     event,
     photographers,
     gallery,
 }: EventShowProps) {
+    // Un dorsal rechazado vuelve con su error: el buscador abre para mostrarlo.
+    const bibError = usePage().props.errors?.dorsal ?? null;
+    const [bibOpen, setBibOpen] = useState(bibError !== null);
     const startTime = event.startTime
         ? formatCameraTime(`${event.date}T${event.startTime}:00`, false)
         : null;
@@ -151,28 +157,46 @@ export default function EventShow({
                         {/* Antes de abrir las ventas y sin preventa, solo el aviso (1.33). */}
                         {!event.showsPhotos ? (
                             <SalesOpeningNotice opensAt={event.salesOpensAt} />
-                        ) : event.usesBibs ? (
+                        ) : event.usesBibs && event.selfieSearch ? (
+                            // El selfie es la acción principal; el dorsal se
+                            // abre desde el botón secundario.
                             <>
-                                <BibSearch
-                                    action={events.results.url(event.slug)}
-                                    range={event.bibRange}
+                                <SelfieSearch
+                                    primary
+                                    action={SelfieSearchController.store.url(
+                                        event.slug,
+                                    )}
                                 />
-                                {event.selfieSearch && (
-                                    <>
-                                        <p
-                                            aria-hidden
-                                            className="-my-2 flex items-center gap-3 text-exif text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-                                        >
-                                            o
-                                        </p>
-                                        <SelfieSearch
-                                            action={SelfieSearchController.store.url(
-                                                event.slug,
-                                            )}
-                                        />
-                                    </>
+                                <p
+                                    aria-hidden
+                                    className="-my-2 flex items-center gap-3 text-exif text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                                >
+                                    o
+                                </p>
+                                {bibOpen ? (
+                                    <BibSearch
+                                        autoFocus={!bibError}
+                                        action={events.results.url(event.slug)}
+                                        range={event.bibRange}
+                                    />
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="lg"
+                                        className="h-12 w-full bg-transparent text-base"
+                                        onClick={() => setBibOpen(true)}
+                                    >
+                                        <Hash />
+                                        Buscar por dorsal
+                                    </Button>
                                 )}
                             </>
+                        ) : event.usesBibs ? (
+                            <BibSearch
+                                action={events.results.url(event.slug)}
+                                range={event.bibRange}
+                            />
                         ) : (
                             event.selfieSearch && (
                                 <SelfieSearch
