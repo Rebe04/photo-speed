@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import SelfieSearchController from '@/actions/App/Http/Controllers/PublicEvents/SelfieSearchController';
 import { NumberRoll } from '@/components/motion/number-roll';
 import { BibSearch } from '@/components/public/bib-search';
+import { BibSearchToggle } from '@/components/public/bib-search-toggle';
 import { useCart } from '@/components/public/cart';
 import type { PackageOwner } from '@/components/public/cart';
 import { CartToast, useCartToast } from '@/components/public/cart-toast';
@@ -209,18 +210,25 @@ export default function SelfieResults({
                         </p>
                         {event.selfieSearch && (
                             <SelfieSearch
-                                primary={!event.usesBibs}
+                                primary
                                 action={SelfieSearchController.store.url(
                                     event.slug,
                                 )}
                             />
                         )}
-                        {event.usesBibs && (
-                            <BibSearch
-                                action={events.results.url(event.slug)}
-                                range={event.bibRange}
-                            />
-                        )}
+                        {/* El dorsal, detrás de un botón secundario. */}
+                        {event.usesBibs &&
+                            (event.selfieSearch ? (
+                                <BibSearchToggle
+                                    action={events.results.url(event.slug)}
+                                    range={event.bibRange}
+                                />
+                            ) : (
+                                <BibSearch
+                                    action={events.results.url(event.slug)}
+                                    range={event.bibRange}
+                                />
+                            ))}
                     </div>
                 )}
 

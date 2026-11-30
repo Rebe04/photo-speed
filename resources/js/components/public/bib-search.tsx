@@ -12,6 +12,8 @@ type BibSearchProps = {
     /** null: el evento no fijó rango de dorsales. */
     range: [number, number] | null;
     initialBib?: string;
+    /** Enfoca el campo al aparecer (al abrirlo desde «Buscar por dorsal»). */
+    autoFocus?: boolean;
     className?: string;
 };
 
@@ -19,7 +21,8 @@ type BibSearchProps = {
 const MAX_DIGITS = 10;
 
 /**
- * Buscador por dorsal: la acción principal del evento. El número escrito se
+ * Buscador por dorsal. En la página del evento se abre desde «Buscar por
+ * dorsal» cuando hay búsqueda por selfie. El número escrito se
  * muestra como un tablero de tiempos (NumberRoll); el input real queda debajo,
  * transparente, para que el teclado, el cursor y los lectores de pantalla
  * funcionen como siempre.
@@ -28,6 +31,7 @@ export function BibSearch({
     action,
     range,
     initialBib = '',
+    autoFocus = false,
     className,
 }: BibSearchProps) {
     const id = useId();
@@ -73,6 +77,7 @@ export function BibSearch({
             <div className="relative">
                 <input
                     id={id}
+                    autoFocus={autoFocus}
                     inputMode="numeric"
                     autoComplete="off"
                     enterKeyHint="search"

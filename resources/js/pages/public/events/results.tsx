@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import SelfieSearchController from '@/actions/App/Http/Controllers/PublicEvents/SelfieSearchController';
 import { NumberRoll } from '@/components/motion/number-roll';
 import { BibSearch } from '@/components/public/bib-search';
+import { BibSearchToggle } from '@/components/public/bib-search-toggle';
 import { useCart } from '@/components/public/cart';
 import { useCartToast } from '@/components/public/cart-toast';
 import { PackageBar, PackageOffer } from '@/components/public/package-offer';
@@ -182,22 +183,30 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                     />
                 ) : (
                     <div className="mt-8 flex max-w-md flex-col gap-4">
-                        <BibSearch
-                            action={events.results.url(event.slug)}
-                            range={event.bibRange}
-                        />
-                        {/* Sin fotos con su dorsal, su cara puede encontrarlas (§3.3). */}
-                        {event.selfieSearch && (
+                        {/* Sin fotos con su dorsal, su cara puede encontrarlas (§3.3):
+                            el selfie va primero y otro dorsal queda detrás de un botón. */}
+                        {event.selfieSearch ? (
                             <>
                                 <p className="text-sm text-muted-foreground">
                                     ¿Tu dorsal no se leyó? Búscate por tu cara.
                                 </p>
                                 <SelfieSearch
+                                    primary
                                     action={SelfieSearchController.store.url(
                                         event.slug,
                                     )}
                                 />
+                                <BibSearchToggle
+                                    label="Buscar otro dorsal"
+                                    action={events.results.url(event.slug)}
+                                    range={event.bibRange}
+                                />
                             </>
+                        ) : (
+                            <BibSearch
+                                action={events.results.url(event.slug)}
+                                range={event.bibRange}
+                            />
                         )}
                     </div>
                 )}
