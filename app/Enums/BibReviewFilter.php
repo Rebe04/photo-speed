@@ -2,13 +2,17 @@
 
 namespace App\Enums;
 
+use App\Models\OrderItem;
 use App\Models\Photo;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Apartados de la identificación de dorsales (docs/ESPECIFICACION.md §5,
- * tarea 1.11). Los dos primeros son las fotos pendientes.
+ * tarea 1.11). Los tres primeros son las fotos pendientes.
  *
+ * - SoldBibs: las de Suggested con una sugerencia de un dorsal que alguien ya
+ *   compró en paquete (orden pagada): al confirmarla, la foto le llega a ese
+ *   comprador. Se resuelven antes que las demás.
  * - Suggested: con alguna lectura dudosa del OCR por resolver, también si ya
  *   tienen otro dorsal confirmado: una foto puede tener a varios competidores.
  * - Unsuggested: no identificadas sin nada que resolver (el OCR no leyó nada,
@@ -18,6 +22,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 enum BibReviewFilter: string
 {
+    case SoldBibs = 'sold-bibs';
     case Suggested = 'suggested';
     case Unsuggested = 'unsuggested';
     case WithoutBib = 'without-bib';
@@ -31,10 +36,31 @@ enum BibReviewFilter: string
         $suggested = fn (Builder $detections) => $detections->where('status', BibDetectionStatus::Suggested);
 
         match ($this) {
+            self::SoldBibs => $query->where('status', PhotoStatus::Ready)->whereHas(
+                'bibDetections',
+                fn (Builder $detections) => $suggested($detections)->whereIn('bib_number', self::soldBibNumbers()->whereColumn('orders.event_id', 'photos.event_id')),
+            ),
             self::Suggested => $query->where('status', PhotoStatus::Ready)->whereHas('bibDetections', $suggested),
             self::Unsuggested => $query->pendingBibReview()->whereDoesntHave('bibDetections', $suggested),
             self::WithoutBib => $query->unidentified()->whereNotNull('bibs_reviewed_at'),
             self::All => $query->where('status', PhotoStatus::Ready),
         };
+    }
+
+    /**
+     * Los dorsales comprados en paquete en órdenes pagadas, sin filtrar por
+     * evento: quien la usa le pone el evento. Una orden reembolsada o sin
+     * pagar no cuenta, y un paquete por cara no tiene dorsal.
+     *
+     * @return Builder<OrderItem>
+     */
+    public static function soldBibNumbers(): Builder
+    {
+        return OrderItem::query()
+            ->select('order_items.bib_number')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.status', OrderStatus::Paid)
+            ->where('order_items.type', OrderItemType::Package)
+            ->whereNotNull('order_items.bib_number');
     }
 }

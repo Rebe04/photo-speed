@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\OrderItemType;
 use App\Enums\PhotoStatus;
 use App\Enums\Role;
 use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\EventPhotographer;
+use App\Models\Order;
 use App\Models\Photo;
 use App\Models\User;
 use App\Support\Media;
@@ -60,7 +62,7 @@ test('the organizer opens the photos with suggestions first', function () {
             ->component('organizer/events/bibs')
             ->where('event.id', $this->event->id)
             ->where('filter', 'suggested')
-            ->where('counts', ['suggested' => 2, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 6])
+            ->where('counts', ['sold-bibs' => 0, 'suggested' => 2, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 6])
             ->has('photos', 2)
             ->where('photos.0.id', $photos['suggested']->id)
             ->where('photos.0.name', $photos['suggested']->original_name)
@@ -96,6 +98,59 @@ test('each section lists its photos in the order they were taken', function (str
     'without a visible bib' => ['without-bib', ['withoutBib']],
     'all the ready photos' => ['all', ['identified', 'unread', 'suggested', 'mixed', 'rejected', 'withoutBib']],
 ]);
+
+/**
+ * Una orden del evento con paquetes de esos dorsales.
+ *
+ * @param  list<string>  $bibs
+ */
+function bibPackageOrder(Event $event, array $bibs, bool $paid = true): Order
+{
+    $order = ($paid ? Order::factory()->paid() : Order::factory())->for($event)->create();
+
+    foreach ($bibs as $bib) {
+        $order->items()->create(['type' => OrderItemType::Package, 'bib_number' => $bib, 'price' => 45000]);
+    }
+
+    return $order;
+}
+
+test('with sold bibs to confirm it opens their photos first, one buyer after another', function () {
+    $photos = bibReviewPhotos($this->enrollment);
+    $early = Photo::factory()->uploadedBy($this->enrollment)->ready()->create(['taken_at' => '2026-11-15 07:00:00']);
+    BibDetection::factory()->for($early)->suggested()->create(['bib_number' => '1000']);
+    // Ya confirmado: no queda nada que resolver aunque el dorsal se haya vendido.
+    BibDetection::factory()->for($photos['identified'])->create(['bib_number' => '575']);
+
+    bibPackageOrder($this->event, ['575', '1000']);
+    // Sin pagar, o de otro evento: no cuentan.
+    bibPackageOrder($this->event, ['128'], paid: false);
+    bibPackageOrder(Event::factory()->published()->create(), ['128']);
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.bibs.index', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filter', 'sold-bibs')
+            ->where('counts', ['sold-bibs' => 2, 'suggested' => 3, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 7])
+            // Por dorsal (575 antes que 1000), no por la hora de la foto.
+            ->where('photos', fn ($list) => collect($list)->pluck('id')->all() === [$photos['mixed']->id, $early->id])
+            ->where('photos.0.bibs.0.number', '575')
+            ->where('photos.0.bibs.0.sold', true)
+            ->where('photos.0.bibs.1.number', '617')
+            ->where('photos.0.bibs.1.sold', false));
+});
+
+test('the suggestions of a bib sold only in an unpaid order stay with the others', function () {
+    $photos = bibReviewPhotos($this->enrollment);
+    bibPackageOrder($this->event, ['128'], paid: false);
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.bibs.index', [$this->event, 'filter' => 'suggested']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('counts.sold-bibs', 0)
+            ->where('photos.0.id', $photos['suggested']->id)
+            ->where('photos.0.bibs.0.sold', false));
+});
 
 test('without suggestions to resolve it opens the photos without them', function () {
     Photo::factory()->uploadedBy($this->enrollment)->ready()->create();

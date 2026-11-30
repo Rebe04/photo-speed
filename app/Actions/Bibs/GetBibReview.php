@@ -38,12 +38,29 @@ class GetBibReview
             $counts[$case->value] = $this->query($event, $case)->count();
         }
 
-        $filter ??= $counts[BibReviewFilter::Suggested->value] > 0 || $counts[BibReviewFilter::Unsuggested->value] === 0
-            ? BibReviewFilter::Suggested
-            : BibReviewFilter::Unsuggested;
+        $filter ??= match (true) {
+            $counts[BibReviewFilter::SoldBibs->value] > 0 => BibReviewFilter::SoldBibs,
+            $counts[BibReviewFilter::Suggested->value] > 0 || $counts[BibReviewFilter::Unsuggested->value] === 0 => BibReviewFilter::Suggested,
+            default => BibReviewFilter::Unsuggested,
+        };
+
+        $sold = BibReviewFilter::soldBibNumbers()
+            ->where('orders.event_id', $event->id)
+            ->distinct()
+            ->pluck('bib_number')
+            ->map(fn (mixed $bib): string => (string) $bib)
+            ->all();
 
         $photos = $this->query($event, $filter)
             ->with(['bibDetections.reviewer', 'photographer.photographerProfile'])
+            // Las fotos de un mismo comprador seguidas: se revisan más rápido.
+            ->when($filter === BibReviewFilter::SoldBibs, fn (Builder $query) => $query->orderBy(
+                BibDetection::query()
+                    ->selectRaw('min(lpad(bib_number, 10, \'0\'))')
+                    ->whereColumn('photo_id', 'photos.id')
+                    ->where('status', BibDetectionStatus::Suggested)
+                    ->whereIn('bib_number', $sold),
+            ))
             ->orderByRaw('taken_at is null, taken_at')
             ->orderBy('id')
             ->paginate(self::PER_PAGE)
@@ -59,7 +76,7 @@ class GetBibReview
             ],
             'filter' => $filter->value,
             'counts' => $counts,
-            'photos' => array_values(array_map($this->photo(...), $photos->items())),
+            'photos' => array_values(array_map(fn (Photo $photo): array => $this->photo($photo, $sold), $photos->items())),
             'pagination' => [
                 'currentPage' => $photos->currentPage(),
                 'lastPage' => $photos->lastPage(),
@@ -84,9 +101,10 @@ class GetBibReview
     }
 
     /**
+     * @param  array<int, string>  $sold  dorsales comprados en paquete en este evento
      * @return array<string, mixed>
      */
-    private function photo(Photo $photo): array
+    private function photo(Photo $photo, array $sold): array
     {
         $disk = Media::disk();
         $order = [BibDetectionStatus::Suggested, BibDetectionStatus::Confirmed, BibDetectionStatus::Rejected];
@@ -121,6 +139,7 @@ class GetBibReview
                 'confidence' => $detection->confidence,
                 'bbox' => $detection->bbox,
                 'reviewedBy' => $detection->reviewer?->name,
+                'sold' => in_array($detection->bib_number, $sold, true),
             ])->all()),
         ];
     }

@@ -127,6 +127,8 @@ const fallbackBibPhotos: BibReviewPhoto[] = [
                 confidence: 7420,
                 bbox: null,
                 reviewedBy: null,
+                // Con la marca «Vendido»: alguien compró el paquete de este dorsal.
+                sold: true,
             },
         ],
     },

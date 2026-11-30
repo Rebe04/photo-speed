@@ -15,6 +15,7 @@ import { BibPhotoZoom } from '@/components/bib-photo-zoom';
 import { FrameCorners } from '@/components/brand/frame-corners';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -50,6 +51,16 @@ const filters: {
     hint: string;
     empty: { title: string; description: string };
 }[] = [
+    {
+        key: 'sold-bibs',
+        label: 'De dorsales vendidos',
+        hint: 'Sugerencias de dorsales que alguien ya compró en paquete. Al confirmarlas, la foto le llega a ese comprador.',
+        empty: {
+            title: 'No hay sugerencias de dorsales vendidos',
+            description:
+                'Cuando alguien compre el paquete de un dorsal, sus fotos por confirmar aparecen aquí primero.',
+        },
+    },
     {
         key: 'suggested',
         label: 'Con sugerencia',
@@ -492,6 +503,11 @@ function BibRow({
             >
                 {bib.number}
             </span>
+            {bib.sold && bib.status === 'suggested' && (
+                <Badge variant="secondary" className="shrink-0">
+                    Vendido
+                </Badge>
+            )}
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                 {describeBib(bib)}
             </span>
