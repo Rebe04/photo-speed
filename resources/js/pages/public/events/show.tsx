@@ -1,16 +1,15 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowRight, Hash } from 'lucide-react';
-import { useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
 import SelfieSearchController from '@/actions/App/Http/Controllers/PublicEvents/SelfieSearchController';
 import { NumberRoll, formatFigure } from '@/components/motion/number-roll';
 import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { Viewfinder } from '@/components/photo/viewfinder';
 import { BibSearch } from '@/components/public/bib-search';
+import { BibSearchToggle } from '@/components/public/bib-search-toggle';
 import { PackagePrice } from '@/components/public/package-price';
 import { SalesOpeningNotice } from '@/components/public/sales-opening-notice';
 import { SelfieSearch } from '@/components/public/selfie-search';
 import { SponsoredOffer } from '@/components/public/sponsored-offer';
-import { Button } from '@/components/ui/button';
 import {
     formatCameraTime,
     formatDeadline,
@@ -40,9 +39,6 @@ export default function EventShow({
     photographers,
     gallery,
 }: EventShowProps) {
-    // Un dorsal rechazado vuelve con su error: el buscador abre para mostrarlo.
-    const bibError = usePage().props.errors?.dorsal ?? null;
-    const [bibOpen, setBibOpen] = useState(bibError !== null);
     const startTime = event.startTime
         ? formatCameraTime(`${event.date}T${event.startTime}:00`, false)
         : null;
@@ -173,24 +169,10 @@ export default function EventShow({
                                 >
                                     o
                                 </p>
-                                {bibOpen ? (
-                                    <BibSearch
-                                        autoFocus={!bibError}
-                                        action={events.results.url(event.slug)}
-                                        range={event.bibRange}
-                                    />
-                                ) : (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="lg"
-                                        className="h-12 w-full bg-transparent text-base"
-                                        onClick={() => setBibOpen(true)}
-                                    >
-                                        <Hash />
-                                        Buscar por dorsal
-                                    </Button>
-                                )}
+                                <BibSearchToggle
+                                    action={events.results.url(event.slug)}
+                                    range={event.bibRange}
+                                />
                             </>
                         ) : event.usesBibs ? (
                             <BibSearch

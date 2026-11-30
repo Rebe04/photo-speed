@@ -77,6 +77,7 @@ import { SponsoredOffer } from '@/components/public/sponsored-offer';
 import { SponsoredBadge } from '@/components/sponsored-badge';
 import { SelfiePicker } from '@/components/public/selfie-picker';
 import { SelfieSearch } from '@/components/public/selfie-search';
+import { BibSearchToggle } from '@/components/public/bib-search-toggle';
 import { StatusNotice } from '@/components/status-notice';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Turnstile } from '@/components/turnstile';
@@ -851,6 +852,18 @@ export default function Styleguide({
                                 </p>
                                 <SelfieSearch
                                     primary
+                                    className="mt-3 max-w-xs"
+                                />
+                            </div>
+                            <div>
+                                <p className="text-exif text-muted-foreground">
+                                    BibSearchToggle: el dorsal como búsqueda
+                                    secundaria, debajo del selfie (toca el botón
+                                    para abrirlo)
+                                </p>
+                                <BibSearchToggle
+                                    action="/styleguide"
+                                    range={[1, 999]}
                                     className="mt-3 max-w-xs"
                                 />
                             </div>
