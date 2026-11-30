@@ -429,7 +429,7 @@ test('a face the collection does not show yet is searched again after a moment',
     Sleep::assertSequence([Sleep::usleep(1_000_000)]);
 });
 
-test('a face still missing after three searches fails the attempt and cleans up', function () {
+test('a face that takes several seconds to show up is still found', function () {
     Sleep::fake();
     $photo = readyPhoto($this->enrollment);
     $this->rekognition
@@ -437,15 +437,62 @@ test('a face still missing after three searches fails the attempt and cleans up'
         ->fails('InvalidParameterException', 'faceId was not found in the collection.')
         ->fails('InvalidParameterException', 'faceId was not found in the collection.')
         ->fails('InvalidParameterException', 'faceId was not found in the collection.')
-        ->accepts();
+        ->finds();
+
+    indexFaces($photo);
+
+    expect($photo->faces_indexed_at)->not->toBeNull()
+        ->and(faceOf(faceId(1))->face_person_id)->not->toBeNull();
+    Sleep::assertSequence([Sleep::usleep(1_000_000), Sleep::usleep(2_000_000), Sleep::usleep(4_000_000)]);
+});
+
+test('a face still missing after five searches fails the attempt and cleans up', function () {
+    Sleep::fake();
+    $photo = readyPhoto($this->enrollment);
+    $this->rekognition->indexes([FakeRekognition::face(faceId(1))]);
+
+    foreach (range(1, 5) as $search) {
+        $this->rekognition->fails('InvalidParameterException', 'faceId was not found in the collection.');
+    }
+
+    $this->rekognition->accepts();
 
     expect(fn () => IndexFacesJob::dispatchSync($photo))->toThrow(RekognitionException::class);
 
-    expect($this->rekognition->commandNames())->toBe(['IndexFaces', 'SearchFaces', 'SearchFaces', 'SearchFaces', 'DeleteFaces'])
+    expect($this->rekognition->commandNames())->toBe(['IndexFaces', ...array_fill(0, 5, 'SearchFaces'), 'DeleteFaces'])
         ->and($this->rekognition->command('DeleteFaces')['FaceIds'])->toBe([faceId(1)])
         ->and($photo->faceDetections()->count())->toBe(0)
         ->and($photo->refresh()->faces_indexed_at)->toBeNull();
-    Sleep::assertSequence([Sleep::usleep(1_000_000), Sleep::usleep(2_000_000)]);
+    Sleep::assertSequence([Sleep::usleep(1_000_000), Sleep::usleep(2_000_000), Sleep::usleep(4_000_000), Sleep::usleep(8_000_000)]);
+});
+
+test('the faces of a photo share one wait budget so the attempt ends before its timeout', function () {
+    Sleep::fake();
+    $photo = readyPhoto($this->enrollment);
+    $this->rekognition->indexes([FakeRekognition::face(faceId(1)), FakeRekognition::face(faceId(2))]);
+
+    // La primera aparece en la quinta búsqueda, tras 15 s de espera.
+    foreach (range(1, 4) as $search) {
+        $this->rekognition->fails('InvalidParameterException', 'faceId was not found in the collection.');
+    }
+
+    $this->rekognition->finds();
+
+    // A la segunda solo le quedan 5 s: espera 1 y 2, y la de 4 ya no cabe.
+    foreach (range(1, 3) as $search) {
+        $this->rekognition->fails('InvalidParameterException', 'faceId was not found in the collection.');
+    }
+
+    $this->rekognition->accepts();
+
+    expect(fn () => IndexFacesJob::dispatchSync($photo))->toThrow(RekognitionException::class);
+
+    expect($this->rekognition->commandNames())->toBe(['IndexFaces', ...array_fill(0, 8, 'SearchFaces'), 'DeleteFaces'])
+        ->and($photo->refresh()->faces_indexed_at)->toBeNull();
+    Sleep::assertSequence([
+        Sleep::usleep(1_000_000), Sleep::usleep(2_000_000), Sleep::usleep(4_000_000), Sleep::usleep(8_000_000),
+        Sleep::usleep(1_000_000), Sleep::usleep(2_000_000),
+    ]);
 });
 
 test('other errors of the search are not searched again', function () {
