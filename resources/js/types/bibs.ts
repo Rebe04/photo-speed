@@ -9,6 +9,7 @@ export type BibSource = 'ocr' | 'manual' | 'face';
 
 /** Apartados de la identificación de dorsales (App\Enums\BibReviewFilter). */
 export type BibReviewFilter =
+    | 'sold-bibs'
     | 'suggested'
     | 'unsuggested'
     | 'without-bib'
@@ -32,6 +33,8 @@ export type PhotoBib = {
     bbox: BibBox | null;
     /** Quién lo confirmó, descartó o puso; null si lo dejó así el OCR. */
     reviewedBy: string | null;
+    /** Alguien ya compró el paquete de este dorsal; solo en la identificación. */
+    sold?: boolean;
 };
 
 /** Dorsal con su recuadro sobre la foto; sin estado, es uno confirmado. */
