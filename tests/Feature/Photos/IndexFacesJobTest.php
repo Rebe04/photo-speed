@@ -18,6 +18,7 @@ use App\Support\Media;
 use Aws\Rekognition\Exception\RekognitionException;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Tests\Support\FakeRekognition;
 
 /**
@@ -410,6 +411,56 @@ test('a photo that is not ready or already has its faces is left alone', functio
 
     expect($this->rekognition->commands)->toBe([]);
 })->with(['indexed', 'hidden', 'processed']);
+
+test('a face the collection does not show yet is searched again after a moment', function () {
+    Sleep::fake();
+    $photo = readyPhoto($this->enrollment);
+    $this->rekognition
+        ->indexes([FakeRekognition::face(faceId(1))])
+        ->fails('InvalidParameterException', 'faceId was not found in the collection.')
+        ->finds();
+
+    indexFaces($photo);
+
+    expect($photo->faces_indexed_at)->not->toBeNull()
+        ->and($this->rekognition->commandNames())->toBe(['IndexFaces', 'SearchFaces', 'SearchFaces'])
+        ->and($this->rekognition->command('SearchFaces', 1)['FaceId'])->toBe(faceId(1))
+        ->and(faceOf(faceId(1))->face_person_id)->not->toBeNull();
+    Sleep::assertSequence([Sleep::usleep(1_000_000)]);
+});
+
+test('a face still missing after three searches fails the attempt and cleans up', function () {
+    Sleep::fake();
+    $photo = readyPhoto($this->enrollment);
+    $this->rekognition
+        ->indexes([FakeRekognition::face(faceId(1))])
+        ->fails('InvalidParameterException', 'faceId was not found in the collection.')
+        ->fails('InvalidParameterException', 'faceId was not found in the collection.')
+        ->fails('InvalidParameterException', 'faceId was not found in the collection.')
+        ->accepts();
+
+    expect(fn () => IndexFacesJob::dispatchSync($photo))->toThrow(RekognitionException::class);
+
+    expect($this->rekognition->commandNames())->toBe(['IndexFaces', 'SearchFaces', 'SearchFaces', 'SearchFaces', 'DeleteFaces'])
+        ->and($this->rekognition->command('DeleteFaces')['FaceIds'])->toBe([faceId(1)])
+        ->and($photo->faceDetections()->count())->toBe(0)
+        ->and($photo->refresh()->faces_indexed_at)->toBeNull();
+    Sleep::assertSequence([Sleep::usleep(1_000_000), Sleep::usleep(2_000_000)]);
+});
+
+test('other errors of the search are not searched again', function () {
+    Sleep::fake();
+    $photo = readyPhoto($this->enrollment);
+    $this->rekognition
+        ->indexes([FakeRekognition::face(faceId(1))])
+        ->fails('InvalidParameterException', 'Request has invalid parameters')
+        ->accepts();
+
+    expect(fn () => IndexFacesJob::dispatchSync($photo))->toThrow(RekognitionException::class);
+
+    expect($this->rekognition->commandNames())->toBe(['IndexFaces', 'SearchFaces', 'DeleteFaces']);
+    Sleep::assertNeverSlept();
+});
 
 test('when Rekognition does not answer the photo keeps waiting for its faces', function () {
     $photo = readyPhoto($this->enrollment);

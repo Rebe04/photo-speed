@@ -99,12 +99,12 @@ class FakeRekognition
     /**
      * Encola un error de AWS, como el límite de peticiones por segundo.
      */
-    public function fails(string $code = 'ThrottlingException'): self
+    public function fails(string $code = 'ThrottlingException', string $message = 'Rate exceeded'): self
     {
-        $this->handler->append(function (CommandInterface $command) use ($code): RekognitionException {
+        $this->handler->append(function (CommandInterface $command) use ($code, $message): RekognitionException {
             $this->commands[] = $command;
 
-            return new RekognitionException('Rate exceeded', $command, ['code' => $code]);
+            return new RekognitionException($message, $command, ['code' => $code, 'message' => $message]);
         });
 
         return $this;

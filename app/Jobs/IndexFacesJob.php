@@ -46,6 +46,15 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
     /** @var list<int> */
     public array $backoff = [10, 60];
 
+    /**
+     * Esperas, en milisegundos, antes de volver a buscar una cara que
+     * Rekognition acaba de registrar y todavía no encuentra: tres búsquedas
+     * en total antes de dar el intento por fallido.
+     *
+     * @var list<int>
+     */
+    private const SEARCH_RETRY_MS = [1000, 2000];
+
     /** Menos que `retry_after` de Redis (90 s), para que otro worker no la tome a medias. */
     public int $timeout = 60;
 
@@ -228,12 +237,18 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
      */
     private function similarFaces(RekognitionClient $rekognition, string $collection, string $faceId): array
     {
-        $result = $rekognition->searchFaces([
-            'CollectionId' => $collection,
-            'FaceId' => $faceId,
-            'FaceMatchThreshold' => FaceRules::MATCH_SIMILARITY,
-            'MaxFaces' => FaceRules::SEARCH_MAX_FACES,
-        ]);
+        // Una cara recién registrada a veces todavía no se ve en la colección
+        // y SearchFaces dice que no existe: se espera un momento y se busca otra vez.
+        $result = retry(
+            self::SEARCH_RETRY_MS,
+            fn (): ResultInterface => $rekognition->searchFaces([
+                'CollectionId' => $collection,
+                'FaceId' => $faceId,
+                'FaceMatchThreshold' => FaceRules::MATCH_SIMILARITY,
+                'MaxFaces' => FaceRules::SEARCH_MAX_FACES,
+            ]),
+            when: fn (Throwable $exception): bool => self::notSearchableYet($exception),
+        );
 
         $similar = [];
 
@@ -243,5 +258,15 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
         }
 
         return $similar;
+    }
+
+    /**
+     * El error de SearchFaces con una cara que la colección todavía no muestra.
+     */
+    private static function notSearchableYet(Throwable $exception): bool
+    {
+        return $exception instanceof RekognitionException
+            && $exception->getAwsErrorCode() === 'InvalidParameterException'
+            && str_contains(strtolower((string) $exception->getAwsErrorMessage()), 'faceid was not found');
     }
 }
