@@ -38,6 +38,13 @@ final class FaceBibPlanner
     /** @var array<string, FaceBib> */
     private array $faceBibs = [];
 
+    /** @var array<int, true> lecturas del OCR sin revisar fuera del rango de dorsales del evento */
+    private array $outOfRange = [];
+
+    private ?int $bibMin = null;
+
+    private ?int $bibMax = null;
+
     public function __construct(
         private readonly int $firmReadings = FaceRules::FIRM_BIB_READINGS,
         private readonly int $notABibPeople = FaceRules::NOT_A_BIB_PEOPLE,
@@ -48,10 +55,16 @@ final class FaceBibPlanner
      * @param  iterable<Reading>  $readings  los dorsales de las fotos listas del evento, de todo origen
      * @param  iterable<Face>  $faces  las caras con persona de las fotos listas del evento
      * @param  list<int>  $withoutBib  fotos revisadas sin dorsal visible (1.11)
+     * @param  int|null  $bibMin  rango de dorsales del evento, el de ahora: una
+     *                            lectura del OCR fuera de él (de antes de poner
+     *                            el rango, como el «2026» del año en la
+     *                            camiseta) no cuenta, queda descartada y no se
+     *                            da por cara. Ampliar el rango la recupera.
      */
-    public function plan(iterable $readings, iterable $faces, array $withoutBib): FaceBibPlan
+    public function plan(iterable $readings, iterable $faces, array $withoutBib, ?int $bibMin = null, ?int $bibMax = null): FaceBibPlan
     {
-        $this->rows = $this->demotions = $this->promotions = $this->faceBibs = [];
+        $this->rows = $this->demotions = $this->promotions = $this->faceBibs = $this->outOfRange = [];
+        [$this->bibMin, $this->bibMax] = $bibMin !== null && $bibMax !== null ? [$bibMin, $bibMax] : [null, null];
         $skipped = array_flip($withoutBib);
 
         /** @var array<int, int> $personOfFace */
@@ -77,6 +90,13 @@ final class FaceBibPlanner
             }
 
             $this->rows[FaceBibPlan::key($reading['photo_id'], $reading['bib_number'])] = $reading;
+
+            if (! $reading['reviewed'] && $this->isOutOfRange($reading['bib_number'])) {
+                $this->outOfRange[$reading['id']] = true;
+
+                continue;
+            }
+
             $person = $reading['face_detection_id'] !== null ? ($personOfFace[$reading['face_detection_id']] ?? null) : null;
 
             if ($person !== null && self::isEvidence($reading)) {
@@ -300,6 +320,12 @@ final class FaceBibPlanner
      */
     private function propose(array $face, string $number, ?array $bbox, BibDetectionStatus $status): void
     {
+        // Un número que confirmó alguien fuera del rango sigue siendo el
+        // dorsal de su persona, pero no se reparte a sus demás fotos.
+        if ($this->isOutOfRange($number)) {
+            return;
+        }
+
         $key = FaceBibPlan::key($face['photo_id'], $number);
         $row = $this->rows[$key] ?? null;
 
@@ -356,12 +382,24 @@ final class FaceBibPlanner
                 continue;
             }
 
+            if (isset($this->outOfRange[$row['id']])) {
+                $statuses[$row['id']] = BibDetectionStatus::Rejected;
+
+                continue;
+            }
+
             $status = $this->demotions[$row['id']] ?? BibReader::statusFor($row['confidence'] ?? 0);
             $promotion = $this->promotions[$row['id']] ?? null;
             $statuses[$row['id']] = $promotion !== null ? self::max($status, $promotion) : $status;
         }
 
         return $statuses;
+    }
+
+    private function isOutOfRange(string $number): bool
+    {
+        return $this->bibMin !== null
+            && ! BibNumber::isInRange($number, $this->bibMin, $this->bibMax, BibNumber::MAX_LENGTH);
     }
 
     private static function rank(BibDetectionStatus $status): int

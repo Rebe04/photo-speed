@@ -65,10 +65,11 @@ final class PlannerScene
 
     /**
      * @param  list<int>  $withoutBib
+     * @param  array{int, int}|null  $range  rango de dorsales del evento
      */
-    public function plan(array $withoutBib = []): FaceBibPlan
+    public function plan(array $withoutBib = [], ?array $range = null): FaceBibPlan
     {
-        return (new FaceBibPlanner(firmReadings: 2, notABibPeople: 4))->plan($this->readings, $this->faces, $withoutBib);
+        return (new FaceBibPlanner(firmReadings: 2, notABibPeople: 4))->plan($this->readings, $this->faces, $withoutBib, $range[0] ?? null, $range[1] ?? null);
     }
 }
 
@@ -92,6 +93,57 @@ test('the firm bib of a person goes confirmed to the photos where their face sho
         ->and(faceBibs($plan))->toBe(['3:1867' => BibDetectionStatus::Confirmed])
         ->and($plan->faceBibs['3:1867']['face_detection_id'])->toBe($face)
         ->and($plan->readingStatuses)->toBe([$first => BibDetectionStatus::Confirmed, $second => BibDetectionStatus::Confirmed]);
+});
+
+test('a reading out of the event range is rejected and not given by face', function () {
+    $scene = new PlannerScene;
+    // El año en la camiseta, leído antes de poner el rango del 1 al 999.
+    $first = $scene->face(1, 1, '2026');
+    $second = $scene->face(1, 2, '2026');
+    $scene->face(1, 3);
+
+    $plan = $scene->plan(range: [1, 999]);
+
+    expect($plan->personBibs)->toBe([1 => null])
+        ->and(faceBibs($plan))->toBe([])
+        ->and($plan->readingStatuses)->toBe([$first => BibDetectionStatus::Rejected, $second => BibDetectionStatus::Rejected]);
+});
+
+test('the year out of the range does not hide the bib of the person', function () {
+    $scene = new PlannerScene;
+    $scene->face(1, 1, '381');
+    $scene->face(1, 2, '381');
+    $year = $scene->reading(1, '2026', null);
+    $scene->face(1, 3);
+
+    $plan = $scene->plan(range: [1, 999]);
+
+    expect($plan->personBibs)->toBe([1 => '381'])
+        ->and(faceBibs($plan))->toBe(['3:381' => BibDetectionStatus::Confirmed])
+        ->and($plan->readingStatuses[$year])->toBe(BibDetectionStatus::Rejected);
+});
+
+test('widening the range brings back the readings it had rejected', function () {
+    $scene = new PlannerScene;
+    $first = $scene->face(1, 1, '2026');
+    $scene->face(1, 2, '2026');
+    $scene->face(1, 3);
+
+    $plan = $scene->plan(range: [1, 3000]);
+
+    expect($plan->readingStatuses[$first])->toBe(BibDetectionStatus::Confirmed)
+        ->and(faceBibs($plan))->toBe(['3:2026' => BibDetectionStatus::Confirmed]);
+});
+
+test('a bib confirmed by someone out of the range is kept but not handed out', function () {
+    $scene = new PlannerScene;
+    $scene->face(1, 1, '2026', ['reviewed' => true]);
+    $scene->face(1, 2);
+
+    $plan = $scene->plan(range: [1, 999]);
+
+    expect($plan->readingStatuses)->toBe([])
+        ->and(faceBibs($plan))->toBe([]);
 });
 
 test('a bib read once is not firm: it is only suggested', function () {

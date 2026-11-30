@@ -3,12 +3,14 @@
 use App\Enums\EnrollmentMode;
 use App\Enums\EventStatus;
 use App\Enums\Role;
+use App\Jobs\IdentifyBibsByFaceJob;
 use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\EventRule;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -74,6 +76,19 @@ test('saving the rules stores them with the platform fee copied from the global 
         ->and($rules->watermark_text)->toBeNull()
         ->and($rules->watermark())->toBe(config('app.name'))
         ->and($rules->guidelines)->toBe("Usa el chaleco de prensa.\nNo entres a la vía.");
+});
+
+test('changing the bib range asks for the identification by face again', function () {
+    $this->actingAs($this->organizer)->put(route('organizer.events.rules.update', $this->event), rulesForm());
+    Queue::fake();
+
+    // Las mismas reglas: nada que volver a calcular.
+    $this->put(route('organizer.events.rules.update', $this->event), rulesForm())->assertSessionHasNoErrors();
+    Queue::assertNotPushed(IdentifyBibsByFaceJob::class);
+
+    // Del 1 al 999: el «2026» del año en la camiseta ya no es un dorsal.
+    $this->put(route('organizer.events.rules.update', $this->event), rulesForm(['bib_max' => '999']))->assertSessionHasNoErrors();
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, 1);
 });
 
 test('the deadlines cover the whole day in Colombia', function () {

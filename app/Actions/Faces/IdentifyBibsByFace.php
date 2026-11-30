@@ -56,7 +56,9 @@ class IdentifyBibsByFace
 
         $readings = $this->readings($event);
         $withoutBib = $this->withoutBib($event);
-        $plan = $this->planner->plan($readings, $this->faces($event), $withoutBib);
+        // El rango de ahora, no el de cuando se leyeron las fotos (§5).
+        $rules = $event->rules()->first();
+        $plan = $this->planner->plan($readings, $this->faces($event), $withoutBib, $rules?->bib_min, $rules?->bib_max);
 
         // El borrado marca el evento antes de borrar las caras: si empezó
         // mientras se leían, el plan pudo verlas a medias.

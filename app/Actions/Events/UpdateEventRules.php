@@ -5,6 +5,7 @@ namespace App\Actions\Events;
 use App\Enums\EnrollmentMode;
 use App\Enums\EnrollmentStatus;
 use App\Enums\SalesOpening;
+use App\Jobs\IdentifyBibsByFaceJob;
 use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\EventRule;
@@ -35,12 +36,20 @@ class UpdateEventRules
             $rules = $event->rules()->firstOrNew();
             $previousShared = $rules->max_shared_discount_bps;
             $rules->fill($data);
+            $rangeChanged = $rules->exists && $rules->isDirty(['bib_min', 'bib_max']);
 
             if ($event->isDraft() || ! $rules->exists) {
                 $rules->platform_fee_bps = PlatformSetting::current()->platform_fee_bps;
             }
 
             $rules->save();
+
+            // Las lecturas de antes del rango nuevo (el «2026» del año en la
+            // camiseta) se descartan o recuperan en la próxima vuelta.
+            if ($rangeChanged) {
+                $eventId = $event->id;
+                DB::afterCommit(fn () => IdentifyBibsByFaceJob::request($eventId));
+            }
 
             $shared = $rules->max_shared_discount_bps;
 
