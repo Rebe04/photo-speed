@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatBib, isShortReading } from '@/lib/bib';
 import { formatBps, formatCameraTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type organizerBibs from '@/routes/organizer/events/bibs';
@@ -179,6 +180,7 @@ export function BibReview({
                                         ? [event.bibMin, event.bibMax]
                                         : null
                                 }
+                                bibDigits={event.bibDigits}
                             />
                         ))}
                     </ul>
@@ -244,16 +246,29 @@ const formOptions = { preserveScroll: true, preserveState: true } as const;
  */
 export function PhotoBibCard({
     eventId,
-    photo,
+    photo: received,
     routes,
     bibRange,
+    bibDigits = null,
 }: {
     eventId: number;
     photo: BibReviewPhoto;
     routes: BibRoutes;
     /** Rango de dorsales del evento, si tiene. */
     bibRange: [number, number] | null;
+    /** Cifras de los dorsales si se imprimen con ceros (1.34). */
+    bibDigits?: number | null;
 }) {
+    // Los números como se imprimen en el evento («005», 1.34). Las acciones
+    // van por el id de la lectura, no por el número.
+    const photo = {
+        ...received,
+        bibs: received.bibs.map((bib) => ({
+            ...bib,
+            number: formatBib(bib.number, bibDigits),
+        })),
+    };
+    const shown = (bib: number) => formatBib(bib, bibDigits);
     const [correcting, setCorrecting] = useState<PhotoBib | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const errorBag = `photo-${photo.id}`;
@@ -300,6 +315,7 @@ export function PhotoBibCard({
                                 routes={routes}
                                 errorBag={errorBag}
                                 bibRange={bibRange}
+                                bibDigits={bibDigits}
                                 onCorrect={() => startCorrecting(bib)}
                             />
                         ))}
@@ -342,7 +358,7 @@ export function PhotoBibCard({
                                         maxLength={20}
                                         placeholder={
                                             bibRange
-                                                ? `Del ${bibRange[0]} al ${bibRange[1]}`
+                                                ? `Del ${shown(bibRange[0])} al ${shown(bibRange[1])}`
                                                 : 'Número'
                                         }
                                         aria-invalid={error ? true : undefined}
@@ -442,7 +458,11 @@ const OCR_CONFIRMED_BPS = 8000;
  * «Descartado». Lo que cambió la identificación por cara (1.11c) no tiene
  * quién lo revisó.
  */
-function describeBib(bib: PhotoBib, bibRange: [number, number] | null): string {
+function describeBib(
+    bib: PhotoBib,
+    bibRange: [number, number] | null,
+    bibDigits: number | null,
+): string {
     const confidence =
         bib.confidence === null ? null : formatBps(bib.confidence);
     const by = bib.reviewedBy ? ` por ${bib.reviewedBy}` : '';
@@ -457,6 +477,16 @@ function describeBib(bib: PhotoBib, bibRange: [number, number] | null): string {
         (number < bibRange[0] || number > bibRange[1])
     ) {
         return 'Fuera del rango del evento';
+    }
+
+    // Con dorsales de 3 cifras, el «6» suelto que leyó el OCR no es el 006 (1.34).
+    if (
+        bib.status === 'rejected' &&
+        !bib.reviewedBy &&
+        bib.source === 'ocr' &&
+        isShortReading(bib.detectedText ?? null, bibDigits)
+    ) {
+        return 'Menos cifras que los dorsales';
     }
 
     if (bib.status === 'rejected') {
@@ -495,6 +525,7 @@ function BibRow({
     routes,
     errorBag,
     bibRange,
+    bibDigits,
     onCorrect,
 }: {
     bib: PhotoBib;
@@ -503,6 +534,7 @@ function BibRow({
     routes: BibRoutes;
     errorBag: string;
     bibRange: [number, number] | null;
+    bibDigits: number | null;
     onCorrect: () => void;
 }) {
     const rejected = bib.status === 'rejected';
@@ -526,7 +558,7 @@ function BibRow({
                 </Badge>
             )}
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                {describeBib(bib, bibRange)}
+                {describeBib(bib, bibRange, bibDigits)}
             </span>
             <div className="flex shrink-0">
                 {bib.status !== 'confirmed' && (
