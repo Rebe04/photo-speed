@@ -237,6 +237,10 @@ return [
 
     'download_minutes' => 5,
 
+    // Horas que el ZIP con todas las fotos compradas de un evento queda en
+    // Spaces (2.11). Después se borra y se puede pedir otra vez.
+    'archive_hours' => 24,
+
     /*
     |--------------------------------------------------------------------------
     | Órdenes sin cuenta

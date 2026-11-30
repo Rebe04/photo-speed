@@ -39,6 +39,19 @@ export type Purchase = {
     packages: PurchasedPackage[];
 };
 
+/**
+ * «Descargar todas» en «Mis compras» (GetPurchasedEvent, tarea 2.11): el ZIP
+ * con todas las fotos compradas del evento. `status` es null si todavía no
+ * se ha pedido uno con estas fotos.
+ */
+export type PhotoArchive = {
+    photoCount: number;
+    status: 'pending' | 'ready' | 'failed' | null;
+    sizeBytes: number | null;
+    requestUrl: string;
+    downloadUrl: string | null;
+};
+
 /** Un evento en «Mis compras» (App\Actions\Purchases\GetPurchases). */
 export type PurchasedEvent = {
     slug: string;

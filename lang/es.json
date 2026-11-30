@@ -397,5 +397,9 @@
     "link": "enlace",
     "icon": "ícono",
     "events to show": "eventos a mostrar",
-    "short text": "texto bajo el logo"
+    "short text": "texto bajo el logo",
+    "Your photos from :event are ready in a ZIP": "Tus fotos de :event están listas en un ZIP",
+    "We put the :count photo you bought in :event in a ZIP file.|We put the :count photos you bought in :event in a single ZIP file.": "Pusimos en un ZIP la :count foto que compraste en :event.|Pusimos en un solo ZIP las :count fotos que compraste en :event.",
+    "The ZIP is available for :hours hours. After that, you can ask for it again from My purchases.": "El ZIP está disponible durante :hours horas. Después lo puedes pedir otra vez desde «Mis compras».",
+    "Download my photos": "Descargar mis fotos"
 }

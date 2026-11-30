@@ -60,6 +60,7 @@ import { PhotoGrid } from '@/components/public/photo-grid';
 import { PurchasedEventCard } from '@/components/public/purchased-event-card';
 import { PurchasedPackages } from '@/components/public/purchased-packages';
 import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
+import { PurchasedArchive } from '@/components/public/purchased-archive';
 import {
     PhotoSaveHint,
     SavePhotoButton,
@@ -1156,6 +1157,8 @@ export default function Styleguide({
                             PurchasedPackages dice cómo va cada paquete.
                             PurchasedPhotoGrid muestra las miniaturas sin marca
                             de agua, con el botón que descarga el original.
+                            PurchasedArchive pide y descarga el ZIP con todas
+                            (2.11): sin pedir, armándose, listo y con error.
                         </p>
                         <div className="dark mt-6 flex max-w-3xl flex-col gap-6 rounded-lg bg-background p-4 text-foreground">
                             <PurchasedEventCard
@@ -1182,6 +1185,34 @@ export default function Styleguide({
                                     uploadClosesAt: '2099-10-10T23:59:59-05:00',
                                 }))}
                             />
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                {(
+                                    [
+                                        null,
+                                        'pending',
+                                        'ready',
+                                        'failed',
+                                    ] as const
+                                ).map((status) => (
+                                    <PurchasedArchive
+                                        key={status ?? 'none'}
+                                        poll={false}
+                                        archive={{
+                                            photoCount: 24,
+                                            status,
+                                            sizeBytes:
+                                                status === 'ready'
+                                                    ? 412_000_000
+                                                    : null,
+                                            requestUrl: '#compras',
+                                            downloadUrl:
+                                                status === 'ready'
+                                                    ? '#compras'
+                                                    : null,
+                                        }}
+                                    />
+                                ))}
+                            </div>
                             <PurchasedPhotoGrid
                                 photos={photos.map((photo) => ({
                                     id: photo.id,

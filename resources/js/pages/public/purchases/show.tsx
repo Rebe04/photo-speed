@@ -1,24 +1,29 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import { PurchasedArchive } from '@/components/public/purchased-archive';
 import { PurchasedPackages } from '@/components/public/purchased-packages';
 import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
 import { formatEventDate } from '@/lib/format';
 import { index as purchases } from '@/routes/purchases';
 import type { PublicEvent } from '@/types/media';
-import type { Purchase } from '@/types/purchases';
+import type { PhotoArchive, Purchase } from '@/types/purchases';
 
 type PurchasedEventPageProps = Purchase & {
     event: PublicEvent;
+    /** null con menos de dos fotos. */
+    archive: PhotoArchive | null;
 };
 
 /**
  * Lo comprado en un evento (PurchaseController@show, tarea 1.16): cómo va
- * cada paquete y todas las fotos para descargar, sin marca de agua.
+ * cada paquete y todas las fotos para descargar, sin marca de agua, una a
+ * una o todas en un ZIP (2.11).
  */
 export default function PurchasedEventPage({
     event,
     photos,
     packages,
+    archive,
 }: PurchasedEventPageProps) {
     return (
         <>
@@ -52,6 +57,12 @@ export default function PurchasedEventPage({
                                 ? 'foto para descargar'
                                 : 'fotos para descargar'}
                         </h2>
+                        {archive && (
+                            <PurchasedArchive
+                                archive={archive}
+                                className="sm:max-w-md"
+                            />
+                        )}
                         <PurchasedPhotoGrid photos={photos} />
                     </section>
                 ) : (

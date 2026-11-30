@@ -18,10 +18,11 @@ class GetPurchasedEvent
     public function __construct(
         private readonly GetPublicEvent $publicEvent,
         private readonly GetPurchase $purchase,
+        private readonly RequestPhotoArchive $archives,
     ) {}
 
     /**
-     * @return array{event: array<string, mixed>, photos: list<array<string, mixed>>, packages: list<array<string, mixed>>}
+     * @return array{event: array<string, mixed>, photos: list<array<string, mixed>>, packages: list<array<string, mixed>>, archive: array<string, mixed>|null}
      */
     public function handle(User $buyer, Event $event): array
     {
@@ -32,6 +33,32 @@ class GetPurchasedEvent
         return [
             'event' => $this->publicEvent->summary($event),
             ...$this->purchase->handle($entitlements, fn (Photo $photo): string => route('purchases.download', $photo)),
+            'archive' => $this->archive($buyer, $event),
+        ];
+    }
+
+    /**
+     * «Descargar todas» (2.11): cuántas fotos lleva el ZIP y cómo va el
+     * último que se pidió con esas mismas fotos. Con una sola foto no hace falta.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function archive(User $buyer, Event $event): ?array
+    {
+        $photoIds = $this->archives->photoIds($buyer, $event);
+
+        if (count($photoIds) < 2) {
+            return null;
+        }
+
+        $archive = $this->archives->current($buyer, $event, $photoIds);
+
+        return [
+            'photoCount' => count($photoIds),
+            'status' => $archive?->status->value,
+            'sizeBytes' => $archive?->isAvailable() ? $archive->size_bytes : null,
+            'requestUrl' => route('purchases.archive.store', $event),
+            'downloadUrl' => $archive?->isAvailable() ? route('purchases.archive.download', $archive) : null,
         ];
     }
 }

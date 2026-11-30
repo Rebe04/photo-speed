@@ -73,6 +73,17 @@ return [
             'after_commit' => false,
         ],
 
+        // Los ZIP de fotos compradas (2.11): un paquete grande tarda minutos,
+        // así que otro worker no lo retoma antes de su timeout (1800 s).
+        'redis-zips' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'zips',
+            'retry_after' => 2000,
+            'block_for' => null,
+            'after_commit' => true,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

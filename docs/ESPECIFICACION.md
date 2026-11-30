@@ -50,24 +50,24 @@ Un mismo usuario puede tener varios roles.
 
 ### 3.1 Reglas configurables por evento
 
-| Regla                    | Campo                         | Notas                                                                |
-| ------------------------ | ----------------------------- | -------------------------------------------------------------------- |
-| Precio foto individual   | `photo_price`                 | COP entero                                                           |
-| Precio paquete           | `package_price`               | Todas las fotos del competidor en el evento                          |
-| Precio paquete preventa  | `presale_package_price`       | Opcional. Menor que el paquete y no menos que una foto suelta        |
-| Cierre de la preventa    | `presale_ends_at`             | Opcional. Abre con la primera foto lista; `null` = con la subida     |
-| Comisión plataforma      | `platform_fee_bps`            | La fija el admin (global). El organizador no la puede cambiar        |
-| Comisión organizador     | `organizer_fee_bps`           | La fija el organizador, de 0% hasta el tope que define el admin      |
-| Cupo de fotógrafos       | `max_photographers`           | `null` = sin límite                                                  |
-| Máx. fotos por fotógrafo | `max_photos_per_photographer` | `null` = sin límite                                                  |
-| Tipo de inscripción      | `enrollment_mode`             | `open` (aprobación automática) / `approval` (el organizador aprueba) |
-| Cierre de inscripciones  | `enrollment_deadline`         | `null` = el día antes del evento, hasta la medianoche                |
-| Fecha límite de subida   | `upload_deadline`             | Día y hora opcional (1.32); sin hora, hasta la medianoche            |
-| Fin de ventas            | `sales_end_at`                | `null` = indefinido. Día y hora opcional (1.32)                      |
-| Apertura de ventas       | `sales_opening`, `sales_start_at` | `immediate` (como siempre) / `scheduled` / `manual` (1.33)       |
-| Rango de dorsales        | `bib_min`, `bib_max`          | Filtra lecturas OCR erróneas                                         |
-| Texto de marca de agua   | `watermark_text`              | Default: nombre de la plataforma                                     |
-| Instrucciones            | `guidelines`                  | Texto libre del organizador para los fotógrafos (ver abajo)          |
+| Regla                    | Campo                             | Notas                                                                |
+| ------------------------ | --------------------------------- | -------------------------------------------------------------------- |
+| Precio foto individual   | `photo_price`                     | COP entero                                                           |
+| Precio paquete           | `package_price`                   | Todas las fotos del competidor en el evento                          |
+| Precio paquete preventa  | `presale_package_price`           | Opcional. Menor que el paquete y no menos que una foto suelta        |
+| Cierre de la preventa    | `presale_ends_at`                 | Opcional. Abre con la primera foto lista; `null` = con la subida     |
+| Comisión plataforma      | `platform_fee_bps`                | La fija el admin (global). El organizador no la puede cambiar        |
+| Comisión organizador     | `organizer_fee_bps`               | La fija el organizador, de 0% hasta el tope que define el admin      |
+| Cupo de fotógrafos       | `max_photographers`               | `null` = sin límite                                                  |
+| Máx. fotos por fotógrafo | `max_photos_per_photographer`     | `null` = sin límite                                                  |
+| Tipo de inscripción      | `enrollment_mode`                 | `open` (aprobación automática) / `approval` (el organizador aprueba) |
+| Cierre de inscripciones  | `enrollment_deadline`             | `null` = el día antes del evento, hasta la medianoche                |
+| Fecha límite de subida   | `upload_deadline`                 | Día y hora opcional (1.32); sin hora, hasta la medianoche            |
+| Fin de ventas            | `sales_end_at`                    | `null` = indefinido. Día y hora opcional (1.32)                      |
+| Apertura de ventas       | `sales_opening`, `sales_start_at` | `immediate` (como siempre) / `scheduled` / `manual` (1.33)           |
+| Rango de dorsales        | `bib_min`, `bib_max`              | Filtra lecturas OCR erróneas                                         |
+| Texto de marca de agua   | `watermark_text`                  | Default: nombre de la plataforma                                     |
+| Instrucciones            | `guidelines`                      | Texto libre del organizador para los fotógrafos (ver abajo)          |
 
 Detalles (tarea 1.5):
 
@@ -336,7 +336,8 @@ Detalles de «Mis compras» (tarea 1.16):
 - **El enlace** (`LoginLink`) va firmado, con el hash del correo (deja de servir si la cuenta cambia de correo), y sirve una sola vez: los usados quedan en `login_link_uses`, en la base y no en la caché, hasta que vencen (`model:prune`). Todo lo que se revisa sale de la URL firmada, nunca del cuerpo del POST, y la cuenta se busca después de revisar la firma. Abrirlo muestra un botón «Entrar», y es el botón el que inicia sesión: los antivirus del correo abren los enlaces y no deben gastarlos. Al entrar, el correo queda verificado. El que se pide vence en 30 minutos (`login_link_minutes`); el del correo de compra, en 7 días (`purchase_link_days`). Gastado o vencido, la página ofrece pedir otro.
 - **El correo de compra** (paso 5): sale una vez por orden, cuando la cola crea sus derechos (`RecordSale`). El botón entra a las fotos del evento en «Mis compras». Si compró un paquete y la subida no ha cerrado, dice que siguen llegando fotos hasta el cierre. Si no le llegó, desde Ventas el admin lo reenvía y el superadmin corrige un correo mal escrito (1.26).
 - **`/mis-compras`:** los eventos donde la cuenta compró, del más reciente al más antiguo, con cuántas fotos puede descargar. `/mis-compras/{slug}` muestra cómo va cada paquete (le siguen llegando fotos o completo) y todas sus fotos con «Descargar». Solo cuentan las órdenes pagadas. El panel del competidor (`/dashboard`) lleva aquí, y «Mis compras» está en el menú de todos los roles. El encabezado público tiene, con sesión, el menú de la cuenta (Mis compras, Mi panel si vende, organiza o administra, Ajustes y Cerrar sesión): es la salida del competidor, que no pasa por el panel. «Vende tus fotos» solo se muestra sin sesión, porque lleva al registro y el rol de fotógrafo se elige al registrarse (§2.1).
-- **Las miniaturas** son el thumb sin marca de agua. **La descarga** pasa por el servidor, que aplica la fórmula de acceso (§7, `PhotoAccess`; a los demás les responde que no existe) y redirige a una URL temporal del original, de 5 minutos (`download_minutes`), que se baja como `{slug}-{id}.jpg`. Una foto suelta pagada se descarga siempre; un paquete, solo sus fotos listas (`ready`). Una a una: descargar todas en un ZIP queda para después. En iPhone, el botón es «Guardar en Fotos» (1.26). Al tocar una foto se ve en grande con su vista previa con marca de agua, con el botón debajo; verla no cuenta como descarga (1.30).
+- **Las miniaturas** son el thumb sin marca de agua. **La descarga** pasa por el servidor, que aplica la fórmula de acceso (§7, `PhotoAccess`; a los demás les responde que no existe) y redirige a una URL temporal del original, de 5 minutos (`download_minutes`), que se baja como `{slug}-{id}.jpg`. Una foto suelta pagada se descarga siempre; un paquete, solo sus fotos listas (`ready`). Desde la 2.11 también se pueden bajar todas en un ZIP (ver «Descargar todas»). En iPhone, el botón es «Guardar en Fotos» (1.26). Al tocar una foto se ve en grande con su vista previa con marca de agua, con el botón debajo; verla no cuenta como descarga (1.30).
+- **Descargar todas (2.11):** con dos fotos o más, `/mis-compras/{slug}` ofrece «Descargar todas (N fotos)». El ZIP lleva las mismas fotos que se bajan una a una (la fórmula de acceso, en todas las órdenes pagadas de la cuenta en el evento), sin comprimir y con el nombre de siempre, `{slug}-{id}.jpg`. Se arma en la cola `zips` (`BuildPhotoArchiveJob`, hasta 30 minutos): mientras tanto la página dice «Preparando tu ZIP…» y se actualiza sola, y al terminar llega un correo con el enlace a «Mis compras». Si ya hay un ZIP listo o armándose con las mismas fotos, se entrega ese; si cambiaron (llegaron fotos al paquete, se deshizo una orden), se arma otro. El ZIP queda en Spaces `archive_hours` (24 horas) y después se borra (`model:prune`). La descarga pasa por el servidor y redirige a una URL temporal de 5 minutos, `{slug}-fotos.zip`; **cuenta como descargar cada foto que lleva**, en cada orden pagada que la cubre, así que esas órdenes pierden el retracto. Si una orden se deshizo después de armarlo, ese ZIP ya no se entrega. Solo está en «Mis compras», con sesión: no en la página de la orden pagada. En iPhone el ZIP se guarda en Archivos; para la galería sigue «Guardar en Fotos».
 - **La orden pagada** muestra sus fotos para descargar en el navegador que la creó, también sin sesión: solo lo que se pagó en ella. Mientras la cola crea sus derechos, dice «Preparando tus fotos» y se actualiza sola. En esa página nunca se inicia sesión: el correo pudo darlo cualquiera.
 - **Contraseña:** quien no tiene la crea en Ajustes → Seguridad, sin la actual y sin confirmar contraseña para entrar a la página. La verificación en dos pasos y las llaves de acceso aparecen cuando ya la tiene. El nombre provisional se cambia en Ajustes → Perfil.
 
@@ -1181,7 +1182,8 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Registro de cambios (auditoría): cada acción del superadmin guarda quién la hizo, cuándo, sobre qué, los valores antes y después y el motivo, para que no sea arbitraria. El registro no se puede editar ni borrar desde la app.
     - Las métricas de las colas (Horizon) pasan a su panel. Hoy `/horizon` lo ve el rol `admin` (`HorizonServiceProvider`).
     - Antes de implementarla se resuelve la §12, decisión 10.
-- [ ] 2.11 Descargar todas las fotos de un evento en un ZIP desde «Mis compras» (1.16), armado en la cola
+- [x] 2.11 Descargar todas las fotos de un evento en un ZIP desde «Mis compras» (1.16), armado en la cola
+    - Hecho: «Descargar todas» en `/mis-compras/{slug}`, el ZIP en la cola `zips` con su correo, la descarga que cuenta para el retracto y el borrado a las 24 horas (§4.3, «Descargar todas»).
 - [ ] 2.12 Borrar las fotos de los eventos de hace más de 2 años (§12, decisión 6). Se hace antes de que el primer evento los cumpla, y antes se avisa a quienes las compraron.
 
 ### Fase 3
