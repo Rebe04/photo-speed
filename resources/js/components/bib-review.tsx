@@ -299,6 +299,7 @@ export function PhotoBibCard({
                                 photoId={photo.id}
                                 routes={routes}
                                 errorBag={errorBag}
+                                bibRange={bibRange}
                                 onCorrect={() => startCorrecting(bib)}
                             />
                         ))}
@@ -441,10 +442,22 @@ const OCR_CONFIRMED_BPS = 8000;
  * «Descartado». Lo que cambió la identificación por cara (1.11c) no tiene
  * quién lo revisó.
  */
-function describeBib(bib: PhotoBib): string {
+function describeBib(bib: PhotoBib, bibRange: [number, number] | null): string {
     const confidence =
         bib.confidence === null ? null : formatBps(bib.confidence);
     const by = bib.reviewedBy ? ` por ${bib.reviewedBy}` : '';
+    const number = Number(bib.number);
+
+    // Leído antes de que el evento tuviera este rango (el «2026» del año).
+    if (
+        bib.status === 'rejected' &&
+        !bib.reviewedBy &&
+        bib.source === 'ocr' &&
+        bibRange !== null &&
+        (number < bibRange[0] || number > bibRange[1])
+    ) {
+        return 'Fuera del rango del evento';
+    }
 
     if (bib.status === 'rejected') {
         return bib.reviewedBy ? `Descartado${by}` : 'Descartado por la cara';
@@ -481,6 +494,7 @@ function BibRow({
     photoId,
     routes,
     errorBag,
+    bibRange,
     onCorrect,
 }: {
     bib: PhotoBib;
@@ -488,6 +502,7 @@ function BibRow({
     photoId: number;
     routes: BibRoutes;
     errorBag: string;
+    bibRange: [number, number] | null;
     onCorrect: () => void;
 }) {
     const rejected = bib.status === 'rejected';
@@ -511,7 +526,7 @@ function BibRow({
                 </Badge>
             )}
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                {describeBib(bib)}
+                {describeBib(bib, bibRange)}
             </span>
             <div className="flex shrink-0">
                 {bib.status !== 'confirmed' && (
