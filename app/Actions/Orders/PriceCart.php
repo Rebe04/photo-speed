@@ -159,7 +159,7 @@ class PriceCart
 
         // Un paquete solo se vende a quien ya tiene fotos, también en la
         // preventa (§3.3, 1.15c).
-        return __('There are no photos with bib :bib yet.', ['bib' => $bib]);
+        return __('There are no photos with bib :bib yet.', ['bib' => BibNumber::pad((int) $bib, $event->rules?->bib_digits)]);
     }
 
     /**

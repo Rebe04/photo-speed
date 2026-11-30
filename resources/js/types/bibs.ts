@@ -26,6 +26,8 @@ export type BibBox = {
 export type PhotoBib = {
     id: number;
     number: string;
+    /** Lo que leyó el OCR, con sus ceros (1.34); null a mano, por cara o de antes. */
+    detectedText?: string | null;
     status: BibStatus;
     source: BibSource;
     /** Puntos básicos (7100 = 71 %); null si se puso a mano. */
@@ -81,6 +83,8 @@ export type BibReviewProps = {
         status: EventStatus;
         bibMin: number | null;
         bibMax: number | null;
+        /** Cifras de los dorsales si se imprimen con ceros (1.34). */
+        bibDigits: number | null;
     };
     filter: BibReviewFilter;
     counts: Record<BibReviewFilter, number>;

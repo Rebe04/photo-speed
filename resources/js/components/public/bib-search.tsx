@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { NumberRoll } from '@/components/motion/number-roll';
 import { Button } from '@/components/ui/button';
+import { formatBib } from '@/lib/bib';
 import { cn } from '@/lib/utils';
 
 type BibSearchProps = {
@@ -11,6 +12,8 @@ type BibSearchProps = {
     action: string;
     /** null: el evento no fijó rango de dorsales. */
     range: [number, number] | null;
+    /** Cifras de los dorsales si se imprimen con ceros (1.34): el rango se muestra «del 001 al 999». */
+    bibDigits?: number | null;
     initialBib?: string;
     /** Enfoca el campo al aparecer (al abrirlo desde «Buscar por dorsal»). */
     autoFocus?: boolean;
@@ -30,6 +33,7 @@ const MAX_DIGITS = 10;
 export function BibSearch({
     action,
     range,
+    bibDigits = null,
     initialBib = '',
     autoFocus = false,
     className,
@@ -39,7 +43,11 @@ export function BibSearch({
     const serverError = usePage().props.errors?.dorsal ?? null;
     const [bib, setBib] = useState(initialBib);
     const [error, setError] = useState<string | null>(serverError);
-    const digits = range ? String(range[1]).length : MAX_DIGITS;
+    // Con ceros, el dorsal se puede escribir completo («005»).
+    const digits = range
+        ? Math.max(String(range[1]).length, bibDigits ?? 0)
+        : MAX_DIGITS;
+    const shown = (bib: number) => formatBib(bib, bibDigits);
     // Sin rango, el tablero muestra cuatro ceros: diez no caben en el celular.
     const placeholder = '0'.repeat(range ? digits : 4);
 
@@ -55,7 +63,7 @@ export function BibSearch({
 
         if (range && (value < range[0] || value > range[1])) {
             setError(
-                `Ese dorsal no está en este evento. Van del ${range[0]} al ${range[1]}.`,
+                `Ese dorsal no está en este evento. Van del ${shown(range[0])} al ${shown(range[1])}.`,
             );
 
             return;
@@ -122,7 +130,7 @@ export function BibSearch({
             ) : (
                 <p id={`${id}-hint`} className="text-sm text-muted-foreground">
                     {range
-                        ? `Dorsales del ${range[0]} al ${range[1]}.`
+                        ? `Dorsales del ${shown(range[0])} al ${shown(range[1])}.`
                         : 'El número que llevas en el pecho.'}
                 </p>
             )}

@@ -73,6 +73,8 @@ class GetBibReview
                 'status' => $event->status->value,
                 'bibMin' => $event->rules?->bib_min,
                 'bibMax' => $event->rules?->bib_max,
+                // Cifras de los dorsales si se imprimen con ceros (1.34).
+                'bibDigits' => $event->rules?->bib_min !== null ? $event->rules->bib_digits : null,
             ],
             'filter' => $filter->value,
             'counts' => $counts,
@@ -134,6 +136,8 @@ class GetBibReview
             'bibs' => array_values($bibs->map(fn (BibDetection $detection): array => [
                 'id' => $detection->id,
                 'number' => $detection->bib_number,
+                // Lo que leyó el OCR, con sus ceros (1.34); null a mano o por cara.
+                'detectedText' => $detection->detected_text,
                 'status' => $detection->status->value,
                 'source' => $detection->source->value,
                 'confidence' => $detection->confidence,

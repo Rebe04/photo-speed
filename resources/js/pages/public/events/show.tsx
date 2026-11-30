@@ -172,12 +172,14 @@ export default function EventShow({
                                 <BibSearchToggle
                                     action={events.results.url(event.slug)}
                                     range={event.bibRange}
+                                    bibDigits={event.bibDigits}
                                 />
                             </>
                         ) : event.usesBibs ? (
                             <BibSearch
                                 action={events.results.url(event.slug)}
                                 range={event.bibRange}
+                                bibDigits={event.bibDigits}
                             />
                         ) : (
                             event.selfieSearch && (

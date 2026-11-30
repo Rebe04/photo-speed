@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 export function BibSearchToggle({
     action,
     range,
+    bibDigits = null,
     label = 'Buscar por dorsal',
     className,
 }: {
@@ -20,6 +21,8 @@ export function BibSearchToggle({
     action: string;
     /** null: el evento no fijó rango de dorsales. */
     range: [number, number] | null;
+    /** Cifras de los dorsales si se imprimen con ceros (1.34). */
+    bibDigits?: number | null;
     label?: string;
     className?: string;
 }) {
@@ -32,6 +35,7 @@ export function BibSearchToggle({
                 autoFocus={serverError === null}
                 action={action}
                 range={range}
+                bibDigits={bibDigits}
                 className={className}
             />
         );

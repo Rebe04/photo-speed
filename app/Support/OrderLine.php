@@ -9,7 +9,8 @@ use App\Models\OrderItem;
 /**
  * Un ítem del carrito validado o de la orden como lo ve el comprador, con la
  * forma del tipo OrderLine de React (resources/js/types/orders.ts). La foto
- * va con sus vistas previas con marca de agua (PublicPhoto).
+ * va con sus vistas previas con marca de agua (PublicPhoto); el dorsal, con
+ * los ceros del evento.
  */
 final class OrderLine
 {
@@ -23,7 +24,7 @@ final class OrderLine
             'type' => $line->type->value,
             'price' => $line->price,
             'photo' => $line->photo !== null ? PublicPhoto::present($line->photo, $event->name) : null,
-            'bib' => $line->bib,
+            'bib' => self::bib($line->bib, $event),
             'person' => $line->person?->id,
         ];
     }
@@ -40,8 +41,17 @@ final class OrderLine
             'type' => $item->type->value,
             'price' => $item->price,
             'photo' => $item->type === OrderItemType::Photo && $item->photo !== null ? PublicPhoto::present($item->photo, $event->name) : null,
-            'bib' => $item->bib_number,
+            'bib' => self::bib($item->bib_number, $event),
             'person' => $item->face_person_id,
         ];
+    }
+
+    /**
+     * El dorsal como se imprime en el evento («005», 1.34). Solo se muestra:
+     * el carrito y la orden lo guardan sin ceros.
+     */
+    private static function bib(?string $bib, Event $event): ?string
+    {
+        return $bib === null ? null : BibNumber::pad((int) $bib, $event->rules?->bib_digits);
     }
 }

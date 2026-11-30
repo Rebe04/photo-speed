@@ -103,7 +103,7 @@ class GetPhotographerPhotos
             'bib' => $bib,
             'counts' => $counts,
             'duplicates' => $mine()->where('status', PhotoStatus::Duplicate)->count(),
-            'photos' => array_values(array_map(fn (Photo $photo): array => $this->photo($photo, $event->uses_bibs), $photos->items())),
+            'photos' => array_values(array_map(fn (Photo $photo): array => $this->photo($photo, $event->uses_bibs, $event->rules?->bib_min !== null ? $event->rules->bib_digits : null), $photos->items())),
             'pagination' => [
                 'currentPage' => $photos->currentPage(),
                 'lastPage' => $photos->lastPage(),
@@ -165,7 +165,7 @@ class GetPhotographerPhotos
      *
      * @return array<string, mixed>
      */
-    private function photo(Photo $photo, bool $usesBibs): array
+    private function photo(Photo $photo, bool $usesBibs, ?int $bibDigits): array
     {
         $bibs = $photo->bibDetections
             ->sortBy(fn (BibDetection $detection): int => (int) $detection->bib_number)
@@ -195,7 +195,8 @@ class GetPhotographerPhotos
                 : null,
             'bibs' => array_values($bibs->map(fn (BibDetection $detection): array => [
                 'id' => $detection->id,
-                'number' => $detection->bib_number,
+                // Como se imprime en el evento («005», 1.34); solo se muestra.
+                'number' => BibNumber::pad((int) $detection->bib_number, $bibDigits),
                 'bbox' => $detection->bbox,
             ])->all()),
         ];

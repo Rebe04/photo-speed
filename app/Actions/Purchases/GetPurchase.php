@@ -5,6 +5,7 @@ namespace App\Actions\Purchases;
 use App\Enums\OrderItemType;
 use App\Models\Entitlement;
 use App\Models\Photo;
+use App\Support\BibNumber;
 use App\Support\PackagePhotos;
 use App\Support\PhotoAccess;
 use App\Support\PurchasedPhoto;
@@ -59,7 +60,8 @@ class GetPurchase
 
         return [
             'id' => $package->id,
-            'bib' => $package->bib_number,
+            // Como se imprime en el evento («005», 1.34); solo se muestra.
+            'bib' => $package->bib_number === null ? null : BibNumber::pad((int) $package->bib_number, $package->event->rules?->bib_digits),
             'state' => $state,
             'photoCount' => PackagePhotos::of($package)->count(),
             'uploadClosesAt' => $package->event->uploadClosesAt()?->toIso8601String(),

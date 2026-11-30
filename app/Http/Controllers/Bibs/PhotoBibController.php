@@ -13,6 +13,7 @@ use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\Photo;
 use App\Models\User;
+use App\Support\BibNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -32,7 +33,7 @@ class PhotoBibController extends Controller
 
         $detection = $confirm->handle($photo, $bibDetection, $this->reviewer($request));
 
-        return $this->back(__('Bib :bib confirmed.', ['bib' => $detection->bib_number]));
+        return $this->back(__('Bib :bib confirmed.', ['bib' => $this->shown($event, $detection)]));
     }
 
     public function reject(Request $request, Event $event, Photo $photo, BibDetection $bibDetection, RejectBibDetection $reject): RedirectResponse
@@ -41,7 +42,7 @@ class PhotoBibController extends Controller
 
         $detection = $reject->handle($photo, $bibDetection, $this->reviewer($request));
 
-        return $this->back(__('Bib :bib discarded.', ['bib' => $detection->bib_number]));
+        return $this->back(__('Bib :bib discarded.', ['bib' => $this->shown($event, $detection)]));
     }
 
     public function store(AddPhotoBibRequest $request, Event $event, Photo $photo, AddPhotoBib $add): RedirectResponse
@@ -53,8 +54,8 @@ class PhotoBibController extends Controller
         $detection = $add->handle($photo, $request->bibNumber(), $this->reviewer($request), $replaces);
 
         return $this->back($replaces !== null
-            ? __('Bib corrected to :bib.', ['bib' => $detection->bib_number])
-            : __('Bib :bib added.', ['bib' => $detection->bib_number]));
+            ? __('Bib corrected to :bib.', ['bib' => $this->shown($event, $detection)])
+            : __('Bib :bib added.', ['bib' => $this->shown($event, $detection)]));
     }
 
     public function markWithoutBib(Request $request, Event $event, Photo $photo, MarkPhotoWithoutBib $mark): RedirectResponse
@@ -81,6 +82,14 @@ class PhotoBibController extends Controller
         $user = $request->user();
 
         return $user;
+    }
+
+    /**
+     * El dorsal del mensaje como se imprime en el evento («005», 1.34).
+     */
+    private function shown(Event $event, BibDetection $detection): string
+    {
+        return BibNumber::pad((int) $detection->bib_number, $event->rules?->bib_digits);
     }
 
     private function back(string $message): RedirectResponse

@@ -74,6 +74,8 @@ export type PublicEvent = {
     cover: Picture | null;
     /** null: el evento no fijó rango de dorsales. */
     bibRange: [number, number] | null;
+    /** Cifras de los dorsales si se imprimen con ceros (1.34): el 5 se muestra «005». */
+    bibDigits: number | null;
     /** Pesos colombianos enteros. */
     photoPrice: number;
     /** Precio vigente: el de preventa mientras está abierta. */

@@ -68,6 +68,8 @@ class GetPublicEvent
             'venue' => $event->venue,
             'cover' => EventCover::picture($event),
             'bibRange' => $rules->bib_min !== null && $rules->bib_max !== null ? [$rules->bib_min, $rules->bib_max] : null,
+            // Cifras de los dorsales si se imprimen con ceros (1.34): el 5 se muestra «005».
+            'bibDigits' => $rules->bib_min !== null ? $rules->bib_digits : null,
             'photoPrice' => $rules->photo_price,
             'packagePrice' => $event->packagePriceAt(),
             'regularPackagePrice' => $event->sponsored ? 0 : $rules->package_price,

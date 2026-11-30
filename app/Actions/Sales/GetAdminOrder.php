@@ -12,6 +12,7 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Photo;
 use App\Models\User;
+use App\Support\BibNumber;
 use App\Support\LedgerBalances;
 use App\Support\PhotoThumb;
 use App\Support\PublicPhoto;
@@ -36,6 +37,7 @@ class GetAdminOrder
         $order->load([
             'buyer:id,name,email,email_verified_at,phone',
             'event:id,name,slug,event_date,city,organizer_id',
+            'event.rules:id,event_id,bib_digits',
             'event.organizer:id,name',
             'event.organizer.organizerProfile:id,user_id,organization_name',
             'items' => fn ($items) => $items->orderBy('id'),
@@ -86,7 +88,7 @@ class GetAdminOrder
                 'canResendPurchase' => $admin->can('resendPurchase', $order),
                 'canChangeEmail' => $admin->can('changeBuyerEmail', $order),
             ],
-            'items' => $order->items->map(fn (OrderItem $item): array => $this->item($item, $order->event->name))->values()->all(),
+            'items' => $order->items->map(fn (OrderItem $item): array => $this->item($item, $order->event->name, $order->event->rules?->bib_digits))->values()->all(),
             'delivery' => $this->delivery($order),
             'payments' => $order->payments->map(fn (Payment $payment): array => [
                 'id' => $payment->id,
@@ -109,7 +111,7 @@ class GetAdminOrder
     /**
      * @return array<string, mixed>
      */
-    private function item(OrderItem $item, string $eventName): array
+    private function item(OrderItem $item, string $eventName, ?int $bibDigits): array
     {
         $photo = fn (Photo $photo): array => [
             'id' => $photo->id,
@@ -126,8 +128,12 @@ class GetAdminOrder
             'price' => $item->price,
             'discount' => $item->discount,
             'photo' => $item->type === OrderItemType::Photo && $item->photo !== null ? $photo($item->photo) : null,
-            'bib' => $item->bib_number,
-            'person' => $item->facePerson === null ? null : ['id' => $item->facePerson->id, 'bib' => $item->facePerson->bib_number],
+            // Como se imprime en el evento («005», 1.34); solo se muestra.
+            'bib' => $item->bib_number === null ? null : BibNumber::pad((int) $item->bib_number, $bibDigits),
+            'person' => $item->facePerson === null ? null : [
+                'id' => $item->facePerson->id,
+                'bib' => $item->facePerson->bib_number === null ? null : BibNumber::pad((int) $item->facePerson->bib_number, $bibDigits),
+            ],
             'coveredPhotos' => $item->photos->map($photo)->values()->all(),
             'settledAt' => $item->settled_at?->toIso8601String(),
             // El reparto del paquete: cuántas fotos aportó cada fotógrafo.

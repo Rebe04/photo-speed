@@ -16,6 +16,7 @@ import {
     FreeDownloadBar,
     SponsoredOffer,
 } from '@/components/public/sponsored-offer';
+import { formatBib } from '@/lib/bib';
 import { formatCameraTime, formatDeadline } from '@/lib/format';
 import events from '@/routes/events';
 import type { EventPhoto, PublicEvent } from '@/types/media';
@@ -63,6 +64,8 @@ export default function SelfieResults({
         owner !== null &&
         photos.length > 0;
     const packageInCart = owner !== null && cart.hasPackage(event.slug, owner);
+    // Como se imprime en el evento («005», 1.34); el carrito guarda `bib`.
+    const shownBib = owner?.bib ? formatBib(owner.bib, event.bibDigits) : null;
     const packageId = owner?.bib
         ? `package-${event.slug}-${owner.bib}`
         : `package-${event.slug}-person-${owner?.person}`;
@@ -102,7 +105,7 @@ export default function SelfieResults({
                 id: `photo-${photo.id}`,
                 kind: 'photo',
                 photo: photo.id,
-                label: `Foto${covered && owner?.bib ? ` · dorsal ${owner.bib}` : ''}${time ? ` · ${time}` : ''}`,
+                label: `Foto${covered && owner?.bib ? ` · dorsal ${shownBib}` : ''}${time ? ` · ${time}` : ''}`,
                 price: event.photoPrice,
                 event: event.slug,
                 // Una foto que el paquete cubre sale del carrito al agregarlo.
@@ -123,7 +126,7 @@ export default function SelfieResults({
             cart.add({
                 id: packageId,
                 kind: 'package',
-                label: `Paquete · ${owner.bib ? `dorsal ${owner.bib}` : 'tus fotos por selfie'}${presale ? ' · preventa' : ''}`,
+                label: `Paquete · ${owner.bib ? `dorsal ${shownBib}` : 'tus fotos por selfie'}${presale ? ' · preventa' : ''}`,
                 price: event.packagePrice,
                 event: event.slug,
                 ...(owner.bib !== null
@@ -170,7 +173,7 @@ export default function SelfieResults({
                                 <>
                                     , con el dorsal{' '}
                                     <NumberRoll
-                                        value={owner.bib}
+                                        value={shownBib ?? owner.bib}
                                         className="text-xl"
                                     />
                                 </>
@@ -222,11 +225,13 @@ export default function SelfieResults({
                                 <BibSearchToggle
                                     action={events.results.url(event.slug)}
                                     range={event.bibRange}
+                                    bibDigits={event.bibDigits}
                                 />
                             ) : (
                                 <BibSearch
                                     action={events.results.url(event.slug)}
                                     range={event.bibRange}
+                                    bibDigits={event.bibDigits}
                                 />
                             ))}
                     </div>

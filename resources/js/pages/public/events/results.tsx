@@ -15,6 +15,7 @@ import {
     FreeDownloadBar,
     SponsoredOffer,
 } from '@/components/public/sponsored-offer';
+import { formatBib } from '@/lib/bib';
 import { formatCameraTime, formatDeadline } from '@/lib/format';
 import events from '@/routes/events';
 import type { EventPhoto, PublicEvent } from '@/types/media';
@@ -32,6 +33,8 @@ type ResultsProps = {
  */
 export default function Results({ event, bib, photos }: ResultsProps) {
     const cart = useCart();
+    // Como se imprime en el evento («005», 1.34); el carrito guarda `bib`.
+    const shownBib = formatBib(bib, event.bibDigits);
     const [confirmation, confirm] = useCartToast();
 
     const presale = event.presaleOpen;
@@ -74,7 +77,7 @@ export default function Results({ event, bib, photos }: ResultsProps) {
             id: `photo-${photo.id}`,
             kind: 'photo',
             photo: photo.id,
-            label: `Foto · dorsal ${bib}${time ? ` · ${time}` : ''}`,
+            label: `Foto · dorsal ${shownBib}${time ? ` · ${time}` : ''}`,
             price: event.photoPrice,
             event: event.slug,
             bib,
@@ -91,7 +94,7 @@ export default function Results({ event, bib, photos }: ResultsProps) {
         const replaced = cart.add({
             id: `package-${event.slug}-${bib}`,
             kind: 'package',
-            label: `Paquete · dorsal ${bib}${presale ? ' · preventa' : ''}`,
+            label: `Paquete · dorsal ${shownBib}${presale ? ' · preventa' : ''}`,
             price: event.packagePrice,
             event: event.slug,
             bib,
@@ -109,7 +112,7 @@ export default function Results({ event, bib, photos }: ResultsProps) {
         // El arrastre del visor necesita domMax. Se carga solo en esta página
         // (Inertia separa cada página en su propio chunk).
         <LazyMotion features={domMax}>
-            <Head title={`Dorsal ${bib} · ${event.name}`} />
+            <Head title={`Dorsal ${shownBib} · ${event.name}`} />
 
             <div className="mx-auto max-w-7xl px-4 pt-6 pb-40 sm:px-6 lg:px-10 lg:pt-10">
                 <Link
@@ -123,7 +126,10 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                 <header className="mt-2 flex flex-col gap-2">
                     <p className="text-exif text-muted-foreground">Dorsal</p>
                     <h1 className="font-display text-6xl leading-none font-extrabold font-stretch-semi-expanded">
-                        <NumberRoll value={bib} label={`Dorsal ${bib}`} />
+                        <NumberRoll
+                            value={shownBib}
+                            label={`Dorsal ${shownBib}`}
+                        />
                     </h1>
                     {photos.length > 0 && (
                         <p className="text-lg" aria-live="polite">
@@ -151,8 +157,8 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                 {photos.length === 0 && (
                     <p className="mt-6 max-w-md text-foreground/85">
                         {event.salesEnded
-                            ? `No hay fotos con el dorsal ${bib}. Revisa el número.`
-                            : `Todavía no hay fotos con el dorsal ${bib}. Los fotógrafos pueden seguir subiendo fotos; revisa el número o vuelve más tarde.`}
+                            ? `No hay fotos con el dorsal ${shownBib}. Revisa el número.`
+                            : `Todavía no hay fotos con el dorsal ${shownBib}. Los fotógrafos pueden seguir subiendo fotos; revisa el número o vuelve más tarde.`}
                     </p>
                 )}
 
@@ -200,12 +206,14 @@ export default function Results({ event, bib, photos }: ResultsProps) {
                                     label="Buscar otro dorsal"
                                     action={events.results.url(event.slug)}
                                     range={event.bibRange}
+                                    bibDigits={event.bibDigits}
                                 />
                             </>
                         ) : (
                             <BibSearch
                                 action={events.results.url(event.slug)}
                                 range={event.bibRange}
+                                bibDigits={event.bibDigits}
                             />
                         )}
                     </div>
