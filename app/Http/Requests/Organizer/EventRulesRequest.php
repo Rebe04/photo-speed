@@ -6,6 +6,7 @@ use App\Enums\EnrollmentMode;
 use App\Enums\SalesOpening;
 use App\Models\Coupon;
 use App\Models\Event;
+use App\Support\BibNumber;
 use App\Support\Deadline;
 use App\Support\Money;
 use App\Support\Percent;
@@ -27,6 +28,9 @@ class EventRulesRequest extends FormRequest
 
     /** Formato de un campo `datetime-local` de HTML, en hora de Colombia. */
     public const string DATETIME_LOCAL = 'Y-m-d\TH:i';
+
+    /** Un dorsal del rango: hasta 6 cifras, con ceros a la izquierda si se quiere (1.34). */
+    private const string BIB_PATTERN = '/^[0-9]{1,6}$/';
 
     private ?int $approvedPhotographers = null;
 
@@ -75,9 +79,11 @@ class EventRulesRequest extends FormRequest
         // Sin dorsales (1.23) el formulario no muestra su rango: se conserva
         // el guardado, por si el evento los vuelve a usar.
         if (! $this->event()->uses_bibs) {
+            $rules = $this->event()->rules;
             $this->merge([
-                'bib_min' => $this->event()->rules?->bib_min,
-                'bib_max' => $this->event()->rules?->bib_max,
+                // Con sus ceros, para conservar también sus cifras (1.34).
+                'bib_min' => $rules?->bib_min !== null ? BibNumber::pad($rules->bib_min, $rules->bib_digits) : null,
+                'bib_max' => $rules?->bib_max,
             ]);
         }
     }
@@ -142,11 +148,12 @@ class EventRulesRequest extends FormRequest
             'sales_start_at' => $this->salesOpeningLocked()
                 ? ['nullable']
                 : ['nullable', 'required_if:sales_opening,'.SalesOpening::Scheduled->value, 'bail', 'date_format:'.self::DATETIME_LOCAL, 'after:now', 'after_or_equal:'.$presaleFrom],
-            'bib_min' => ['nullable', 'required_with:bib_max', 'integer', 'min:0', 'max:999999'],
-            'bib_max' => ['nullable', 'required_with:bib_min', 'integer', 'min:0', 'max:999999', Rule::when(
-                is_numeric($this->input('bib_min')),
-                'gte:bib_min',
-            )],
+            // Como texto, para no perder sus ceros: «0001» dice que los
+            // dorsales tienen 4 cifras (1.34). Vacío con el último lleno, el
+            // primero es 0. Que el último no sea menor ni pase de esas cifras
+            // lo revisa after(), comparando números y no textos.
+            'bib_min' => ['nullable', 'regex:'.self::BIB_PATTERN],
+            'bib_max' => ['nullable', 'required_with:bib_min', 'regex:'.self::BIB_PATTERN],
             'watermark_text' => ['nullable', 'string', 'max:40'],
             'guidelines' => ['nullable', 'string', 'max:'.self::MAX_GUIDELINES],
         ];
@@ -178,7 +185,9 @@ class EventRulesRequest extends FormRequest
             'sales_start_at.required_if' => __('Choose when sales open.'),
             'sales_start_at.after' => __('The scheduled opening must be in the future.'),
             'sales_start_at.after_or_equal' => __('Sales cannot open before the event starts.'),
-            'bib_max.gte' => __('The last bib number cannot be lower than the first one.'),
+            'bib_min.regex' => __('Write only the digits of the bib, up to 6.'),
+            'bib_max.regex' => __('Write only the digits of the bib, up to 6.'),
+            'bib_max.required_with' => __('Write the last bib number too.'),
         ];
     }
 
@@ -225,6 +234,27 @@ class EventRulesRequest extends FormRequest
                     $errors->add('sales_start_at', __('Sales must open before they end.'));
                 }
             },
+            function (Validator $validator): void {
+                $errors = $validator->errors();
+
+                if (! $this->filled('bib_max') || $errors->hasAny(['bib_min', 'bib_max'])) {
+                    return;
+                }
+
+                $min = $this->bibMin();
+                $max = $this->integer('bib_max');
+                $digits = $this->bibDigits();
+
+                if ($max < $min) {
+                    $errors->add('bib_max', __('The last bib number cannot be lower than the first one.'));
+                } elseif ($digits !== null && strlen((string) $max) > $digits) {
+                    $errors->add('bib_max', __('With :min as the first bib, the bibs have :digits digits: the last one can be up to :max.', [
+                        'min' => BibNumber::pad($min, $digits),
+                        'digits' => $digits,
+                        'max' => str_repeat('9', $digits),
+                    ]));
+                }
+            },
         ];
     }
 
@@ -233,7 +263,7 @@ class EventRulesRequest extends FormRequest
      * la subida o el fin de ventas traigan hora (1.32). El cierre de la
      * preventa llega con fecha y hora de Colombia, al minuto.
      *
-     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_opening: SalesOpening, sales_start_at: CarbonImmutable|null, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}
+     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_opening: SalesOpening, sales_start_at: CarbonImmutable|null, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, bib_digits: int|null, watermark_text: string|null, guidelines: string|null}
      */
     public function rulesData(): array
     {
@@ -254,11 +284,31 @@ class EventRulesRequest extends FormRequest
             'sales_opening' => $this->enum('sales_opening', SalesOpening::class) ?? SalesOpening::Immediate,
             'sales_start_at' => $this->salesStartAt(),
             'sales_end_at' => $this->salesEndAt(),
-            'bib_min' => $this->filled('bib_min') ? $this->integer('bib_min') : null,
+            // Solo hay rango con el último dorsal; sin el primero, empieza en 0.
+            'bib_min' => $this->filled('bib_max') ? $this->bibMin() : null,
             'bib_max' => $this->filled('bib_max') ? $this->integer('bib_max') : null,
+            'bib_digits' => $this->filled('bib_max') ? $this->bibDigits() : null,
             'watermark_text' => $this->filled('watermark_text') ? $this->string('watermark_text')->toString() : null,
             'guidelines' => $this->filled('guidelines') ? $this->string('guidelines')->toString() : null,
         ];
+    }
+
+    /**
+     * El primer dorsal recibido; vacío es 0 (1.34).
+     */
+    private function bibMin(): int
+    {
+        return $this->filled('bib_min') ? $this->integer('bib_min') : 0;
+    }
+
+    /**
+     * Las cifras de los dorsales, según cómo se escribió el primero: «0001»
+     * son 4 (1.34). Null sin ceros a la izquierda o sin primer dorsal. Los
+     * ceros del último no cuentan.
+     */
+    private function bibDigits(): ?int
+    {
+        return $this->filled('bib_min') ? BibNumber::widthOf((string) $this->input('bib_min')) : null;
     }
 
     /**

@@ -7,15 +7,14 @@ use App\Enums\EventStatus;
 use App\Enums\PhotoStatus;
 use App\Models\Event;
 use App\Models\Photo;
+use App\Support\BibOcr;
 use App\Support\BibReader;
-use App\Support\Media;
 use Aws\Rekognition\RekognitionClient;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 /**
  * Segundo paso del pipeline (docs/ESPECIFICACION.md §5): lee los dorsales
@@ -112,28 +111,14 @@ class DetectBibsJob implements ShouldBeUnique, ShouldQueue
 
     /**
      * Los dorsales que lee Rekognition DetectText en la versión para OCR,
-     * dentro del rango del evento.
+     * dentro del rango del evento y con las cifras de sus dorsales (1.34).
      *
      * @return list<BibReading>
      */
     private function readBibs(RekognitionClient $rekognition, Photo $photo): array
     {
-        // La versión para OCR: sin marca de agua y nunca el original de alta
-        // resolución. Pesa alrededor de 1 MB, bajo el límite de 5 MB en bytes.
-        $image = $photo->ocr_path !== null ? Media::disk()->get($photo->ocr_path) : null;
+        $rules = $photo->event->rules;
 
-        if ($image === null) {
-            throw new RuntimeException("The OCR version of photo {$photo->id} could not be read.");
-        }
-
-        $result = $rekognition->detectText([
-            'Image' => ['Bytes' => $image],
-            'Filters' => ['WordFilter' => ['MinConfidence' => BibReader::SUGGESTED_BPS / 100]],
-        ]);
-
-        /** @var list<array<string, mixed>> $detections */
-        $detections = $result['TextDetections'] ?? [];
-
-        return BibReader::read($detections, $photo->event->rules?->bib_min, $photo->event->rules?->bib_max);
+        return BibReader::read(BibOcr::detect($rekognition, $photo), $rules?->bib_min, $rules?->bib_max, $rules?->bib_digits);
     }
 }

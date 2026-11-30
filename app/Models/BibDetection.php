@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $photo_id
  * @property int|null $face_detection_id la cara que tiene encima (1.11b)
  * @property string $bib_number
+ * @property string|null $detected_text lo que leyó el OCR, con sus ceros («006»); null a mano, por cara o de antes de la 1.34
  * @property int|null $confidence puntos básicos (9734 = 97,34 %)
  * @property array{left: float, top: float, width: float, height: float}|null $bbox proporciones de la imagen
  * @property BibDetectionSource $source

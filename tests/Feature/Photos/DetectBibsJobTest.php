@@ -112,6 +112,20 @@ test('numbers outside the bib range of the event are dropped', function () {
         ->toBe(['42' => 'confirmed', '500' => 'confirmed']);
 });
 
+test('with zero padded bibs the shorter numbers are dropped and the read text is kept', function () {
+    $this->rekognition->detects([
+        FakeRekognition::word('006'),
+        FakeRekognition::word('9'),
+        FakeRekognition::word('42'),
+        FakeRekognition::word('202'),
+    ]);
+
+    $photo = detectBibs(processedPhoto(['bib_min' => 1, 'bib_max' => 999, 'bib_digits' => 3]));
+
+    expect(bibsOf($photo))->toBe(['202' => 'confirmed', '6' => 'confirmed'])
+        ->and($photo->bibDetections()->orderBy('bib_number')->pluck('detected_text', 'bib_number')->all())->toBe(['202' => '202', '6' => '006']);
+});
+
 test('without a bib range it takes numbers of up to six digits', function () {
     $this->rekognition->detects([
         FakeRekognition::word('7'),

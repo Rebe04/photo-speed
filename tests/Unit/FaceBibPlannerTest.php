@@ -51,6 +51,7 @@ final class PlannerScene
             'photo_id' => $photo,
             'face_detection_id' => $face,
             'bib_number' => $bib,
+            'detected_text' => null,
             'confidence' => 9500,
             'bbox' => ['left' => 0.4, 'top' => 0.5, 'width' => 0.1, 'height' => 0.06],
             'source' => BibDetectionSource::Ocr,
@@ -66,10 +67,11 @@ final class PlannerScene
     /**
      * @param  list<int>  $withoutBib
      * @param  array{int, int}|null  $range  rango de dorsales del evento
+     * @param  int|null  $digits  cifras de sus dorsales, si llevan ceros (1.34)
      */
-    public function plan(array $withoutBib = [], ?array $range = null): FaceBibPlan
+    public function plan(array $withoutBib = [], ?array $range = null, ?int $digits = null): FaceBibPlan
     {
-        return (new FaceBibPlanner(firmReadings: 2, notABibPeople: 4))->plan($this->readings, $this->faces, $withoutBib, $range[0] ?? null, $range[1] ?? null);
+        return (new FaceBibPlanner(firmReadings: 2, notABibPeople: 4))->plan($this->readings, $this->faces, $withoutBib, $range[0] ?? null, $range[1] ?? null, $digits);
     }
 }
 
@@ -133,6 +135,54 @@ test('widening the range brings back the readings it had rejected', function () 
 
     expect($plan->readingStatuses[$first])->toBe(BibDetectionStatus::Confirmed)
         ->and(faceBibs($plan))->toBe(['3:2026' => BibDetectionStatus::Confirmed]);
+});
+
+test('with zero padded bibs a shorter reading is rejected and is not evidence of the person', function () {
+    $scene = new PlannerScene;
+    // El «9» de la pantaloneta de un hombre, en un evento del 001 al 999.
+    $first = $scene->face(1, 1, '9', ['detected_text' => '9']);
+    $second = $scene->face(1, 2, '9', ['detected_text' => '9']);
+    $scene->face(1, 3);
+    // La corredora del 009, con su dorsal completo.
+    $third = $scene->face(2, 4, '9', ['detected_text' => '009']);
+    $fourth = $scene->face(2, 5, '9', ['detected_text' => '009']);
+
+    $plan = $scene->plan(range: [1, 999], digits: 3);
+
+    expect($plan->personBibs)->toBe([1 => null, 2 => '9'])
+        ->and(faceBibs($plan))->toBe([])
+        ->and($plan->readingStatuses)->toBe([
+            $first => BibDetectionStatus::Rejected,
+            $second => BibDetectionStatus::Rejected,
+            $third => BibDetectionStatus::Confirmed,
+            $fourth => BibDetectionStatus::Confirmed,
+        ]);
+});
+
+test('a shorter reading under the face of the person with that bib keeps it by face', function () {
+    $scene = new PlannerScene;
+    $scene->face(1, 1, '6', ['detected_text' => '006']);
+    $scene->face(1, 2, '6', ['detected_text' => '006']);
+    // Los ceros tapados por la mano: el OCR solo vio el 6.
+    $partial = $scene->face(1, 3, '6', ['detected_text' => '6']);
+
+    $plan = $scene->plan(range: [1, 999], digits: 3);
+
+    expect($plan->personBibs)->toBe([1 => '6'])
+        ->and($plan->readingStatuses[$partial])->toBe(BibDetectionStatus::Confirmed);
+});
+
+test('a shorter reading is kept without zero padding, when someone reviewed it or without its text', function () {
+    $scene = new PlannerScene;
+    $short = $scene->face(1, 1, '6', ['detected_text' => '6']);
+    $old = $scene->face(2, 2, '7');
+    $scene->face(3, 3, '8', ['detected_text' => '8', 'reviewed' => true]);
+
+    expect($scene->plan(range: [1, 999])->readingStatuses[$short])->toBe(BibDetectionStatus::Confirmed)
+        ->and($scene->plan(range: [1, 999], digits: 3)->readingStatuses)->toBe([
+            $short => BibDetectionStatus::Rejected,
+            $old => BibDetectionStatus::Confirmed,
+        ]);
 });
 
 test('a bib confirmed by someone out of the range is kept but not handed out', function () {

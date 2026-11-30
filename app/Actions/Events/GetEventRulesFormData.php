@@ -6,6 +6,7 @@ use App\Enums\SalesOpening;
 use App\Http\Requests\Organizer\EventRulesRequest;
 use App\Models\Coupon;
 use App\Models\Event;
+use App\Support\BibNumber;
 use App\Support\Deadline;
 
 /**
@@ -58,7 +59,8 @@ class GetEventRulesFormData
                 'salesOpening' => $rules->sales_opening->value,
                 'salesStartAt' => $rules->sales_start_at?->format(EventRulesRequest::DATETIME_LOCAL),
                 'salesOpeningLocked' => $event->salesOpeningLocked(),
-                'bibMin' => $rules->bib_min,
+                // Con sus ceros («0001»): dicen las cifras de los dorsales (1.34).
+                'bibMin' => $rules->bib_min !== null ? BibNumber::pad($rules->bib_min, $rules->bib_digits) : null,
                 'bibMax' => $rules->bib_max,
                 'watermarkText' => $rules->watermark_text,
                 'guidelines' => $rules->guidelines,

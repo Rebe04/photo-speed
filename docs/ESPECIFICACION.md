@@ -50,24 +50,24 @@ Un mismo usuario puede tener varios roles.
 
 ### 3.1 Reglas configurables por evento
 
-| Regla                    | Campo                             | Notas                                                                |
-| ------------------------ | --------------------------------- | -------------------------------------------------------------------- |
-| Precio foto individual   | `photo_price`                     | COP entero                                                           |
-| Precio paquete           | `package_price`                   | Todas las fotos del competidor en el evento                          |
-| Precio paquete preventa  | `presale_package_price`           | Opcional. Menor que el paquete y no menos que una foto suelta        |
-| Cierre de la preventa    | `presale_ends_at`                 | Opcional. Abre con la primera foto lista; `null` = con la subida     |
-| Comisión plataforma      | `platform_fee_bps`                | La fija el admin (global). El organizador no la puede cambiar        |
-| Comisión organizador     | `organizer_fee_bps`               | La fija el organizador, de 0% hasta el tope que define el admin      |
-| Cupo de fotógrafos       | `max_photographers`               | `null` = sin límite                                                  |
-| Máx. fotos por fotógrafo | `max_photos_per_photographer`     | `null` = sin límite                                                  |
-| Tipo de inscripción      | `enrollment_mode`                 | `open` (aprobación automática) / `approval` (el organizador aprueba) |
-| Cierre de inscripciones  | `enrollment_deadline`             | `null` = el día antes del evento, hasta la medianoche                |
-| Fecha límite de subida   | `upload_deadline`                 | Día y hora opcional (1.32); sin hora, hasta la medianoche            |
-| Fin de ventas            | `sales_end_at`                    | `null` = indefinido. Día y hora opcional (1.32)                      |
-| Apertura de ventas       | `sales_opening`, `sales_start_at` | `immediate` (como siempre) / `scheduled` / `manual` (1.33)           |
-| Rango de dorsales        | `bib_min`, `bib_max`              | Filtra lecturas OCR erróneas                                         |
-| Texto de marca de agua   | `watermark_text`                  | Default: nombre de la plataforma                                     |
-| Instrucciones            | `guidelines`                      | Texto libre del organizador para los fotógrafos (ver abajo)          |
+| Regla                    | Campo                              | Notas                                                                |
+| ------------------------ | ---------------------------------- | -------------------------------------------------------------------- |
+| Precio foto individual   | `photo_price`                      | COP entero                                                           |
+| Precio paquete           | `package_price`                    | Todas las fotos del competidor en el evento                          |
+| Precio paquete preventa  | `presale_package_price`            | Opcional. Menor que el paquete y no menos que una foto suelta        |
+| Cierre de la preventa    | `presale_ends_at`                  | Opcional. Abre con la primera foto lista; `null` = con la subida     |
+| Comisión plataforma      | `platform_fee_bps`                 | La fija el admin (global). El organizador no la puede cambiar        |
+| Comisión organizador     | `organizer_fee_bps`                | La fija el organizador, de 0% hasta el tope que define el admin      |
+| Cupo de fotógrafos       | `max_photographers`                | `null` = sin límite                                                  |
+| Máx. fotos por fotógrafo | `max_photos_per_photographer`      | `null` = sin límite                                                  |
+| Tipo de inscripción      | `enrollment_mode`                  | `open` (aprobación automática) / `approval` (el organizador aprueba) |
+| Cierre de inscripciones  | `enrollment_deadline`              | `null` = el día antes del evento, hasta la medianoche                |
+| Fecha límite de subida   | `upload_deadline`                  | Día y hora opcional (1.32); sin hora, hasta la medianoche            |
+| Fin de ventas            | `sales_end_at`                     | `null` = indefinido. Día y hora opcional (1.32)                      |
+| Apertura de ventas       | `sales_opening`, `sales_start_at`  | `immediate` (como siempre) / `scheduled` / `manual` (1.33)           |
+| Rango de dorsales        | `bib_min`, `bib_max`, `bib_digits` | Filtra lecturas OCR erróneas. Ceros a la izquierda (1.34)            |
+| Texto de marca de agua   | `watermark_text`                   | Default: nombre de la plataforma                                     |
+| Instrucciones            | `guidelines`                       | Texto libre del organizador para los fotógrafos (ver abajo)          |
 
 Detalles (tarea 1.5):
 
@@ -78,7 +78,8 @@ Detalles (tarea 1.5):
 - **La comisión de la plataforma se copia al evento:** mientras es borrador sigue a la global y queda fija al publicar. Si el admin la cambia después, aplica solo a borradores y eventos nuevos.
 - **Tope del organizador:** se valida al guardar las reglas. Si el admin baja el tope, un evento publicado conserva la comisión del organizador que ya tenía (no puede subirla por encima del tope nuevo).
 - **Obligatorias para publicar:** precio de la foto, precio del paquete, comisión del organizador (puede ser 0%), tipo de inscripción y fecha límite de subida. Lo demás es opcional: `null` es sin límite, sin fecha de cierre o sin filtro de dorsales.
-- **Validaciones:** precios entre el precio mínimo (ver arriba) y $5.000.000, y el paquete más caro que una foto suelta; el cierre de inscripciones es antes del día del evento; la fecha límite de subida no es antes del evento y, con hora, la subida cierra después de la hora de inicio; el fin de ventas no es antes del cierre de la subida (con sus horas, si las tienen) y una hora de fin de ventas pide su día; el rango de dorsales va completo (`0 ≤ bib_min ≤ bib_max`) o vacío; el cupo de fotógrafos no baja de los ya aprobados (1.6).
+- **Validaciones:** precios entre el precio mínimo (ver arriba) y $5.000.000, y el paquete más caro que una foto suelta; el cierre de inscripciones es antes del día del evento; la fecha límite de subida no es antes del evento y, con hora, la subida cierra después de la hora de inicio; el fin de ventas no es antes del cierre de la subida (con sus horas, si las tienen) y una hora de fin de ventas pide su día; el rango de dorsales va vacío o con el último (`0 ≤ bib_min ≤ bib_max`, hasta 6 cifras; sin el primero, empieza en 0) y, con ceros a la izquierda, el último cabe en sus cifras; el cupo de fotógrafos no baja de los ya aprobados (1.6).
+- **Ceros a la izquierda (`bib_digits`, tarea 1.34):** algunos eventos imprimen sus dorsales con cifras fijas (006, 0001). El organizador escribe el primer dorsal como sale impreso: «0001» dice que todos tienen 4 cifras y se guarda `bib_digits` = 4 (con `bib_min` = 1). Sin ceros («1»), o sin el primero, no hay cifras fijas. Los ceros del último no cuentan («0999» es 999). Con cifras fijas, el último cabe en ellas (con «001», hasta el 999). El formulario vuelve a mostrar el primero con sus ceros. Sirven para que el OCR no tome el «6» de una pantaloneta o del «2026» como el dorsal 006 (§5). La búsqueda y el dorsal a mano no cambian: «6», «06» y «006» son el mismo dorsal.
 - **Fechas:** `enrollment_deadline`, `upload_deadline` y `sales_end_at` se eligen como día y cubren el día entero (hasta las 23:59:59, hora de Colombia).
     - **Hora opcional (1.32):** la subida y el fin de ventas pueden cerrar a una hora exacta, en hora de Colombia, al minuto (por ejemplo, la subida a las 6:00 p. m.). El formulario trae el día y, al lado, la hora; sin hora cubren el día entero, como antes. Todo lo que depende del cierre de la subida (la ventana de subida, el cierre de la preventa, el reparto de los paquetes, la liquidación y los 90 días del borrado de caras) usa la hora exacta. Las páginas y el correo de compra muestran la hora solo si se fijó.
 - **Instrucciones (`guidelines`):** texto libre de hasta 5.000 caracteres, sin formato, con lo que el fotógrafo debe saber y cumplir en el evento (chaleco, zonas permitidas, subir solo fotos propias…). Se muestran al inscribirse (1.6). Los pagos los define la plataforma (§3.4), así que el formulario pide no incluirlos ahí.
@@ -390,6 +391,7 @@ Detalles de `DetectBibsJob` (tarea 1.10):
 - **Qué se manda:** la versión para OCR (1920 px, sin marca de agua, alrededor de 1 MB), como bytes, porque Rekognition no lee de Spaces. Nunca el original. Se pide a Rekognition solo palabras desde 60% de confianza.
 - **Qué cuenta como dorsal:** solo las palabras (no las líneas, que las repiten) que son números, con puntuación a las orillas permitida (`#123`, `123.`). Se guardan sin ceros a la izquierda (`0042` es `42`, `App\Support\BibNumber`); la identificación a mano (1.11) y la búsqueda (1.12) normalizan igual.
 - **Rango:** con `bib_min` y `bib_max` se descarta lo que cae fuera. Sin rango se aceptan números de hasta 6 cifras, para no tomar años, horas o teléfonos de los pendones.
+- **Cifras fijas (1.34):** si el evento escribe sus dorsales con ceros (`bib_digits`, §3.1), se descarta la lectura con menos cifras, contando sus ceros: con 3 cifras, «6» y «06» no son el 006, y «006» o «0006» sí. Se descarta antes de elegir la lectura más confiable de cada dorsal, así que el «006» gana aunque el «6» suelto se lea con más confianza. Cada lectura guarda el texto leído (`detected_text`, hasta 30 caracteres), con sus ceros.
 - **Un dorsal por foto:** si el mismo número aparece dos veces, se guarda una sola con su lectura más confiable.
 - **Resultado:** la foto queda en `ready`, también si no se leyó ningún dorsal (es una foto no identificada, §4.3, hasta que el organizador o el admin la identifican en la 1.11). La confianza se guarda en puntos básicos y el recuadro (`bbox`) en proporciones de la imagen (0 a 1). La primera foto lista pasa el evento a `selling` (§4.1).
 - **Evento sin dorsales (1.23):** no llama a Rekognition. La foto pasa a `ready` sin dorsales, como una donde no se leyó ninguno, y sigue a `IndexFacesJob` por el mismo camino, también desde el rescate de fotos atascadas. La identificación por cara (1.11c) corre igual y, sin lecturas, no pone dorsales: cada persona queda unida solo por su cara.
@@ -478,6 +480,8 @@ Detalles de la identificación por cara (tarea 1.11c):
 - **Evidencia:** las lecturas del OCR unidas a las caras de la persona y los dorsales que confirmó o puso el organizador o el admin. Lo que puso la cara no cuenta, para que una vuelta no se alimente de la anterior. Un dorsal confirmado por una persona es firme con una sola foto.
 - **El dorsal de la persona:** el número leído en más fotos, sumando los pedazos que se corrigen con él («867» leído tres veces y «1867» dos es la persona del 1867). Es firme desde 2 lecturas en fotos distintas, si ningún otro número lo disputa: entonces corrige y se da confirmado. Si no es firme, se da como sugerencia y no corrige nada. Solo el firme queda en `face_people.bib_number`.
 - **Números que no son dorsales:** los que salen en 4 personas o más. Sus lecturas se descartan en esas personas, salvo en la que es su único número.
+- **Rango y cifras de ahora:** cada vuelta usa el rango y las cifras fijas (1.34) que tiene el evento en ese momento, no los de cuando se leyó la foto. Una lectura del OCR sin revisar fuera del rango, o con menos cifras que los dorsales según su `detected_text`, no es evidencia y queda descartada. Si la persona de esa cara tiene ese dorsal por sus otras fotos, la lectura corta se queda con él, como si lo hubiera puesto la cara (el «6» de la 006 con los ceros tapados). Cambiar el rango o las cifras pide otra vuelta, y quitarlos recupera las lecturas. Lo que revisó alguien no se toca.
+- **Lecturas de antes de la 1.34:** se guardaban sin el texto leído, así que el planner no puede saber si un «6» era «006». `php artisan bibs:reread {slug}` (con `--dry-run` solo cuenta) vuelve a leer con DetectText las fotos listas que tienen alguna lectura del OCR sin revisar, más corta que los dorsales y sin texto; nunca las revisadas sin dorsal visible. `RereadBibsJob` solo completa `detected_text`: no crea ni borra filas, no cambia su estado ni la cara a la que están unidas, y después pide una vuelta. Cada foto cuesta una llamada a DetectText.
 - **Correcciones:** solo los pedazos («867» de 1867, «12» de 612), y siempre, aunque se repitan: el mismo dedo tapa el 6 en toda la ráfaga. El dorsal correcto queda en el recuadro de la lectura descartada.
 - **Otro número en la persona,** suelto (leído en una sola foto) y que no es un pedazo de su dorsal, también un dígito confundido: puede ser otra persona que la cara unió. Esa lectura pasa a `suggested` y el dorsal de la persona deja de ser firme: se sugiere en todas sus fotos sin dorsal y no corrige nada. **Salvo** si el dorsal de la persona se leyó en 5 fotos o más (`FIRM_BIB_DESPITE_STRAY_READINGS`): entonces el suelto es casi siempre el dorsal de un compañero en una foto de grupo, y el dorsal sigue firme. El suelto y el dorsal de esa foto quedan sugeridos para la revisión. Se ajustó en producción: la corredora del 336, leído en 53 fotos, perdía 41 por un 423 leído una vez, y había 164 personas así. Mientras tanto la foto no aparece al buscar ese número, aunque el OCR lo hubiera confirmado.
 - **Un número que no es dorsal** (§5.1) que es el único de la persona no es firme: sus lecturas quedan como las dejó el OCR y en sus demás fotos solo se sugiere. Si el organizador o el admin lo confirmaron en esa persona, es su dorsal (el corredor del 10) y es firme.
@@ -1156,6 +1160,14 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - En `Event`: `salesOpen()`, `salesOpensAt()`, `showsPhotos()` y `salesOpeningLocked()`; `presaleEndsAt()` e `isPresaleOpen()` siguen al modo. `OpenEventSales` abre las ventas y la Policy `openSales` decide quién.
         - La «franja en su panel» quedó como la tarjeta «Apertura de ventas» arriba de Reglas (la misma en Admin → Ventas → el evento), con el estado y el botón. La página pública recibe `presaleOpen`, aparte de `presaleEndsAt`, porque la preventa manual sin abrir no tiene hora.
         - Sin el campo `sales_opening` en el formulario se conserva lo guardado.
+- [x] 1.34 Dorsales con ceros a la izquierda (§3.1 y §5): el «6» de la pantaloneta no es el dorsal 006
+    - Primera parte del plan para que no lleguen fotos ajenas a quien compra por dorsal. En la «3ra Carrera de la Mujer», la mitad de las 42 fotos del dorsal 6 eran de otras personas, leídas por el OCR con 83 % a 98 % de confianza (el «6» del «2026», el «9» de una pantaloneta para el 009).
+    - Hecho (2026-11-30):
+        - Migración nueva: `event_rules.bib_digits` y `bib_detections.detected_text`.
+        - Las cifras salen de cómo se escribe el primer dorsal en las reglas («0001»). Sin el primero, el rango empieza en 0. Los campos del rango son de texto numérico, para no perder los ceros.
+        - `BibReader` descarta las lecturas cortas y guarda el texto leído; `BibOcr` es la llamada a DetectText que comparten `DetectBibsJob` y `RereadBibsJob`.
+        - `FaceBibPlanner` trata la lectura corta sin revisar como fuera del rango, salvo que la cara de su persona le dé ese dorsal. Cambiar las cifras pide otra vuelta.
+        - `bibs:reread {slug}` para las lecturas de antes.
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2

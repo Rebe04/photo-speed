@@ -92,7 +92,7 @@ export type EventRules = {
     salesStartAt: string | null;
     /** Las ventas ya abrieron: no se cambia cómo. */
     salesOpeningLocked: boolean;
-    bibMin: number | null;
+    bibMin: string | null;
     bibMax: number | null;
     watermarkText: string | null;
     guidelines: string | null;
