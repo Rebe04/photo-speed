@@ -145,7 +145,7 @@ final class FaceBibPlanner
 
         foreach ($facesOfPerson as $person => $personFaces) {
             if (isset($assigned[$person])) {
-                $personBibs[$person] = $this->assign($personFaces, (string) $assigned[$person]);
+                $personBibs[$person] = $this->assign($personFaces, (string) $assigned[$person], $readingsOfFace, $notBibs);
 
                 continue;
             }
@@ -209,16 +209,32 @@ final class FaceBibPlanner
 
     /**
      * El dorsal que alguien le asignó a la persona (1.35): confirmado en
-     * todas sus fotos, sin importar lo que se leyó. Las lecturas de otros
-     * números en sus caras se quedan como están: en una foto de grupo pueden
-     * ser el dorsal de un compañero.
+     * sus fotos, sin importar lo que se leyó. Las lecturas de otros números
+     * en sus caras se quedan como están: en una foto de grupo pueden ser el
+     * dorsal de un compañero.
+     *
+     * Si en una foto su cara tiene leído otro dorsal y no el asignado, ahí
+     * solo se sugiere: la cara pudo juntar a dos corredores (la persona del
+     * 201 con las fotos de la corredora del 005), y esa foto va a la
+     * revisión. No cuentan los pedazos del dorsal («20» del 201) ni los
+     * números que no son dorsales (el «10» del «10K»).
      *
      * @param  list<Face>  $faces
+     * @param  array<int, list<Reading>>  $readingsOfFace
+     * @param  array<string, true>  $notBibs
      */
-    private function assign(array $faces, string $bib): string
+    private function assign(array $faces, string $bib, array $readingsOfFace, array $notBibs): string
     {
         foreach ($faces as $face) {
-            $this->propose($face, $bib, null, BibDetectionStatus::Confirmed);
+            $numbers = array_map('strval', array_column($readingsOfFace[$face['id']] ?? [], 'bib_number'));
+            $others = array_filter($numbers, fn (string $number): bool => $number !== $bib
+                && ! isset($notBibs[$number])
+                && ! (strlen($number) < strlen($bib) && str_contains($bib, $number)));
+            $status = $others !== [] && ! in_array($bib, $numbers, true)
+                ? BibDetectionStatus::Suggested
+                : BibDetectionStatus::Confirmed;
+
+            $this->propose($face, $bib, null, $status);
         }
 
         return $bib;

@@ -199,12 +199,35 @@ test('an assigned bib is firm in every photo of the person, whatever was read', 
 
     expect($plan->personBibs)->toBe([1 => '201'])
         ->and(faceBibs($plan))->toBe([
-            '3:201' => BibDetectionStatus::Confirmed,
-            '4:201' => BibDetectionStatus::Confirmed,
+            // Su cara tiene leído otro dorsal: puede ser la otra corredora.
+            '3:201' => BibDetectionStatus::Suggested,
+            '4:201' => BibDetectionStatus::Suggested,
             '5:201' => BibDetectionStatus::Confirmed,
         ])
         // El 005 se queda: en una foto de grupo puede ser de una compañera.
         ->and($plan->readingStatuses[$other])->toBe(BibDetectionStatus::Confirmed);
+});
+
+test('an assigned bib stays confirmed next to a piece of it, a number that is not a bib or its own reading', function () {
+    $scene = new PlannerScene;
+    // El «20» del 201 tapado y el «10» del «10K», que sale en 4 personas.
+    $scene->face(1, 1, '20');
+    $scene->face(1, 2, '10');
+    foreach ([2, 3, 4, 5] as $person) {
+        $scene->face($person, 10 + $person, '10');
+    }
+    // El 201 leído junto con el dorsal de una compañera.
+    $own = $scene->face(1, 3, '201');
+    $mate = $scene->reading(3, '336', $own);
+
+    $plan = $scene->plan(assigned: [1 => '201']);
+
+    expect(faceBibs($plan))->toBe([
+        '1:201' => BibDetectionStatus::Confirmed,
+        '2:201' => BibDetectionStatus::Confirmed,
+    ])
+        ->and($plan->readingStatuses[$own])->toBe(BibDetectionStatus::Confirmed)
+        ->and($plan->readingStatuses[$mate])->toBe(BibDetectionStatus::Confirmed);
 });
 
 test('the assigned bib read on the face of another person does not count for her', function () {
