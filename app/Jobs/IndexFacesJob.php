@@ -19,6 +19,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 use Throwable;
 
@@ -48,12 +49,22 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
 
     /**
      * Esperas, en milisegundos, antes de volver a buscar una cara que
-     * Rekognition acaba de registrar y todavía no encuentra: tres búsquedas
-     * en total antes de dar el intento por fallido.
+     * Rekognition acaba de registrar y todavía no encuentra: cinco búsquedas
+     * en unos 15 s antes de dar el intento por fallido. Con la cola llena
+     * (festival del 2026-11-29) la colección tardó más de 3 s en mostrarlas.
      *
      * @var list<int>
      */
-    private const SEARCH_RETRY_MS = [1000, 2000];
+    private const SEARCH_RETRY_MS = [1000, 2000, 4000, 8000];
+
+    /**
+     * Lo más que un intento espera, sumando todas sus caras: una foto con
+     * muchas caras no pasa del `timeout` de 60 s.
+     */
+    private const SEARCH_WAIT_BUDGET_MS = 20_000;
+
+    /** Milisegundos que este intento ya esperó a que aparecieran sus caras. */
+    private int $searchWaitedMs = 0;
 
     /** Menos que `retry_after` de Redis (90 s), para que otro worker no la tome a medias. */
     public int $timeout = 60;
@@ -73,6 +84,7 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(RekognitionClient $rekognition, AssignFacesToPeople $assign): void
     {
+        $this->searchWaitedMs = 0;
         $photo = $this->photo->fresh();
 
         if ($photo === null || $photo->status !== PhotoStatus::Ready || $photo->faces_indexed_at !== null || $photo->event->facesDeleted()) {
@@ -237,19 +249,7 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
      */
     private function similarFaces(RekognitionClient $rekognition, string $collection, string $faceId): array
     {
-        // Una cara recién registrada a veces todavía no se ve en la colección
-        // y SearchFaces dice que no existe: se espera un momento y se busca otra vez.
-        $result = retry(
-            self::SEARCH_RETRY_MS,
-            fn (): ResultInterface => $rekognition->searchFaces([
-                'CollectionId' => $collection,
-                'FaceId' => $faceId,
-                'FaceMatchThreshold' => FaceRules::MATCH_SIMILARITY,
-                'MaxFaces' => FaceRules::SEARCH_MAX_FACES,
-            ]),
-            when: fn (Throwable $exception): bool => self::notSearchableYet($exception),
-        );
-
+        $result = $this->searchFaces($rekognition, $collection, $faceId);
         $similar = [];
 
         /** @var array<string, mixed> $match */
@@ -258,6 +258,36 @@ class IndexFacesJob implements ShouldBeUnique, ShouldQueue
         }
 
         return $similar;
+    }
+
+    /**
+     * Una cara recién registrada a veces todavía no se ve en la colección y
+     * SearchFaces dice que no existe: se espera un momento y se busca otra
+     * vez, cada vez más tiempo, sin pasar del presupuesto del intento.
+     */
+    private function searchFaces(RekognitionClient $rekognition, string $collection, string $faceId): ResultInterface
+    {
+        $delays = self::SEARCH_RETRY_MS;
+
+        while (true) {
+            try {
+                return $rekognition->searchFaces([
+                    'CollectionId' => $collection,
+                    'FaceId' => $faceId,
+                    'FaceMatchThreshold' => FaceRules::MATCH_SIMILARITY,
+                    'MaxFaces' => FaceRules::SEARCH_MAX_FACES,
+                ]);
+            } catch (RekognitionException $exception) {
+                $delay = array_shift($delays);
+
+                if (! self::notSearchableYet($exception) || $delay === null || $this->searchWaitedMs + $delay > self::SEARCH_WAIT_BUDGET_MS) {
+                    throw $exception;
+                }
+
+                Sleep::usleep($delay * 1000);
+                $this->searchWaitedMs += $delay;
+            }
+        }
     }
 
     /**

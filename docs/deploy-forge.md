@@ -386,16 +386,50 @@ cámara):
 | **Por foto**      | **~3,7 s**   |
 
 Son unas 2.900 fotos por hora (3.600 × 3 ÷ 3,7). Con las fotos exportadas que se esperan (unos 5 MB y 3.000 px),
-`ProcessPhotoJob` debería bajar; se mide en el primer festival. Un festival de 10.000 fotos cabe en el servidor actual.
+`ProcessPhotoJob` debería bajar. En el evento del 2026-11-29 (abajo), 8.860 fotos cupieron en el servidor actual,
+pero con hasta 49 min de espera en la hora pico: para eventos así, agrandarlo ese día.
 
 A los fotógrafos se les pide exportar a unos **3.000 px de lado largo, JPEG con calidad 85 a 90**.
 
 **Espacio**: un festival de 10.000 fotos ocupa unos 60 GB, así que los 250 GB del plan de Spaces alcanzan para 3 o 4
 festivales. Las fotos se guardan 2 años.
 
-- [ ] **Medir** con fotos exportadas (unos 3.000 px de lado largo, de 3 a 5 MB) en el primer festival. Mirar `/horizon`
-      → **Metrics**: el tiempo de cada job y cuántos por minuto. Las fotos por hora que aguanta el servidor son unas
-      3.600 × `HORIZON_IMAGES_PROCESSES` ÷ (segundos de los tres jobs).
+- [x] **Medir** en un evento real. Mirar `/horizon` → **Metrics**: el tiempo de cada job y cuántos por minuto. Las
+      fotos por hora que aguanta el servidor son unas 3.600 × `HORIZON_IMAGES_PROCESSES` ÷ (segundos de los tres jobs).
+
+**Evento del 2026-11-29** (2 vCPU / 4 GB, `HORIZON_IMAGES_PROCESSES=3`, 5 fotógrafos, 8.860 fotos):
+
+| Hora  | Fotos subidas |
+| ----- | ------------- |
+| 15:00 | 1.825         |
+| 18:00 | 1.383         |
+| 19:00 | **3.217**     |
+| 20:00 | 673           |
+| 22:00 | 1.023         |
+
+- Ninguna foto se perdió: todas quedaron en `ready`, salvo 118 duplicadas.
+- En la hora pico (19:00) llegaron más fotos de las que el servidor procesa en una hora (~2.900) y se formó cola. La
+  espera fue de **9 min en promedio y 49 min como máximo**.
+- La CPU estuvo al 95 % de las 19:20 a las 22:30. DigitalOcean mandó varias alertas, y Horizon mandó 9 avisos de la
+  cola `images`.
+- Fallaron 8 `IndexFacesJob` porque SearchFaces todavía no encontraba la cara recién registrada: con la cola llena,
+  Rekognition tardó más de 3 s en mostrarla. `photos:requeue-stuck` las recuperó todas. Desde entonces la búsqueda
+  espera hasta 15 s, con un tope de 20 s por intento. Rekognition **no** limitó las llamadas, así que subir a 6
+  procesos no choca con el cupo de AWS.
+- Desde entonces, los workers de imágenes corren con `nice` 10: la web, los pagos y la cola `default` van primero.
+
+ImageMagick ya usa un solo hilo por proceso (`Imagick::getResourceLimit(Imagick::RESOURCETYPE_THREAD)` = 1), así que
+cada proceso usa como mucho una vCPU.
+
+**Antes de un evento de más de 5 fotógrafos u 8.000 fotos:**
+
+1. El día antes, en DigitalOcean, _Resize_ del droplet a **4 vCPU** (solo CPU y RAM). El sitio se apaga uno o dos
+   minutos.
+2. En Forge, `HORIZON_IMAGES_PROCESSES=6` en el `.env` y desplegar (Horizon se reinicia con el valor nuevo).
+3. Con eso caben unas 5.800 fotos por hora: la hora pico del 2026-11-29 no habría formado cola.
+4. Cuando la cola quede vacía, unos días después del evento: volver `HORIZON_IMAGES_PROCESSES=3`, desplegar y hacer
+   _Resize_ de vuelta a 2 vCPU.
+
 - [ ] Medir «borrar mis datos» con muchos eventos con caras: tiene que terminar en menos de 60 s. Si no, bajar
       `EraseFaceData::CONCURRENCY` o pedir más llamadas por segundo a Rekognition.
 - [ ] Medir la identificación por cara (`IdentifyBibsByFaceJob`) con un evento grande: la memoria del worker (en

@@ -229,7 +229,10 @@ return [
             'memory' => 512,
             'tries' => 1,
             'timeout' => 120,
-            'nice' => 0,
+            // Menos prioridad que la web, los pagos y la cola default: con la
+            // CPU llena de fotos (2026-11-29, tres horas al 95 %) el comprador
+            // va primero y las fotos usan lo que sobra.
+            'nice' => 10,
         ],
 
         // Los ZIP de fotos compradas (2.11): uno a la vez, con su propia
