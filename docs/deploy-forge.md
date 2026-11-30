@@ -76,6 +76,13 @@ El scheduler corre:
 | `uploads:prune`                        | 04:30         | originales y portadas que nunca se confirmaron (§5)         |
 | `backup:monitor`                       | 08:00         | aviso si el último respaldo tiene más de un día             |
 | `model:prune`                          | diario        | enlaces para entrar sin contraseña ya vencidos              |
+| `model:prune` (`PhotoArchive`)         | cada hora     | ZIP de fotos compradas que vencieron, también de Spaces     |
+
+**ZIP de «Descargar todas» (2.11):** Horizon los arma en su propio supervisor (`supervisor-zips`, conexión `redis-zips`,
+cola `zips`, 1 proceso, hasta 30 minutos por ZIP), así que no hay que configurar nada en Forge: `horizon:terminate` lo
+arranca con el código nuevo. El ZIP se escribe en `/tmp` del servidor y después se sube a Spaces: el disco necesita
+espacio libre para el paquete más grande (unos 2 GB). Si un despliegue corta un ZIP a medias (Forge espera 180 s),
+se retoma solo a los ~33 minutos (`retry_after` de 2000 s); el comprador lo puede pedir otra vez después de una hora.
 
 - [x] Crear la cuenta de admin: `php artisan app:make-admin correo@dominio` (la cuenta se registra antes en la web).
 
@@ -259,7 +266,8 @@ abrir (`php artisan up`).
 - [x] `PHOTOSPEED_ALERTS_EMAIL` recibe:
     - cada `critical` del log (un pago que hay que devolver a mano, un retracto que falló, un paquete repartido sin
       fotos), como mucho uno igual cada 10 minutos. Todos quedan en `storage/logs`;
-    - las colas de Horizon que esperan de más: más de 60 s la cola `default` y más de 10 minutos la de imágenes;
+    - las colas de Horizon que esperan de más: más de 60 s la cola `default`, más de 10 minutos la de imágenes y más de 15 la de
+      ZIP;
     - los respaldos que fallan.
 - [x] **DigitalOcean**: las métricas del droplet están en su pestaña **Insights**. Si faltan las gráficas de memoria y
       disco, instalar el agente desde la **Console** del droplet (botón arriba a la derecha):

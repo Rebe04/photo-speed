@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\LoginLinkUse;
+use App\Models\PhotoArchive;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -41,3 +42,6 @@ Schedule::command('ledger:release')->hourly()->withoutOverlapping()->onOneServer
 
 // Los enlaces para entrar sin contraseña ya vencidos (1.16).
 Schedule::command('model:prune', ['--model' => [LoginLinkUse::class]])->daily()->onOneServer();
+
+// Los ZIP de fotos compradas que vencieron, de la tabla y de Spaces (2.11).
+Schedule::command('model:prune', ['--model' => [PhotoArchive::class]])->hourly()->withoutOverlapping()->onOneServer();

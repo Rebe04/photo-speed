@@ -101,6 +101,8 @@ return [
         // Las fotos de un evento grande llegan en ráfagas: unos minutos de
         // espera son normales, más de 10 piden otro worker (docs/deploy-forge.md).
         'redis:images' => 600,
+        // Un ZIP espera a que termine el anterior: más de 15 minutos es mucho.
+        'redis-zips:zips' => 900,
     ],
 
     /*
@@ -229,6 +231,21 @@ return [
             'timeout' => 120,
             'nice' => 0,
         ],
+
+        // Los ZIP de fotos compradas (2.11): uno a la vez, con su propia
+        // conexión y hasta 30 minutos, sin frenar el procesamiento de fotos.
+        'supervisor-zips' => [
+            'connection' => 'redis-zips',
+            'queue' => ['zips'],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 2,
+            'timeout' => 1800,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -243,6 +260,9 @@ return [
             'supervisor-images' => [
                 'maxProcesses' => (int) env('HORIZON_IMAGES_PROCESSES', 4),
             ],
+            'supervisor-zips' => [
+                'maxProcesses' => 1,
+            ],
         ],
 
         'local' => [
@@ -251,6 +271,9 @@ return [
             ],
             'supervisor-images' => [
                 'maxProcesses' => 2,
+            ],
+            'supervisor-zips' => [
+                'maxProcesses' => 1,
             ],
         ],
     ],

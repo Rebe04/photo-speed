@@ -17,6 +17,7 @@ use App\Http\Controllers\PublicEvents\CheckoutController;
 use App\Http\Controllers\PublicEvents\EventPageController;
 use App\Http\Controllers\PublicEvents\SelfieSearchController;
 use App\Http\Controllers\PublicLinks\LinkPageController;
+use App\Http\Controllers\Purchases\PhotoArchiveController;
 use App\Http\Controllers\Purchases\PurchaseController;
 use App\Support\Media;
 use Illuminate\Support\Facades\Route;
@@ -114,6 +115,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::controller(PurchaseController::class)->prefix('mis-compras')->name('purchases.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('fotos/{photo}/descargar', 'download')->name('download');
+        // Todas las fotos del evento en un ZIP, armado en la cola (2.11).
+        Route::post('{event:slug}/zip', [PhotoArchiveController::class, 'store'])->middleware('throttle:10,1')->name('archive.store');
+        Route::get('zip/{archive}/descargar', [PhotoArchiveController::class, 'download'])->name('archive.download');
         Route::get('{event:slug}', 'show')->name('show');
     });
 });
