@@ -20,7 +20,7 @@ use App\Enums\BibDetectionStatus;
  * @phpstan-import-type Box from BoundingBox
  * @phpstan-import-type FaceBib from FaceBibPlan
  *
- * @phpstan-type Reading array{id: int, photo_id: int, face_detection_id: int|null, bib_number: string, confidence: int|null, bbox: Box|null, source: BibDetectionSource, status: BibDetectionStatus, reviewed: bool}
+ * @phpstan-type Reading array{id: int, photo_id: int, face_detection_id: int|null, bib_number: string, detected_text: string|null, confidence: int|null, bbox: Box|null, source: BibDetectionSource, status: BibDetectionStatus, reviewed: bool}
  * @phpstan-type Face array{id: int, photo_id: int, face_person_id: int}
  * @phpstan-type Stats array{readings: int, support: int, reviewed: bool, confidence: int}
  */
@@ -38,12 +38,17 @@ final class FaceBibPlanner
     /** @var array<string, FaceBib> */
     private array $faceBibs = [];
 
-    /** @var array<int, true> lecturas del OCR sin revisar fuera del rango de dorsales del evento */
+    /**
+     * @var array<int, true> lecturas del OCR sin revisar fuera del rango de
+     *                       dorsales del evento o con menos cifras que sus dorsales (1.34)
+     */
     private array $outOfRange = [];
 
     private ?int $bibMin = null;
 
     private ?int $bibMax = null;
+
+    private ?int $bibDigits = null;
 
     public function __construct(
         private readonly int $firmReadings = FaceRules::FIRM_BIB_READINGS,
@@ -60,11 +65,16 @@ final class FaceBibPlanner
      *                            el rango, como el «2026» del año en la
      *                            camiseta) no cuenta, queda descartada y no se
      *                            da por cara. Ampliar el rango la recupera.
+     * @param  int|null  $bibDigits  cifras de los dorsales del evento, las de
+     *                               ahora (1.34): una lectura del OCR sin revisar
+     *                               con menos («6» con dorsales de 3 cifras) cuenta
+     *                               como fuera del rango. Solo con rango.
      */
-    public function plan(iterable $readings, iterable $faces, array $withoutBib, ?int $bibMin = null, ?int $bibMax = null): FaceBibPlan
+    public function plan(iterable $readings, iterable $faces, array $withoutBib, ?int $bibMin = null, ?int $bibMax = null, ?int $bibDigits = null): FaceBibPlan
     {
         $this->rows = $this->demotions = $this->promotions = $this->faceBibs = $this->outOfRange = [];
         [$this->bibMin, $this->bibMax] = $bibMin !== null && $bibMax !== null ? [$bibMin, $bibMax] : [null, null];
+        $this->bibDigits = $this->bibMin !== null ? $bibDigits : null;
         $skipped = array_flip($withoutBib);
 
         /** @var array<int, int> $personOfFace */
@@ -91,7 +101,7 @@ final class FaceBibPlanner
 
             $this->rows[FaceBibPlan::key($reading['photo_id'], $reading['bib_number'])] = $reading;
 
-            if (! $reading['reviewed'] && $this->isOutOfRange($reading['bib_number'])) {
+            if (! $reading['reviewed'] && $this->isOutOfRange($reading)) {
                 $this->outOfRange[$reading['id']] = true;
 
                 continue;
@@ -322,7 +332,7 @@ final class FaceBibPlanner
     {
         // Un número que confirmó alguien fuera del rango sigue siendo el
         // dorsal de su persona, pero no se reparte a sus demás fotos.
-        if ($this->isOutOfRange($number)) {
+        if ($this->isNumberOutOfRange($number)) {
             return;
         }
 
@@ -382,8 +392,11 @@ final class FaceBibPlanner
                 continue;
             }
 
+            // La lectura no cuenta, pero la cara de su persona sí: el «6» de
+            // la 006 con los ceros tapados queda como si lo hubiera puesto la
+            // cara. Un número fuera del rango nunca se da (propose()).
             if (isset($this->outOfRange[$row['id']])) {
-                $statuses[$row['id']] = BibDetectionStatus::Rejected;
+                $statuses[$row['id']] = $this->promotions[$row['id']] ?? BibDetectionStatus::Rejected;
 
                 continue;
             }
@@ -396,7 +409,16 @@ final class FaceBibPlanner
         return $statuses;
     }
 
-    private function isOutOfRange(string $number): bool
+    /**
+     * @param  Reading  $reading
+     */
+    private function isOutOfRange(array $reading): bool
+    {
+        return $this->isNumberOutOfRange($reading['bib_number'])
+            || BibNumber::isShorterThan($reading['detected_text'], $this->bibDigits);
+    }
+
+    private function isNumberOutOfRange(string $number): bool
     {
         return $this->bibMin !== null
             && ! BibNumber::isInRange($number, $this->bibMin, $this->bibMax, BibNumber::MAX_LENGTH);

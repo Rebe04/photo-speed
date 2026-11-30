@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 class UpdateEventRules
 {
     /**
-     * @param  array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_opening: SalesOpening, sales_start_at: CarbonImmutable|null, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, watermark_text: string|null, guidelines: string|null}  $data
+     * @param  array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_opening: SalesOpening, sales_start_at: CarbonImmutable|null, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, bib_digits: int|null, watermark_text: string|null, guidelines: string|null}  $data
      */
     public function handle(Event $event, array $data): EventRule
     {
@@ -36,7 +36,7 @@ class UpdateEventRules
             $rules = $event->rules()->firstOrNew();
             $previousShared = $rules->max_shared_discount_bps;
             $rules->fill($data);
-            $rangeChanged = $rules->exists && $rules->isDirty(['bib_min', 'bib_max']);
+            $rangeChanged = $rules->exists && $rules->isDirty(['bib_min', 'bib_max', 'bib_digits']);
 
             if ($event->isDraft() || ! $rules->exists) {
                 $rules->platform_fee_bps = PlatformSetting::current()->platform_fee_bps;

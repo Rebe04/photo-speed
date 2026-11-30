@@ -342,7 +342,7 @@ describe('the bib panels', function () {
 
     test('saving the rules keeps the stored bib range, hidden in the form', function () {
         $this->travelTo(now()->setDate(2026, 10, 7));
-        $event = Event::factory()->withoutBibs()->withRules(['bib_min' => 1, 'bib_max' => 3000])
+        $event = Event::factory()->withoutBibs()->withRules(['bib_min' => 1, 'bib_max' => 3000, 'bib_digits' => 4])
             ->create(['event_date' => '2026-11-15']);
         $form = [
             'photo_price' => '12000',
@@ -361,6 +361,7 @@ describe('the bib panels', function () {
 
         expect($rules->bib_min)->toBe(1)
             ->and($rules->bib_max)->toBe(3000)
+            ->and($rules->bib_digits)->toBe(4)
             ->and($rules->watermark_text)->toBe('Festival');
 
         // Con dorsales el rango sigue el formulario.

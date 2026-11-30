@@ -91,6 +91,63 @@ test('changing the bib range asks for the identification by face again', functio
     Queue::assertPushed(IdentifyBibsByFaceJob::class, 1);
 });
 
+test('the first bib written with leading zeros sets the digits of the bibs', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['bib_min' => '0001', 'bib_max' => '3000']))
+        ->assertSessionHasNoErrors();
+
+    $rules = $this->event->fresh()->rules;
+
+    expect($rules->bib_min)->toBe(1)
+        ->and($rules->bib_max)->toBe(3000)
+        ->and($rules->bib_digits)->toBe(4);
+
+    // El formulario lo muestra como se escribió.
+    $this->get(route('organizer.events.rules.edit', $this->event))
+        ->assertInertia(fn (Assert $page) => $page->where('rules.bibMin', '0001')->where('rules.bibMax', 3000));
+});
+
+test('the zeros of the last bib do not set the digits', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['bib_min' => '1', 'bib_max' => '0999']))
+        ->assertSessionHasNoErrors();
+
+    $rules = $this->event->fresh()->rules;
+
+    expect($rules->bib_max)->toBe(999)
+        ->and($rules->bib_digits)->toBeNull();
+});
+
+test('without the first bib the range starts at 0, until it is written', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['bib_min' => '', 'bib_max' => '999']))
+        ->assertSessionHasNoErrors();
+
+    expect($this->event->fresh()->rules->only(['bib_min', 'bib_max', 'bib_digits']))
+        ->toBe(['bib_min' => 0, 'bib_max' => 999, 'bib_digits' => null]);
+
+    $this->put(route('organizer.events.rules.update', $this->event), rulesForm(['bib_min' => '001', 'bib_max' => '999']))
+        ->assertSessionHasNoErrors();
+
+    expect($this->event->fresh()->rules->only(['bib_min', 'bib_max', 'bib_digits']))
+        ->toBe(['bib_min' => 1, 'bib_max' => 999, 'bib_digits' => 3]);
+});
+
+test('the message of a last bib too long speaks of the digits', function () {
+    $this->actingAs($this->organizer)
+        ->put(route('organizer.events.rules.update', $this->event), rulesForm(['bib_min' => '001', 'bib_max' => '1500']))
+        ->assertSessionHasErrors(['bib_max' => 'Con 001 como primer dorsal, los dorsales tienen 3 cifras: el último puede ser hasta el 999.']);
+});
+
+test('writing the bibs with zeros asks for the identification by face again', function () {
+    $this->actingAs($this->organizer)->put(route('organizer.events.rules.update', $this->event), rulesForm(['bib_min' => '1', 'bib_max' => '999']));
+    Queue::fake();
+
+    $this->put(route('organizer.events.rules.update', $this->event), rulesForm(['bib_min' => '001', 'bib_max' => '999']))->assertSessionHasNoErrors();
+
+    Queue::assertPushed(IdentifyBibsByFaceJob::class, 1);
+});
+
 test('the deadlines cover the whole day in Colombia', function () {
     $this->actingAs($this->organizer)
         ->put(route('organizer.events.rules.update', $this->event), rulesForm())
@@ -237,8 +294,11 @@ test('invalid rules are refused', function (array $overrides, string $field) {
     'enrollment closing on the event day' => [['enrollment_deadline' => '2026-11-15'], 'enrollment_deadline'],
     'bad enrollment deadline' => [['enrollment_deadline' => '10/11/2026'], 'enrollment_deadline'],
     'only the first bib' => [['bib_max' => ''], 'bib_max'],
-    'only the last bib' => [['bib_min' => ''], 'bib_min'],
     'bib range reversed' => [['bib_min' => '500', 'bib_max' => '100'], 'bib_max'],
+    'bib range reversed with zeros' => [['bib_min' => '0500', 'bib_max' => '100'], 'bib_max'],
+    'bib with letters' => [['bib_min' => 'A1'], 'bib_min'],
+    'negative bib' => [['bib_max' => '-3'], 'bib_max'],
+    'last bib longer than the zero padded first one' => [['bib_min' => '0001', 'bib_max' => '12000'], 'bib_max'],
     'watermark too long' => [['watermark_text' => str_repeat('a', 41)], 'watermark_text'],
     'guidelines too long' => [['guidelines' => str_repeat('a', 5001)], 'guidelines'],
 ]);

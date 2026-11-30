@@ -58,7 +58,7 @@ class IdentifyBibsByFace
         $withoutBib = $this->withoutBib($event);
         // El rango de ahora, no el de cuando se leyeron las fotos (§5).
         $rules = $event->rules()->first();
-        $plan = $this->planner->plan($readings, $this->faces($event), $withoutBib, $rules?->bib_min, $rules?->bib_max);
+        $plan = $this->planner->plan($readings, $this->faces($event), $withoutBib, $rules?->bib_min, $rules?->bib_max, $rules?->bib_digits);
 
         // El borrado marca el evento antes de borrar las caras: si empezó
         // mientras se leían, el plan pudo verlas a medias.
@@ -109,18 +109,19 @@ class IdentifyBibsByFace
             ->whereNull('bib_detections.face_erased_at')
             ->select([
                 'bib_detections.id', 'bib_detections.photo_id', 'bib_detections.face_detection_id',
-                'bib_detections.bib_number', 'bib_detections.confidence', 'bib_detections.bbox',
+                'bib_detections.bib_number', 'bib_detections.detected_text', 'bib_detections.confidence', 'bib_detections.bbox',
                 'bib_detections.source', 'bib_detections.status', 'bib_detections.reviewed_by',
             ])
             ->orderBy('bib_detections.id')
             ->cursor()
             ->each(function (object $row) use (&$readings): void {
-                /** @var object{id: int, photo_id: int, face_detection_id: int|null, bib_number: string, confidence: int|null, bbox: string|null, source: string, status: string, reviewed_by: int|null} $row */
+                /** @var object{id: int, photo_id: int, face_detection_id: int|null, bib_number: string, detected_text: string|null, confidence: int|null, bbox: string|null, source: string, status: string, reviewed_by: int|null} $row */
                 $readings[] = [
                     'id' => (int) $row->id,
                     'photo_id' => (int) $row->photo_id,
                     'face_detection_id' => $row->face_detection_id !== null ? (int) $row->face_detection_id : null,
                     'bib_number' => $row->bib_number,
+                    'detected_text' => $row->detected_text,
                     'confidence' => $row->confidence !== null ? (int) $row->confidence : null,
                     'bbox' => $row->bbox !== null ? BoundingBox::fromStored(json_decode($row->bbox, true)) : null,
                     'source' => BibDetectionSource::from($row->source),

@@ -745,7 +745,7 @@ export default function EventRulesPage({
                             {event.usesBibs && (
                                 <Fieldset
                                     legend="Dorsales"
-                                    hint="El rango de números del evento. Ayuda a descartar lecturas erróneas; déjalo vacío si aún no lo sabes."
+                                    hint="El rango de números del evento. Ayuda a descartar lecturas erróneas; déjalo vacío si aún no lo sabes. Sin el primero, empieza en 0. Si tus dorsales llevan ceros a la izquierda, escribe el primero como sale impreso (0001): así un 6 suelto de una pantaloneta no se toma como el 0006."
                                 >
                                     <div className="grid grid-cols-2 gap-6">
                                         <Field
@@ -756,10 +756,12 @@ export default function EventRulesPage({
                                             <Input
                                                 id="bib_min"
                                                 name="bib_min"
-                                                type="number"
+                                                // Texto y no número: el navegador se comería los ceros de «0001».
+                                                type="text"
                                                 inputMode="numeric"
-                                                min={0}
-                                                max={999999}
+                                                pattern="[0-9]*"
+                                                maxLength={6}
+                                                autoComplete="off"
                                                 defaultValue={
                                                     rules?.bibMin ?? ''
                                                 }
@@ -780,10 +782,11 @@ export default function EventRulesPage({
                                             <Input
                                                 id="bib_max"
                                                 name="bib_max"
-                                                type="number"
+                                                type="text"
                                                 inputMode="numeric"
-                                                min={0}
-                                                max={999999}
+                                                pattern="[0-9]*"
+                                                maxLength={6}
+                                                autoComplete="off"
                                                 defaultValue={
                                                     rules?.bibMax ?? ''
                                                 }

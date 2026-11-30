@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $sales_end_at
  * @property int|null $bib_min
  * @property int|null $bib_max
+ * @property int|null $bib_digits cifras de cada dorsal si el primero se escribió con ceros («0001»: 4); null: sin ceros (1.34)
  * @property string|null $watermark_text
  * @property string|null $guidelines
  * @property CarbonImmutable|null $created_at
@@ -49,7 +50,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'presale_package_price', 'presale_ends_at',
     'max_photographers', 'max_photos_per_photographer', 'enrollment_mode', 'enrollment_deadline',
     'upload_deadline', 'sales_opening', 'sales_start_at', 'sales_end_at', 'bib_min', 'bib_max',
-    'watermark_text', 'guidelines',
+    'bib_digits', 'watermark_text', 'guidelines',
 ])]
 class EventRule extends Model
 {
@@ -107,6 +108,7 @@ class EventRule extends Model
             'sales_end_at' => 'datetime',
             'bib_min' => 'integer',
             'bib_max' => 'integer',
+            'bib_digits' => 'integer',
         ];
     }
 }
