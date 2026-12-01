@@ -409,5 +409,12 @@
     "Your photos from :event are ready in a ZIP": "Tus fotos de :event están listas en un ZIP",
     "We put the :count photo you bought in :event in a ZIP file.|We put the :count photos you bought in :event in a single ZIP file.": "Pusimos en un ZIP la :count foto que compraste en :event.|Pusimos en un solo ZIP las :count fotos que compraste en :event.",
     "The ZIP is available for :hours hours. After that, you can ask for it again from My purchases.": "El ZIP está disponible durante :hours horas. Después lo puedes pedir otra vez desde «Mis compras».",
-    "Download my photos": "Descargar mis fotos"
+    "Download my photos": "Descargar mis fotos",
+    "Some of these faces are no longer of this person. Reload the page.": "Algunas de estas caras ya no son de esta persona. Recarga la página.",
+    "Leave at least one face in this person.": "Deja al menos una cara en esta persona.",
+    "This person can no longer be joined back.": "Esta persona ya no se puede volver a unir.",
+    "Someone already bought the package of this person: it can no longer be joined back.": "Alguien ya compró el paquete de esta persona: ya no se puede volver a unir.",
+    "Choose the faces that are not of this person.": "Elige las caras que no son de esta persona.",
+    "{1} :count face is now another person. Their photos are updated in a couple of minutes.|[2,*] :count faces are now another person. Their photos are updated in a couple of minutes.": "{1} :count cara quedó como otra persona. Sus fotos se actualizan en un par de minutos.|[2,*] :count caras quedaron como otra persona. Sus fotos se actualizan en un par de minutos.",
+    "The faces are back with this person. Their photos are updated in a couple of minutes.": "Las caras volvieron a esta persona. Sus fotos se actualizan en un par de minutos."
 }

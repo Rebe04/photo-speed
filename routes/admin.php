@@ -19,6 +19,8 @@ use App\Http\Controllers\Admin\SportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VerificationController;
 use App\Http\Controllers\Bibs\PersonBibController;
+use App\Http\Controllers\Bibs\PersonFacesController;
+use App\Http\Controllers\Bibs\PersonSplitController;
 use App\Http\Controllers\Bibs\PhotoBibController;
 use App\Http\Controllers\EventSalesOpeningController;
 use Illuminate\Support\Facades\Route;
@@ -142,4 +144,9 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         // El dorsal asignado a mano a una persona (1.35).
         Route::post('events/{event}/bibs/people/{facePerson}', [PersonBibController::class, 'store'])->scopeBindings()->name('events.bibs.people.store');
         Route::delete('events/{event}/bibs/people/{facePerson}', [PersonBibController::class, 'destroy'])->scopeBindings()->name('events.bibs.people.destroy');
+        // Personas del dorsal, caras de una persona y separarlas (1.37).
+        Route::get('events/{event}/bibs/people', [PersonFacesController::class, 'index'])->name('events.bibs.people.index');
+        Route::get('events/{event}/bibs/people/{facePerson}', [PersonFacesController::class, 'show'])->scopeBindings()->name('events.bibs.people.show');
+        Route::post('events/{event}/bibs/people/{facePerson}/split', [PersonSplitController::class, 'store'])->scopeBindings()->name('events.bibs.people.split.store');
+        Route::delete('events/{event}/bibs/people/{facePerson}/split', [PersonSplitController::class, 'destroy'])->scopeBindings()->name('events.bibs.people.split.destroy');
     });

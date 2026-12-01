@@ -30,6 +30,7 @@ import { EmptyState } from '@/components/empty-state';
 import { EnrollmentStatusBadge } from '@/components/enrollment-status-badge';
 import { EventStatusBadge } from '@/components/event-status-badge';
 import { PhotoBibCard } from '@/components/bib-review';
+import { PersonFaces } from '@/components/person-faces';
 import { EventTabs } from '@/components/event-tabs';
 import { FeeSplit } from '@/components/fee-split';
 import { BalanceFigures } from '@/components/finances/balance-figures';
@@ -94,7 +95,7 @@ import { cn } from '@/lib/utils';
 import legal from '@/routes/legal';
 import organizerBibs from '@/routes/organizer/events/bibs';
 import type { PayoutMethod } from '@/types';
-import type { BibReviewPhoto } from '@/types/bibs';
+import type { BibReviewPhoto, PersonFacesProps } from '@/types/bibs';
 import type { EventPhoto, Picture } from '@/types/media';
 import type { MyPhoto } from '@/types/photos';
 
@@ -133,6 +134,52 @@ const fallbackBibPhotos: BibReviewPhoto[] = [
         ],
     },
 ];
+
+/**
+ * PersonFaces con seis caras recortadas de las fotos de la identificación:
+ * con el dorsal de la persona leído encima, sin nada y con otro número.
+ */
+function personFacesExample(source: BibReviewPhoto[]): PersonFacesProps {
+    const reads = [['172'], [], ['26'], ['172'], [], []];
+
+    return {
+        event: { id: 0, name: 'Demo', status: 'selling', bibDigits: 3 },
+        person: {
+            id: 0,
+            bib: '172',
+            assigned: false,
+            faceCount: 6,
+            readCount: 2,
+            splitAt: null,
+            splitBy: null,
+            origin: null,
+        },
+        splits: [],
+        faces: reads.map((readBibs, index) => {
+            const photo = source[index % source.length];
+
+            return {
+                id: index + 1,
+                photoName: photo.name,
+                takenAt: photo.takenAt,
+                bbox: { left: 0.42, top: 0.18, width: 0.1, height: 0.14 },
+                width: photo.width,
+                height: photo.height,
+                imageUrl: photo.zoomUrl ?? '',
+                readBibs,
+            };
+        }),
+        pagination: {
+            currentPage: 1,
+            lastPage: 1,
+            from: 1,
+            to: 6,
+            total: 6,
+            prevUrl: null,
+            nextUrl: null,
+        },
+    };
+}
 
 /**
  * Un ejemplo de MyPhotoCard por estado, con las fotos de la identificación
@@ -1635,6 +1682,30 @@ export default function Styleguide({
                                 />
                             ))}
                         </ul>
+                    </Section>
+
+                    <Section id="caras" title="Caras de la persona">
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            PersonFaces (organizador y admin, tarea 1.37): todas
+                            las caras de una persona, en el orden de las fotos y
+                            con los números leídos encima. Se tocan las que no
+                            son y «Separar» las vuelve otra persona. Aquí los
+                            formularios no envían nada.
+                        </p>
+                        <div
+                            className="mt-6"
+                            onSubmitCapture={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                            }}
+                        >
+                            <PersonFaces
+                                props={personFacesExample(
+                                    bibPhotos ?? fallbackBibPhotos,
+                                )}
+                                routes={organizerBibs}
+                            />
+                        </div>
                     </Section>
 
                     <Section id="mis-fotos" title="Mis fotos del fotógrafo">

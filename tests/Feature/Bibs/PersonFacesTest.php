@@ -1,0 +1,254 @@
+<?php
+
+use App\Actions\Faces\IdentifyBibsByFace;
+use App\Enums\BibDetectionSource;
+use App\Enums\OrderItemType;
+use App\Enums\Role;
+use App\Jobs\IdentifyBibsByFaceJob;
+use App\Models\BibDetection;
+use App\Models\Event;
+use App\Models\EventPhotographer;
+use App\Models\FaceDetection;
+use App\Models\FacePerson;
+use App\Models\Order;
+use App\Models\Photo;
+use App\Models\User;
+use App\Support\Media;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+
+/**
+ * Separar caras de una persona (tarea 1.37): Rekognition juntó a dos
+ * corredoras parecidas (la misma gorra, las mismas gafas) y el dorsal de una
+ * llegaba a las fotos de la otra.
+ */
+function splitFaceInPhoto(EventPhotographer $enrollment, FacePerson $person, ?string $bib = null, int $width = 96, ?string $takenAt = null): FaceDetection
+{
+    $photo = Photo::factory()->uploadedBy($enrollment)->ready()->create(['taken_at' => $takenAt]);
+    $face = FaceDetection::factory()->for($photo)->create(['face_person_id' => $person->id, 'width_px' => $width]);
+
+    if ($bib !== null) {
+        BibDetection::factory()->for($photo)->create(['bib_number' => $bib, 'face_detection_id' => $face->id]);
+    }
+
+    return $face;
+}
+
+beforeEach(function () {
+    Storage::fake(Media::diskName());
+    $this->enrollment = EventPhotographer::factory()
+        ->for(Event::factory()->published(['bib_min' => 1, 'bib_max' => 999, 'bib_digits' => 3]))
+        ->create();
+    $this->event = $this->enrollment->event;
+    $this->organizer = $this->event->organizer;
+    $this->person = FacePerson::factory()->for($this->event)->create();
+    $this->split = fn (array $faces, ?FacePerson $person = null) => $this->post(
+        route('organizer.events.bibs.people.split.store', [$this->event, $person ?? $this->person]),
+        ['faces' => array_map(fn (FaceDetection $face): int => $face->id, $faces)],
+    );
+});
+
+test('the organizer finds the people of a bib, from the most readings on their faces', function () {
+    $runner = FacePerson::factory()->for($this->event)->create();
+    splitFaceInPhoto($this->enrollment, $runner, '172');
+    splitFaceInPhoto($this->enrollment, $runner, '172');
+    // Con el 172 una vez sobre su cara, y otra que lo tiene asignado.
+    splitFaceInPhoto($this->enrollment, $this->person, '172');
+    $assigned = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '172']);
+    splitFaceInPhoto($this->enrollment, $assigned);
+    // Otro dorsal.
+    splitFaceInPhoto($this->enrollment, FacePerson::factory()->for($this->event)->create(), '5');
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.bibs.people.index', [$this->event, 'bib' => '0172']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('organizer/events/bib-people')
+            ->where('bib', '172')
+            ->has('people', 3)
+            ->where('people.0.id', $runner->id)
+            ->where('people.0.readBib', '172')
+            ->where('people.0.readCount', 2)
+            ->where('people.0.faceCount', 2)
+            ->where('people.1.id', $this->person->id)
+            ->where('people.2.id', $assigned->id)
+            ->where('people.2.assigned', true)
+            ->where('people.2.readCount', 0));
+});
+
+test('the page of a person lists its faces in the order of the photos with what the OCR read on each one', function () {
+    $late = splitFaceInPhoto($this->enrollment, $this->person, '172', takenAt: '2026-11-15 08:30:00');
+    $early = splitFaceInPhoto($this->enrollment, $this->person, takenAt: '2026-11-15 07:10:00');
+    // Lo que repartió la cara y lo descartado no cuentan como leído.
+    BibDetection::factory()->for($early->photo)->create(['bib_number' => '172', 'face_detection_id' => $early->id, 'source' => BibDetectionSource::Face]);
+    BibDetection::factory()->rejected()->for($early->photo)->create(['bib_number' => '26', 'face_detection_id' => $early->id]);
+    $this->person->forceFill(['bib_number' => '172'])->save();
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.bibs.people.show', [$this->event, $this->person]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('organizer/events/bib-person')
+            ->where('person.bib', '172')
+            ->where('person.faceCount', 2)
+            ->where('person.readCount', 1)
+            ->where('person.origin', null)
+            ->where('splits', [])
+            ->where('faces.0.id', $early->id)
+            ->where('faces.0.readBibs', [])
+            ->where('faces.1.id', $late->id)
+            ->where('faces.1.readBibs', ['172'])
+            ->has('faces.1.imageUrl'));
+});
+
+test('the admin opens the same page and another organizer cannot', function () {
+    splitFaceInPhoto($this->enrollment, $this->person);
+
+    $this->actingAs(User::factory()->create()->assignRole(Role::Admin))
+        ->get(route('admin.events.bibs.people.show', [$this->event, $this->person]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('admin/bibs/person'));
+
+    $this->actingAs(User::factory()->create()->assignRole(Role::Organizer))
+        ->get(route('organizer.events.bibs.people.show', [$this->event, $this->person]))
+        ->assertForbidden();
+});
+
+test('a person of another event is not found', function () {
+    $other = FacePerson::factory()->create();
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.bibs.people.show', [$this->event, $other]))
+        ->assertNotFound();
+});
+
+test('splitting the chosen faces makes them a new person and runs the identification by face again', function () {
+    Queue::fake();
+    $keep = splitFaceInPhoto($this->enrollment, $this->person, '172');
+    $other = splitFaceInPhoto($this->enrollment, $this->person);
+    $another = splitFaceInPhoto($this->enrollment, $this->person);
+
+    $this->actingAs($this->organizer);
+    ($this->split)([$other, $another])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '2 caras quedaron como otra persona. Sus fotos se actualizan en un par de minutos.']);
+
+    $split = FacePerson::query()->where('split_from_id', $this->person->id)->sole();
+
+    expect($split->event_id)->toBe($this->event->id)
+        ->and($split->split_by)->toBe($this->organizer->id)
+        ->and($split->split_at)->not->toBeNull()
+        ->and($split->bib_number)->toBeNull()
+        ->and($other->refresh()->face_person_id)->toBe($split->id)
+        ->and($another->refresh()->face_person_id)->toBe($split->id)
+        ->and($keep->refresh()->face_person_id)->toBe($this->person->id);
+    Queue::assertPushed(IdentifyBibsByFaceJob::class);
+
+    $this->get(route('organizer.events.bibs.people.show', [$this->event, $this->person]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('person.faceCount', 1)
+            ->has('splits', 1)
+            ->where('splits.0.id', $split->id)
+            ->where('splits.0.faceCount', 2));
+
+    $this->get(route('organizer.events.bibs.people.show', [$this->event, $split]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('person.origin.id', $this->person->id)
+            ->where('person.splitBy', $this->organizer->name));
+});
+
+test('the new person loses the bib that the face gave it, and joining them back gives it again', function () {
+    splitFaceInPhoto($this->enrollment, $this->person, '172');
+    splitFaceInPhoto($this->enrollment, $this->person, '172');
+    $stranger = splitFaceInPhoto($this->enrollment, $this->person);
+    app(IdentifyBibsByFace::class)->handle($this->event);
+
+    expect($stranger->photo->bibDetections()->where('bib_number', '172')->sole()->source)->toBe(BibDetectionSource::Face);
+
+    $this->actingAs($this->organizer);
+    ($this->split)([$stranger])->assertSessionHasNoErrors();
+
+    $split = FacePerson::query()->where('split_from_id', $this->person->id)->sole();
+
+    expect($stranger->photo->bibDetections()->exists())->toBeFalse()
+        ->and($this->person->refresh()->bib_number)->toBe('172')
+        ->and($split->refresh()->bib_number)->toBeNull();
+
+    $this->delete(route('organizer.events.bibs.people.split.destroy', [$this->event, $split]))
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('organizer.events.bibs.people.show', [$this->event, $this->person]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Las caras volvieron a esta persona. Sus fotos se actualizan en un par de minutos.']);
+
+    expect(FacePerson::query()->find($split->id))->toBeNull()
+        ->and($stranger->refresh()->face_person_id)->toBe($this->person->id)
+        ->and($stranger->photo->bibDetections()->sole()->bib_number)->toBe('172');
+});
+
+test('it does not split faces of another person nor every face of the person', function () {
+    $own = splitFaceInPhoto($this->enrollment, $this->person);
+    $foreign = splitFaceInPhoto($this->enrollment, FacePerson::factory()->for($this->event)->create());
+
+    $this->actingAs($this->organizer);
+    ($this->split)([$foreign])
+        ->assertSessionHasErrors(['faces' => 'Algunas de estas caras ya no son de esta persona. Recarga la página.']);
+    ($this->split)([$own])
+        ->assertSessionHasErrors(['faces' => 'Deja al menos una cara en esta persona.']);
+    ($this->split)([])
+        ->assertSessionHasErrors(['faces' => 'Elige las caras que no son de esta persona.']);
+
+    expect(FacePerson::query()->whereNotNull('split_from_id')->exists())->toBeFalse()
+        ->and($own->refresh()->face_person_id)->toBe($this->person->id);
+});
+
+test('it does not split the faces of an event that deleted them', function () {
+    $face = splitFaceInPhoto($this->enrollment, $this->person);
+    splitFaceInPhoto($this->enrollment, $this->person);
+    $this->event->forceFill(['faces_deleted_at' => now()])->save();
+
+    $this->actingAs($this->organizer);
+    ($this->split)([$face])
+        ->assertSessionHasErrors(['faces' => __('The faces of this person were deleted.')]);
+
+    expect($face->refresh()->face_person_id)->toBe($this->person->id);
+});
+
+test('a split person that someone bought is not joined back, and the ones split from it go to the origin when joined', function () {
+    Queue::fake();
+    splitFaceInPhoto($this->enrollment, $this->person);
+    $split = FacePerson::factory()->for($this->event)->create(['split_from_id' => $this->person->id]);
+    splitFaceInPhoto($this->enrollment, $split);
+    $grandchild = FacePerson::factory()->for($this->event)->create(['split_from_id' => $split->id]);
+    splitFaceInPhoto($this->enrollment, $grandchild);
+
+    $order = Order::factory()->for($this->event)->create();
+    $item = $order->items()->create(['type' => OrderItemType::Package, 'face_person_id' => $split->id, 'price' => 30000]);
+
+    $this->actingAs($this->organizer);
+    $this->delete(route('organizer.events.bibs.people.split.destroy', [$this->event, $split]))
+        ->assertSessionHasErrors(['join' => 'Alguien ya compró el paquete de esta persona: ya no se puede volver a unir.']);
+
+    $item->delete();
+
+    $this->delete(route('organizer.events.bibs.people.split.destroy', [$this->event, $split]))
+        ->assertSessionHasNoErrors();
+
+    expect($grandchild->refresh()->split_from_id)->toBe($this->person->id);
+
+    // La persona de origen no se une con nadie.
+    $this->delete(route('organizer.events.bibs.people.split.destroy', [$this->event, $this->person]))
+        ->assertSessionHasErrors(['join' => 'Esta persona ya no se puede volver a unir.']);
+});
+
+test('the admin splits faces in any event', function () {
+    Queue::fake();
+    splitFaceInPhoto($this->enrollment, $this->person);
+    $face = splitFaceInPhoto($this->enrollment, $this->person);
+    $admin = User::factory()->create()->assignRole(Role::Admin);
+
+    $this->actingAs($admin)
+        ->post(route('admin.events.bibs.people.split.store', [$this->event, $this->person]), ['faces' => [$face->id]])
+        ->assertSessionHasNoErrors();
+
+    expect($face->refresh()->person?->split_by)->toBe($admin->id);
+});
