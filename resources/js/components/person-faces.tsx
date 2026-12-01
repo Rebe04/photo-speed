@@ -2,6 +2,7 @@ import { Form, Link } from '@inertiajs/react';
 import {
     Check,
     ChevronLeft,
+    Merge,
     RotateCcw,
     Search,
     Split,
@@ -16,6 +17,7 @@ import InputError from '@/components/input-error';
 import { FaceCrop } from '@/components/photo/face-crop';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogClose,
@@ -81,7 +83,7 @@ export function BibPeopleSearch({
 
 /**
  * «Personas del dorsal» (1.37): las personas que tienen el dorsal, para abrir
- * sus caras.
+ * sus caras, y elegir varias que son la misma para unirlas.
  */
 export function BibPeople({
     props,
@@ -91,9 +93,24 @@ export function BibPeople({
     routes: BibRoutes;
 }) {
     const { event, bib, people } = props;
+    const [selected, setSelected] = useState<Set<number>>(() => new Set());
+    const [confirming, setConfirming] = useState(false);
+
+    const toggle = (id: number) =>
+        setSelected((current) => {
+            const next = new Set(current);
+
+            if (next.has(id)) {
+                next.delete(id);
+            } else {
+                next.add(id);
+            }
+
+            return next;
+        });
 
     return (
-        <div className="grid gap-6">
+        <div className="grid gap-6 pb-24">
             <BackToReview eventId={event.id} routes={routes} />
             <BibPeopleSearch
                 eventId={event.id}
@@ -115,19 +132,125 @@ export function BibPeople({
                     description="Puede que sus fotos no tengan caras, o que el dorsal no se haya leído sobre ninguna."
                 />
             ) : (
-                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {people.map((person) => (
-                        <li key={person.id}>
-                            <PersonCard
-                                person={person}
-                                eventId={event.id}
-                                routes={routes}
-                                bibDigits={event.bibDigits}
-                            />
-                        </li>
-                    ))}
-                </ul>
+                <>
+                    {people.length > 1 && (
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                            Si varias son la misma persona (por ejemplo, las que
+                            separaste en varias veces), márcalas y únelas.
+                        </p>
+                    )}
+                    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {people.map((person) => (
+                            <li
+                                key={person.id}
+                                className="flex items-stretch gap-2"
+                            >
+                                {people.length > 1 && (
+                                    <label className="flex min-w-11 cursor-pointer items-center justify-center rounded-lg border bg-card px-2">
+                                        <Checkbox
+                                            checked={selected.has(person.id)}
+                                            onCheckedChange={() =>
+                                                toggle(person.id)
+                                            }
+                                            aria-label="Elegir para unir"
+                                        />
+                                    </label>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                    <PersonCard
+                                        person={person}
+                                        eventId={event.id}
+                                        routes={routes}
+                                        bibDigits={event.bibDigits}
+                                    />
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </>
             )}
+
+            {selected.size > 0 && (
+                <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur">
+                    <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm">
+                            <span className="text-figure">{selected.size}</span>{' '}
+                            {selected.size === 1
+                                ? 'persona elegida: elige otra'
+                                : 'personas elegidas'}
+                        </p>
+                        <div className="flex gap-2">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => setSelected(new Set())}
+                                className="h-11 sm:h-9"
+                            >
+                                Quitar selección
+                            </Button>
+                            <Button
+                                type="button"
+                                disabled={selected.size < 2}
+                                onClick={() => setConfirming(true)}
+                                className="h-11 sm:h-9"
+                            >
+                                <Merge aria-hidden />
+                                Unir
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <Dialog open={confirming} onOpenChange={setConfirming}>
+                <DialogContent>
+                    <DialogTitle>
+                        {`¿Unir estas ${selected.size} personas?`}
+                    </DialogTitle>
+                    <DialogDescription>
+                        Quedan como una sola, con todas sus caras: la que
+                        alguien ya compró o, si ninguna, la que tiene más caras.
+                        Si alguna tiene un dorsal asignado a mano, se lo queda.
+                        Después puedes separar las caras que no sean.
+                    </DialogDescription>
+                    <Form
+                        {...routes.people.merge.form(event.id)}
+                        className="grid gap-4"
+                    >
+                        {({ processing, errors }) => (
+                            <>
+                                {[...selected].map((id) => (
+                                    <input
+                                        key={id}
+                                        type="hidden"
+                                        name="people[]"
+                                        value={id}
+                                    />
+                                ))}
+                                <InputError message={errors.people} />
+                                <DialogFooter>
+                                    <DialogClose asChild>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="h-11 sm:h-9"
+                                        >
+                                            Cancelar
+                                        </Button>
+                                    </DialogClose>
+                                    <Button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="h-11 sm:h-9"
+                                    >
+                                        Unir
+                                    </Button>
+                                </DialogFooter>
+                            </>
+                        )}
+                    </Form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
@@ -313,7 +436,7 @@ export function PersonFaces({
                         </span>{' '}
                         de{' '}
                         <span className="text-figure">{pagination.total}</span>.
-                        Lo elegido no pasa a otra página.
+                        Lo elegido se mantiene al cambiar de página.
                     </p>
                     <div className="flex gap-2">
                         <PageLink href={pagination.prevUrl}>Anterior</PageLink>
@@ -714,7 +837,10 @@ function PageLink({
 
     return (
         <Button asChild variant="outline" className="h-11 sm:h-9">
-            <Link href={href}>{children}</Link>
+            {/* Con el estado: lo elegido sigue elegido en la otra página. */}
+            <Link href={href} preserveState>
+                {children}
+            </Link>
         </Button>
     );
 }

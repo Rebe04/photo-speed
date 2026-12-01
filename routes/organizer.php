@@ -92,4 +92,5 @@ Route::middleware(['auth', 'verified', 'role:organizer'])
         Route::get('events/{event}/bibs/people/{facePerson}', [PersonFacesController::class, 'show'])->scopeBindings()->name('events.bibs.people.show');
         Route::post('events/{event}/bibs/people/{facePerson}/split', [PersonSplitController::class, 'store'])->scopeBindings()->name('events.bibs.people.split.store');
         Route::delete('events/{event}/bibs/people/{facePerson}/split', [PersonSplitController::class, 'destroy'])->scopeBindings()->name('events.bibs.people.split.destroy');
+        Route::post('events/{event}/bibs/people-merge', [PersonSplitController::class, 'merge'])->name('events.bibs.people.merge');
     });
