@@ -127,6 +127,20 @@ test('the face shown is one with the bib read on it, not the biggest one of some
             ->where('faces.0.photoCount', 3));
 });
 
+test('a person with another bib assigned by hand is not a face of this bib', function () {
+    // El «026» leído sobre la cara del 319 en una foto de grupo.
+    $runner = FacePerson::factory()->for($this->event)->create();
+    $own = bibFaceInPhoto($this->enrollment, $runner, '26');
+    $other = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '319']);
+    bibFaceInPhoto($this->enrollment, $other, '26');
+    bibFaceInPhoto($this->enrollment, $other, '26');
+
+    $this->get(route('events.results', [$this->event, 'dorsal' => '26']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('faces', 1)
+            ->where('faces.0.face', $own->id));
+});
+
 test('a bib assigned by hand shows only the assigned people', function () {
     $assigned = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '6']);
     $face = bibFaceInPhoto($this->enrollment, $assigned);
