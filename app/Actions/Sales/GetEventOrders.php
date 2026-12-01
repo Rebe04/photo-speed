@@ -53,6 +53,8 @@ class GetEventOrders
             'sales' => EventSales::row($totals->first() ?? (object) []),
             'search' => $search,
             'release' => $this->release($event, $admin),
+            // Subir fotos a nombre de un fotógrafo (1.38), solo el superadmin.
+            'canUploadPhotos' => $admin->can('uploadPhotosFor', [$event]),
             // «Abrir ventas» (1.33), la misma tarjeta del organizador.
             'salesOpening' => [
                 'mode' => $event->salesOpening()->value,

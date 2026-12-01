@@ -257,6 +257,11 @@ Detalles de la subida (tarea 1.7):
 - **Cupo** (`max_photos_per_photographer`): cuenta las fotos confirmadas (`event_photographers.photos_count`). Pedir URLs no reserva cupo: se rechaza el lote que no cabe en lo que queda, y la confirmación vuelve a validar el cupo con la inscripción bloqueada. Si el pipeline descarta una foto duplicada (1.9), libera su cupo.
 - Se guardan el nombre del archivo en la cámara (para que el subidor no lo vuelva a subir y para la revisión de dorsales) y su peso.
 - Los archivos que se suben y nunca se confirman los borra `uploads:prune` (1.20), cada día, después de un día sin foto. Una regla de ciclo de vida de Spaces no sirve: filtra por prefijo, y los confirmados comparten el suyo.
+- **Subida a nombre de un fotógrafo (1.38), solo el superadmin:** para el caso raro de unas fotos que el fotógrafo no subió (por ejemplo, un comprador que no compra el paquete hasta que aparezcan). En Ventas → el evento, «Subir fotos por un fotógrafo» (`/admin/events/{evento}/photos/upload`): elige uno de los fotógrafos aprobados del evento y sube con el mismo subidor. Solo con el evento publicado o en venta.
+    - **Se salta** la ventana de subida: sirve también con la subida cerrada.
+    - **No se salta** el cupo por fotógrafo, el cupo del evento patrocinado (lo paga el organizador) ni lo que el fotógrafo tiene que aceptar (el compartido del evento y el modo patrocinado): aceptarlo es del fotógrafo.
+    - **Las fotos son del fotógrafo:** cuentan en su cupo y en el ranking, salen en sus fotos y gana por sus ventas. La foto guarda quién la subió (`photos.uploaded_by`) y queda en el log.
+    - **Con la subida cerrada,** los paquetes que ya se repartieron no cambian su reparto (§3.3): si la foto les llega, el comprador la recibe y el fotógrafo no cobra por ella en ese paquete. Un paquete que se compra después, con la foto ya lista, sí la cuenta al repartirse. Por eso se le avisa al comprador cuando ya ve las fotos, no antes.
 
 Detalles del subidor (tarea 1.8):
 
@@ -1215,6 +1220,11 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - «Personas del dorsal» ordena antes de cortar en 24 (la real del 026 era la 25.ª por id y no salía) y lista las mismas personas que «¿Cuál eres tú?». Ninguna de las dos cuenta a quien tiene otro dorsal asignado a mano (`GetBibFaces::readers`).
         - «Unir» varias personas en una (`MergePeople`, ruta `events.bibs.people.merge`), y la selección de caras se mantiene entre páginas.
         - «Ampliar» en cada cara de «Caras de la persona» (la foto entera con lupa, `BibPhotoZoom`).
+- [x] 1.38 Subir fotos a nombre de un fotógrafo, solo el superadmin (§4.2, «Subida a nombre de un fotógrafo»)
+    - Hecho (2026-12-01):
+        - Migración nueva: `photos.uploaded_by`.
+        - `CreatePhotoUploads` y `ConfirmPhotoUpload` reciben quién sube (`$uploadedBy`): sin la ventana de subida, con el mismo cupo. `GetAdminPhotoUploader`, `Admin\PhotoUploadController` y `EventPolicy::uploadPhotosFor`. Rutas `admin.events.photos.create`, `.upload-urls` y `.store` (estas dos con el fotógrafo en la ruta).
+        - Página `admin/events/upload` con el subidor del fotógrafo (`usePhotoUploadQueue`), y el botón en Ventas → el evento.
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2

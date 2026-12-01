@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $event_id
  * @property int $photographer_id
+ * @property int|null $uploaded_by el superadmin que la subió a nombre del fotógrafo (1.38)
  * @property string $original_path
  * @property string $original_name
  * @property int $size_bytes
@@ -73,6 +74,16 @@ class Photo extends Model
     public function photographer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'photographer_id');
+    }
+
+    /**
+     * El superadmin que la subió a nombre del fotógrafo (1.38).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
     }
 
     /**

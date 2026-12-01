@@ -13,6 +13,7 @@ use App\Support\Media;
 use App\Support\UploadWindow;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -22,6 +23,10 @@ use Illuminate\Validation\ValidationException;
  *
  * Es idempotente: confirmar dos veces la misma ruta devuelve la misma foto,
  * sin cobrar el cupo de nuevo. Un archivo que no se acepta se borra.
+ *
+ * El superadmin sube a nombre de un fotógrafo (1.38) con `$uploadedBy`: se
+ * salta la ventana de subida, no el cupo. La foto guarda quién la subió y
+ * queda en el log.
  */
 class ConfirmPhotoUpload
 {
@@ -32,7 +37,7 @@ class ConfirmPhotoUpload
      *                             después del cierre de la subida o no cabe
      *                             en el cupo.
      */
-    public function handle(Event $event, User $photographer, string $path, string $originalName): array
+    public function handle(Event $event, User $photographer, string $path, string $originalName, ?User $uploadedBy = null): array
     {
         $event->loadMissing('rules');
 
@@ -62,14 +67,16 @@ class ConfirmPhotoUpload
         // llegó a tiempo no se pierde porque la confirmación tardó (hasta un
         // día: después la borra uploads:prune).
         try {
-            UploadWindow::ensureOpen($event, CarbonImmutable::createFromTimestamp($disk->lastModified($path), config('app.timezone')), 'path');
+            if ($uploadedBy === null) {
+                UploadWindow::ensureOpen($event, CarbonImmutable::createFromTimestamp($disk->lastModified($path), config('app.timezone')), 'path');
+            }
         } catch (ValidationException $exception) {
             $disk->delete($path);
 
             throw $exception;
         }
 
-        $result = DB::transaction(function () use ($event, $photographer, $path, $originalName, $size): array|string {
+        $result = DB::transaction(function () use ($event, $photographer, $path, $originalName, $size, $uploadedBy): array|string {
             // El cupo del evento patrocinado es de todos sus fotógrafos
             // (§3.6): el evento bloqueado, para que dos no se pasen a la vez.
             // Siempre el evento antes que la inscripción.
@@ -99,6 +106,7 @@ class ConfirmPhotoUpload
             $photo = new Photo;
             $photo->event_id = $event->id;
             $photo->photographer_id = $photographer->id;
+            $photo->uploaded_by = $uploadedBy?->id;
             $photo->original_path = $path;
             $photo->original_name = $originalName;
             $photo->size_bytes = $size;
@@ -116,6 +124,15 @@ class ConfirmPhotoUpload
             $disk->delete($path);
 
             throw ValidationException::withMessages(['path' => $result]);
+        }
+
+        if ($uploadedBy !== null && $result['photo']->wasRecentlyCreated) {
+            Log::info('A super admin uploaded a photo for a photographer.', [
+                'admin' => $uploadedBy->id,
+                'photographer' => $photographer->id,
+                'event' => $event->id,
+                'photo' => $result['photo']->id,
+            ]);
         }
 
         return $result;

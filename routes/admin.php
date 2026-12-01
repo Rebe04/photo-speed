@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\OrderSupportController;
 use App\Http\Controllers\Admin\OrganizerReviewController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\PhotographerVerificationController;
+use App\Http\Controllers\Admin\PhotoUploadController;
 use App\Http\Controllers\Admin\PlatformSettingsController;
 use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\SalesController;
@@ -98,6 +99,17 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
         Route::post('payments/{payment}/refund', [RefundController::class, 'store'])->name('payments.refund');
+
+        // Subir fotos a nombre de un fotógrafo del evento (1.38), solo el
+        // superadmin (EventPolicy::uploadPhotosFor). La misma subida directa
+        // del fotógrafo, con sus mismos límites.
+        Route::get('events/{event}/photos/upload', [PhotoUploadController::class, 'create'])->name('events.photos.create');
+        Route::post('events/{event}/photographers/{photographer}/photos/upload-urls', [PhotoUploadController::class, 'uploadUrls'])
+            ->middleware('throttle:photo-upload-urls')
+            ->name('events.photos.upload-urls');
+        Route::post('events/{event}/photographers/{photographer}/photos', [PhotoUploadController::class, 'store'])
+            ->middleware('throttle:photo-confirm')
+            ->name('events.photos.store');
 
         // Fotos ocultas por un reclamo (1.19b).
         Route::get('photos/hidden', [HiddenPhotoController::class, 'index'])->name('photos.hidden.index');

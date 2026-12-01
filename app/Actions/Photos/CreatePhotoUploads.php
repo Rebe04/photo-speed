@@ -17,6 +17,10 @@ use Illuminate\Validation\ValidationException;
  * archivos: solo la confirmación de cada uno (ConfirmPhotoUpload).
  *
  * Una URL no reserva cupo: el cupo se cobra al confirmar.
+ *
+ * El superadmin sube a nombre de un fotógrafo (1.38) con `$uploadedBy`: se
+ * salta la ventana de subida, no el cupo ni lo que el fotógrafo tiene que
+ * aceptar.
  */
 class CreatePhotoUploads
 {
@@ -29,7 +33,7 @@ class CreatePhotoUploads
      * @throws ValidationException si la subida está cerrada, falta aceptar el
      *                             compartido del evento o el lote no cabe en el cupo.
      */
-    public function handle(Event $event, User $photographer, array $files): array
+    public function handle(Event $event, User $photographer, array $files, ?User $uploadedBy = null): array
     {
         $event->loadMissing('rules');
         $enrollment = EventPhotographer::query()
@@ -38,7 +42,9 @@ class CreatePhotoUploads
             ->firstOrFail();
         $enrollment->setRelation('event', $event);
 
-        UploadWindow::ensureOpen($event);
+        if ($uploadedBy === null) {
+            UploadWindow::ensureOpen($event);
+        }
 
         // El organizador activó o subió el compartido del evento (§3.5, 1.27b).
         if ($enrollment->needsSharedDiscountAcceptance()) {

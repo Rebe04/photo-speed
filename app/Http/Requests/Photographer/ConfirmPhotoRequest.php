@@ -28,12 +28,20 @@ class ConfirmPhotoRequest extends FormRequest
     {
         return [
             'path' => ['required', 'string', function (string $attribute, mixed $value, Closure $fail): void {
-                if (! is_string($value) || ! EventPhoto::isOriginalPathFor($this->event()->id, (int) $this->user()?->id, $value)) {
+                if (! is_string($value) || ! EventPhoto::isOriginalPathFor($this->event()->id, $this->photographerId(), $value)) {
                     $fail(__('We could not find the uploaded photo. Try again.'));
                 }
             }],
             'name' => ['required', 'string', 'max:255'],
         ];
+    }
+
+    /**
+     * El dueño de las fotos: quien sube.
+     */
+    protected function photographerId(): int
+    {
+        return (int) $this->user()?->id;
     }
 
     public function event(): Event
