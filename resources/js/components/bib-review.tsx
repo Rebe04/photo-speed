@@ -814,11 +814,6 @@ function PhotoPeople({
     bibDigits: number | null;
 }) {
     const [open, setOpen] = useState(false);
-    // Lo más probable: el dorsal que ya tiene la foto.
-    const photoBib =
-        photo.bibs.find((bib) => bib.status === 'confirmed')?.number ??
-        photo.bibs.find((bib) => bib.status === 'suggested')?.number ??
-        '';
 
     if (!open) {
         return (
@@ -864,7 +859,9 @@ function PhotoPeople({
                         eventId={eventId}
                         routes={routes}
                         bibDigits={bibDigits}
-                        defaultBib={face.assignedBib ?? photoBib}
+                        // El de la propia persona, nunca otro de la foto: en una
+                        // foto de grupo sería el de otro corredor (1.37).
+                        defaultBib={face.assignedBib ?? face.personBib ?? ''}
                     />
                 ))}
             </ul>
