@@ -67,7 +67,7 @@ export function FreeDownloadBar({
             {
                 items: [
                     {
-                        id: `package-${eventSlug}-${owner.bib ?? `person-${owner.person}`}`,
+                        id: `package-${eventSlug}-${owner.person !== null ? `person-${owner.person}` : owner.bib}`,
                         type: 'package',
                         bib: owner.bib,
                         person: owner.person,

@@ -37,6 +37,9 @@ Route::controller(LinkPageController::class)->middleware('throttle:120,1,link-pa
 Route::controller(EventPageController::class)->prefix('eventos/{event:slug}')->name('events.')->group(function () {
     Route::get('/', 'show')->name('show');
     Route::get('resultados', 'results')->name('results');
+    // «¿Cuál eres tú?» (1.36): la cara elegida queda en la sesión.
+    Route::post('resultados/cara', 'chooseFace')->name('results.face.store');
+    Route::delete('resultados/cara', 'forgetFace')->name('results.face.destroy');
     Route::get('sin-identificar', 'unidentified')->name('unidentified');
 });
 

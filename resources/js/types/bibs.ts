@@ -11,6 +11,7 @@ export type BibSource = 'ocr' | 'manual' | 'face';
 export type BibReviewFilter =
     | 'sold-bibs'
     | 'suggested'
+    | 'face-suggested'
     | 'unsuggested'
     | 'without-bib'
     | 'all'

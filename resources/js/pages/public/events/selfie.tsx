@@ -24,8 +24,9 @@ import type { EventPhoto, PublicEvent } from '@/types/media';
 type SelfieResultsProps = {
     event: PublicEvent;
     /**
-     * Paquete de su persona (§3.3): el de su dorsal si lo tiene y, si no, el
-     * de su cara. null si el selfie no encontró a ninguna persona.
+     * Paquete de su persona (§3.3, 1.36): sus fotos y las de su dorsal, si
+     * la cara le dio uno, leído sin cara. null si el selfie no encontró a
+     * ninguna persona.
      */
     package: PackageOwner | null;
     /** Las fotos que cubre el paquete. */
@@ -66,9 +67,7 @@ export default function SelfieResults({
     const packageInCart = owner !== null && cart.hasPackage(event.slug, owner);
     // Como se imprime en el evento («005», 1.34); el carrito guarda `bib`.
     const shownBib = owner?.bib ? formatBib(owner.bib, event.bibDigits) : null;
-    const packageId = owner?.bib
-        ? `package-${event.slug}-${owner.bib}`
-        : `package-${event.slug}-person-${owner?.person}`;
+    const packageId = `package-${event.slug}-person-${owner?.person}`;
 
     const added = (replaced: boolean, what: string) =>
         confirm(
@@ -126,12 +125,11 @@ export default function SelfieResults({
             cart.add({
                 id: packageId,
                 kind: 'package',
-                label: `Paquete · ${owner.bib ? `dorsal ${shownBib}` : 'tus fotos por selfie'}${presale ? ' · preventa' : ''}`,
+                label: `Paquete · tus fotos${owner.bib ? ` · dorsal ${shownBib}` : ' por selfie'}${presale ? ' · preventa' : ''}`,
                 price: event.packagePrice,
                 event: event.slug,
-                ...(owner.bib !== null
-                    ? { bib: owner.bib }
-                    : { person: owner.person }),
+                ...(owner.bib !== null ? { bib: owner.bib } : {}),
+                ...(owner.person !== null ? { person: owner.person } : {}),
                 photoIds: photos.map((photo) => photo.id),
                 thumb: photos[0]?.image,
             }),
@@ -243,7 +241,9 @@ export default function SelfieResults({
                         event={event}
                         photoCount={photos.length}
                         includes={
-                            owner?.bib ? 'con tu dorsal' : 'donde sale tu cara'
+                            owner?.bib
+                                ? 'con tu cara, o con tu dorsal de espalda o de lejos,'
+                                : 'donde sale tu cara'
                         }
                     />
                 )}
@@ -253,7 +253,9 @@ export default function SelfieResults({
                         className="mt-6"
                         photoCount={photos.length}
                         includes={
-                            owner?.bib ? 'con tu dorsal' : 'donde sale tu cara'
+                            owner?.bib
+                                ? 'con tu cara, o con tu dorsal de espalda o de lejos,'
+                                : 'donde sale tu cara'
                         }
                     />
                 )}

@@ -29,11 +29,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatBib, isShortReading } from '@/lib/bib';
 import { formatBps, formatCameraTime, formatDateTime } from '@/lib/format';
+import { FaceCrop } from '@/components/photo/face-crop';
 import { cn } from '@/lib/utils';
 import type organizerBibs from '@/routes/organizer/events/bibs';
 import type {
     BibAssignment,
-    BibBox,
     BibPhotoView,
     BibReviewFilter,
     BibReviewPhoto,
@@ -74,6 +74,16 @@ const filters: {
             title: 'No quedan sugerencias por revisar',
             description:
                 'Revisa las fotos sin sugerencia: puede que el OCR no haya leído su dorsal.',
+        },
+    },
+    {
+        key: 'face-suggested',
+        label: 'Sugeridos por cara',
+        hint: 'La cara de la persona sugiere este dorsal, pero no es seguro. No frenan la venta: quien compra elige su cara. Revísalas si te queda tiempo.',
+        empty: {
+            title: 'No hay sugerencias por cara',
+            description:
+                'Cuando la cara de una persona sugiera un dorsal dudoso, la foto aparece aquí.',
         },
     },
     {
@@ -776,52 +786,6 @@ export function BibPhotoThumb({
                 </BibPhotoZoom>
             </DialogContent>
         </Dialog>
-    );
-}
-
-/** Margen alrededor de la cara, en tamaños de la cara: se ve el pelo y la barbilla. */
-const FACE_MARGIN = 0.35;
-
-/**
- * Recorte de una cara de la foto (1.35), sobre la versión para OCR: un
- * fondo posicionado, sin guardar ni pedir otra imagen. La caja toma la
- * proporción del recorte para no deformarla.
- */
-function FaceCrop({
-    src,
-    bbox,
-    width,
-    height,
-    className,
-}: {
-    src: string | null;
-    bbox: BibBox;
-    width: number | null;
-    height: number | null;
-    className?: string;
-}) {
-    const left = Math.max(0, bbox.left - bbox.width * FACE_MARGIN);
-    const top = Math.max(0, bbox.top - bbox.height * FACE_MARGIN);
-    const right = Math.min(1, bbox.left + bbox.width * (1 + FACE_MARGIN));
-    const bottom = Math.min(1, bbox.top + bbox.height * (1 + FACE_MARGIN));
-    const w = right - left;
-    const h = bottom - top;
-    const ratio = width && height ? (w * width) / (h * height) : 1;
-
-    return (
-        <div
-            aria-hidden
-            className={cn(
-                'shrink-0 overflow-hidden rounded-md bg-muted bg-no-repeat',
-                className,
-            )}
-            style={{
-                aspectRatio: ratio,
-                backgroundImage: src ? `url("${src}")` : undefined,
-                backgroundSize: `${100 / w}% ${100 / h}%`,
-                backgroundPosition: `${w < 1 ? (left / (1 - w)) * 100 : 0}% ${h < 1 ? (top / (1 - h)) * 100 : 0}%`,
-            }}
-        />
     );
 }
 

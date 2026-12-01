@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Las fotos que cubre un paquete, con la fórmula de acceso
- * (docs/ESPECIFICACION.md §7): las del dorsal confirmado; las de la cara de
- * la persona, o las de su dorsal si ya lo tiene; y las copiadas a su
+ * (docs/ESPECIFICACION.md §7): las del dorsal confirmado o, en el paquete de
+ * una persona, las de su cara y las de su dorsal leído sin cara (1.36); y las copiadas a su
  * derecho (`entitlement_photos`): las que cubría al confirmar la orden
  * (1.15c) y las de un paquete por cara antes de borrar las caras (1.11d).
  * Solo las fotos listas y, en un paquete ya comprado, las que se ocultaron
@@ -48,17 +48,29 @@ final class PackagePhotos
         $confirmed = fn (Builder $detections) => $detections->where('status', BibDetectionStatus::Confirmed);
 
         return $photos->where(function (Builder $covered) use ($bib, $personId, $entitlementId, $confirmed): void {
-            if ($bib !== null) {
+            // El paquete del dorsal, en un evento sin caras (o de antes de la 1.36).
+            if ($bib !== null && $personId === null) {
                 $covered->orWhereHas('bibDetections', fn (Builder $detections) => $confirmed($detections)->where('bib_number', $bib));
             }
 
+            // El de una persona (1.36): las fotos de su cara y las de su
+            // dorsal leído sin ninguna cara (de espalda, de lejos). Nunca
+            // las de su número unido a la cara de otro: en una foto de grupo
+            // pueden ser de otra persona. Su dorsal es el que eligió al
+            // comprar o, sin él, el que la cara le dio a la persona.
             if ($personId !== null) {
                 $covered
                     ->orWhereHas('faceDetections', fn (Builder $faces) => $faces->where('face_person_id', $personId))
-                    ->orWhereHas('bibDetections', fn (Builder $detections) => $confirmed($detections)->whereIn(
-                        'bib_number',
-                        FacePerson::query()->select('bib_number')->whereKey($personId)->whereNotNull('bib_number'),
-                    ));
+                    ->orWhereHas('bibDetections', fn (Builder $detections) => $confirmed($detections)
+                        ->whereNull('face_detection_id')
+                        ->when(
+                            $bib !== null,
+                            fn (Builder $theirs) => $theirs->where('bib_number', $bib),
+                            fn (Builder $theirs) => $theirs->whereIn(
+                                'bib_number',
+                                FacePerson::query()->select('bib_number')->whereKey($personId)->whereNotNull('bib_number'),
+                            ),
+                        ));
             }
 
             if ($entitlementId !== null) {

@@ -40,7 +40,8 @@ class CartRequest extends FormRequest
     }
 
     /**
-     * El paquete es de un dorsal o de una persona, nunca de los dos (§3.3).
+     * El paquete es de un dorsal, de una persona, o de la persona que eligió
+     * su cara para ese dorsal (§3.3, 1.36).
      *
      * @return list<Closure(Validator): void>
      */
@@ -52,7 +53,7 @@ class CartRequest extends FormRequest
             }
 
             foreach ($this->items() as $index => $item) {
-                if ($item['type'] === 'package' && ($item['bib'] === null) === ($item['person'] === null)) {
+                if ($item['type'] === 'package' && $item['bib'] === null && $item['person'] === null) {
                     $validator->errors()->add("items.{$index}", __('A package belongs to a bib or to a person.'));
                 }
             }

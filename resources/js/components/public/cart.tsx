@@ -41,18 +41,19 @@ export type CartItem = {
 };
 
 /**
- * De quién es un paquete (§3.3): de un dorsal o, si el selfie encontró a una
- * persona sin dorsal leído, de su cara.
+ * De quién es un paquete (§3.3): de un dorsal, en un evento sin caras, o de
+ * una persona (1.36), la que eligió su cara o la del selfie, con su dorsal
+ * si tiene uno.
  */
 export type PackageOwner =
     | { bib: string; person: null }
-    | { bib: null; person: number };
+    | { bib: string | null; person: number };
 
 /** Si el ítem es del paquete de ese dorsal o de esa persona, o lo incluye. */
 function ownedBy(item: CartItem, owner: PackageOwner): boolean {
-    return owner.bib !== null
-        ? item.bib === owner.bib
-        : item.person === owner.person;
+    return owner.person !== null
+        ? item.person === owner.person
+        : item.person === undefined && item.bib === owner.bib;
 }
 
 type CartValue = {
@@ -86,13 +87,11 @@ function packageOwner(item: CartItem): PackageOwner | null {
         return null;
     }
 
-    if (item.bib !== undefined) {
-        return { bib: item.bib, person: null };
+    if (item.person !== undefined) {
+        return { bib: item.bib ?? null, person: item.person };
     }
 
-    return item.person !== undefined
-        ? { bib: null, person: item.person }
-        : null;
+    return item.bib !== undefined ? { bib: item.bib, person: null } : null;
 }
 
 const CartContext = createContext<CartValue | null>(null);

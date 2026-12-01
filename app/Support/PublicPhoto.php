@@ -54,6 +54,27 @@ class PublicPhoto
     }
 
     /**
+     * Una cara para recortarla en el navegador (1.36): la vista previa más
+     * grande, con marca de agua, y el recuadro de la cara en proporciones.
+     * La versión para OCR tiene las mismas proporciones de la foto, así que
+     * el recuadro sirve igual. Necesita `preview_path`, `width` y `height`.
+     *
+     * @param  array{left: float, top: float, width: float, height: float}  $bbox
+     * @return array{src: string, width: int, height: int, bbox: array{left: float, top: float, width: float, height: float}}
+     */
+    public static function face(Photo $photo, array $bbox): array
+    {
+        $sizes = EventPhoto::previewSizesFor(max((int) $photo->width, (int) $photo->height, 1));
+
+        return [
+            'src' => Media::disk()->url(EventPhoto::previewPath((string) $photo->preview_path, max($sizes))),
+            'width' => (int) $photo->width,
+            'height' => (int) $photo->height,
+            'bbox' => $bbox,
+        ];
+    }
+
+    /**
      * Las vistas previas como srcset. Se nombran por su lado largo; el
      * srcset necesita su ancho.
      *

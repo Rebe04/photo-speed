@@ -100,24 +100,27 @@ test('a person without a bib gets every photo with their face and the package of
             ->has('otherPhotos', 0));
 });
 
-test('a person with a bib gets the package of their bib, with the photos of that bib', function () {
+test('a person with a bib gets their face and their bib read without a face, not their bib on someone else', function () {
     $person = FacePerson::factory()->for($this->event)->create(['bib_number' => '1867']);
     $face = selfieFace($this->enrollment, $person, '1867');
     // De espalda: sin su cara, con su dorsal.
     $back = Photo::factory()->uploadedBy($this->enrollment)->ready()->create();
     BibDetection::factory()->for($back)->create(['bib_number' => '1867']);
-    // Su cara, sin el dorsal confirmado: no entra en el paquete del dorsal.
+    // Su cara, sin el dorsal confirmado: es su foto (1.36).
     $unconfirmed = selfieFace($this->enrollment, $person);
     BibDetection::factory()->suggested()->for($unconfirmed->photo)->create(['bib_number' => '1867']);
+    // Su número unido a la cara de otra persona, en una foto de grupo.
+    $other = FacePerson::factory()->for($this->event)->create();
+    $someoneElse = selfieFace($this->enrollment, $other, '1867');
 
     $this->rekognition->finds([$face->rekognition_face_id => 99.0]);
     $this->post(route('events.selfie.store', $this->event), ['selfie' => searchSelfie()]);
 
     $this->get(route('events.selfie.show', $this->event))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('package', ['bib' => '1867', 'person' => null])
-            ->where('photos', fn ($photos) => collect($photos)->pluck('id')->sort()->values()->all() === collect([$face->photo_id, $back->id])->sort()->values()->all())
-            ->where('otherPhotos.0.id', $unconfirmed->photo_id)
+            ->where('package', ['bib' => '1867', 'person' => $person->id])
+            ->where('photos', fn ($photos) => collect($photos)->pluck('id')->sort()->values()->all() === collect([$face->photo_id, $back->id, $unconfirmed->photo_id])->sort()->values()->all())
+            ->where('otherPhotos.0.id', $someoneElse->photo_id)
             ->has('otherPhotos', 1));
 });
 
