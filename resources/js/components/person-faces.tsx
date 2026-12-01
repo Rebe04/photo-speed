@@ -2,6 +2,7 @@ import { Form, Link } from '@inertiajs/react';
 import {
     Check,
     ChevronLeft,
+    Maximize2,
     Merge,
     RotateCcw,
     Search,
@@ -11,7 +12,9 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { BibPhotoZoom } from '@/components/bib-photo-zoom';
 import type { BibRoutes } from '@/components/bib-review';
+import { FrameCorners } from '@/components/brand/frame-corners';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
 import { FaceCrop } from '@/components/photo/face-crop';
@@ -25,6 +28,7 @@ import {
     DialogDescription,
     DialogFooter,
     DialogTitle,
+    DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,6 +38,7 @@ import { cn } from '@/lib/utils';
 import type {
     BibPeopleProps,
     FaceCropView,
+    PersonFace,
     PersonFacesProps,
     PersonSummary,
 } from '@/types/bibs';
@@ -361,7 +366,7 @@ export function PersonFaces({
                         const active = selected.has(face.id);
 
                         return (
-                            <li key={face.id}>
+                            <li key={face.id} className="relative">
                                 <button
                                     type="button"
                                     aria-pressed={active}
@@ -418,6 +423,7 @@ export function PersonFaces({
                                         </span>
                                     </span>
                                 </button>
+                                <FaceZoom face={face} />
                             </li>
                         );
                     })}
@@ -538,6 +544,61 @@ export function PersonFaces({
                 </DialogContent>
             </Dialog>
         </div>
+    );
+}
+
+/**
+ * La foto entera de una cara, ampliada con lupa (BibPhotoZoom) sobre la
+ * versión para OCR, con la cara marcada: para leer su dorsal sin ir a la
+ * página del evento. Va aparte del botón que elige la cara.
+ */
+function FaceZoom({ face }: { face: PersonFace }) {
+    const ratio = face.width && face.height ? face.width / face.height : 3 / 2;
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <button
+                    type="button"
+                    aria-label={`Ampliar la foto ${face.photoName}`}
+                    className="absolute top-2 left-2 flex size-9 items-center justify-center rounded-md bg-graphite-950/70 text-paper outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                    <Maximize2 aria-hidden className="size-4" />
+                </button>
+            </DialogTrigger>
+            <DialogContent
+                className="max-w-none gap-3 p-3 sm:max-w-none"
+                // La foto entra entera: hasta el 70 % del alto de la pantalla.
+                style={{ width: `min(96vw, calc(70vh * ${ratio} + 1.5rem))` }}
+            >
+                <DialogTitle className="text-figure text-sm">
+                    {face.photoName}
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                    Foto ampliada sin marca de agua, con la cara marcada, para
+                    leer su dorsal.
+                </DialogDescription>
+                <BibPhotoZoom
+                    src={face.imageUrl}
+                    alt={`Foto ${face.photoName} ampliada`}
+                    ratio={ratio}
+                >
+                    {(scale) => (
+                        <FrameCorners
+                            size={8 / scale}
+                            stroke={2 / scale}
+                            className="pointer-events-none absolute [&_span]:border-paper"
+                            style={{
+                                left: `${face.bbox.left * 100}%`,
+                                top: `${face.bbox.top * 100}%`,
+                                width: `${face.bbox.width * 100}%`,
+                                height: `${face.bbox.height * 100}%`,
+                            }}
+                        />
+                    )}
+                </BibPhotoZoom>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -749,7 +810,7 @@ function PersonCard({
             href={routes.people.show([eventId, person.id])}
             className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors duration-(--motion-instant) hover:border-foreground/40"
         >
-            <PersonFace face={person.face} />
+            <PersonThumb face={person.face} />
             <span className="grid min-w-0 gap-0.5">
                 <span className="text-figure text-base font-medium">
                     {person.bib
@@ -778,7 +839,7 @@ function PersonCard({
     );
 }
 
-function PersonFace({ face }: { face: FaceCropView | null }) {
+function PersonThumb({ face }: { face: FaceCropView | null }) {
     if (face === null) {
         return (
             <span
