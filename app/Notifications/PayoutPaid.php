@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
 
 /**
  * Al fotógrafo u organizador, cuando el admin registra su liquidación
- * (§3.4, tarea 1.18): cuánto, a qué cuenta (enmascarada) y la referencia.
+ * (§3.4, tarea 1.18): cuánto se le transfirió, a qué cuenta (enmascarada)
+ * y la referencia, y lo que se descontó por costos de transferencia (1.39).
  */
 class PayoutPaid extends Notification implements ShouldQueueAfterCommit
 {
@@ -36,7 +37,7 @@ class PayoutPaid extends Notification implements ShouldQueueAfterCommit
         $payout = $this->payout;
         $destination = $payout->destinationDetails();
         $replace = [
-            'amount' => Money::format($payout->amount),
+            'amount' => Money::format($payout->transferAmount()),
             'last4' => Str::substr($destination['number'], -4),
             'bank' => $destination['bank'],
         ];
@@ -50,6 +51,14 @@ class PayoutPaid extends Notification implements ShouldQueueAfterCommit
                 'date' => $payout->paid_at?->translatedFormat('j \d\e F \d\e Y'),
                 'reference' => $payout->reference,
             ]));
+
+        // El costo de transferencia solo se cuenta aquí, no en su panel (1.39).
+        if ($payout->transfer_fee > 0) {
+            $mail->line(__('Your available balance was :total; we deducted :fee for transfer and payment handling costs.', [
+                'total' => Money::format($payout->amount),
+                'fee' => Money::format($payout->transfer_fee),
+            ]));
+        }
 
         return $notifiable->hasRole(Role::Photographer)
             ? $mail->action(__('See my sales'), route('dashboard'))

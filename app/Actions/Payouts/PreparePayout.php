@@ -7,6 +7,7 @@ use App\Enums\LedgerEntryStatus;
 use App\Enums\PayoutStatus;
 use App\Models\LedgerEntry;
 use App\Models\Payout;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,9 @@ use Illuminate\Validation\ValidationException;
  * fotógrafo y como organizador, y fija el monto y la cuenta a la que se
  * transfiere. Así el monto no cambia mientras el admin hace la
  * transferencia, aunque se liberen otras partes.
+ *
+ * También fija el costo de transferencia (1.39): se transfiere el monto
+ * menos ese costo, que queda para la plataforma.
  *
  * Solo se liquida a quien está verificado en cada rol del que tiene partes
  * (fotógrafo verificado, organizador aprobado): la verificación comprueba
@@ -63,6 +67,8 @@ class PreparePayout
             $payout->forceFill([
                 'beneficiary_id' => $beneficiary->id,
                 'amount' => $amount,
+                // Fijo en el borrador: cambiar el porcentaje después no lo toca (1.39).
+                'transfer_fee' => PlatformSetting::current()->transferFee($amount),
                 'method' => $account->method,
                 'destination' => $account->details,
                 'status' => PayoutStatus::Draft,

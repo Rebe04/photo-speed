@@ -349,6 +349,16 @@ export default function Photographers({
                             registraste, a tu nombre. Cada pago queda registrado
                             con su referencia.
                         </li>
+                        {fees.transferFeeBps > 0 && (
+                            <li>
+                                De cada pago descontamos un costo de
+                                transferencia y gestión del pago: el{' '}
+                                {formatBps(fees.transferFeeBps)} de lo que te
+                                pagamos, hasta {formatCop(fees.transferFeeCap)}{' '}
+                                por pago. Se cobra por pago, no por venta, y en
+                                el correo de cada pago te contamos cuánto fue.
+                            </li>
+                        )}
                         <li>
                             Eres responsable de tus impuestos y de declarar lo
                             que recibes. Si la ley nos obliga a hacer una

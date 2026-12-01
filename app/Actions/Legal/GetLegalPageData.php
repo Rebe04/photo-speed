@@ -45,6 +45,9 @@ class GetLegalPageData
                 'maxOrganizerBps' => $settings->max_organizer_fee_bps,
                 'minPhotoPrice' => PlatformSetting::minimumPrice($settings->min_photo_fee, $settings->platform_fee_bps),
                 'minPackagePrice' => PlatformSetting::minimumPrice($settings->min_package_fee, $settings->platform_fee_bps),
+                // El costo de transferencia de cada liquidación (1.39).
+                'transferFeeBps' => $settings->transfer_fee_bps,
+                'transferFeeCap' => $settings->transfer_fee_cap,
             ],
             'faceDataRetentionDays' => (int) config('photospeed.face_data_retention_days'),
             'photoRetentionYears' => (int) config('photospeed.photo_retention_years'),

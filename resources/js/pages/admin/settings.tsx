@@ -22,6 +22,10 @@ type SettingsProps = {
         minPackageFee: number;
         /** Días antes de que la parte de una venta se pueda liquidar (§3.4). */
         balanceHoldDays: number;
+        /** Costo de transferencia de cada liquidación, en puntos básicos (1.39). */
+        transferFeeBps: number;
+        /** Su tope, en pesos. */
+        transferFeeCap: number;
     };
     /** Los paquetes del evento patrocinado (§3.6, 1.28b). */
     sponsored: SponsoredPricing;
@@ -232,6 +236,64 @@ export default function Settings({ settings, sponsored }: SettingsProps) {
                                     <InputError
                                         message={errors.balance_hold_days}
                                     />
+                                </div>
+                                <div className="grid gap-6 sm:grid-cols-2">
+                                    <div className="grid content-start gap-2">
+                                        <Label htmlFor="transfer_fee_bps">
+                                            Costo de transferencia
+                                        </Label>
+                                        <PercentInput
+                                            id="transfer_fee_bps"
+                                            name="transfer_fee_bps"
+                                            defaultBps={settings.transferFeeBps}
+                                            required
+                                            aria-describedby="transfer_fee-hint"
+                                            aria-invalid={
+                                                errors.transfer_fee_bps
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 sm:h-9"
+                                        />
+                                        <InputError
+                                            message={errors.transfer_fee_bps}
+                                        />
+                                    </div>
+                                    <div className="grid content-start gap-2">
+                                        <Label htmlFor="transfer_fee_cap">
+                                            Tope por liquidación
+                                        </Label>
+                                        <MoneyInput
+                                            id="transfer_fee_cap"
+                                            name="transfer_fee_cap"
+                                            defaultValue={
+                                                settings.transferFeeCap
+                                            }
+                                            required
+                                            aria-describedby="transfer_fee-hint"
+                                            aria-invalid={
+                                                errors.transfer_fee_cap
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 sm:h-9"
+                                        />
+                                        <InputError
+                                            message={errors.transfer_fee_cap}
+                                        />
+                                    </div>
+                                    <p
+                                        id="transfer_fee-hint"
+                                        className="text-sm text-muted-foreground sm:col-span-2"
+                                    >
+                                        Se descuenta de cada liquidación, hasta
+                                        el tope, y queda para la plataforma:
+                                        cubre la transferencia y a quien la
+                                        hace. Al fotógrafo solo se le cuenta en
+                                        el correo del pago. Aplica a las
+                                        liquidaciones que se preparen desde
+                                        ahora.
+                                    </p>
                                 </div>
                             </fieldset>
 

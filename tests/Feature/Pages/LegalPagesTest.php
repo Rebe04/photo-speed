@@ -56,6 +56,8 @@ test('the text quotes the current fees, minimum prices and deadlines', function 
                 'maxOrganizerBps' => 600,
                 'minPhotoPrice' => 12500,
                 'minPackagePrice' => 37500,
+                'transferFeeBps' => 200,
+                'transferFeeCap' => 8000,
             ])
             ->where('faceDataRetentionDays', 60)
             ->where('sessionHours', 2));

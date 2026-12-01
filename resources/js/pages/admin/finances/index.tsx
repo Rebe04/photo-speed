@@ -34,11 +34,15 @@ type FinancesProps = {
         unrecordedOrders: number;
         /** Órdenes deshechas (retracto, 1.19c) y la comisión de la pasarela que asumió la plataforma. */
         withdrawals: { orders: number; gatewayFees: number };
+        /** Retenido de las liquidaciones pagadas por costos de transferencia (1.39). */
+        transferFees: number;
     };
     totals: LedgerBalances;
     drafts: {
         id: number;
         amount: number;
+        /** Lo que se transfiere: el monto menos el costo de transferencia (1.39). */
+        transferAmount: number;
         createdAt: string | null;
         beneficiary: { id: number; name: string };
     }[];
@@ -187,7 +191,7 @@ export default function Finances({
                                             )}
                                         </div>
                                         <p className="text-figure text-xl font-medium">
-                                            {formatCop(draft.amount)}
+                                            {formatCop(draft.transferAmount)}
                                         </p>
                                     </RowLink>
                                 </li>
@@ -499,6 +503,16 @@ function BookSection({ book }: { book: FinancesProps['book'] }) {
                             {formatCop(book.withdrawals.gatewayFees)}
                         </span>
                         , la asumió la plataforma.
+                    </p>
+                )}
+                {book.transferFees > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        De lo pagado a fotógrafos y organizadores, la plataforma
+                        retuvo{' '}
+                        <span className="text-figure">
+                            {formatCop(book.transferFees)}
+                        </span>{' '}
+                        por costos de transferencia.
                     </p>
                 )}
                 {book.unrecordedOrders > 0 && (

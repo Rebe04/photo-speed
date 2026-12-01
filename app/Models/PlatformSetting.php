@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $min_photo_fee
  * @property int $min_package_fee
  * @property int $balance_hold_days días antes de que la parte de una venta se pueda liquidar (§3.4)
+ * @property int $transfer_fee_bps costo de transferencia de cada liquidación, en puntos básicos del pago (§3.4, 1.39)
+ * @property int $transfer_fee_cap el tope de ese costo, en pesos
  * @property int $sponsored_photo_price precio base por foto del evento patrocinado, con la pasarela incluida (§3.6, 1.28b)
  * @property int $sponsored_min_photo_net lo mínimo que se queda la plataforma por foto, después de descuento y pasarela
  * @property int $sponsored_min_photos el mínimo de «Arma tu cupo»
@@ -30,6 +32,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 #[Fillable([
     'platform_fee_bps', 'max_organizer_fee_bps', 'min_photo_fee', 'min_package_fee', 'balance_hold_days',
+    'transfer_fee_bps', 'transfer_fee_cap',
     'sponsored_photo_price', 'sponsored_min_photo_net', 'sponsored_min_photos', 'sponsored_tiers',
     'sponsored_accepts_transfers', 'sponsored_transfer_instructions',
     'link_page_event_count', 'link_page_tagline',
@@ -57,6 +60,20 @@ class PlatformSetting extends Model
         $price = intdiv($minimumFee * 10000 + $platformFeeBps - 1, $platformFeeBps);
 
         return max(self::MIN_PRICE, intdiv($price + 99, 100) * 100);
+    }
+
+    /**
+     * El costo de transferencia de una liquidación (§3.4, 1.39): el
+     * porcentaje del pago, redondeado hacia abajo, hasta el tope. Queda para
+     * la plataforma, que paga la transferencia y a quien la hace.
+     */
+    public function transferFee(int $amount): int
+    {
+        if ($amount <= 0) {
+            return 0;
+        }
+
+        return min($this->transfer_fee_cap, intdiv($amount * $this->transfer_fee_bps, 10000));
     }
 
     /**
@@ -93,6 +110,8 @@ class PlatformSetting extends Model
             'min_photo_fee' => 'integer',
             'min_package_fee' => 'integer',
             'balance_hold_days' => 'integer',
+            'transfer_fee_bps' => 'integer',
+            'transfer_fee_cap' => 'integer',
         ];
     }
 }

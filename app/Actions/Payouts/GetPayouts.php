@@ -32,6 +32,8 @@ class GetPayouts
                 'id' => $payout->id,
                 'beneficiary' => ['id' => $payout->beneficiary_id, 'name' => $payout->beneficiary->name],
                 'amount' => $payout->amount,
+                'transferFee' => $payout->transfer_fee,
+                'transferAmount' => $payout->transferAmount(),
                 'method' => $payout->method->value,
                 'last4' => Str::substr($payout->destinationDetails()['number'], -4),
                 'reference' => $payout->reference,

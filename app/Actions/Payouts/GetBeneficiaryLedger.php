@@ -65,6 +65,9 @@ class GetBeneficiaryLedger
             'draft' => $draft === null ? null : [
                 'id' => $draft->id,
                 'amount' => $draft->amount,
+                // Lo que se transfiere, sin el costo de transferencia (1.39).
+                'transferFee' => $draft->transfer_fee,
+                'transferAmount' => $draft->transferAmount(),
                 'createdAt' => $draft->created_at?->toIso8601String(),
                 'createdBy' => $draft->creator->name,
                 'destination' => $draft->destinationDetails(),
@@ -79,6 +82,8 @@ class GetBeneficiaryLedger
                 ->map(fn (Payout $payout): array => [
                     'id' => $payout->id,
                     'amount' => $payout->amount,
+                    'transferFee' => $payout->transfer_fee,
+                    'transferAmount' => $payout->transferAmount(),
                     'method' => $payout->method->value,
                     'last4' => Str::substr($payout->destinationDetails()['number'], -4),
                     'reference' => $payout->reference,

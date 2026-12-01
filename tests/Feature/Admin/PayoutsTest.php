@@ -19,6 +19,7 @@ use App\Models\Payout;
 use App\Models\PayoutAccount;
 use App\Models\Photo;
 use App\Models\PhotographerProfile;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Notifications\PayoutPaid;
 use Illuminate\Console\Scheduling\Schedule;
@@ -35,6 +36,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     Notification::fake();
     $this->admin = User::factory()->create()->assignRole([Role::Athlete, Role::Admin]);
+    // Sin costo de transferencia, salvo en sus propios tests (1.39, al final).
+    PlatformSetting::current()->update(['transfer_fee_bps' => 0]);
 });
 
 /**
@@ -305,6 +308,7 @@ test('the finances show the balances of each person, the most to pay first', fun
             ->where('drafts', [[
                 'id' => $draft->id,
                 'amount' => 7000,
+                'transferAmount' => 7000,
                 'createdAt' => $draft->created_at->toIso8601String(),
                 'beneficiary' => ['id' => $carla->id, 'name' => 'Carla'],
             ]])
@@ -359,6 +363,7 @@ test('the book balances what was collected with the gateway and the parts', func
                 'difference' => 0,
                 'unrecordedOrders' => 1,
                 'withdrawals' => ['orders' => 0, 'gatewayFees' => 0],
+                'transferFees' => 0,
             ]));
 
     expect($parts(BeneficiaryType::Photographer, assigned: false))->toBeGreaterThan(0);
@@ -558,4 +563,97 @@ test('the database keeps one draft per person and a payout with parts cannot be 
 
     expect(fn () => $copy->save())->toThrow(QueryException::class)
         ->and(fn () => DB::table('payouts')->where('id', $payout->id)->delete())->toThrow(QueryException::class);
+});
+
+/*
+ * Costo de transferencia (§3.4, tarea 1.39): el 2% de cada liquidación,
+ * hasta $8.000, para la plataforma. El fotógrafo solo lo ve en el correo
+ * del pago.
+ */
+
+test('the transfer cost is 2% of the payout, rounded down, up to $8.000', function (int $amount, int $fee) {
+    $settings = PlatformSetting::current();
+    $settings->forceFill(['transfer_fee_bps' => 200, 'transfer_fee_cap' => 8000]);
+
+    expect($settings->transferFee($amount))->toBe($fee);
+})->with([
+    [50000, 1000],
+    [150000, 3000],
+    [400000, 8000],
+    [1500000, 8000],
+    [12345, 246],
+    [49, 0],
+    [0, 0],
+]);
+
+test('the draft keeps its transfer cost even if the cost changes later', function () {
+    PlatformSetting::current()->update(['transfer_fee_bps' => 200, 'transfer_fee_cap' => 8000]);
+    $user = payoutBeneficiary();
+    payoutEntry($user, 100000);
+    payoutEntry($user, 50000, type: BeneficiaryType::Organizer);
+
+    $payout = preparePayout($user);
+
+    // Sobre la liquidación entera, como fotógrafo y como organizador.
+    expect($payout->amount)->toBe(150000)
+        ->and($payout->transfer_fee)->toBe(3000)
+        ->and($payout->transferAmount())->toBe(147000);
+
+    PlatformSetting::current()->update(['transfer_fee_bps' => 500]);
+
+    expect($payout->fresh()->transfer_fee)->toBe(3000);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.finances.beneficiaries.show', $user))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('draft.amount', 150000)
+            ->where('draft.transferFee', 3000)
+            ->where('draft.transferAmount', 147000));
+});
+
+test('the payment email tells the transfer cost, and the panel of the photographer does not change', function () {
+    PlatformSetting::current()->update(['transfer_fee_bps' => 200, 'transfer_fee_cap' => 8000]);
+    $user = payoutBeneficiary();
+    payoutEntry($user, 150000);
+    $payout = preparePayout($user);
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.payouts.pay', $payout), ['reference' => 'NEQ-1', 'paid_on' => now()->toDateString()])
+        ->assertSessionHasNoErrors();
+
+    Notification::assertSentTo($user, PayoutPaid::class, function (PayoutPaid $notification) use ($user) {
+        $mail = $notification->toMail($user);
+        $last4 = substr($user->payoutAccount->details['phone'], -4);
+
+        return $mail->subject === 'Te pagamos $147.000'
+            && in_array("Te enviamos \$147.000 a tu Nequi terminado en {$last4}.", $mail->introLines, true)
+            && in_array('Tu saldo disponible era de $150.000; descontamos $3.000 por costos de transferencia y gestión del pago.', $mail->introLines, true);
+    });
+
+    // Su panel sigue con lo que ganó (1.17): el costo no se muestra ahí.
+    $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('balances', ['pending' => 0, 'available' => 0, 'paid' => 150000]));
+
+    // El admin ve lo retenido en Finanzas.
+    $this->actingAs($this->admin)
+        ->get(route('admin.finances.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('book.transferFees', 3000));
+});
+
+test('without transfer cost the email says nothing about it', function () {
+    $user = payoutBeneficiary();
+    payoutEntry($user, 150000);
+    $payout = preparePayout($user);
+
+    expect($payout->transfer_fee)->toBe(0);
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.payouts.pay', $payout), ['reference' => 'NEQ-1', 'paid_on' => now()->toDateString()]);
+
+    Notification::assertSentTo($user, PayoutPaid::class, function (PayoutPaid $notification) use ($user) {
+        $mail = $notification->toMail($user);
+
+        return $mail->subject === 'Te pagamos $150.000'
+            && ! str_contains(implode(' ', $mail->introLines), 'descontamos');
+    });
 });
