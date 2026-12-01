@@ -2,6 +2,7 @@ import { Form, Link } from '@inertiajs/react';
 import {
     Check,
     ChevronLeft,
+    RotateCcw,
     Search,
     Split,
     UserRound,
@@ -193,6 +194,8 @@ export function PersonFaces({
                     son de quien lo lleva.
                 </p>
             </section>
+
+            <PersonBibAssign props={props} routes={routes} />
 
             {person.origin && (
                 <OriginNotice
@@ -412,6 +415,109 @@ export function PersonFaces({
                 </DialogContent>
             </Dialog>
         </div>
+    );
+}
+
+/**
+ * Asignarle su dorsal a mano a la persona (1.35) desde sus caras (1.37), sin
+ * buscar una de sus fotos en la revisión. Sirve cuando todas las caras son de
+ * la misma persona pero un número ajeno quedó sobre su cara en fotos de grupo.
+ */
+function PersonBibAssign({
+    props,
+    routes,
+}: {
+    props: PersonFacesProps;
+    routes: BibRoutes;
+}) {
+    const { event, person } = props;
+    const args = [event.id, person.id] as [number, number];
+
+    return (
+        <section
+            aria-label="Dorsal de esta persona"
+            className="grid max-w-md gap-3 rounded-lg border bg-card p-3"
+        >
+            <Form
+                {...routes.people.store.form(args)}
+                errorBag="person-bib"
+                options={{ preserveScroll: true }}
+                className="grid gap-2"
+            >
+                {({ processing, errors }) => (
+                    <>
+                        <Label htmlFor="person-bib">
+                            {person.assigned
+                                ? 'Dorsal asignado a mano'
+                                : 'Asignarle su dorsal'}
+                        </Label>
+                        <p
+                            id="person-bib-hint"
+                            className="text-sm text-muted-foreground"
+                        >
+                            Si todas las caras son de esta persona, no hay que
+                            separar: escribe su dorsal. Manda en todas sus fotos
+                            y las lecturas de ese número sobre la cara de otra
+                            persona se descartan.
+                        </p>
+                        <div className="flex gap-2">
+                            <Input
+                                key={person.bib ?? ''}
+                                id="person-bib"
+                                name="bib_number"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                enterKeyHint="done"
+                                maxLength={20}
+                                defaultValue={
+                                    person.bib
+                                        ? formatBib(person.bib, event.bibDigits)
+                                        : ''
+                                }
+                                placeholder="Dorsal"
+                                aria-invalid={
+                                    errors.bib_number ? true : undefined
+                                }
+                                aria-describedby={
+                                    errors.bib_number
+                                        ? 'person-bib-error'
+                                        : 'person-bib-hint'
+                                }
+                                className="h-11 font-mono tabular-nums sm:h-9"
+                            />
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                className="h-11 sm:h-9"
+                            >
+                                Asignar
+                            </Button>
+                        </div>
+                        <InputError
+                            id="person-bib-error"
+                            message={errors.bib_number}
+                        />
+                    </>
+                )}
+            </Form>
+            {person.assigned && (
+                <Form
+                    {...routes.people.destroy.form(args)}
+                    options={{ preserveScroll: true }}
+                >
+                    {({ processing }) => (
+                        <Button
+                            variant="ghost"
+                            disabled={processing}
+                            className="h-11 sm:h-9"
+                        >
+                            <RotateCcw aria-hidden />
+                            Quitar dorsal asignado
+                        </Button>
+                    )}
+                </Form>
+            )}
+        </section>
     );
 }
 

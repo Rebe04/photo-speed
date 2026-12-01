@@ -49,7 +49,7 @@ beforeEach(function () {
     );
 });
 
-test('the organizer finds the people of a bib, from the most readings on their faces', function () {
+test('the organizer finds the people of a bib, the one assigned by hand first and then from the most readings on their faces', function () {
     $runner = FacePerson::factory()->for($this->event)->create();
     splitFaceInPhoto($this->enrollment, $runner, '172');
     splitFaceInPhoto($this->enrollment, $runner, '172');
@@ -67,14 +67,14 @@ test('the organizer finds the people of a bib, from the most readings on their f
             ->component('organizer/events/bib-people')
             ->where('bib', '172')
             ->has('people', 3)
-            ->where('people.0.id', $runner->id)
-            ->where('people.0.readBib', '172')
-            ->where('people.0.readCount', 2)
-            ->where('people.0.faceCount', 2)
-            ->where('people.1.id', $this->person->id)
-            ->where('people.2.id', $assigned->id)
-            ->where('people.2.assigned', true)
-            ->where('people.2.readCount', 0));
+            ->where('people.0.id', $assigned->id)
+            ->where('people.0.assigned', true)
+            ->where('people.0.readCount', 0)
+            ->where('people.1.id', $runner->id)
+            ->where('people.1.readBib', '172')
+            ->where('people.1.readCount', 2)
+            ->where('people.1.faceCount', 2)
+            ->where('people.2.id', $this->person->id));
 });
 
 test('the page of a person lists its faces in the order of the photos with what the OCR read on each one', function () {
@@ -193,7 +193,7 @@ test('it does not split faces of another person nor every face of the person', f
     ($this->split)([$foreign])
         ->assertSessionHasErrors(['faces' => 'Algunas de estas caras ya no son de esta persona. Recarga la página.']);
     ($this->split)([$own])
-        ->assertSessionHasErrors(['faces' => 'Deja al menos una cara en esta persona.']);
+        ->assertSessionHasErrors(['faces' => 'Deja al menos una cara en esta persona. Si todas son de la misma persona, no hay que separar: asígnale su dorsal.']);
     ($this->split)([])
         ->assertSessionHasErrors(['faces' => 'Elige las caras que no son de esta persona.']);
 
@@ -251,4 +251,34 @@ test('the admin splits faces in any event', function () {
         ->assertSessionHasNoErrors();
 
     expect($face->refresh()->person?->split_by)->toBe($admin->id);
+});
+
+test('the bib is assigned from the page of the person, and the bib read on the face of another person stops making a face of the bib', function () {
+    // Como el 171: el número quedó sobre la cara de otra persona en fotos de grupo.
+    $runner = FacePerson::factory()->for($this->event)->create();
+    $own = splitFaceInPhoto($this->enrollment, $runner, '171');
+    splitFaceInPhoto($this->enrollment, $this->person, '171');
+    splitFaceInPhoto($this->enrollment, $this->person, '171');
+    $page = route('organizer.events.bibs.people.show', [$this->event, $runner]);
+
+    $this->actingAs($this->organizer)
+        ->from($page)
+        ->post(route('organizer.events.bibs.people.store', [$this->event, $runner]), ['bib_number' => '171'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect($page);
+
+    $this->get($page)
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('person.bib', '171')
+            ->where('person.assigned', true));
+
+    $this->get(route('events.results', [$this->event, 'dorsal' => '171']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('faces', 1)
+            ->where('faces.0.face', $own->id));
+
+    $this->delete(route('organizer.events.bibs.people.destroy', [$this->event, $runner]))
+        ->assertSessionHasNoErrors();
+
+    expect($runner->refresh()->assigned_bib_number)->toBeNull();
 });

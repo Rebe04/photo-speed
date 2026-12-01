@@ -411,7 +411,7 @@
     "The ZIP is available for :hours hours. After that, you can ask for it again from My purchases.": "El ZIP está disponible durante :hours horas. Después lo puedes pedir otra vez desde «Mis compras».",
     "Download my photos": "Descargar mis fotos",
     "Some of these faces are no longer of this person. Reload the page.": "Algunas de estas caras ya no son de esta persona. Recarga la página.",
-    "Leave at least one face in this person.": "Deja al menos una cara en esta persona.",
+    "Leave at least one face in this person. If they are all of the same person, there is nothing to split: assign their bib.": "Deja al menos una cara en esta persona. Si todas son de la misma persona, no hay que separar: asígnale su dorsal.",
     "This person can no longer be joined back.": "Esta persona ya no se puede volver a unir.",
     "Someone already bought the package of this person: it can no longer be joined back.": "Alguien ya compró el paquete de esta persona: ya no se puede volver a unir.",
     "Choose the faces that are not of this person.": "Elige las caras que no son de esta persona.",

@@ -47,7 +47,7 @@ class SplitPersonFaces
             }
 
             if ($faces->count() === $chosen->count()) {
-                throw ValidationException::withMessages(['faces' => __('Leave at least one face in this person.')]);
+                throw ValidationException::withMessages(['faces' => __('Leave at least one face in this person. If they are all of the same person, there is nothing to split: assign their bib.')]);
             }
 
             $split = FacePerson::query()->forceCreate([

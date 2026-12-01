@@ -14,9 +14,9 @@ use Illuminate\Database\Eloquent\Builder;
  * «Personas del dorsal» (docs/ESPECIFICACION.md §5.1, tarea 1.37): desde la
  * revisión, el organizador o el admin buscan un dorsal y ven las personas que
  * lo tienen, para abrir sus caras y separar las que no son. Cuenta la que lo
- * tiene asignado a mano, la que lo recibió de la cara y la que lo tiene
- * leído sobre alguna de sus caras, de la que más veces lo tiene leído a la
- * que menos.
+ * tiene asignado a mano (primero), la que lo recibió de la cara y la que lo
+ * tiene leído sobre alguna de sus caras, de la que más veces lo tiene leído a
+ * la que menos.
  */
 class GetBibPeople
 {
@@ -52,7 +52,8 @@ class GetBibPeople
             ->get()
             ->map(fn (FacePerson $person): array => $this->personFaces->summary($person, $bib))
             ->filter(fn (array $person): bool => $person['faceCount'] > 0)
-            ->sortBy([['readCount', 'desc'], ['faceCount', 'desc']]);
+            // La asignada a mano primero: es la que se confirmó que lo lleva.
+            ->sortBy([['assigned', 'desc'], ['readCount', 'desc'], ['faceCount', 'desc']]);
 
         return array_values($people->all());
     }
