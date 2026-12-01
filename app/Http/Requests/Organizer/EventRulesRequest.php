@@ -6,6 +6,7 @@ use App\Enums\EnrollmentMode;
 use App\Enums\SalesOpening;
 use App\Models\Coupon;
 use App\Models\Event;
+use App\Models\EventRule;
 use App\Support\BibNumber;
 use App\Support\Deadline;
 use App\Support\Money;
@@ -129,6 +130,8 @@ class EventRulesRequest extends FormRequest
             // El cupo no baja de los fotógrafos ya aprobados.
             'max_photographers' => ['nullable', 'integer', 'min:'.max(1, $this->approvedPhotographers()), 'max:1000'],
             'max_photos_per_photographer' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            // Fotos desde las que se vende el paquete (1.40). Vacío: 4.
+            'package_min_photos' => ['nullable', 'integer', 'min:1', 'max:'.EventRule::MAX_PACKAGE_MIN_PHOTOS],
             // Vacía: el día antes del evento (Event::enrollmentClosesAt()).
             'enrollment_deadline' => ['nullable', 'date_format:Y-m-d', 'before:'.$eventDate],
             // Se sube después de la carrera; la fecha del evento cuenta. La
@@ -263,7 +266,7 @@ class EventRulesRequest extends FormRequest
      * la subida o el fin de ventas traigan hora (1.32). El cierre de la
      * preventa llega con fecha y hora de Colombia, al minuto.
      *
-     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_opening: SalesOpening, sales_start_at: CarbonImmutable|null, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, bib_digits: int|null, watermark_text: string|null, guidelines: string|null}
+     * @return array{photo_price: int, package_price: int, presale_package_price: int|null, presale_ends_at: CarbonImmutable|null, package_min_photos: int, organizer_fee_bps: int, max_shared_discount_bps: int|null, enrollment_mode: EnrollmentMode, enrollment_deadline: CarbonImmutable|null, max_photographers: int|null, max_photos_per_photographer: int|null, upload_deadline: CarbonImmutable, sales_opening: SalesOpening, sales_start_at: CarbonImmutable|null, sales_end_at: CarbonImmutable|null, bib_min: int|null, bib_max: int|null, bib_digits: int|null, watermark_text: string|null, guidelines: string|null}
      */
     public function rulesData(): array
     {
@@ -274,6 +277,9 @@ class EventRulesRequest extends FormRequest
             'presale_ends_at' => $this->filled('presale_ends_at')
                 ? CarbonImmutable::createFromFormat('!'.self::DATETIME_LOCAL, $this->string('presale_ends_at')->toString(), config('app.timezone'))
                 : null,
+            'package_min_photos' => $this->filled('package_min_photos')
+                ? $this->integer('package_min_photos')
+                : EventRule::DEFAULT_PACKAGE_MIN_PHOTOS,
             'organizer_fee_bps' => $this->integer('organizer_fee_bps'),
             'max_shared_discount_bps' => $this->filled('max_shared_discount_bps') ? $this->integer('max_shared_discount_bps') : null,
             'enrollment_mode' => $this->enum('enrollment_mode', EnrollmentMode::class) ?? EnrollmentMode::Open,

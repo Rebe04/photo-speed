@@ -74,8 +74,12 @@ class GetSelfieResults
 
         return [
             'event' => $this->publicEvent->summary($event),
-            // Un paquete que no cubre ninguna foto no se ofrece (el evento borró sus caras, 1.11d).
-            'package' => $person !== null && $covered->isNotEmpty() ? ['bib' => $bib, 'person' => $person->id] : null,
+            // Un paquete que no cubre ninguna foto no se ofrece (el evento borró
+            // sus caras, 1.11d), ni uno con menos fotos que el mínimo (1.40):
+            // esas se compran sueltas. El carrito lo vuelve a revisar (PriceCart).
+            'package' => $person !== null && $covered->isNotEmpty() && $covered->count() >= $event->packageMinPhotosAt()
+                ? ['bib' => $bib, 'person' => $person->id]
+                : null,
             'photos' => array_values($covered->map($present)->all()),
             'otherPhotos' => array_values($others->map($present)->all()),
         ];

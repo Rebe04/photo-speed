@@ -41,6 +41,7 @@ class GetEventRulesFormData
                 // AAAA-MM-DDTHH:MM en hora de Colombia, para el campo
                 // datetime-local; null: la preventa cierra con la subida.
                 'presaleEndsAt' => $rules->presale_ends_at?->format(EventRulesRequest::DATETIME_LOCAL),
+                'packageMinPhotos' => $rules->package_min_photos,
                 'organizerFeeBps' => $rules->organizer_fee_bps,
                 'maxSharedDiscountBps' => $rules->max_shared_discount_bps,
                 'enrollmentMode' => $rules->enrollment_mode->value,

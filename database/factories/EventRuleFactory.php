@@ -22,6 +22,9 @@ class EventRuleFactory extends Factory
             'event_id' => Event::factory(),
             'photo_price' => 12000,
             'package_price' => 45000,
+            // Los tests venden paquetes con una sola foto; el mínimo de las
+            // reglas (4 por defecto, 1.40) se prueba en PackageMinimumTest.
+            'package_min_photos' => 1,
             'platform_fee_bps' => fn (): int => PlatformSetting::current()->platform_fee_bps,
             'organizer_fee_bps' => 500,
             'max_photographers' => null,

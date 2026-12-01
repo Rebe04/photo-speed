@@ -81,6 +81,11 @@ export type PublicEvent = {
     /** Precio vigente: el de preventa mientras está abierta. */
     packagePrice: number;
     regularPackagePrice: number;
+    /**
+     * Fotos desde las que se ofrece el paquete (1.40): con menos, se compran
+     * sueltas. 1 en la preventa y en el patrocinado.
+     */
+    packageMinPhotos: number;
     /** La preventa del paquete está abierta. */
     presaleOpen: boolean;
     /**

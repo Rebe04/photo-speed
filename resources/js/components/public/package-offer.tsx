@@ -77,6 +77,26 @@ export function PackageOffer({
 }
 
 /**
+ * En lugar de la oferta del paquete cuando las fotos no llegan al mínimo del
+ * evento (§3.3, 1.40): con menos fotos, sueltas salen más baratas.
+ */
+export function PackageMinimumNote({
+    minimum,
+    className,
+}: {
+    /** Fotos desde las que se ofrece el paquete (`packageMinPhotos`). */
+    minimum: number;
+    className?: string;
+}) {
+    return (
+        <p className={cn('max-w-2xl text-sm text-muted-foreground', className)}>
+            El paquete se ofrece desde {minimum} fotos. Las tuyas se compran
+            sueltas.
+        </p>
+    );
+}
+
+/**
  * Barra del paquete: fija abajo, siempre al alcance del pulgar. La página
  * deja espacio debajo de su contenido (pb-40).
  */

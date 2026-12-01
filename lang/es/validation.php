@@ -242,6 +242,7 @@ return [
         'is_active' => 'activo',
         'photo_price' => 'precio por foto',
         'package_price' => 'precio del paquete',
+        'package_min_photos' => 'fotos para el paquete',
         'presale_ends_at' => 'cierre de la preventa',
         'organizer_fee_bps' => 'comisión del organizador',
         'max_shared_discount_bps' => 'descuento compartido máximo',

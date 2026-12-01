@@ -74,7 +74,10 @@ import { SelfieNotice } from '@/components/public/selfie-notice';
 import { CouponField } from '@/components/public/coupon-field';
 import { OrderLines, RemovedLines } from '@/components/public/order-lines';
 import { OrderWithdrawal } from '@/components/public/order-withdrawal';
-import { PackageOffer } from '@/components/public/package-offer';
+import {
+    PackageMinimumNote,
+    PackageOffer,
+} from '@/components/public/package-offer';
 import { SponsoredOffer } from '@/components/public/sponsored-offer';
 import { SponsoredBadge } from '@/components/sponsored-badge';
 import { SelfiePicker } from '@/components/public/selfie-picker';
@@ -1018,9 +1021,10 @@ export default function Styleguide({
                             cada foto, su botón de compra y la vista ampliada.
                             PackagePrice tacha el precio normal durante la
                             preventa, PackageOffer pone la oferta del paquete
-                            arriba de los resultados (por dorsal y por selfie) y
-                            CartToast confirma lo agregado. Aquí el carrito es
-                            solo de esta página.
+                            arriba de los resultados (por dorsal y por selfie),
+                            PackageMinimumNote la reemplaza cuando las fotos no
+                            llegan al mínimo del paquete y CartToast confirma lo
+                            agregado. Aquí el carrito es solo de esta página.
                         </p>
                         <div className="dark mt-6 rounded-lg bg-background p-4 text-foreground">
                             <PackagePrice
@@ -1070,6 +1074,8 @@ export default function Styleguide({
                                 photoCount={4}
                                 includes="con tu dorsal"
                             />
+                            {/* Menos fotos que el mínimo del paquete (1.40): en lugar de la oferta. */}
+                            <PackageMinimumNote className="mt-6" minimum={4} />
                             <LazyMotion features={domMax}>
                                 <PhotoGrid
                                     className="mt-6"

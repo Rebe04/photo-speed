@@ -8,7 +8,11 @@ import { BibSearchToggle } from '@/components/public/bib-search-toggle';
 import { useCart } from '@/components/public/cart';
 import type { PackageOwner } from '@/components/public/cart';
 import { CartToast, useCartToast } from '@/components/public/cart-toast';
-import { PackageBar, PackageOffer } from '@/components/public/package-offer';
+import {
+    PackageBar,
+    PackageMinimumNote,
+    PackageOffer,
+} from '@/components/public/package-offer';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import type { PhotoCartState } from '@/components/public/photo-viewer';
 import { SelfieSearch } from '@/components/public/selfie-search';
@@ -58,6 +62,15 @@ export default function SelfieResults({
         (event.salesOpen || event.presaleOpen) &&
         owner !== null &&
         photos.length > 0;
+    // Con menos fotos que el mínimo el servidor no ofrece el paquete (1.40):
+    // se compran sueltas.
+    const belowMinimum =
+        !event.sponsored &&
+        !event.salesEnded &&
+        event.salesOpen &&
+        owner === null &&
+        photos.length > 0 &&
+        photos.length < event.packageMinPhotos;
     // Patrocinado (1.28): el paquete de su persona se descarga gratis.
     const freePackage =
         event.sponsored &&
@@ -245,6 +258,13 @@ export default function SelfieResults({
                                 ? 'con tu cara, o con tu dorsal de espalda o de lejos,'
                                 : 'donde sale tu cara'
                         }
+                    />
+                )}
+
+                {belowMinimum && (
+                    <PackageMinimumNote
+                        className="mt-6"
+                        minimum={event.packageMinPhotos}
                     />
                 )}
 

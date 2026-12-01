@@ -70,6 +70,8 @@ export type EventRules = {
     presalePackagePrice: number | null;
     /** AAAA-MM-DDTHH:MM en hora de Colombia; null: cierra con la subida (1.21). */
     presaleEndsAt: string | null;
+    /** Fotos desde las que se vende el paquete (1.40). */
+    packageMinPhotos: number;
     organizerFeeBps: number;
     /** El compartido del evento máximo (§3.5, 1.27b); null: sin él. */
     maxSharedDiscountBps: number | null;
