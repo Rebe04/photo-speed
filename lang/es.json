@@ -416,5 +416,10 @@
     "Someone already bought the package of this person: it can no longer be joined back.": "Alguien ya compró el paquete de esta persona: ya no se puede volver a unir.",
     "Choose the faces that are not of this person.": "Elige las caras que no son de esta persona.",
     "{1} :count face is now another person. Their photos are updated in a couple of minutes.|[2,*] :count faces are now another person. Their photos are updated in a couple of minutes.": "{1} :count cara quedó como otra persona. Sus fotos se actualizan en un par de minutos.|[2,*] :count caras quedaron como otra persona. Sus fotos se actualizan en un par de minutos.",
-    "The faces are back with this person. Their photos are updated in a couple of minutes.": "Las caras volvieron a esta persona. Sus fotos se actualizan en un par de minutos."
+    "The faces are back with this person. Their photos are updated in a couple of minutes.": "Las caras volvieron a esta persona. Sus fotos se actualizan en un par de minutos.",
+    "Choose at least two people of this event.": "Elige al menos dos personas de este evento.",
+    "The faces of one of these people were deleted.": "Se borraron las caras de una de estas personas.",
+    "More than one of these people was bought in a package: they cannot be joined.": "Más de una de estas personas ya se compró en paquete: no se pueden unir.",
+    "These people have different bibs assigned by hand: remove one first.": "Estas personas tienen dorsales asignados a mano distintos: quita uno primero.",
+    ":count people are now one. Their photos are updated in a couple of minutes.": ":count personas quedaron como una sola. Sus fotos se actualizan en un par de minutos."
 }

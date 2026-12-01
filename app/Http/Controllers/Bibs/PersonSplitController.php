@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Bibs;
 
 use App\Actions\Bibs\JoinSplitPerson;
+use App\Actions\Bibs\MergePeople;
 use App\Actions\Bibs\SplitPersonFaces;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Bibs\MergePeopleRequest;
 use App\Http\Requests\Bibs\SplitPersonFacesRequest;
 use App\Models\Event;
 use App\Models\FacePerson;
@@ -15,9 +17,10 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
 /**
- * Separar caras de una persona y volver a unirlas (tarea 1.37), desde
- * «Caras de la persona». La usan el organizador y el admin: las rutas están
- * en routes/organizer.php y routes/admin.php.
+ * Separar caras de una persona y volver a unirlas, desde «Caras de la
+ * persona», y unir varias personas en una, desde «Personas del dorsal»
+ * (tarea 1.37). La usan el organizador y el admin: las rutas están en
+ * routes/organizer.php y routes/admin.php.
  */
 class PersonSplitController extends Controller
 {
@@ -44,8 +47,25 @@ class PersonSplitController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('The faces are back with this person. Their photos are updated in a couple of minutes.')]);
 
+        return $this->toPerson($request, $event, $origin);
+    }
+
+    /**
+     * «Unir» desde «Personas del dorsal»: lleva a la persona que se quedó.
+     */
+    public function merge(MergePeopleRequest $request, Event $event, MergePeople $merge): RedirectResponse
+    {
+        $result = $merge->handle($event, $request->personIds());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':count people are now one. Their photos are updated in a couple of minutes.', ['count' => $result['merged']])]);
+
+        return $this->toPerson($request, $event, $result['person']);
+    }
+
+    private function toPerson(Request $request, Event $event, FacePerson $person): RedirectResponse
+    {
         $route = $request->routeIs('admin.*') ? 'admin.events.bibs.people.show' : 'organizer.events.bibs.people.show';
 
-        return redirect()->route($route, [$event, $origin]);
+        return redirect()->route($route, [$event, $person]);
     }
 }

@@ -309,3 +309,80 @@ test('the bib is assigned from the page of the person, and the bib read on the f
 
     expect($runner->refresh()->assigned_bib_number)->toBeNull();
 });
+
+test('joining people of the same runner leaves one with all their faces, the one with more faces', function () {
+    // Como el 660: separada de la 679 en dos veces, quedó como dos personas.
+    Queue::fake();
+    $origin = FacePerson::factory()->for($this->event)->create();
+    $big = FacePerson::factory()->for($this->event)->create(['split_from_id' => $origin->id]);
+    $faces = collect([
+        splitFaceInPhoto($this->enrollment, $big, '660'),
+        splitFaceInPhoto($this->enrollment, $big, '660'),
+    ]);
+    $small = FacePerson::factory()->for($this->event)->create(['split_from_id' => $origin->id, 'assigned_bib_number' => '660']);
+    $faces->push(splitFaceInPhoto($this->enrollment, $small, '660'));
+    $child = FacePerson::factory()->for($this->event)->create(['split_from_id' => $small->id]);
+
+    $this->actingAs($this->organizer)
+        ->post(route('organizer.events.bibs.people.merge', $this->event), ['people' => [$small->id, $big->id]])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('organizer.events.bibs.people.show', [$this->event, $big]))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '2 personas quedaron como una sola. Sus fotos se actualizan en un par de minutos.']);
+
+    expect(FacePerson::query()->find($small->id))->toBeNull()
+        ->and($faces->map(fn (FaceDetection $face): ?int => $face->refresh()->face_person_id)->unique()->all())->toBe([$big->id])
+        ->and($big->refresh()->assigned_bib_number)->toBe('660')
+        ->and($big->split_from_id)->toBe($origin->id)
+        ->and($child->refresh()->split_from_id)->toBe($big->id);
+    Queue::assertPushed(IdentifyBibsByFaceJob::class);
+});
+
+test('the person someone bought is the one that stays, and two bought ones are not joined', function () {
+    Queue::fake();
+    $bought = FacePerson::factory()->for($this->event)->create();
+    splitFaceInPhoto($this->enrollment, $bought);
+    $big = FacePerson::factory()->for($this->event)->create();
+    splitFaceInPhoto($this->enrollment, $big);
+    splitFaceInPhoto($this->enrollment, $big);
+    $order = Order::factory()->for($this->event)->create();
+    $order->items()->create(['type' => OrderItemType::Package, 'face_person_id' => $bought->id, 'price' => 30000]);
+
+    $this->actingAs($this->organizer)
+        ->post(route('organizer.events.bibs.people.merge', $this->event), ['people' => [$big->id, $bought->id]])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('organizer.events.bibs.people.show', [$this->event, $bought]));
+
+    expect(FacePerson::query()->find($big->id))->toBeNull()
+        ->and($bought->faceDetections()->count())->toBe(3);
+
+    $other = FacePerson::factory()->for($this->event)->create();
+    splitFaceInPhoto($this->enrollment, $other);
+    $order->items()->create(['type' => OrderItemType::Package, 'face_person_id' => $other->id, 'price' => 30000]);
+
+    $this->post(route('organizer.events.bibs.people.merge', $this->event), ['people' => [$bought->id, $other->id]])
+        ->assertSessionHasErrors(['people' => 'Más de una de estas personas ya se compró en paquete: no se pueden unir.']);
+});
+
+test('people with different bibs assigned by hand, of another event or just one are not joined', function () {
+    $first = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '660']);
+    splitFaceInPhoto($this->enrollment, $first);
+    $second = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '679']);
+    splitFaceInPhoto($this->enrollment, $second);
+    $foreign = FacePerson::factory()->create();
+
+    $this->actingAs($this->organizer);
+    $merge = fn (array $people) => $this->post(route('organizer.events.bibs.people.merge', $this->event), ['people' => $people]);
+
+    $merge([$first->id, $second->id])
+        ->assertSessionHasErrors(['people' => 'Estas personas tienen dorsales asignados a mano distintos: quita uno primero.']);
+    $merge([$first->id, $foreign->id])
+        ->assertSessionHasErrors(['people' => 'Elige al menos dos personas de este evento.']);
+    $merge([$first->id])
+        ->assertSessionHasErrors(['people' => 'Elige al menos dos personas de este evento.']);
+
+    expect(FacePerson::query()->whereKey([$first->id, $second->id, $foreign->id])->count())->toBe(3);
+
+    $this->actingAs(User::factory()->create()->assignRole(Role::Organizer))
+        ->post(route('organizer.events.bibs.people.merge', $this->event), ['people' => [$first->id, $second->id]])
+        ->assertForbidden();
+});
