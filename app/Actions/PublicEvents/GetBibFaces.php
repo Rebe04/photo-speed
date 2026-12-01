@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\FaceDetection;
 use App\Models\FacePerson;
 use App\Support\PublicPhoto;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Las caras de un dorsal, para «¿Cuál eres tú?» (docs/ESPECIFICACION.md
@@ -61,15 +62,41 @@ class GetBibFaces
     }
 
     /**
-     * Cada persona con su cara más grande, recortada de la vista previa con
-     * marca de agua (nunca de la versión para OCR), y en cuántas fotos sale.
-     * Al navegador va el id de la cara, no el de la persona: con él no se
-     * recorren personas (§6).
+     * Las caras de una persona en fotos listas, de la que mejor la muestra a
+     * la peor: primero las que tienen ese dorsal leído encima (por el OCR o a
+     * mano, nunca el que repartió la cara) y, entre ellas, la más grande. Si
+     * la cara juntó a dos personas (1.37), la más grande puede ser la de la
+     * otra; la del dorsal leído es la de quien lo lleva.
+     *
+     * @return Builder<FaceDetection>
+     */
+    public static function bestFaces(int $person, ?string $bib): Builder
+    {
+        return FaceDetection::query()
+            ->where('face_person_id', $person)
+            ->whereHas('photo', fn (Builder $photos) => $photos->where('status', PhotoStatus::Ready))
+            ->when($bib !== null, fn (Builder $faces) => $faces->orderByDesc(
+                BibDetection::query()
+                    ->selectRaw('count(*) > 0')
+                    ->whereColumn('bib_detections.face_detection_id', 'face_detections.id')
+                    ->where('bib_number', $bib)
+                    ->where('source', '!=', BibDetectionSource::Face)
+                    ->where('status', '!=', BibDetectionStatus::Rejected),
+            ))
+            ->orderByDesc('width_px')
+            ->orderBy('id');
+    }
+
+    /**
+     * Cada persona con la cara que mejor la muestra (bestFaces), recortada de
+     * la vista previa con marca de agua (nunca de la versión para OCR), y en
+     * cuántas fotos sale. Al navegador va el id de la cara, no el de la
+     * persona: con él no se recorren personas (§6).
      *
      * @param  list<int>  $people
      * @return list<array{person: int, face: int, photoCount: int, crop: array<string, mixed>}>
      */
-    public function present(array $people): array
+    public function present(array $people, ?string $bib = null): array
     {
         if ($people === []) {
             return [];
@@ -87,12 +114,9 @@ class GetBibFaces
 
         foreach ($people as $person) {
             /** @var FaceDetection|null $face */
-            $face = FaceDetection::query()
+            $face = self::bestFaces($person, $bib)
                 ->with('photo:id,preview_path,width,height')
-                ->where('face_person_id', $person)
-                ->whereHas('photo', fn ($photos) => $photos->where('status', PhotoStatus::Ready)->whereNotNull('preview_path'))
-                ->orderByDesc('width_px')
-                ->orderBy('id')
+                ->whereHas('photo', fn (Builder $photos) => $photos->whereNotNull('preview_path'))
                 ->first();
 
             if ($face !== null) {

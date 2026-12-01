@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatBib, isShortReading } from '@/lib/bib';
 import { formatBps, formatCameraTime, formatDateTime } from '@/lib/format';
+import { BibPeopleSearch } from '@/components/person-faces';
 import { FaceCrop } from '@/components/photo/face-crop';
 import { cn } from '@/lib/utils';
 import type organizerBibs from '@/routes/organizer/events/bibs';
@@ -146,6 +147,11 @@ export function BibReview({
 
     return (
         <div className="grid gap-6">
+            <BibPeopleSearch
+                eventId={event.id}
+                routes={routes}
+                bibDigits={event.bibDigits}
+            />
             <div className="grid gap-3">
                 <nav aria-label="Apartados de fotos">
                     <ul className="flex flex-wrap gap-2">
@@ -909,6 +915,12 @@ function PersonBibForm({
                               ? `Dorsal por cara: ${formatBib(face.personBib, bibDigits)}`
                               : 'Sin dorsal firme'}
                     </p>
+                    <Link
+                        href={routes.people.show(args)}
+                        className="inline-flex min-h-11 items-center self-start underline underline-offset-4 sm:min-h-0"
+                    >
+                        Ver sus caras
+                    </Link>
                 </div>
             </div>
             <Form
@@ -1012,6 +1024,15 @@ function AssignmentList({
                             {assignment.assignedAt &&
                                 ` · ${formatDateTime(assignment.assignedAt)}`}
                         </p>
+                        <Link
+                            href={routes.people.show([
+                                eventId,
+                                assignment.personId,
+                            ])}
+                            className="inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4 sm:min-h-0"
+                        >
+                            Ver sus caras
+                        </Link>
                     </div>
                     <Form
                         {...routes.people.destroy.form([

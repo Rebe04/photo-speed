@@ -58,7 +58,7 @@ class SearchPhotosByBib
         ];
         $present = fn (Photo $photo): array => PublicPhoto::present($photo, $event->name);
         $people = $this->bibFaces->people($event, $bib);
-        $faces = $this->bibFaces->present($people);
+        $faces = $this->bibFaces->present($people, $bib);
 
         // Sin caras: el paquete del dorsal, como antes de la 1.36.
         if ($faces === []) {

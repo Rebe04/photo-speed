@@ -21,10 +21,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $bib_assigned_by
  * @property CarbonImmutable|null $bib_assigned_at
  * @property CarbonImmutable|null $faces_erased_at cuándo el titular borró sus caras (1.11d): conserva su dorsal
+ * @property int|null $split_from_id la persona de la que se separaron sus caras (1.37)
+ * @property int|null $split_by
+ * @property CarbonImmutable|null $split_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Event $event
  * @property-read User|null $bibAssigner
+ * @property-read FacePerson|null $splitFrom
+ * @property-read User|null $splitter
+ * @property-read Collection<int, FacePerson> $splits
  * @property-read Collection<int, FaceDetection> $faceDetections
  * @property-read Collection<int, OrderItem> $orderItems
  */
@@ -54,6 +60,36 @@ class FacePerson extends Model
     }
 
     /**
+     * La persona de la que se separaron sus caras (1.37).
+     *
+     * @return BelongsTo<FacePerson, $this>
+     */
+    public function splitFrom(): BelongsTo
+    {
+        return $this->belongsTo(FacePerson::class, 'split_from_id');
+    }
+
+    /**
+     * Quien la separó (1.37).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function splitter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'split_by');
+    }
+
+    /**
+     * Las personas que se separaron de esta (1.37).
+     *
+     * @return HasMany<FacePerson, $this>
+     */
+    public function splits(): HasMany
+    {
+        return $this->hasMany(FacePerson::class, 'split_from_id');
+    }
+
+    /**
      * @return HasMany<FaceDetection, $this>
      */
     public function faceDetections(): HasMany
@@ -80,6 +116,7 @@ class FacePerson extends Model
         return [
             'faces_erased_at' => 'datetime',
             'bib_assigned_at' => 'datetime',
+            'split_at' => 'datetime',
         ];
     }
 }

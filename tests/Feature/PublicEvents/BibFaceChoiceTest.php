@@ -113,6 +113,20 @@ test('the bib that the face spread to other photos does not make a face of the b
         ->assertInertia(fn (Assert $page) => $page->where('faces', []));
 });
 
+test('the face shown is one with the bib read on it, not the biggest one of someone the face joined', function () {
+    // La persona juntó a la corredora del 172 con otra que se le parece (1.37).
+    $runner = FacePerson::factory()->for($this->event)->create();
+    bibFaceInPhoto($this->enrollment, $runner, width: 300);
+    $read = bibFaceInPhoto($this->enrollment, $runner, '172', width: 90);
+    bibFaceInPhoto($this->enrollment, $runner, '172', width: 60);
+
+    $this->get(route('events.results', [$this->event, 'dorsal' => '172']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('faces', 1)
+            ->where('faces.0.face', $read->id)
+            ->where('faces.0.photoCount', 3));
+});
+
 test('a bib assigned by hand shows only the assigned people', function () {
     $assigned = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '6']);
     $face = bibFaceInPhoto($this->enrollment, $assigned);

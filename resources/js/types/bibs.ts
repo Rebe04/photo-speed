@@ -111,6 +111,76 @@ export type BibAssignment = {
 
 export type BibReviewPagination = Pagination;
 
+/** Recorte de una cara sobre la versión para OCR (enlace temporal). */
+export type FaceCropView = {
+    bbox: BibBox;
+    width: number | null;
+    height: number | null;
+    imageUrl: string;
+};
+
+/** El evento en «Personas del dorsal» y «Caras de la persona» (1.37). */
+export type PersonEvent = {
+    id: number;
+    name: string;
+    status: EventStatus;
+    bibDigits: number | null;
+};
+
+/** Una persona en una línea (GetPersonFaces::summary). */
+export type PersonSummary = {
+    id: number;
+    /** Su dorsal (el asignado a mano o el de la cara), sin ceros. */
+    bib: string | null;
+    assigned: boolean;
+    /** Caras en fotos listas. */
+    faceCount: number;
+    /** El dorsal que se cuenta: el buscado o, si no, el suyo. */
+    readBib: string | null;
+    /** Sobre cuántas de sus caras se leyó `readBib`. */
+    readCount: number;
+    /** La que mejor la muestra: primero las de `readBib` leído. */
+    face: FaceCropView | null;
+};
+
+/** Una cara de la persona, con lo que el OCR leyó encima. */
+export type PersonFace = FaceCropView & {
+    id: number;
+    photoName: string;
+    /** Hora de la cámara (ISO 8601). */
+    takenAt: string | null;
+    /** Números leídos sobre esta cara (por el OCR o a mano), sin ceros. */
+    readBibs: string[];
+};
+
+/** Props de «Caras de la persona» (GetPersonFaces, 1.37). */
+export type PersonFacesProps = {
+    event: PersonEvent;
+    person: {
+        id: number;
+        bib: string | null;
+        assigned: boolean;
+        faceCount: number;
+        readCount: number;
+        /** Si se separó de otra persona: cuándo, quién y de cuál. */
+        splitAt: string | null;
+        splitBy: string | null;
+        origin: PersonSummary | null;
+    };
+    /** Las personas que se separaron de esta. */
+    splits: PersonSummary[];
+    faces: PersonFace[];
+    pagination: Pagination;
+};
+
+/** Props de «Personas del dorsal» (PersonFacesController::index, 1.37). */
+export type BibPeopleProps = {
+    event: PersonEvent;
+    /** El dorsal buscado, sin ceros; null si no se buscó o no es un número. */
+    bib: string | null;
+    people: PersonSummary[];
+};
+
 /** Props de GetBibReview, las mismas para el organizador y el admin. */
 export type BibReviewProps = {
     event: {
