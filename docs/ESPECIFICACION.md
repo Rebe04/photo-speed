@@ -1194,6 +1194,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - Migración nueva: un paquete puede tener a la vez dorsal y persona (`order_items_owner_check`, `entitlements_owner_check`). La elección del comprador queda en su ítem de la orden; todavía no hay pantalla para el admin.
         - En la revisión, «Sugeridos por cara» es un apartado aparte (`face-suggested`), fuera de «Con sugerencia».
         - Los paquetes ya vendidos conservan lo que vieron al pagar (§3.3). Los de una persona sin dorsal siguen sumando fotos de su cara y, si la cara le da dorsal, las de ese dorsal sin cara.
+        - `packages:keep-bib-photos` (con `--dry-run` solo lista): guarda en `entitlement_photos` de esos paquetes ya pagados las fotos de su dorsal que la regla vieja les daba y la nueva no, para que nadie pierda lo que veía en «Mis compras». Se corre una vez después de desplegar; repetirlo no hace daño.
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2
