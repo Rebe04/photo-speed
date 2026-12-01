@@ -5,6 +5,7 @@ import {
     ReceiptText,
     Search,
     Undo2,
+    Upload,
     X,
 } from 'lucide-react';
 import PayoutController from '@/actions/App/Http/Controllers/Admin/PayoutController';
@@ -27,6 +28,7 @@ import type { SalesOpeningMode } from '@/components/open-sales-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCop, formatDateTime, formatEventDate } from '@/lib/format';
+import { create as uploadPhotos } from '@/routes/admin/events/photos';
 import { show as adminOrder } from '@/routes/admin/orders';
 import { index as sales } from '@/routes/admin/sales';
 import { open as openSales, show } from '@/routes/admin/sales/events';
@@ -38,6 +40,8 @@ type EventSalesProps = {
     search: string;
     /** «Liquidar ahora»: solo el superadmin la recibe (ReleaseEventBalances). */
     release: { uploadClosed: boolean; pending: number } | null;
+    /** Subir fotos a nombre de un fotógrafo (1.38): solo el superadmin. */
+    canUploadPhotos: boolean;
     /** «Abrir ventas» (1.33). */
     salesOpening: {
         mode: SalesOpeningMode;
@@ -69,6 +73,7 @@ export default function EventSales({
     sales: figures,
     search,
     release,
+    canUploadPhotos,
     salesOpening,
     orders,
     pagination,
@@ -88,6 +93,18 @@ export default function EventSales({
                     <p className="text-sm text-muted-foreground">
                         Organiza {event.organizer}
                     </p>
+                    {canUploadPhotos && (
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="mt-1 h-11 justify-self-start sm:h-9"
+                        >
+                            <Link href={uploadPhotos(event.id)}>
+                                <Upload aria-hidden />
+                                Subir fotos por un fotógrafo
+                            </Link>
+                        </Button>
+                    )}
                 </header>
 
                 <SalesFigures sales={figures} />

@@ -421,5 +421,9 @@
     "The faces of one of these people were deleted.": "Se borraron las caras de una de estas personas.",
     "More than one of these people was bought in a package: they cannot be joined.": "Más de una de estas personas ya se compró en paquete: no se pueden unir.",
     "These people have different bibs assigned by hand: remove one first.": "Estas personas tienen dorsales asignados a mano distintos: quita uno primero.",
-    ":count people are now one. Their photos are updated in a couple of minutes.": ":count personas quedaron como una sola. Sus fotos se actualizan en un par de minutos."
+    ":count people are now one. Their photos are updated in a couple of minutes.": ":count personas quedaron como una sola. Sus fotos se actualizan en un par de minutos.",
+    "This event is closed and does not receive photos.": "Este evento ya cerró y no recibe fotos.",
+    "The photographer is not approved in this event.": "El fotógrafo no está aprobado en este evento.",
+    "The photographer has to accept the shared discount of the event first.": "El fotógrafo tiene que aceptar primero el descuento compartido del evento.",
+    "The photographer has to accept the new conditions of the event first.": "El fotógrafo tiene que aceptar primero las condiciones nuevas del evento."
 }

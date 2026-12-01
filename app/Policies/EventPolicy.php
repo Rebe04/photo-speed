@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\EnrollmentStatus;
+use App\Enums\EventStatus;
 use App\Enums\Role;
 use App\Enums\SalesOpening;
 use App\Models\Event;
@@ -155,6 +156,35 @@ class EventPolicy
         return $approved
             ? Response::allow()
             : Response::deny(__('Only photographers approved in this event can upload photos.'));
+    }
+
+    /**
+     * Subir fotos a nombre de un fotógrafo aprobado del evento (1.38): solo
+     * el superadmin, para el caso raro de unas fotos que el fotógrafo no
+     * subió. Con el evento publicado o en venta; la ventana de subida no
+     * cuenta. El cupo y lo que el fotógrafo tiene que aceptar sí, y los
+     * revisan CreatePhotoUploads y ConfirmPhotoUpload. Sin fotógrafo, si
+     * puede abrir el subidor del evento.
+     */
+    public function uploadPhotosFor(User $user, Event $event, ?User $photographer = null): Response
+    {
+        if ($event->isDraft()) {
+            return Response::denyAsNotFound();
+        }
+
+        if (! $user->isSuperAdmin()) {
+            return Response::deny();
+        }
+
+        if (! in_array($event->status, [EventStatus::Published, EventStatus::Selling], true)) {
+            return Response::deny(__('This event is closed and does not receive photos.'));
+        }
+
+        if ($photographer !== null && $this->uploadPhotos($photographer, $event)->denied()) {
+            return Response::deny(__('The photographer is not approved in this event.'));
+        }
+
+        return Response::allow();
     }
 
     /**
