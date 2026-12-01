@@ -13,8 +13,12 @@ use Illuminate\Database\Eloquent\Builder;
  * - SoldBibs: las de Suggested con una sugerencia de un dorsal que alguien ya
  *   compró en paquete (orden pagada): al confirmarla, la foto le llega a ese
  *   comprador. Se resuelven antes que las demás.
- * - Suggested: con alguna lectura dudosa del OCR por resolver, también si ya
- *   tienen otro dorsal confirmado: una foto puede tener a varios competidores.
+ * - Suggested: con alguna lectura dudosa del OCR (o puesta a mano) por
+ *   resolver, también si ya tienen otro dorsal confirmado: una foto puede
+ *   tener a varios competidores.
+ * - FaceSuggested: solo con dorsales que sugirió la cara (1.11c). Desde la
+ *   1.36 no frenan la venta, porque quien compra elige su cara: van aparte
+ *   para que no tapen las lecturas del OCR.
  * - Unsuggested: no identificadas sin nada que resolver (el OCR no leyó nada,
  *   o ya se rechazó lo que sugirió).
  * - WithoutBib: no identificadas que alguien marcó como revisadas sin dorsal visible.
@@ -26,6 +30,7 @@ enum BibReviewFilter: string
 {
     case SoldBibs = 'sold-bibs';
     case Suggested = 'suggested';
+    case FaceSuggested = 'face-suggested';
     case Unsuggested = 'unsuggested';
     case WithoutBib = 'without-bib';
     case All = 'all';
@@ -37,13 +42,16 @@ enum BibReviewFilter: string
     public function apply(Builder $query): void
     {
         $suggested = fn (Builder $detections) => $detections->where('status', BibDetectionStatus::Suggested);
+        $read = fn (Builder $detections) => $suggested($detections)->where('source', '!=', BibDetectionSource::Face);
+        $byFace = fn (Builder $detections) => $suggested($detections)->where('source', BibDetectionSource::Face);
 
         match ($this) {
             self::SoldBibs => $query->where('status', PhotoStatus::Ready)->whereHas(
                 'bibDetections',
                 fn (Builder $detections) => $suggested($detections)->whereIn('bib_number', self::soldBibNumbers()->whereColumn('orders.event_id', 'photos.event_id')),
             ),
-            self::Suggested => $query->where('status', PhotoStatus::Ready)->whereHas('bibDetections', $suggested),
+            self::Suggested => $query->where('status', PhotoStatus::Ready)->whereHas('bibDetections', $read),
+            self::FaceSuggested => $query->where('status', PhotoStatus::Ready)->whereHas('bibDetections', $byFace)->whereDoesntHave('bibDetections', $read),
             self::Unsuggested => $query->pendingBibReview()->whereDoesntHave('bibDetections', $suggested),
             self::WithoutBib => $query->unidentified()->whereNotNull('bibs_reviewed_at'),
             self::All => $query->where('status', PhotoStatus::Ready),

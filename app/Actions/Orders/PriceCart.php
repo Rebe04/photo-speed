@@ -2,14 +2,18 @@
 
 namespace App\Actions\Orders;
 
+use App\Actions\PublicEvents\GetBibFaces;
 use App\Actions\PublicEvents\GetSelfieResults;
 use App\Enums\BibDetectionStatus;
 use App\Enums\PhotoStatus;
 use App\Models\BibDetection;
 use App\Models\Event;
+use App\Models\FacePerson;
 use App\Models\Photo;
+use App\Support\BibFaceChoice;
 use App\Support\BibNumber;
 use App\Support\CartLine;
+use App\Support\PackagePhotos;
 use App\Support\PricedCart;
 use App\Support\SelfieMatch;
 use Carbon\CarbonImmutable;
@@ -26,23 +30,31 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * - La foto suelta, siempre a su precio normal, también en la preventa.
  * - El paquete, con `Event::packagePriceAt()`, solo si su dorsal o su
  *   persona ya tiene fotos listas (§3.3, 1.15c).
- * - El paquete por cara, solo si su persona es la de la búsqueda por selfie
- *   de esta sesión. Si esa persona ya tiene dorsal, es el paquete del dorsal.
+ * - El paquete de una persona (1.36), solo si es la de esta sesión: la de
+ *   su búsqueda por selfie o la cara que eligió para su dorsal. Cubre sus
+ *   fotos y las de su dorsal leído sin cara (PackagePhotos).
+ * - El paquete solo del dorsal, solo si ese dorsal no tiene caras: con
+ *   caras, el comprador elige la suya primero.
  *
  * Se quitan, con su motivo, lo que ya no se vende, lo repetido y las fotos
  * sueltas que un paquete del mismo carrito ya incluye.
  */
 class PriceCart
 {
-    public function __construct(private readonly GetSelfieResults $selfieResults) {}
+    public function __construct(
+        private readonly GetSelfieResults $selfieResults,
+        private readonly GetBibFaces $bibFaces,
+    ) {}
 
     /**
      * @param  list<array{id: string, type: string, photo?: int|null, bib?: string|null, person?: int|null}>  $items
      * @param  SelfieMatch|null  $match  la búsqueda por selfie de la sesión en este evento
+     * @param  BibFaceChoice|null  $choice  la cara que eligió en esta sesión para su dorsal (1.36)
      */
-    public function handle(Event $event, array $items, ?SelfieMatch $match, ?CarbonImmutable $at = null): PricedCart
+    public function handle(Event $event, array $items, ?SelfieMatch $match, ?CarbonImmutable $at = null, ?BibFaceChoice $choice = null): PricedCart
     {
         $at ??= CarbonImmutable::now();
+        $people = $this->sessionPeople($event, $match, $choice);
 
         /** @var array<string, CartLine> $lines por id del carrito */
         $lines = [];
@@ -72,7 +84,7 @@ class PriceCart
         // Primero los paquetes: de ellos depende qué fotos sueltas sobran.
         foreach ($items as $item) {
             if ($item['type'] === 'package') {
-                $keep($item, $this->package($event, $item, $match, $at));
+                $keep($item, $this->package($event, $item, $people, $at));
             }
         }
 
@@ -102,8 +114,9 @@ class PriceCart
 
     /**
      * @param  array{id: string, type: string, photo?: int|null, bib?: string|null, person?: int|null}  $item
+     * @param  Closure(): array<int, array{person: FacePerson, bib: string|null}>  $people
      */
-    private function package(Event $event, array $item, ?SelfieMatch $match, CarbonImmutable $at): CartLine|string
+    private function package(Event $event, array $item, Closure $people, CarbonImmutable $at): CartLine|string
     {
         // Antes de abrir las ventas solo se vende el paquete en preventa (1.33).
         if (! $event->salesOpen($at) && ! $event->isPresaleOpen($at)) {
@@ -111,7 +124,7 @@ class PriceCart
         }
 
         if (($item['person'] ?? null) !== null) {
-            return $this->personPackage($event, $item['id'], (int) $item['person'], $match, $at);
+            return $this->personPackage($event, $item['id'], (int) $item['person'], $people(), $at);
         }
 
         $bib = BibNumber::normalize((string) ($item['bib'] ?? ''));
@@ -120,7 +133,49 @@ class PriceCart
             return __('This package is no longer for sale.');
         }
 
+        // Un dorsal con caras se compra eligiendo la suya (1.36): así no se
+        // lleva las fotos de otra persona que quedó con su número.
+        if ($this->bibFaces->people($event, $bib) !== []) {
+            return __('Choose your face to buy the package of bib :bib.', ['bib' => BibNumber::pad((int) $bib, $event->rules?->bib_digits)]);
+        }
+
         return $this->bibPackage($event, $item['id'], $bib, $at);
+    }
+
+    /**
+     * Las personas que esta sesión puede comprar, con su dorsal: la cara que
+     * eligió para su dorsal, si todavía es una de las de ese dorsal, y la de
+     * su búsqueda por selfie, con el dorsal que le dio la cara (1.36).
+     *
+     * @return Closure(): array<int, array{person: FacePerson, bib: string|null}>
+     */
+    private function sessionPeople(Event $event, ?SelfieMatch $match, ?BibFaceChoice $choice): Closure
+    {
+        $people = null;
+
+        return function () use (&$people, $event, $match, $choice): array {
+            if ($people !== null) {
+                return $people;
+            }
+
+            $people = [];
+
+            if ($choice !== null && in_array($choice->person, $this->bibFaces->people($event, $choice->bib), true)) {
+                $person = FacePerson::query()->whereBelongsTo($event)->find($choice->person);
+
+                if ($person !== null) {
+                    $people[$person->id] = ['person' => $person, 'bib' => $choice->bib];
+                }
+            }
+
+            $selfie = $match !== null ? $this->selfieResults->person($event, $match) : null;
+
+            if ($selfie !== null) {
+                $people[$selfie->id] ??= ['person' => $selfie, 'bib' => $selfie->bib_number];
+            }
+
+            return $people;
+        };
     }
 
     /**
@@ -163,33 +218,30 @@ class PriceCart
     }
 
     /**
-     * El paquete por cara (§3.3): solo el de la persona de la búsqueda por
-     * selfie de esta sesión, para que nadie compre las fotos de la cara de
-     * otro. Es la primera persona de la búsqueda que todavía existe.
+     * El paquete de una persona (§3.3, 1.36): solo el de una persona de esta
+     * sesión, para que nadie compre las fotos de la cara de otro. Cubre sus
+     * fotos y las de su dorsal leído sin cara.
+     *
+     * @param  array<int, array{person: FacePerson, bib: string|null}>  $people
      */
-    private function personPackage(Event $event, string $id, int $personId, ?SelfieMatch $match, CarbonImmutable $at): CartLine|string
+    private function personPackage(Event $event, string $id, int $personId, array $people, CarbonImmutable $at): CartLine|string
     {
-        if ($match === null) {
-            return __('Your selfie search expired. Search again with your selfie to buy this package.');
+        if ($people === []) {
+            return __('Your search expired. Search again by bib or with your selfie to buy this package.');
         }
 
-        $person = $this->selfieResults->person($event, $match);
-
-        if ($person === null || $person->id !== $personId) {
-            return __('This package is not from your last selfie search. Search again with your selfie to buy it.');
+        if (! isset($people[$personId])) {
+            return __('This package is not from your last search. Search again to buy it.');
         }
 
-        // Su persona ya tiene dorsal: el paquete es el de ese dorsal.
-        if ($person->bib_number !== null) {
-            return $this->bibPackage($event, $id, $person->bib_number, $at);
-        }
+        ['person' => $person, 'bib' => $bib] = $people[$personId];
 
-        // Sin caras (el evento borró sus datos faciales, 1.11d) no cubre nada.
-        if (! $this->readyPhotos($event)->whereHas('faceDetections', fn (Builder $faces) => $faces->where('face_person_id', $person->id))->exists()) {
+        // Sin fotos (el evento borró sus datos faciales, 1.11d) no se vende.
+        if (! PackagePhotos::query($event->id, $bib, $person->id)->exists()) {
             return __('This package no longer has photos.');
         }
 
-        return CartLine::personPackage($id, $person, (int) $event->packagePriceAt($at));
+        return CartLine::personPackage($id, $person, $bib, (int) $event->packagePriceAt($at));
     }
 
     /**
@@ -214,7 +266,7 @@ class PriceCart
             ->with([
                 'photographer.photographerProfile',
                 'faceDetections:id,photo_id,face_person_id',
-                'bibDetections' => fn (Relation $detections) => $detections->select(['id', 'photo_id', 'bib_number', 'status'])->where('status', BibDetectionStatus::Confirmed),
+                'bibDetections' => fn (Relation $detections) => $detections->select(['id', 'photo_id', 'face_detection_id', 'bib_number', 'status'])->where('status', BibDetectionStatus::Confirmed),
             ])
             ->get()
             ->keyBy('id');

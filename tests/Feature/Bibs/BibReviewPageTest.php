@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\BibDetectionSource;
 use App\Enums\OrderItemType;
 use App\Enums\PhotoStatus;
 use App\Enums\Role;
@@ -62,7 +63,7 @@ test('the organizer opens the photos with suggestions first', function () {
             ->component('organizer/events/bibs')
             ->where('event.id', $this->event->id)
             ->where('filter', 'suggested')
-            ->where('counts', ['sold-bibs' => 0, 'suggested' => 2, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 6, 'assigned' => 0])
+            ->where('counts', ['sold-bibs' => 0, 'suggested' => 2, 'face-suggested' => 0, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 6, 'assigned' => 0])
             ->has('photos', 2)
             ->where('photos.0.id', $photos['suggested']->id)
             ->where('photos.0.name', $photos['suggested']->original_name)
@@ -131,7 +132,7 @@ test('with sold bibs to confirm it opens their photos first, one buyer after ano
         ->get(route('organizer.events.bibs.index', $this->event))
         ->assertInertia(fn (Assert $page) => $page
             ->where('filter', 'sold-bibs')
-            ->where('counts', ['sold-bibs' => 2, 'suggested' => 3, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 7, 'assigned' => 0])
+            ->where('counts', ['sold-bibs' => 2, 'suggested' => 3, 'face-suggested' => 0, 'unsuggested' => 2, 'without-bib' => 1, 'all' => 7, 'assigned' => 0])
             // Por dorsal (575 antes que 1000), no por la hora de la foto.
             ->where('photos', fn ($list) => collect($list)->pluck('id')->all() === [$photos['mixed']->id, $early->id])
             ->where('photos.0.bibs.0.number', '575')
@@ -250,4 +251,22 @@ test('the pending photos of an event do not count other events or photos still p
     expect($this->event->photos()->pendingBibReview()->count())->toBe(4)
         // Para el competidor, la foto con un dorsal confirmado ya está identificada.
         ->and($this->event->photos()->unidentified()->count())->toBe(4);
+});
+
+test('the bibs suggested by a face go apart from the doubtful readings (1.36)', function () {
+    $byFace = Photo::factory()->uploadedBy($this->enrollment)->ready()->create();
+    BibDetection::factory()->for($byFace)->suggested()->create(['bib_number' => '6', 'source' => BibDetectionSource::Face]);
+    // Una lectura dudosa del OCR manda: la foto sigue en «Con sugerencia».
+    $both = Photo::factory()->uploadedBy($this->enrollment)->ready()->create();
+    BibDetection::factory()->for($both)->suggested()->create(['bib_number' => '6', 'source' => BibDetectionSource::Face]);
+    BibDetection::factory()->for($both)->suggested()->create(['bib_number' => '9']);
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.bibs.index', [$this->event, 'filter' => 'face-suggested']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filter', 'face-suggested')
+            ->where('counts.suggested', 1)
+            ->where('counts.face-suggested', 1)
+            ->has('photos', 1)
+            ->where('photos.0.id', $byFace->id));
 });

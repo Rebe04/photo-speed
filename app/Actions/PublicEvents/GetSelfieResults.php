@@ -20,9 +20,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * Muestra las fotos de las personas que encontró el selfie y de sus caras
  * borrosas sin persona, también las que no tienen su dorsal legible (§5.1).
  * Su persona es la de la coincidencia más parecida, y de ella sale el
- * paquete (§3.3): el de su dorsal si lo tiene, con las fotos de ese dorsal,
- * y si no, el de su cara. Las fotos que el paquete no cubre se venden
- * sueltas. En el orden en que se tomaron y sin paginar, como por dorsal.
+ * paquete (§3.3, 1.36): las fotos de su cara y las de su dorsal, si la cara
+ * le dio uno, leído sin ninguna cara. Las fotos que el paquete no cubre se
+ * venden sueltas. En el orden en que se tomaron y sin paginar, como por dorsal.
  */
 class GetSelfieResults
 {
@@ -54,25 +54,28 @@ class GetSelfieResults
             ->with([
                 'photographer.photographerProfile',
                 'faceDetections:id,photo_id,face_person_id',
-                'bibDetections' => fn (Relation $detections) => $detections->select(['id', 'photo_id', 'bib_number', 'status'])->where('status', BibDetectionStatus::Confirmed),
+                'bibDetections' => fn (Relation $detections) => $detections->select(['id', 'photo_id', 'face_detection_id', 'bib_number', 'status'])->where('status', BibDetectionStatus::Confirmed),
             ])
             ->orderByRaw('taken_at is null, taken_at')
             ->orderBy('id')
             ->get();
 
-        // Lo que cubre el paquete, con la fórmula de acceso (§7).
-        [$covered, $others] = $photos->partition(fn (Photo $photo): bool => match (true) {
-            $person === null => false,
-            $bib !== null => $photo->bibDetections->contains(fn (BibDetection $detection): bool => $detection->bib_number === $bib),
-            default => $photo->faceDetections->contains(fn (FaceDetection $face): bool => $face->face_person_id === $person->id),
-        });
+        // Lo que cubre el paquete, con la fórmula de acceso (§7, PackagePhotos):
+        // las fotos de su cara y las de su dorsal leído sin cara (1.36). Las
+        // de su número unido a la cara de otro quedan aparte, sueltas.
+        [$covered, $others] = $photos->partition(fn (Photo $photo): bool => $person !== null && (
+            $photo->faceDetections->contains(fn (FaceDetection $face): bool => $face->face_person_id === $person->id)
+            || ($bib !== null && $photo->bibDetections->contains(
+                fn (BibDetection $detection): bool => $detection->bib_number === $bib && $detection->face_detection_id === null,
+            ))
+        ));
 
         $present = fn (Photo $photo): array => PublicPhoto::present($photo, $event->name);
 
         return [
             'event' => $this->publicEvent->summary($event),
             // Un paquete que no cubre ninguna foto no se ofrece (el evento borró sus caras, 1.11d).
-            'package' => $person !== null && $covered->isNotEmpty() ? ['bib' => $bib, 'person' => $bib === null ? $person->id : null] : null,
+            'package' => $person !== null && $covered->isNotEmpty() ? ['bib' => $bib, 'person' => $person->id] : null,
             'photos' => array_values($covered->map($present)->all()),
             'otherPhotos' => array_values($others->map($present)->all()),
         ];

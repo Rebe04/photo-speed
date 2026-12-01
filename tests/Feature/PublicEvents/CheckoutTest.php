@@ -281,7 +281,7 @@ test('the face package needs a selfie search in the session', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->where('lines', [])
             ->where('removed.0.person', $person->id)
-            ->where('removed.0.reason', 'Tu búsqueda por selfie venció. Vuelve a buscarte con un selfie para comprar este paquete.'));
+            ->where('removed.0.reason', 'Tu búsqueda venció. Vuelve a buscar tu dorsal o búscate con un selfie para comprar este paquete.'));
 });
 
 test('nobody buys the face package of someone else', function () {
@@ -295,20 +295,19 @@ test('nobody buys the face package of someone else', function () {
     checkout($this->event, [personPackageItem($similar)])
         ->assertInertia(fn (Assert $page) => $page
             ->where('lines', [])
-            ->where('removed.0.reason', 'Este paquete no es de tu última búsqueda por selfie. Vuelve a buscarte con un selfie para comprarlo.'));
+            ->where('removed.0.reason', 'Este paquete no es de tu última búsqueda. Vuelve a buscarte para comprarlo.'));
 });
 
-test('the face package of a person who got a bib becomes the package of that bib', function () {
+test('the face package of a person who got a bib keeps the person and takes that bib', function () {
     $person = FacePerson::factory()->for($this->event)->create(['bib_number' => '88']);
     photoWithBib($this->enrollment, '88');
     $this->withSession(selfieSession($this->event, [$person]));
 
-    checkout($this->event, [personPackageItem($person), bibPackageItem('88')])
+    checkout($this->event, [personPackageItem($person)])
         ->assertInertia(fn (Assert $page) => $page
             ->has('lines', 1)
             ->where('lines.0.bib', '88')
-            ->where('lines.0.person', null)
-            ->where('removed.0.reason', 'Ya está en tu carrito.'));
+            ->where('lines.0.person', $person->id));
 });
 
 test('a face package without photos is not sold', function () {
@@ -527,7 +526,6 @@ test('a cart with the wrong shape is refused', function (array $items) {
     'empty' => [[]],
     'unknown type' => [[['id' => 'x', 'type' => 'coupon']]],
     'photo without id' => [[['id' => 'x', 'type' => 'photo']]],
-    'package of a bib and a person' => [[['id' => 'x', 'type' => 'package', 'bib' => '7', 'person' => 3]]],
     'package of nobody' => [[['id' => 'x', 'type' => 'package']]],
     'repeated ids' => [[['id' => 'x', 'type' => 'photo', 'photo' => 1], ['id' => 'x', 'type' => 'photo', 'photo' => 2]]],
 ]);

@@ -18,6 +18,7 @@ use App\Models\Event;
 use App\Models\Order;
 use App\Models\User;
 use App\Policies\OrderPolicy;
+use App\Support\BibFaceChoice;
 use App\Support\CartLine;
 use App\Support\GuestOrders;
 use App\Support\OrderLine;
@@ -234,7 +235,8 @@ class CheckoutController extends Controller
     private function price(Request $request, Event $event, array $items, PriceCart $priceCart, bool $prune = true): PricedCart
     {
         $match = SelfieMatch::fromSession($request->session()->get(SelfieMatch::sessionKey($event->id)));
-        $cart = $priceCart->handle($event, $items, $match);
+        $choice = BibFaceChoice::fromSession($request->session()->get(BibFaceChoice::sessionKey($event->id)));
+        $cart = $priceCart->handle($event, $items, $match, choice: $choice);
 
         if (! $prune) {
             return $cart;
