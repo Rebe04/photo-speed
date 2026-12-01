@@ -148,6 +148,13 @@ Detalles (tarea 1.15):
     - **Nadie maneja la suya:** un admin que además fotografía u organiza no prepara, registra ni cancela su propia liquidación; lo hace otro admin, como en las verificaciones (§2.2). El superadmin sí maneja la suya.
     - **Liquidar ahora (solo el superadmin, por evento):** en Ventas → el evento, deja disponible ya, sin esperar los días de retención ni el retracto, todo lo pendiente de fotógrafos y organizador de ese evento. Solo si su subida ya venció: los paquetes se reparten al cerrarla, y con la subida abierta otra foto cambiaría lo ya liquidado. Los paquetes que `sales:settle` todavía no repartió se reparten en ese momento, si las fotos terminaron de procesarse. Después se prepara y registra cada liquidación como siempre. Queda en el log quién lo hizo, el evento y el monto. Si luego un comprador pide el retracto de una orden cuyas partes ya se pagaron, el retracto se hace igual: esas partes se quedan (el fotógrafo ya cobró) y la plataforma asume la devolución; si están en un borrador, hay que cancelarlo antes.
     - **Solo a verificados:** en cada rol del que tiene partes, fotógrafo verificado u organizador aprobado, porque la verificación comprueba que la cuenta de pago es suya (§2.2). Mientras tanto su saldo espera, y Finanzas lo marca «Sin verificar».
+- **Costo de transferencia (1.39):** de cada liquidación se descuenta un costo de transferencia y gestión del pago, que queda para la plataforma: cubre la transferencia y a la persona que hace los pagos.
+    - **Fórmula:** el 2% del monto de la liquidación, redondeado hacia abajo, hasta $8.000 (unos US$2) por liquidación. Por liquidación y no por venta, porque el costo es por transferencia. Con un fijo, quien gana poco pagaría proporcionalmente mucho (un fijo de $8.000 sobre $50.000 sería el 16%). El tope evita cobrar de más a quien más vende. Ejemplos: $50.000 → $1.000; $150.000 → $3.000; $400.000 o más → $8.000.
+    - **Sobre la liquidación entera:** como fotógrafo y como organizador, porque es una sola transferencia.
+    - **Configurable** en Comisiones (`platform_settings.transfer_fee_bps` y `transfer_fee_cap`), hasta el 5% y $20.000. Queda fijo en el borrador al prepararlo (`payouts.transfer_fee`): cambiarlo después no toca los borradores. Las liquidaciones anteriores, sin descuento.
+    - **No cambia el libro contable ni las condiciones de los eventos:** las comisiones, el reparto y las partes de cada venta siguen iguales. `payouts.amount` sigue siendo la suma de sus partes, y se transfiere `amount − transfer_fee`.
+    - **Dónde se ve:** el borrador del admin muestra el saldo, el costo y lo que hay que transferir. Finanzas, lo retenido de las liquidaciones pagadas. El panel del fotógrafo y del organizador no lo muestra: siguen con lo que ganaron. Solo el correo del pago lo cuenta: «Tu saldo disponible era de $150.000; descontamos $3.000 por costos de transferencia y gestión del pago».
+    - **Términos:** los de fotógrafos y organizadores lo dicen, con los valores de Comisiones (versión 2026-12-01). Se acordó con ellos por fuera: no se les avisa por correo ni vuelven a aceptar los términos.
 
 ### 3.5 Cupones de descuento (tareas 1.27 y 1.27b)
 
@@ -1225,6 +1232,12 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - Migración nueva: `photos.uploaded_by`.
         - `CreatePhotoUploads` y `ConfirmPhotoUpload` reciben quién sube (`$uploadedBy`): sin la ventana de subida, con el mismo cupo. `GetAdminPhotoUploader`, `Admin\PhotoUploadController` y `EventPolicy::uploadPhotosFor`. Rutas `admin.events.photos.create`, `.upload-urls` y `.store` (estas dos con el fotógrafo en la ruta).
         - Página `admin/events/upload` con el subidor del fotógrafo (`usePhotoUploadQueue`), y el botón en Ventas → el evento.
+- [x] 1.39 Costo de transferencia en las liquidaciones (§3.4, «Costo de transferencia»)
+    - Hecho (2026-12-01):
+        - Migración nueva: `platform_settings.transfer_fee_bps` (200) y `transfer_fee_cap` ($8.000), y `payouts.transfer_fee`.
+        - `PlatformSetting::transferFee()`, `Payout::transferAmount()`; `PreparePayout` fija el costo en el borrador.
+        - Comisiones: los dos campos en «Liquidaciones». Finanzas: el borrador muestra lo que hay que transferir, y el libro, lo retenido.
+        - El correo `PayoutPaid` dice lo transferido y lo descontado. Los términos de fotógrafos y organizadores, con su versión nueva.
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2

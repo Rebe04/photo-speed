@@ -23,7 +23,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property int $id
  * @property int $beneficiary_id
- * @property int $amount pesos colombianos enteros
+ * @property int $amount pesos colombianos enteros: la suma de sus partes del libro
+ * @property int $transfer_fee el costo de transferencia que se descontó (§3.4, 1.39), fijo al prepararla
  * @property PayoutMethod $method
  * @property array<string, string> $destination
  * @property string|null $reference de la transferencia o del envío
@@ -73,6 +74,14 @@ class Payout extends Model
     }
 
     /**
+     * Lo que se le transfiere: sus partes menos el costo de transferencia.
+     */
+    public function transferAmount(): int
+    {
+        return $this->amount - $this->transfer_fee;
+    }
+
+    /**
      * A dónde se transfiere, completo, para el admin.
      *
      * @return array{method: string, bank: string|null, accountType: string|null, number: string, holderName: string, holderDocument: string}
@@ -89,6 +98,7 @@ class Payout extends Model
     {
         return [
             'amount' => 'integer',
+            'transfer_fee' => 'integer',
             'method' => PayoutMethod::class,
             'destination' => 'encrypted:array',
             'status' => PayoutStatus::class,

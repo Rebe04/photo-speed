@@ -14,6 +14,10 @@ type PayoutsProps = {
         id: number;
         beneficiary: { id: number; name: string };
         amount: number;
+        /** El costo de transferencia (1.39). */
+        transferFee: number;
+        /** Lo que se transfiere. */
+        transferAmount: number;
         method: PayoutMethod;
         last4: string;
         reference: string | null;
@@ -101,7 +105,7 @@ export default function Payouts({ payouts, pagination }: PayoutsProps) {
                                         )}
                                     </div>
                                     <p className="text-figure text-xl font-medium">
-                                        {formatCop(payout.amount)}
+                                        {formatCop(payout.transferAmount)}
                                     </p>
                                     <ChevronRight
                                         aria-hidden

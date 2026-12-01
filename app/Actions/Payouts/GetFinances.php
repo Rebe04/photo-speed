@@ -72,6 +72,7 @@ class GetFinances
                 ->map(fn (Payout $payout): array => [
                     'id' => $payout->id,
                     'amount' => $payout->amount,
+                    'transferAmount' => $payout->transferAmount(),
                     'createdAt' => $payout->created_at?->toIso8601String(),
                     'beneficiary' => ['id' => $payout->beneficiary_id, 'name' => $payout->beneficiary->name],
                 ])
@@ -213,6 +214,10 @@ class GetFinances
                 'orders' => (int) ($withdrawn->orders ?? 0),
                 'gatewayFees' => (int) ($withdrawn->fees ?? 0),
             ],
+            // Lo que la plataforma se quedó de las liquidaciones pagadas por
+            // costos de transferencia (1.39). Está dentro de lo que se les
+            // debía a fotógrafos y organizadores: no cambia el cuadre.
+            'transferFees' => (int) DB::table('payouts')->where('status', PayoutStatus::Paid->value)->sum('transfer_fee'),
         ];
     }
 }

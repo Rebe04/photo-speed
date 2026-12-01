@@ -33,6 +33,8 @@ class PlatformSettingsController extends Controller
                 'minPhotoFee' => $settings->min_photo_fee,
                 'minPackageFee' => $settings->min_package_fee,
                 'balanceHoldDays' => $settings->balance_hold_days,
+                'transferFeeBps' => $settings->transfer_fee_bps,
+                'transferFeeCap' => $settings->transfer_fee_cap,
             ],
             // Los paquetes del evento patrocinado (§3.6, 1.28b), con el precio
             // de cada predefinido como lo pagaría el organizador.

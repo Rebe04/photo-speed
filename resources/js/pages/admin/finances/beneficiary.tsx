@@ -49,7 +49,12 @@ type BeneficiaryProps = {
     /** La liquidación preparada que falta transferir. */
     draft: {
         id: number;
+        /** La suma de sus partes. */
         amount: number;
+        /** El costo de transferencia (1.39), fijo al prepararla. */
+        transferFee: number;
+        /** Lo que se transfiere: el monto menos ese costo. */
+        transferAmount: number;
         createdAt: string | null;
         createdBy: string;
         /** La cuenta al prepararla: a esta se transfiere. */
@@ -58,6 +63,8 @@ type BeneficiaryProps = {
     payouts: {
         id: number;
         amount: number;
+        transferFee: number;
+        transferAmount: number;
         method: PayoutMethod;
         last4: string;
         reference: string;
@@ -198,9 +205,17 @@ export default function Beneficiary({
                                                 ` · ${payout.paidBy}`}
                                         </p>
                                     </div>
-                                    <p className="text-figure font-medium">
-                                        {formatCop(payout.amount)}
-                                    </p>
+                                    <div className="text-right">
+                                        <p className="text-figure font-medium">
+                                            {formatCop(payout.transferAmount)}
+                                        </p>
+                                        {payout.transferFee > 0 && (
+                                            <p className="text-exif text-muted-foreground">
+                                                −{formatCop(payout.transferFee)}{' '}
+                                                transferencia
+                                            </p>
+                                        )}
+                                    </div>
                                 </li>
                             ))}
                         </ul>
@@ -339,10 +354,36 @@ function DraftPayout({
                         ` el ${formatShortDate(draft.createdAt)}`}{' '}
                     por {draft.createdBy}
                 </p>
-                <p className="text-figure text-3xl font-medium">
-                    {formatCop(draft.amount)}
-                </p>
+                <div className="text-right">
+                    <p className="text-exif text-muted-foreground">
+                        Transfiere
+                    </p>
+                    <p className="text-figure text-3xl font-medium">
+                        {formatCop(draft.transferAmount)}
+                    </p>
+                </div>
             </div>
+
+            {draft.transferFee > 0 && (
+                <dl className="grid gap-1 text-sm">
+                    <div className="flex items-baseline justify-between gap-4">
+                        <dt className="text-muted-foreground">
+                            Saldo disponible
+                        </dt>
+                        <dd className="text-figure">
+                            {formatCop(draft.amount)}
+                        </dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-4">
+                        <dt className="text-muted-foreground">
+                            Costo de transferencia, para la plataforma
+                        </dt>
+                        <dd className="text-figure">
+                            −{formatCop(draft.transferFee)}
+                        </dd>
+                    </div>
+                </dl>
+            )}
 
             <div className="grid gap-2">
                 <p className="text-sm font-medium">Transfiere a</p>
@@ -415,7 +456,10 @@ function DraftPayout({
                 )}
             </Form>
 
-            <CancelDraftDialog draftId={draft.id} amount={draft.amount} />
+            <CancelDraftDialog
+                draftId={draft.id}
+                amount={draft.transferAmount}
+            />
         </div>
     );
 }

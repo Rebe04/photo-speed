@@ -17,6 +17,10 @@ export type LegalPageProps = {
         maxOrganizerBps: number;
         minPhotoPrice: number;
         minPackagePrice: number;
+        /** Costo de transferencia de cada liquidación, en puntos básicos (1.39). */
+        transferFeeBps: number;
+        /** Su tope, en pesos. */
+        transferFeeCap: number;
     };
     faceDataRetentionDays: number;
     /** Años que se guardan las fotos, desde la fecha del evento. */

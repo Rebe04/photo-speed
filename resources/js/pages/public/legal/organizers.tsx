@@ -295,6 +295,16 @@ export default function Organizers({
                             luego lo recibes en tu cuenta registrada, como los
                             fotógrafos.
                         </li>
+                        {fees.transferFeeBps > 0 && (
+                            <li>
+                                De cada pago descontamos un costo de
+                                transferencia y gestión del pago: el{' '}
+                                {formatBps(fees.transferFeeBps)} de lo que te
+                                pagamos, hasta {formatCop(fees.transferFeeCap)}{' '}
+                                por pago. En el correo de cada pago te contamos
+                                cuánto fue.
+                            </li>
+                        )}
                         <li>
                             Eres responsable de tus impuestos. Si la ley nos
                             obliga a hacer una retención, la hacemos y te damos
