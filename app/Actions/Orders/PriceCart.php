@@ -208,13 +208,28 @@ class PriceCart
 
     private function bibPackage(Event $event, string $id, string $bib, CarbonImmutable $at): CartLine|string
     {
-        if ($this->readyPhotos($event)->whereHas('bibDetections', $this->confirmedBib($bib))->exists()) {
-            return CartLine::bibPackage($id, $bib, (int) $event->packagePriceAt($at));
-        }
+        $photos = $this->readyPhotos($event)->whereHas('bibDetections', $this->confirmedBib($bib))->count();
 
         // Un paquete solo se vende a quien ya tiene fotos, también en la
         // preventa (§3.3, 1.15c).
-        return __('There are no photos with bib :bib yet.', ['bib' => BibNumber::pad((int) $bib, $event->rules?->bib_digits)]);
+        if ($photos === 0) {
+            return __('There are no photos with bib :bib yet.', ['bib' => BibNumber::pad((int) $bib, $event->rules?->bib_digits)]);
+        }
+
+        return $this->belowMinimum($event, $photos, $at) ?? CartLine::bibPackage($id, $bib, (int) $event->packagePriceAt($at));
+    }
+
+    /**
+     * Con menos fotos que el mínimo de las reglas el paquete no se vende:
+     * sus sueltas salen más baratas (§3.3, 1.40). Null: alcanza.
+     */
+    private function belowMinimum(Event $event, int $photos, CarbonImmutable $at): ?string
+    {
+        $minimum = $event->packageMinPhotosAt($at);
+
+        return $photos < $minimum
+            ? (string) __('The package is offered from :count photos. Buy your photos separately.', ['count' => $minimum])
+            : null;
     }
 
     /**
@@ -236,12 +251,14 @@ class PriceCart
 
         ['person' => $person, 'bib' => $bib] = $people[$personId];
 
+        $photos = PackagePhotos::query($event->id, $bib, $person->id)->count();
+
         // Sin fotos (el evento borró sus datos faciales, 1.11d) no se vende.
-        if (! PackagePhotos::query($event->id, $bib, $person->id)->exists()) {
+        if ($photos === 0) {
             return __('This package no longer has photos.');
         }
 
-        return CartLine::personPackage($id, $person, $bib, (int) $event->packagePriceAt($at));
+        return $this->belowMinimum($event, $photos, $at) ?? CartLine::personPackage($id, $person, $bib, (int) $event->packagePriceAt($at));
     }
 
     /**

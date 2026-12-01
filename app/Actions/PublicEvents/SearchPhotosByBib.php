@@ -66,7 +66,7 @@ class SearchPhotosByBib
 
             return [
                 ...$result,
-                'package' => $photos->isNotEmpty() ? ['bib' => $bib, 'person' => null] : null,
+                'package' => $this->sellsPackage($event, $photos->count()) ? ['bib' => $bib, 'person' => null] : null,
                 'photos' => array_values($photos->map($present)->all()),
             ];
         }
@@ -88,10 +88,20 @@ class SearchPhotosByBib
         return [
             ...$result,
             'chosen' => $public($chosen),
-            'package' => $covered->isNotEmpty() ? ['bib' => $bib, 'person' => $chosen['person']] : null,
+            'package' => $this->sellsPackage($event, $covered->count()) ? ['bib' => $bib, 'person' => $chosen['person']] : null,
             'photos' => array_values($covered->map($present)->all()),
             'otherPhotos' => array_values($others->map($present)->all()),
         ];
+    }
+
+    /**
+     * El paquete se ofrece si cubre las fotos del mínimo (§3.3, 1.40): al
+     * menos una, y en la venta normal las de las reglas. Con menos, las
+     * fotos se compran sueltas. El carrito lo vuelve a revisar (PriceCart).
+     */
+    private function sellsPackage(Event $event, int $photos): bool
+    {
+        return $photos > 0 && $photos >= $event->packageMinPhotosAt();
     }
 
     /**

@@ -243,6 +243,33 @@ export default function EventRulesPage({
                                             className="h-11 sm:h-9"
                                         />
                                     </Field>
+                                    {/* Con menos fotos, sus sueltas salen más baratas (1.40). */}
+                                    <Field
+                                        id="package_min_photos"
+                                        label="Paquete desde"
+                                        hint="Fotos que necesita un competidor para que se le ofrezca el paquete. Con menos, compra sus fotos sueltas. En la preventa basta una."
+                                        error={errors.package_min_photos}
+                                    >
+                                        <Input
+                                            id="package_min_photos"
+                                            name="package_min_photos"
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={1}
+                                            max={20}
+                                            defaultValue={
+                                                rules?.packageMinPhotos ?? 4
+                                            }
+                                            required
+                                            aria-describedby="package_min_photos-hint"
+                                            aria-invalid={
+                                                errors.package_min_photos
+                                                    ? true
+                                                    : undefined
+                                            }
+                                            className="h-11 font-mono tabular-nums sm:h-9"
+                                        />
+                                    </Field>
                                 </div>
                             </Fieldset>
 

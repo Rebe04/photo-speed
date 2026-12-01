@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $package_price
  * @property int|null $presale_package_price
  * @property CarbonImmutable|null $presale_ends_at cierre de la preventa que fijó el organizador; null: con la subida (1.21)
+ * @property int $package_min_photos fotos que el paquete tiene que cubrir para venderse (1.40); ver Event::packageMinPhotosAt()
  * @property int $platform_fee_bps
  * @property int $organizer_fee_bps
  * @property int|null $max_shared_discount_bps el compartido del evento máximo (§3.5, 1.27b); null: sin él
@@ -47,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'photo_price', 'package_price', 'organizer_fee_bps', 'max_shared_discount_bps',
-    'presale_package_price', 'presale_ends_at',
+    'presale_package_price', 'presale_ends_at', 'package_min_photos',
     'max_photographers', 'max_photos_per_photographer', 'enrollment_mode', 'enrollment_deadline',
     'upload_deadline', 'sales_opening', 'sales_start_at', 'sales_end_at', 'bib_min', 'bib_max',
     'bib_digits', 'watermark_text', 'guidelines',
@@ -58,14 +59,21 @@ class EventRule extends Model
     use HasFactory;
 
     /**
-     * Igual que el valor por defecto de la columna: sin elegir, las ventas
-     * abren como siempre (1.33).
+     * Igual que el valor por defecto de las columnas: sin elegir, las ventas
+     * abren como siempre (1.33) y el paquete pide 4 fotos (1.40).
      *
      * @var array<string, mixed>
      */
     protected $attributes = [
         'sales_opening' => 'immediate',
+        'package_min_photos' => self::DEFAULT_PACKAGE_MIN_PHOTOS,
     ];
+
+    /** Desde 4 fotos el paquete ya es un ahorro claro frente a las sueltas (1.40). */
+    public const int DEFAULT_PACKAGE_MIN_PHOTOS = 4;
+
+    /** El tope del campo en las reglas. */
+    public const int MAX_PACKAGE_MIN_PHOTOS = 20;
 
     /**
      * @return BelongsTo<Event, $this>
@@ -94,6 +102,7 @@ class EventRule extends Model
             'package_price' => 'integer',
             'presale_package_price' => 'integer',
             'presale_ends_at' => 'datetime',
+            'package_min_photos' => 'integer',
             'platform_fee_bps' => 'integer',
             'organizer_fee_bps' => 'integer',
             'max_shared_discount_bps' => 'integer',

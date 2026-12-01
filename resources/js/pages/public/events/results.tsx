@@ -11,8 +11,12 @@ import { BibSearch } from '@/components/public/bib-search';
 import { BibSearchToggle } from '@/components/public/bib-search-toggle';
 import { useCart } from '@/components/public/cart';
 import type { PackageOwner } from '@/components/public/cart';
-import { useCartToast } from '@/components/public/cart-toast';
-import { PackageBar, PackageOffer } from '@/components/public/package-offer';
+import { CartToast, useCartToast } from '@/components/public/cart-toast';
+import {
+    PackageBar,
+    PackageMinimumNote,
+    PackageOffer,
+} from '@/components/public/package-offer';
 import { PhotoGrid } from '@/components/public/photo-grid';
 import type { PhotoCartState } from '@/components/public/photo-viewer';
 import { SelfieSearch } from '@/components/public/selfie-search';
@@ -283,6 +287,15 @@ function BibPhotos({
         (event.salesOpen || event.presaleOpen) &&
         owner !== null &&
         photos.length > 0;
+    // Con menos fotos que el mínimo el servidor no ofrece el paquete (1.40):
+    // se compran sueltas.
+    const belowMinimum =
+        !event.sponsored &&
+        !event.salesEnded &&
+        event.salesOpen &&
+        owner === null &&
+        photos.length > 0 &&
+        photos.length < event.packageMinPhotos;
     // Patrocinado (1.28): el paquete se descarga gratis.
     const freePackage =
         event.sponsored &&
@@ -437,6 +450,13 @@ function BibPhotos({
                 />
             )}
 
+            {belowMinimum && (
+                <PackageMinimumNote
+                    className="mt-6"
+                    minimum={event.packageMinPhotos}
+                />
+            )}
+
             {freePackage && (
                 <SponsoredOffer
                     className="mt-6"
@@ -527,7 +547,7 @@ function BibPhotos({
                 />
             )}
 
-            {sellsPackage && (
+            {sellsPackage ? (
                 <PackageBar
                     event={event}
                     photoCount={photos.length}
@@ -535,6 +555,12 @@ function BibPhotos({
                     confirmation={confirmation}
                     onAdd={addPackage}
                     onOpenCart={() => cart.setOpen(true)}
+                />
+            ) : (
+                // Sin la barra del paquete, el aviso de lo agregado va solo.
+                <CartToast
+                    message={confirmation}
+                    className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-30 -translate-x-1/2"
                 />
             )}
         </>

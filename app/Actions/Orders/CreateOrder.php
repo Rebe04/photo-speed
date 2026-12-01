@@ -101,11 +101,14 @@ class CreateOrder
             // Cada paquete guarda las fotos que cubre ahora, las que el
             // comprador vio: las conserva aunque después cambien sus
             // dorsales o sus caras (§3.3, 1.15c). Si entre el precio y aquí
-            // se quedó sin fotos, no se vende: no hay paquetes vacíos.
-            $items->where('type', OrderItemType::Package)->each(function (OrderItem $item) use ($event): void {
+            // se quedó sin fotos, o con menos que el mínimo (1.40), no se
+            // vende: no hay paquetes vacíos.
+            $minimum = $event->packageMinPhotosAt();
+
+            $items->where('type', OrderItemType::Package)->each(function (OrderItem $item) use ($event, $minimum): void {
                 $photos = PackagePhotos::query($event->id, $item->bib_number, $item->face_person_id)->pluck('id');
 
-                if ($photos->isEmpty()) {
+                if ($photos->isEmpty() || $photos->count() < $minimum) {
                     throw ValidationException::withMessages(['cart' => __('Your cart changed. Check it before confirming.')]);
                 }
 

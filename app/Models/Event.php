@@ -187,6 +187,22 @@ class Event extends Model
     }
 
     /**
+     * Fotos que el paquete tiene que cubrir para venderse en un momento dado
+     * (§3.3, 1.40): las de las reglas. En la preventa basta una, porque es
+     * a propósito un paquete incompleto y antes de abrir no hay sueltas; en
+     * el evento patrocinado también, porque no hay sueltas y el paquete es
+     * gratis. Nunca menos de una: no hay paquetes sin fotos (1.15c).
+     */
+    public function packageMinPhotosAt(?CarbonImmutable $at = null): int
+    {
+        if ($this->rules === null || $this->sponsored || $this->isPresaleOpen($at)) {
+            return 1;
+        }
+
+        return max(1, $this->rules->package_min_photos);
+    }
+
+    /**
      * Inscripciones de fotógrafos, en cualquier estado.
      *
      * @return HasMany<EventPhotographer, $this>

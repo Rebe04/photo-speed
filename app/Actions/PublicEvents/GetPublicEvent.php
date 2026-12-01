@@ -73,6 +73,9 @@ class GetPublicEvent
             'photoPrice' => $rules->photo_price,
             'packagePrice' => $event->packagePriceAt(),
             'regularPackagePrice' => $event->sponsored ? 0 : $rules->package_price,
+            // Fotos desde las que se ofrece el paquete (1.40); 1 en la
+            // preventa y en el patrocinado.
+            'packageMinPhotos' => $event->packageMinPhotosAt(),
             // Patrocinado: el competidor descarga gratis el paquete de su
             // dorsal o de su persona; no hay fotos sueltas (§3.6, 1.28).
             'sponsored' => $event->sponsored,

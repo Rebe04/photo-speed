@@ -56,6 +56,7 @@ Un mismo usuario puede tener varios roles.
 | Precio paquete           | `package_price`                    | Todas las fotos del competidor en el evento                          |
 | Precio paquete preventa  | `presale_package_price`            | Opcional. Menor que el paquete y no menos que una foto suelta        |
 | Cierre de la preventa    | `presale_ends_at`                  | Opcional. Abre con la primera foto lista; `null` = con la subida     |
+| Paquete desde            | `package_min_photos`               | Fotos para ofrecer el paquete, de 1 a 20; 4 por defecto (1.40)       |
 | Comisión plataforma      | `platform_fee_bps`                 | La fija el admin (global). El organizador no la puede cambiar        |
 | Comisión organizador     | `organizer_fee_bps`                | La fija el organizador, de 0% hasta el tope que define el admin      |
 | Cupo de fotógrafos       | `max_photographers`                | `null` = sin límite                                                  |
@@ -131,6 +132,7 @@ Detalles (tarea 1.15):
     - **Cuándo (1.15):** `sales:settle` (cada 10 minutos) reparte los paquetes de los eventos con la subida cerrada cuando ya no tienen fotos a medio procesar (en `uploaded` o `processed`, listas sin sus caras registradas, o la identificación por cara pendiente), para que una foto subida justo antes del cierre no quede fuera. A las 24 horas del cierre reparte de todas formas.
     - **Qué fotos:** las que cubre el paquete con la fórmula de acceso (§7), listas. Quedan en `package_snapshots` y la fila sin asignar se cambia por una por fotógrafo, con la misma fecha de disponibilidad. Las que se sumen después siguen en el paquete, pero no cambian el reparto.
 - **No hay paquetes sin fotos (tarea 1.15c, §12 decisión 15):** un paquete solo se vende si su dorsal, o su persona en la búsqueda por selfie, ya tiene al menos una foto lista, en preventa o no. Así no hay paquetes vacíos, ni devoluciones, ni reclamos por ellos.
+- **Mínimo de fotos del paquete (tarea 1.40):** fuera de la preventa, el paquete solo se ofrece y se vende si cubre al menos `package_min_photos` fotos (4 por defecto, como Fotop; el organizador lo cambia en las reglas, de 1 a 20). Con menos, sus fotos sueltas salen más baratas que el paquete: los resultados por dorsal, por cara y por selfie no muestran la oferta, sino «El paquete se ofrece desde N fotos. Las tuyas se compran sueltas.», y el carrito lo quita con ese motivo. Si al confirmar la orden el paquete ya no llega al mínimo (se ocultó una foto), vuelve al resumen. No aplica en la preventa, que es a propósito un paquete incompleto y antes de abrir no tiene sueltas, ni en el evento patrocinado, donde no hay sueltas y el paquete es gratis: ahí basta una foto. Las compras hechas no cambian. Los eventos que ya existían quedaron con 4 (`Event::packageMinPhotosAt()`).
     - **Lo que vio es suyo:** al confirmar la orden, cada paquete guarda las fotos que cubría en ese momento (`order_item_photos`), y al pagarse pasan a sus `entitlement_photos`. Si después se corrige un dorsal, o la identificación por cara lo cambia, el comprador conserva esas fotos y sigue sumando las nuevas de su dorsal o de su persona. El reparto también las cuenta.
     - Por lo mismo, el paquete por cara que se paga después de «borrar mis datos» (la orden quedó pendiente mientras tanto) conserva las fotos que tenía al confirmarla.
     - Si aun así un paquete llegara al reparto sin fotos (no debería pasar), la parte de los fotógrafos va a la plataforma y queda en el log (`critical`) para revisarlo.
@@ -1238,6 +1240,12 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - `PlatformSetting::transferFee()`, `Payout::transferAmount()`; `PreparePayout` fija el costo en el borrador.
         - Comisiones: los dos campos en «Liquidaciones». Finanzas: el borrador muestra lo que hay que transferir, y el libro, lo retenido.
         - El correo `PayoutPaid` dice lo transferido y lo descontado. Los términos de fotógrafos y organizadores, con su versión nueva.
+- [x] 1.40 Mínimo de fotos para el paquete (§3.1 y §3.3, «Mínimo de fotos del paquete»)
+    - Hecho (2026-12-02):
+        - Migración nueva: `event_rules.package_min_photos` (4 por defecto, también para los eventos que ya existían).
+        - `Event::packageMinPhotosAt()`: el de las reglas, o 1 en la preventa y en el patrocinado.
+        - `PriceCart` y `CreateOrder` no venden un paquete por debajo del mínimo; `SearchPhotosByBib`, `GetSelfieResults` y `GetPublicEvent` (`packageMinPhotos`) no lo ofrecen.
+        - Reglas: el campo «Paquete desde» en «Precios». Resultados y selfie: `PackageMinimumNote` en lugar de la oferta (en `/styleguide`).
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2
