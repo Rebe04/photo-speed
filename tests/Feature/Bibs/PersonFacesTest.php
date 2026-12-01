@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Bibs\GetBibPeople;
 use App\Actions\Faces\IdentifyBibsByFace;
 use App\Enums\BibDetectionSource;
 use App\Enums\OrderItemType;
@@ -49,32 +50,58 @@ beforeEach(function () {
     );
 });
 
-test('the organizer finds the people of a bib, the one assigned by hand first and then from the most readings on their faces', function () {
+test('the organizer finds the people of a bib, from the most readings on their faces, before cutting the list', function () {
+    // Como el 026: la que más lo tiene leído tiene el id más alto que las 24 primeras.
+    collect(range(1, GetBibPeople::MAX_PEOPLE))->each(fn () => splitFaceInPhoto($this->enrollment, FacePerson::factory()->for($this->event)->create(), '26'));
     $runner = FacePerson::factory()->for($this->event)->create();
-    splitFaceInPhoto($this->enrollment, $runner, '172');
-    splitFaceInPhoto($this->enrollment, $runner, '172');
-    // Con el 172 una vez sobre su cara, y otra que lo tiene asignado.
-    splitFaceInPhoto($this->enrollment, $this->person, '172');
-    $assigned = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '172']);
-    splitFaceInPhoto($this->enrollment, $assigned);
-    // Otro dorsal.
-    splitFaceInPhoto($this->enrollment, FacePerson::factory()->for($this->event)->create(), '5');
+    splitFaceInPhoto($this->enrollment, $runner, '26');
+    splitFaceInPhoto($this->enrollment, $runner, '26');
+    // Con otro dorsal asignado a mano: el 26 quedó sobre su cara en una foto de grupo.
+    $other = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '319']);
+    splitFaceInPhoto($this->enrollment, $other, '26');
+    splitFaceInPhoto($this->enrollment, $other, '26');
+    splitFaceInPhoto($this->enrollment, $other, '26');
 
     $this->actingAs($this->organizer)
-        ->get(route('organizer.events.bibs.people.index', [$this->event, 'bib' => '0172']))
+        ->get(route('organizer.events.bibs.people.index', [$this->event, 'bib' => '026']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('organizer/events/bib-people')
-            ->where('bib', '172')
+            ->where('bib', '26')
+            ->has('people', GetBibPeople::MAX_PEOPLE)
+            ->where('people.0.id', $runner->id)
+            ->where('people.0.readBib', '26')
+            ->where('people.0.readCount', 2)
+            ->where('people.0.faceCount', 2)
+            ->where('people', fn ($people) => collect($people)->doesntContain('id', $other->id)));
+});
+
+test('a bib assigned by hand lists only the people that have it, as the buyer sees it', function () {
+    // Como el 202: la otra persona tiene el número leído una vez y su propio dorsal asignado.
+    $runner = FacePerson::factory()->for($this->event)->create(['assigned_bib_number' => '202']);
+    splitFaceInPhoto($this->enrollment, $runner, '202');
+    splitFaceInPhoto($this->enrollment, $runner, '202');
+    splitFaceInPhoto($this->enrollment, $this->person, '202');
+    $given = FacePerson::factory()->for($this->event)->create(['bib_number' => '202']);
+    splitFaceInPhoto($this->enrollment, $given);
+
+    $this->actingAs($this->organizer)
+        ->get(route('organizer.events.bibs.people.index', [$this->event, 'bib' => '202']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('people', 1)
+            ->where('people.0.id', $runner->id)
+            ->where('people.0.assigned', true));
+
+    // Sin nadie asignado: las de la lectura primero y al final la que lo recibió de la cara.
+    $runner->forceFill(['assigned_bib_number' => null])->save();
+
+    $this->get(route('organizer.events.bibs.people.index', [$this->event, 'bib' => '202']))
+        ->assertInertia(fn (Assert $page) => $page
             ->has('people', 3)
-            ->where('people.0.id', $assigned->id)
-            ->where('people.0.assigned', true)
-            ->where('people.0.readCount', 0)
-            ->where('people.1.id', $runner->id)
-            ->where('people.1.readBib', '172')
-            ->where('people.1.readCount', 2)
-            ->where('people.1.faceCount', 2)
-            ->where('people.2.id', $this->person->id));
+            ->where('people.0.id', $runner->id)
+            ->where('people.1.id', $this->person->id)
+            ->where('people.2.id', $given->id)
+            ->where('people.2.readCount', 0));
 });
 
 test('the page of a person lists its faces in the order of the photos with what the OCR read on each one', function () {

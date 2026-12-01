@@ -2,59 +2,77 @@
 
 namespace App\Actions\Bibs;
 
-use App\Enums\BibDetectionSource;
-use App\Enums\BibDetectionStatus;
-use App\Enums\PhotoStatus;
-use App\Models\BibDetection;
+use App\Actions\PublicEvents\GetBibFaces;
 use App\Models\Event;
 use App\Models\FacePerson;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * «Personas del dorsal» (docs/ESPECIFICACION.md §5.1, tarea 1.37): desde la
  * revisión, el organizador o el admin buscan un dorsal y ven las personas que
- * lo tienen, para abrir sus caras y separar las que no son. Cuenta la que lo
- * tiene asignado a mano (primero), la que lo recibió de la cara y la que lo
- * tiene leído sobre alguna de sus caras, de la que más veces lo tiene leído a
- * la que menos.
+ * lo tienen, para abrir sus caras, asignarles su dorsal o separar las que no
+ * son.
+ *
+ * Son las mismas que ve quien compra en «¿Cuál eres tú?» (GetBibFaces): si
+ * alguien tiene el dorsal asignado a mano, solo esas personas. Si no, las que
+ * lo tienen leído sobre su cara, de la que más veces a la que menos, y al
+ * final las que lo recibieron de la cara. Nunca las que tienen otro dorsal
+ * asignado a mano: ya se confirmó que no son.
  */
 class GetBibPeople
 {
     public const int MAX_PEOPLE = 24;
 
-    public function __construct(private GetPersonFaces $personFaces) {}
+    public function __construct(
+        private GetPersonFaces $personFaces,
+        private GetBibFaces $bibFaces,
+    ) {}
 
     /**
      * @return list<array<string, mixed>>
      */
     public function handle(Event $event, string $bib): array
     {
-        $read = BibDetection::query()
-            ->join('photos', 'photos.id', '=', 'bib_detections.photo_id')
-            ->join('face_detections', 'face_detections.id', '=', 'bib_detections.face_detection_id')
-            ->where('photos.event_id', $event->id)
-            ->where('photos.status', PhotoStatus::Ready)
-            ->where('bib_detections.bib_number', $bib)
-            ->where('bib_detections.source', '!=', BibDetectionSource::Face)
-            ->where('bib_detections.status', '!=', BibDetectionStatus::Rejected)
-            ->whereNotNull('face_detections.face_person_id')
-            ->distinct()
-            ->pluck('face_detections.face_person_id');
-
-        $people = FacePerson::query()
+        $assigned = FacePerson::query()
             ->whereBelongsTo($event)
-            ->where(fn (Builder $people) => $people
-                ->where('assigned_bib_number', $bib)
-                ->orWhere('bib_number', $bib)
-                ->orWhereIn('id', $read))
+            ->where('assigned_bib_number', $bib)
             ->orderBy('id')
-            ->limit(self::MAX_PEOPLE)
-            ->get()
-            ->map(fn (FacePerson $person): array => $this->personFaces->summary($person, $bib))
-            ->filter(fn (array $person): bool => $person['faceCount'] > 0)
-            // La asignada a mano primero: es la que se confirmó que lo lleva.
-            ->sortBy([['assigned', 'desc'], ['readCount', 'desc'], ['faceCount', 'desc']]);
+            ->get();
 
-        return array_values($people->all());
+        if ($assigned->isNotEmpty()) {
+            return $this->present(array_values($assigned->all()), $bib);
+        }
+
+        // Ordenadas antes de cortar: la que más lo tiene leído puede tener el id más alto.
+        /** @var array<int, int> $readings persona => fotos con el dorsal leído sobre su cara */
+        $readings = $this->bibFaces->readers($event, $bib)
+            ->pluck('readings', 'person')
+            ->map(fn (mixed $count): int => (int) $count)
+            ->all();
+
+        $given = FacePerson::query()
+            ->whereBelongsTo($event)
+            ->where('bib_number', $bib)
+            ->whereNull('assigned_bib_number')
+            ->pluck('id')
+            ->all();
+
+        $ids = array_keys($readings + array_fill_keys(array_map('intval', $given), 0));
+        usort($ids, fn (int $a, int $b): int => [$readings[$b] ?? 0, $a] <=> [$readings[$a] ?? 0, $b]);
+        $ids = array_slice($ids, 0, self::MAX_PEOPLE);
+
+        $people = FacePerson::query()->whereKey($ids)->get()->keyBy('id');
+
+        return $this->present(array_values(array_filter(array_map(fn (int $id): ?FacePerson => $people->get($id), $ids))), $bib);
+    }
+
+    /**
+     * @param  list<FacePerson>  $people  en el orden en que se muestran
+     * @return list<array<string, mixed>>
+     */
+    private function present(array $people, string $bib): array
+    {
+        $summaries = array_map(fn (FacePerson $person): array => $this->personFaces->summary($person, $bib), $people);
+
+        return array_values(array_filter($summaries, fn (array $person): bool => $person['faceCount'] > 0));
     }
 }

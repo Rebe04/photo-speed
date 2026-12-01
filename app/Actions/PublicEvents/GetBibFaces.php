@@ -20,7 +20,8 @@ use Illuminate\Database\Eloquent\Builder;
  * equivoca cuando el número quedó en la cara de otro en una foto de grupo.
  *
  * Si el organizador o el admin asignaron el dorsal a mano (1.35), son esas
- * personas y nadie más. Un evento que borró sus caras no tiene ninguna.
+ * personas y nadie más; y quien tiene otro dorsal asignado a mano no es cara
+ * de este (readers). Un evento que borró sus caras no tiene ninguna.
  */
 class GetBibFaces
 {
@@ -41,17 +42,7 @@ class GetBibFaces
             ->pluck('id')
             ->all()));
 
-        $people = $assigned !== [] ? $this->withPhotos($assigned) : BibDetection::query()
-            ->join('photos', 'photos.id', '=', 'bib_detections.photo_id')
-            ->join('face_detections', 'face_detections.id', '=', 'bib_detections.face_detection_id')
-            ->where('photos.event_id', $event->id)
-            ->where('photos.status', PhotoStatus::Ready)
-            ->where('bib_detections.bib_number', $bib)
-            ->where('bib_detections.source', '!=', BibDetectionSource::Face)
-            ->where('bib_detections.status', '!=', BibDetectionStatus::Rejected)
-            ->whereNotNull('face_detections.face_person_id')
-            ->groupBy('face_detections.face_person_id')
-            ->selectRaw('face_detections.face_person_id as person, count(distinct bib_detections.photo_id) as readings')
+        $people = $assigned !== [] ? $this->withPhotos($assigned) : $this->readers($event, $bib)
             ->orderByDesc('readings')
             ->orderBy('person')
             ->limit(self::MAX_FACES)
@@ -59,6 +50,33 @@ class GetBibFaces
             ->all();
 
         return array_values(array_map('intval', $people));
+    }
+
+    /**
+     * Las personas con ese dorsal leído sobre su cara (por el OCR o a mano,
+     * nunca el que repartió la cara) y en cuántas fotos (`person`,
+     * `readings`). No cuenta quien tiene otro dorsal asignado a mano (1.35):
+     * ya se confirmó que no lleva este, así que el número quedó sobre su cara
+     * en una foto de grupo (el «026» sobre la cara del 319).
+     *
+     * @return Builder<BibDetection>
+     */
+    public function readers(Event $event, string $bib): Builder
+    {
+        return BibDetection::query()
+            ->join('photos', 'photos.id', '=', 'bib_detections.photo_id')
+            ->join('face_detections', 'face_detections.id', '=', 'bib_detections.face_detection_id')
+            ->join('face_people', 'face_people.id', '=', 'face_detections.face_person_id')
+            ->where('photos.event_id', $event->id)
+            ->where('photos.status', PhotoStatus::Ready)
+            ->where('bib_detections.bib_number', $bib)
+            ->where('bib_detections.source', '!=', BibDetectionSource::Face)
+            ->where('bib_detections.status', '!=', BibDetectionStatus::Rejected)
+            ->where(fn (Builder $people) => $people
+                ->whereNull('face_people.assigned_bib_number')
+                ->orWhere('face_people.assigned_bib_number', $bib))
+            ->groupBy('face_detections.face_person_id')
+            ->selectRaw('face_detections.face_person_id as person, count(distinct bib_detections.photo_id) as readings');
     }
 
     /**
