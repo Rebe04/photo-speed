@@ -146,7 +146,8 @@ Detalles (tarea 1.15):
     - **Antes del corte** se registran las ventas y se reparten los paquetes que `sales:settle` todavía no alcanzó; los que no se puedan (fotos a medio procesar) esperan al siguiente.
     - **Quién espera:** quien no está verificado en cada rol o no tiene cuenta de pago; su saldo pasa al siguiente corte. No hay monto mínimo.
     - **Resumen:** cada liquidación guarda, por evento y rol, las fotos y los paquetes vendidos y el monto (`payout_lines`). Cada corte guarda su tipo, quién lo hizo, el momento del corte, el monto, las liquidaciones y cuántas personas esperaron (`settlement_runs`).
-    - **Pendiente:** el correo de cada corte con el PDF del resumen (1.44) y las pantallas del historial de cortes (1.43).
+    - **Pantallas (1.43):** «Liquidar ahora» muestra antes una vista previa por persona (sus eventos, el monto, el costo de transferencia y lo que recibe; quién espera y por qué), con la misma lógica del corte. No cuenta los paquetes que el corte reparte justo antes de liquidar: dice cuántos quedan. El historial de cortes (Finanzas → Cortes) tiene cada corte con su resumen por persona y por evento; de quienes esperaron se guarda solo cuántos fueron. El fotógrafo y el organizador ven la fecha del próximo corte en su panel y, aparte de lo disponible, lo que está «En liquidación» (ya entró a un corte y falta la transferencia) con la fecha en que llega a más tardar: 5 días hábiles después del corte.
+    - **Pendiente:** el correo de cada corte con el PDF del resumen (1.44).
 - Todo se cobra en la cuenta de la plataforma (§12, decisión 3) y el admin les paga a fotógrafos y organizadores con lo que dice el libro contable (1.15). Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
 - **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
 - **Detalles (1.18):**
@@ -861,7 +862,8 @@ link_page_hits        id, kind (enum: scan|visit|click), link_page_link_id nulla
 
 - **Es el panel del admin:** `/dashboard` lo lleva ahí, y es lo primero de su menú. El admin que también es fotógrafo tiene su panel de ventas en `/dashboard` y Finanzas en el menú.
 - **Saldos:** los de todos y los de cada fotógrafo u organizador: pendiente (subida abierta), disponible (entra al próximo corte), en liquidación (por transferir) y pagado. Primero quien tiene más por liquidar; quien no tiene cuenta de pago o no está verificado se marca.
-- **Por transferir:** las liquidaciones de los cortes que falta registrar. Arriba, la fecha del próximo corte y, para el superadmin, «Liquidar ahora» de todos los eventos (1.42).
+- **Por transferir:** las liquidaciones de los cortes que falta registrar. Arriba, la fecha del próximo corte y, para el superadmin, «Liquidar ahora» de todos los eventos (1.42), con su vista previa por persona (1.43).
+- **Cortes (1.43):** el historial, el más reciente primero, también los automáticos sin nada que liquidar. Cada corte con su tipo, quién lo hizo, el monto, las liquidaciones, cuántas personas esperaron y cuántas liquidaciones se cancelaron después; y su resumen por persona (con el estado de cada liquidación) y por evento (fotos, paquetes y lo de fotógrafos y organizador). Lo ve cualquier admin.
 - **Libro contable (cuadre):** lo cobrado en las órdenes registradas es igual a la comisión de la pasarela, más las partes del libro (plataforma, organizadores, fotógrafos y paquetes sin repartir). Si no cuadra, lo dice con la diferencia. Las órdenes pagadas que todavía no se registran (segundos después del pago, o con `sales:settle`) se cuentan aparte.
 - **El libro de cada persona:** su documento, su cuenta de pago completa (el número y el documento se copian con un toque, para hacer la transferencia), el próximo corte, las liquidaciones por transferir con el corte que las creó, las pagadas y cada parte del libro con su evento, su orden y su estado. Es la única pantalla que muestra la cuenta de pago completa. Un admin ve su propio libro, pero no las acciones de su liquidación.
 - **Liquidaciones:** el historial, primero las que falta transferir.
@@ -1280,10 +1282,16 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - `PayoutPolicy::settle` (superadmin): «Liquidar ahora» en Finanzas y en Ventas → el evento. El próximo corte en Finanzas y en el libro de cada persona, con sus liquidaciones por transferir y el corte de cada una.
         - El retracto de una orden ya liquidada se hace y la plataforma lo asume (`WithdrawOrder`).
         - Términos de fotógrafos y organizadores: el 15 y el último día, y el pago dentro de los 5 días hábiles. Versión `2026-12-05`, sin aviso (se acordó por fuera).
-- [ ] 1.43 Pantallas de los cortes (§3.4, «Cortes»)
+- [x] 1.43 Pantallas de los cortes (§3.4, «Cortes»)
     - Vista previa por persona antes de «Liquidar ahora»: quién se liquida, quién espera y por qué.
     - Historial de cortes, con el resumen de cada uno por persona y por evento.
-    - El próximo corte en los paneles del fotógrafo y del organizador.
+    - El próximo corte en los paneles del fotógrafo y del organizador, y lo que ya está en liquidación.
+    - Hecho (2026-12-06):
+        - `PreviewSettlement` comparte con `RunSettlement` la agrupación por persona (`RunSettlement::people` y `waits`). Va como prop opcional de Inertia (`settlementPreview`), solo para el superadmin, y se pide al abrir el diálogo (`SettleDialog`, con `SettlementPreviewList` en `/styleguide`).
+        - Historial: `admin/finances/settlements` y `admin/finances/settlements/{run}` (`GetSettlementRuns`, `GetSettlementRun`). Las liquidaciones del libro de cada persona enlazan a su corte.
+        - El próximo corte en el panel del fotógrafo y en «Tu comisión» del organizador, que ya no habla de días de retención. Sin migraciones.
+        - «En liquidación» en esos dos paneles: `PhotoSales::balances` separa `settling` (partes en una liquidación sin pagar) de `available`, y `PhotoSales::settlingBy` da la fecha de llegada (5 días hábiles después del corte más reciente, con `BusinessDays`).
+        - Probado en el navegador: el diálogo de «Liquidar ahora» ahora se cierra al terminar el corte.
 - [ ] 1.44 Correo de cada corte con el PDF del resumen, como Fotop (§3.4, «Cortes»)
     - A cada fotógrafo y organizador liquidado, en el corte automático y en «Liquidar ahora»: sus eventos y el monto de cada uno, en un PDF (barryvdh/laravel-dompdf) guardado privado en Spaces.
     - La fecha de pago: dentro de los 5 días hábiles siguientes al corte (`BusinessDays`).

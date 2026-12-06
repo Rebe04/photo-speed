@@ -3,6 +3,7 @@ import {
     Camera,
     CircleCheck,
     Clock,
+    Hourglass,
     Images,
     Trophy,
     Upload,
@@ -47,6 +48,10 @@ type DashboardProps = {
     event: { slug: string; name: string; date: string } | null;
     /** Pesos colombianos enteros. */
     balances: Balances;
+    /** AAAA-MM-DD: hasta cuándo llega lo que está en liquidación; null sin nada en liquidación. */
+    settlingBy: string | null;
+    /** ISO 8601: el próximo corte de liquidación (§3.4, 1.43). */
+    nextCut: string;
     /** Las fotos de un paquete cuentan una por una. */
     month: { sales: number; net: number; photos: number };
     sales: Sale[];
@@ -73,6 +78,8 @@ export default function PhotographerDashboard({
     period,
     event,
     balances,
+    settlingBy,
+    nextCut,
     month,
     sales,
     uploadUrl,
@@ -86,7 +93,15 @@ export default function PhotographerDashboard({
             label: 'Disponible',
             value: balances.available,
             icon: Wallet,
-            hint: 'Se te liquida el 15 o el último día del mes.',
+            hint: `Próximo corte: ${formatShortDate(nextCut)}. El pago llega dentro de los 5 días hábiles siguientes.`,
+        },
+        {
+            label: 'En liquidación',
+            value: balances.settling,
+            icon: Hourglass,
+            hint: settlingBy
+                ? `Ya liquidado: te llega a más tardar el ${formatShortDate(settlingBy)}.`
+                : 'Lo ya liquidado mientras hacemos la transferencia.',
         },
         {
             label: 'Pendiente',
@@ -147,7 +162,7 @@ export default function PhotographerDashboard({
 
                 <section
                     aria-label="Saldo"
-                    className="grid gap-3 sm:grid-cols-3"
+                    className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
                 >
                     {balanceCards.map((card) => (
                         <div

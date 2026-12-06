@@ -1,11 +1,11 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import type { InertiaLinkProps } from '@inertiajs/react';
 import {
     ChevronRight,
     CircleAlert,
     CircleCheck,
-    HandCoins,
     History,
+    Scissors,
     Undo2,
     Wallet,
 } from 'lucide-react';
@@ -13,23 +13,20 @@ import type { ReactNode } from 'react';
 import PayoutController from '@/actions/App/Http/Controllers/Admin/PayoutController';
 import { EmptyState } from '@/components/empty-state';
 import { BalanceFigures } from '@/components/finances/balance-figures';
+import { SettleDialog } from '@/components/finances/settle-dialog';
 import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
 import { formatCop, formatDateTime, formatShortDate } from '@/lib/format';
 import { show as beneficiary } from '@/routes/admin/finances/beneficiaries';
 import { index } from '@/routes/admin/finances';
+import { index as settlements } from '@/routes/admin/finances/settlements';
 import { index as payouts } from '@/routes/admin/payouts';
 import { index as refunds } from '@/routes/admin/refunds';
-import type { FinancePagination, LedgerBalances } from '@/types';
+import type {
+    FinancePagination,
+    LedgerBalances,
+    SettlementPreview,
+} from '@/types';
 
 type FinancesProps = {
     /** El cuadre del libro (GetFinances::book). */
@@ -99,6 +96,8 @@ type FinancesProps = {
     nextCut: string;
     /** «Liquidar ahora» de todos los eventos: solo el superadmin (1.42). */
     canSettle: boolean;
+    /** Su vista previa, solo al abrir el diálogo (PreviewSettlement, 1.43). */
+    settlementPreview?: SettlementPreview;
 };
 
 /**
@@ -111,6 +110,7 @@ export default function Finances({
     totals,
     nextCut,
     canSettle,
+    settlementPreview,
     drafts,
     pendingRefunds,
     sponsored,
@@ -151,6 +151,16 @@ export default function Finances({
                             variant="outline"
                             className="h-11 sm:h-9"
                         >
+                            <Link href={settlements()}>
+                                <Scissors />
+                                Cortes
+                            </Link>
+                        </Button>
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 sm:h-9"
+                        >
                             <Link href={refunds()}>
                                 <Undo2 />
                                 Devoluciones
@@ -179,7 +189,7 @@ export default function Finances({
                     </RowLink>
                 )}
 
-                {canSettle && <SettleNow />}
+                {canSettle && <SettleNow preview={settlementPreview} />}
 
                 {drafts.length > 0 && (
                     <section className="grid gap-3">
@@ -553,7 +563,7 @@ function BookSection({ book }: { book: FinancesProps['book'] }) {
  * «Liquidar ahora» de todos los eventos (RunSettlement, 1.42): el mismo
  * corte que el automático, sin esperar al 15 o al último día del mes.
  */
-function SettleNow() {
+function SettleNow({ preview }: { preview: SettlementPreview | undefined }) {
     const { errors } = usePage().props;
 
     return (
@@ -571,41 +581,12 @@ function SettleNow() {
                 <StatusNotice tone="error" title={errors.settlement} />
             )}
 
-            <Dialog>
-                <DialogTrigger asChild>
-                    <Button className="h-11 justify-self-start sm:h-9">
-                        <HandCoins aria-hidden />
-                        Liquidar ahora
-                    </Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogTitle>Liquidar todos los eventos ahora</DialogTitle>
-                    <DialogDescription>
-                        Se crea una liquidación por persona con todo lo que se
-                        le debe de los eventos que cerraron la subida, y queda
-                        por transferir. Quien no esté verificado o no tenga
-                        cuenta de pago espera al siguiente corte. Queda registro
-                        de quién lo hizo.
-                    </DialogDescription>
-                    <Form
-                        {...PayoutController.settle.form()}
-                        options={{ preserveScroll: true }}
-                    >
-                        {({ processing }) => (
-                            <DialogFooter className="gap-2">
-                                <DialogClose asChild>
-                                    <Button type="button" variant="secondary">
-                                        Cancelar
-                                    </Button>
-                                </DialogClose>
-                                <Button disabled={processing}>
-                                    Liquidar ahora
-                                </Button>
-                            </DialogFooter>
-                        )}
-                    </Form>
-                </DialogContent>
-            </Dialog>
+            <SettleDialog
+                title="Liquidar todos los eventos ahora"
+                description="Se crea una liquidación por persona con todo lo que se le debe de los eventos que cerraron la subida, y queda por transferir. Quien no esté verificado o no tenga cuenta de pago espera al siguiente corte. Queda registro de quién lo hizo."
+                form={PayoutController.settle.form()}
+                preview={preview}
+            />
         </section>
     );
 }

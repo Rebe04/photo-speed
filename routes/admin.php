@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\PhotoUploadController;
 use App\Http\Controllers\Admin\PlatformSettingsController;
 use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\SalesController;
+use App\Http\Controllers\Admin\SettlementController;
 use App\Http\Controllers\Admin\SponsorshipController;
 use App\Http\Controllers\Admin\SportController;
 use App\Http\Controllers\Admin\UserController;
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         // Libro contable, saldos y liquidaciones (1.18 y 1.42).
         Route::get('finances', [FinanceController::class, 'index'])->name('finances.index');
         Route::get('finances/beneficiaries/{user}', [FinanceController::class, 'show'])->name('finances.beneficiaries.show');
+        // Historial de cortes (1.43).
+        Route::get('finances/settlements', [SettlementController::class, 'index'])->name('finances.settlements.index');
+        Route::get('finances/settlements/{settlementRun}', [SettlementController::class, 'show'])->name('finances.settlements.show');
         Route::get('payouts', [PayoutController::class, 'index'])->name('payouts.index');
         // «Liquidar ahora» de todos los eventos, solo el superadmin (RunSettlement).
         Route::post('payouts/settle', [PayoutController::class, 'settle'])->name('payouts.settle');

@@ -260,7 +260,7 @@ test('the admin registers the transfer of a settled payout and the person gets a
 
     // Lo ve como pagado en su panel (1.17).
     $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-        ->where('balances', ['pending' => 0, 'available' => 0, 'paid' => 8000]));
+        ->where('balances', ['pending' => 0, 'available' => 0, 'settling' => 0, 'paid' => 8000]));
 });
 
 test('a transfer made on an earlier day is registered on that day', function () {
@@ -532,7 +532,10 @@ test('the organizer commission for a package enters the first cut after the uplo
 
     $this->actingAs($organizer)
         ->get(route('organizer.events.sales.index', $item->order->event))
-        ->assertInertia(fn (Assert $page) => $page->where('commission.available', 1950));
+        // Ya liquidada: en liquidación hasta que se registre la transferencia (1.43).
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('commission.available', 0)
+            ->where('commission.settling', 1950));
 });
 
 test('an admin does not handle their own payout', function () {
@@ -681,7 +684,7 @@ test('the payment email tells the transfer cost, and the panel of the photograph
 
     // Su panel sigue con lo que ganó (1.17): el costo no se muestra ahí.
     $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-        ->where('balances', ['pending' => 0, 'available' => 0, 'paid' => 150000]));
+        ->where('balances', ['pending' => 0, 'available' => 0, 'settling' => 0, 'paid' => 150000]));
 
     // El admin ve lo retenido en Finanzas.
     $this->actingAs($this->admin)

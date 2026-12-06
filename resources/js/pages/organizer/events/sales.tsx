@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatShortDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { edit, index } from '@/routes/organizer/events';
 import { index as salesIndex } from '@/routes/organizer/events/sales';
@@ -35,6 +35,10 @@ type EventSalesProps = {
     totals: { uploaded: number; sold: number };
     /** Su comisión en el evento, en pesos enteros. */
     commission: Balances & { total: number };
+    /** AAAA-MM-DD: hasta cuándo llega lo que está en liquidación; null sin nada en liquidación. */
+    settlingBy: string | null;
+    /** ISO 8601: el próximo corte de liquidación (§3.4, 1.43). */
+    nextCut: string;
     /** El evento patrocinado (§3.6, 1.28); null en los demás. */
     sponsorship: Sponsorship | null;
 };
@@ -66,6 +70,8 @@ export default function EventSales({
     photographers,
     totals,
     commission,
+    settlingBy,
+    nextCut,
     sponsorship,
 }: EventSalesProps) {
     return (
@@ -107,28 +113,35 @@ export default function EventSales({
                         <h2 id="commission" className="font-medium">
                             Tu comisión
                         </h2>
-                        <div className="grid grid-cols-2 rounded-lg border bg-card sm:grid-cols-4">
-                            <Figure label="Total" value={commission.total} />
+                        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-5">
+                            <Figure
+                                label="Total"
+                                value={commission.total}
+                                className="col-span-2 sm:col-span-1"
+                            />
                             <Figure
                                 label="Pendiente"
                                 value={commission.pending}
-                                className="border-l"
                             />
                             <Figure
                                 label="Disponible"
                                 value={commission.available}
-                                className="border-t sm:border-t-0 sm:border-l"
                             />
                             <Figure
-                                label="Pagado"
-                                value={commission.paid}
-                                className="border-t border-l sm:border-t-0"
+                                label="En liquidación"
+                                value={commission.settling}
                             />
+                            <Figure label="Pagado" value={commission.paid} />
                         </div>
                         <p className="text-sm text-muted-foreground">
-                            Tu parte de cada venta queda pendiente unos días
-                            después del pago y luego queda disponible para
-                            pagarte.
+                            Tu parte queda pendiente mientras el evento recibe
+                            fotos. Cuando cierra la subida entra al siguiente
+                            corte: se liquida el 15 y el último día de cada mes
+                            y el pago llega dentro de los 5 días hábiles
+                            siguientes. Próximo corte:{' '}
+                            {formatShortDate(nextCut)}.
+                            {settlingBy &&
+                                ` Lo que está en liquidación te llega a más tardar el ${formatShortDate(settlingBy)}.`}
                         </p>
                     </section>
                 )}
@@ -262,7 +275,7 @@ function Figure({
     className?: string;
 }) {
     return (
-        <div className={cn('p-4', className)}>
+        <div className={cn('bg-card p-4', className)}>
             <p className="text-exif text-muted-foreground">{label}</p>
             <p className="mt-1 text-xl">
                 <NumberRoll value={value} format="cop" rollOnMount />

@@ -272,7 +272,7 @@ test('an undone package that was already settled takes back every part', functio
     withdraw($order)->assertSessionHasNoErrors();
 
     expect(LedgerEntry::query()->count())->toBe(0)
-        ->and(PhotoSales::balances(PhotoSales::ledger(BeneficiaryType::Photographer, $this->photographer->user_id)))->toBe(['pending' => 0, 'available' => 0, 'paid' => 0])
+        ->and(PhotoSales::balances(PhotoSales::ledger(BeneficiaryType::Photographer, $this->photographer->user_id)))->toBe(['pending' => 0, 'available' => 0, 'settling' => 0, 'paid' => 0])
         ->and(PhotoSales::query()->count())->toBe(0);
 });
 

@@ -127,7 +127,7 @@ test('the photographer dashboard counts every photo of a package and the money o
             ->where('period', '2026-10')
             ->where('event', ['slug' => $event->slug, 'name' => $event->name, 'date' => $event->event_date->toDateString()])
             // Todo sigue pendiente: la subida no ha cerrado.
-            ->where('balances', ['pending' => $earned, 'available' => 0, 'paid' => 0])
+            ->where('balances', ['pending' => $earned, 'available' => 0, 'settling' => 0, 'paid' => 0])
             // La foto suelta y las 3 fotos suyas del paquete.
             ->where('month', ['sales' => 2, 'net' => $earned, 'photos' => 4])
             ->has('sales', 2)
@@ -157,17 +157,17 @@ test('the balance becomes available when the upload closes and paid when it is p
     [$older, $newer] = LedgerEntry::query()->where('beneficiary_id', $ana->user_id)->orderBy('id')->get()->all();
     $balances = fn () => $this->actingAs($ana->photographer)->get(route('dashboard'))->inertiaProps('balances');
 
-    expect($balances())->toBe(['pending' => $older->amount + $newer->amount, 'available' => 0, 'paid' => 0]);
+    expect($balances())->toBe(['pending' => $older->amount + $newer->amount, 'available' => 0, 'settling' => 0, 'paid' => 0]);
 
     $this->travelTo($event->rules->upload_deadline->addMinute());
 
     // La primera ya entra al próximo corte aunque el libro siga en «pending» (1.42).
     expect($older->fresh()->status)->toBe(LedgerEntryStatus::Pending)
-        ->and($balances())->toBe(['pending' => $newer->amount, 'available' => $older->amount, 'paid' => 0]);
+        ->and($balances())->toBe(['pending' => $newer->amount, 'available' => $older->amount, 'settling' => 0, 'paid' => 0]);
 
     $older->forceFill(['status' => LedgerEntryStatus::Paid])->save();
 
-    expect($balances())->toBe(['pending' => $newer->amount, 'available' => 0, 'paid' => $older->amount]);
+    expect($balances())->toBe(['pending' => $newer->amount, 'available' => 0, 'settling' => 0, 'paid' => $older->amount]);
 });
 
 test('the month counts only the sales of this month in Colombia', function () {
@@ -199,7 +199,7 @@ test('a package that is not split yet does not count for its photographers', fun
     $this->actingAs($ana->photographer)
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('balances', ['pending' => 0, 'available' => 0, 'paid' => 0])
+            ->where('balances', ['pending' => 0, 'available' => 0, 'settling' => 0, 'paid' => 0])
             ->where('month', ['sales' => 0, 'net' => 0, 'photos' => 0])
             ->where('sales', [])
             // Sin ventas, el panel muestra el evento donde está aprobado.
@@ -393,6 +393,7 @@ test('the organizer sees uploads and sales of each photographer and their own co
             ->where('commission', [
                 'pending' => $commission,
                 'available' => 0,
+                'settling' => 0,
                 'paid' => 0,
                 'total' => $commission,
             ]));

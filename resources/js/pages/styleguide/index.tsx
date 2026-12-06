@@ -34,6 +34,7 @@ import { PersonFaces } from '@/components/person-faces';
 import { EventTabs } from '@/components/event-tabs';
 import { FeeSplit } from '@/components/fee-split';
 import { BalanceFigures } from '@/components/finances/balance-figures';
+import { SettlementPreviewList } from '@/components/finances/settle-dialog';
 import { LedgerStateBadge } from '@/components/finances/ledger-state-badge';
 import { PayoutDestination } from '@/components/finances/payout-destination';
 import { SalesFigures } from '@/components/finances/sales-figures';
@@ -1434,8 +1435,75 @@ export default function Styleguide({
                             SalesFigures es lo cobrado en un evento y su
                             reparto, y SurplusPaymentCard un pago que no pagó su
                             orden, por devolver o ya devuelto.
+                            SettlementPreviewList es la vista previa de
+                            «Liquidar ahora» (tarea 1.43): quién se liquida y
+                            quién espera y por qué.
                         </p>
                         <div className="mt-6 grid max-w-3xl gap-6">
+                            <SettlementPreviewList
+                                preview={{
+                                    people: [
+                                        {
+                                            id: 1,
+                                            name: 'Laura Gómez',
+                                            roles: ['photographer'],
+                                            events: [
+                                                {
+                                                    id: 1,
+                                                    name: 'Media Maratón de Bogotá',
+                                                    amount: 412_000,
+                                                },
+                                                {
+                                                    id: 2,
+                                                    name: 'Gran Fondo Medellín',
+                                                    amount: 96_500,
+                                                },
+                                            ],
+                                            amount: 508_500,
+                                            transferFee: 8_000,
+                                            transferAmount: 500_500,
+                                            waits: [],
+                                        },
+                                        {
+                                            id: 2,
+                                            name: 'Club Atlético Andino',
+                                            roles: ['organizer'],
+                                            events: [
+                                                {
+                                                    id: 1,
+                                                    name: 'Media Maratón de Bogotá',
+                                                    amount: 128_000,
+                                                },
+                                            ],
+                                            amount: 128_000,
+                                            transferFee: 2_560,
+                                            transferAmount: 125_440,
+                                            waits: [],
+                                        },
+                                        {
+                                            id: 3,
+                                            name: 'Andrés Ruiz',
+                                            roles: ['photographer'],
+                                            events: [
+                                                {
+                                                    id: 2,
+                                                    name: 'Gran Fondo Medellín',
+                                                    amount: 54_000,
+                                                },
+                                            ],
+                                            amount: 54_000,
+                                            transferFee: 0,
+                                            transferAmount: 54_000,
+                                            waits: ['photographer', 'account'],
+                                        },
+                                    ],
+                                    payouts: 2,
+                                    amount: 636_500,
+                                    transferAmount: 625_940,
+                                    waiting: 1,
+                                    packagesPending: 2,
+                                }}
+                            />
                             <BalanceFigures
                                 balances={{
                                     available: 1_284_300,

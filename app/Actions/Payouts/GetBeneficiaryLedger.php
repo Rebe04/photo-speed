@@ -83,6 +83,7 @@ class GetBeneficiaryLedger
                 'createdBy' => $draft->creator?->name,
                 'kind' => $draft->settlementRun?->kind->value,
                 'event' => $draft->settlementRun?->event?->name,
+                'settlementRunId' => $draft->settlement_run_id,
                 'destination' => $draft->destinationDetails(),
             ])->values()->all(),
             'payouts' => Payout::query()
@@ -102,6 +103,7 @@ class GetBeneficiaryLedger
                     'reference' => $payout->reference,
                     'paidAt' => $payout->paid_at?->toIso8601String(),
                     'paidBy' => $payout->payer?->name,
+                    'settlementRunId' => $payout->settlement_run_id,
                 ])
                 ->values()
                 ->all(),
