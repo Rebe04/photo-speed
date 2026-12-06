@@ -78,7 +78,14 @@ export default function EventOrder({
 EventOrder.layout = (props: EventOrderProps) => ({
     breadcrumbs: [
         { title: 'Mis eventos', href: index() },
-        { title: props.event.name, href: edit(props.event.id) },
+        {
+            title: props.event.name,
+            // Un evento cancelado (1.41) ya no se edita.
+            href:
+                props.event.status === 'cancelled'
+                    ? salesIndex(props.event.id)
+                    : edit(props.event.id),
+        },
         { title: 'Ventas', href: salesIndex(props.event.id) },
         {
             title: `Orden ${props.order.id}`,

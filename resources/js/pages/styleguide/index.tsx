@@ -763,6 +763,7 @@ export default function Styleguide({
                                             'published',
                                             'selling',
                                             'closed',
+                                            'cancelled',
                                         ] as const
                                     ).map((status) => (
                                         <EventStatusBadge

@@ -21,7 +21,8 @@ class GetBibReviewEvents
     public function handle(): array
     {
         $events = Event::query()
-            ->where('status', '!=', EventStatus::Draft)
+            // Un cancelado (1.41) ya no vende: no hay qué identificar.
+            ->whereNotIn('status', [EventStatus::Draft, EventStatus::Cancelled])
             ->where('uses_bibs', true)
             ->whereHas('photos', fn ($photos) => $photos->where('status', PhotoStatus::Ready))
             ->with('organizer.organizerProfile')

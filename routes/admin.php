@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\BibReviewController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\FinanceController;
 use App\Http\Controllers\Admin\HiddenPhotoController;
 use App\Http\Controllers\Admin\HomeContentController;
@@ -99,6 +100,14 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
         Route::post('payments/{payment}/refund', [RefundController::class, 'store'])->name('payments.refund');
+
+        // Eventos publicados y cancelar uno que el organizador canceló (1.41),
+        // solo el superadmin (EventPolicy::cancel): sin fotos ni órdenes se
+        // borra; con ellas queda oculto y sin ventas.
+        Route::get('events', [EventController::class, 'index'])->name('events.index');
+        Route::delete('events/{event}', [EventController::class, 'destroy'])
+            ->middleware('throttle:10,1,admin-event-cancel')
+            ->name('events.destroy');
 
         // Subir fotos a nombre de un fotógrafo del evento (1.38), solo el
         // superadmin (EventPolicy::uploadPhotosFor). La misma subida directa

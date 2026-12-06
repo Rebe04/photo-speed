@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     Camera,
+    CalendarDays,
     CalendarPlus,
     CalendarSearch,
     ExternalLink,
@@ -37,6 +38,7 @@ import {
 import { dashboard, home as homeRoute } from '@/routes';
 import { index as adminBibs } from '@/routes/admin/bibs';
 import { index as adminCoupons } from '@/routes/admin/coupons';
+import { index as adminEvents } from '@/routes/admin/events';
 import { index as finances } from '@/routes/admin/finances';
 import { edit as homeContent } from '@/routes/admin/home-content';
 import { index as adminLinks } from '@/routes/admin/links';
@@ -123,6 +125,12 @@ function mainNavItems(roles: RoleName[], isSuperAdmin: boolean): NavItem[] {
                   // Los cupones de la fase 1 son solo del superadmin (1.27).
                   ...(isSuperAdmin
                       ? [
+                            // Cancelar un evento publicado (1.41).
+                            {
+                                title: 'Eventos',
+                                href: adminEvents(),
+                                icon: CalendarDays,
+                            },
                             {
                                 title: 'Cupones',
                                 href: adminCoupons(),

@@ -429,5 +429,15 @@
     "This event is closed and does not receive photos.": "Este evento ya cerró y no recibe fotos.",
     "The photographer is not approved in this event.": "El fotógrafo no está aprobado en este evento.",
     "The photographer has to accept the shared discount of the event first.": "El fotógrafo tiene que aceptar primero el descuento compartido del evento.",
-    "The photographer has to accept the new conditions of the event first.": "El fotógrafo tiene que aceptar primero las condiciones nuevas del evento."
+    "The photographer has to accept the new conditions of the event first.": "El fotógrafo tiene que aceptar primero las condiciones nuevas del evento.",
+    "This event was cancelled.": "Este evento se canceló.",
+    "A draft is deleted by its organizer.": "Un borrador lo borra su organizador.",
+    "This event can no longer be cancelled.": "Este evento ya no se puede cancelar.",
+    ":event was cancelled": "Se canceló :event",
+    "The organizer cancelled :event, planned for :date. You no longer need to photograph it.": "El organizador canceló :event, programado para el :date. Ya no tienes que fotografiarlo.",
+    "If you already uploaded photos, your sales so far still count for you.": "Si ya subiste fotos, lo que vendiste hasta ahora te sigue contando.",
+    "Type the name of the event exactly as it appears.": "Escribe el nombre del evento tal como aparece.",
+    "event name": "nombre del evento",
+    "Event :event deleted.": "Evento «:event» borrado.",
+    "Event :event cancelled: it is hidden and no longer sells.": "Evento «:event» cancelado: quedó oculto y ya no vende."
 }

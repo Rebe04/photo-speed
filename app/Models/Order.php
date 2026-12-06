@@ -136,11 +136,15 @@ class Order extends Model
     }
 
     /**
-     * Se puede empezar a pagar: pendiente y sin vencer.
+     * Se puede empezar a pagar: pendiente, sin vencer y de un evento que no
+     * se canceló (1.41). Un pago que ya estaba en la pasarela se entrega
+     * igual (ApplyPaymentUpdate): la compra ya se hizo.
      */
     public function canBePaid(): bool
     {
-        return $this->status === OrderStatus::Pending && $this->expiresAt()->isFuture();
+        return $this->status === OrderStatus::Pending
+            && $this->expiresAt()->isFuture()
+            && ! $this->event->isCancelled();
     }
 
     /**

@@ -75,13 +75,20 @@ export default function OrderPage({ event, order, purchase }: OrderPageProps) {
             <Head title={`Orden ${order.id} · ${event.name}`} />
 
             <div className="mx-auto flex max-w-lg flex-col gap-6 px-4 pt-6 pb-16 lg:pt-10">
-                <Link
-                    href={events.show(event.slug)}
-                    className="inline-flex h-11 items-center gap-2 self-start text-sm text-muted-foreground hover:text-foreground"
-                >
-                    <ArrowLeft aria-hidden className="size-4" />
-                    {event.name}
-                </Link>
+                {order.eventCancelled ? (
+                    // Un evento cancelado ya no tiene página (1.41).
+                    <p className="inline-flex h-11 items-center self-start text-sm text-muted-foreground">
+                        {event.name}
+                    </p>
+                ) : (
+                    <Link
+                        href={events.show(event.slug)}
+                        className="inline-flex h-11 items-center gap-2 self-start text-sm text-muted-foreground hover:text-foreground"
+                    >
+                        <ArrowLeft aria-hidden className="size-4" />
+                        {event.name}
+                    </Link>
+                )}
 
                 <header className="flex flex-col gap-2">
                     <p className="text-exif text-muted-foreground">
@@ -191,7 +198,8 @@ export default function OrderPage({ event, order, purchase }: OrderPageProps) {
                 {(order.status === 'expired' ||
                     refundedUnpaid ||
                     order.withdrawn) &&
-                    !order.paymentInProgress && (
+                    !order.paymentInProgress &&
+                    !order.eventCancelled && (
                         <Button
                             asChild
                             size="lg"
@@ -377,6 +385,14 @@ function OrderStatusNotice({
         return (
             <StatusNotice tone="warning" title="Devuelta">
                 Te devolvimos lo que pagaste por esta orden.
+            </StatusNotice>
+        );
+    }
+
+    if (order.status === 'pending' && order.eventCancelled) {
+        return (
+            <StatusNotice tone="warning" title="El evento se canceló">
+                Esta orden ya no se puede pagar y no se te cobró nada.
             </StatusNotice>
         );
     }

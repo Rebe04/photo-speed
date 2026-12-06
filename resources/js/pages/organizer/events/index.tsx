@@ -6,6 +6,7 @@ import { ResponsiveImage } from '@/components/photo/responsive-image';
 import { Button } from '@/components/ui/button';
 import { formatEventDate } from '@/lib/format';
 import { create, edit, index } from '@/routes/organizer/events';
+import { index as sales } from '@/routes/organizer/events/sales';
 import type { OrganizerEventSummary } from '@/types/events';
 
 type EventsIndexProps = {
@@ -62,7 +63,10 @@ export default function EventsIndex({ events }: EventsIndexProps) {
 function EventCard({ event }: { event: OrganizerEventSummary }) {
     return (
         <Link
-            href={edit(event.id)}
+            // Un evento cancelado (1.41) queda en solo lectura: sus ventas.
+            href={
+                event.status === 'cancelled' ? sales(event.id) : edit(event.id)
+            }
             className="group flex h-full flex-col overflow-hidden rounded-lg border bg-card transition-colors hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
             <div className="relative aspect-[3/2] bg-muted">

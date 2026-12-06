@@ -1,4 +1,10 @@
-import { CircleCheck, CircleDot, Lock, PencilLine } from 'lucide-react';
+import {
+    CircleCheck,
+    CircleDot,
+    CircleSlash,
+    Lock,
+    PencilLine,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { EventStatus } from '@/types/events';
@@ -16,6 +22,12 @@ const statuses = {
         className: 'text-success-foreground',
     },
     closed: { label: 'Cerrado', icon: Lock, className: '' },
+    // Lo canceló el superadmin (1.41): oculto y sin ventas.
+    cancelled: {
+        label: 'Cancelado',
+        icon: CircleSlash,
+        className: 'text-destructive-foreground',
+    },
 } as const;
 
 /**

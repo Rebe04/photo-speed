@@ -80,6 +80,13 @@ export default function EventSales({
                     </h1>
                 </header>
 
+                {event.status === 'cancelled' && (
+                    <StatusNotice tone="warning" title="Evento cancelado">
+                        Ya no tiene página pública ni vende fotos. Quien compró
+                        conserva sus fotos y lo vendido sigue contando.
+                    </StatusNotice>
+                )}
+
                 <EventTabs
                     eventId={event.id}
                     current="sales"
@@ -354,7 +361,14 @@ function Count({
 EventSales.layout = (props: EventSalesProps) => ({
     breadcrumbs: [
         { title: 'Mis eventos', href: index() },
-        { title: props.event.name, href: edit(props.event.id) },
+        {
+            title: props.event.name,
+            // Un evento cancelado (1.41) ya no se edita.
+            href:
+                props.event.status === 'cancelled'
+                    ? salesIndex(props.event.id)
+                    : edit(props.event.id),
+        },
         { title: 'Ventas', href: salesIndex(props.event.id) },
     ],
 });
