@@ -29,8 +29,8 @@ type PayoutsProps = {
 };
 
 /**
- * Historial de liquidaciones (GetPayouts, tarea 1.18): primero las
- * preparadas que falta transferir, luego las pagadas, la más reciente
+ * Historial de liquidaciones (GetPayouts, tareas 1.18 y 1.42): primero las
+ * que falta transferir, luego las pagadas, la más reciente
  * primero. Cada una lleva al libro de su beneficiario.
  */
 export default function Payouts({ payouts, pagination }: PayoutsProps) {
@@ -53,7 +53,7 @@ export default function Payouts({ payouts, pagination }: PayoutsProps) {
                     <EmptyState
                         icon={History}
                         title="Todavía no hay liquidaciones"
-                        description="Prepara la primera desde Finanzas, en el libro de quien tenga saldo disponible."
+                        description="Se crean en los cortes del 15 y del último día del mes, o con «Liquidar ahora» en Finanzas."
                         actions={
                             <Button asChild variant="outline" className="h-11">
                                 <Link href={finances()}>Ir a Finanzas</Link>

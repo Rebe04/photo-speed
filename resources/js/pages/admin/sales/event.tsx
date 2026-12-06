@@ -38,7 +38,7 @@ type EventSalesProps = {
     event: SalesEvent;
     sales: EventSalesFigures;
     search: string;
-    /** «Liquidar ahora»: solo el superadmin la recibe (ReleaseEventBalances). */
+    /** «Liquidar ahora» del evento: solo el superadmin la recibe (RunSettlement). */
     release: { uploadClosed: boolean; pending: number } | null;
     /** Subir fotos a nombre de un fotógrafo (1.38): solo el superadmin. */
     canUploadPhotos: boolean;
@@ -215,9 +215,10 @@ export default function EventSales({
 }
 
 /**
- * «Liquidar ahora» (ReleaseEventBalances): deja disponible ya lo pendiente
- * de fotógrafos y organizador, sin esperar la retención. Solo con la subida
- * cerrada, para que ninguna foto nueva cambie el reparto de los paquetes.
+ * «Liquidar ahora» del evento (RunSettlement, 1.42): crea ya la liquidación
+ * de cada fotógrafo y del organizador, solo con lo de este evento, sin
+ * esperar el próximo corte. Solo con la subida cerrada, para que ninguna
+ * foto nueva cambie el reparto de los paquetes.
  */
 function ReleaseNow({
     eventId,
@@ -237,13 +238,13 @@ function ReleaseNow({
                     {!release.uploadClosed
                         ? 'Se puede cuando cierre la subida: hasta entonces otra foto cambia el reparto de los paquetes.'
                         : release.pending > 0
-                          ? `Pendiente para fotógrafos y organizador: ${formatCop(release.pending)}. Queda disponible ya, sin esperar los días de retención, y después preparas cada liquidación en Finanzas.`
-                          : 'No hay nada pendiente: lo de este evento ya está disponible o pagado.'}
+                          ? `Por liquidar a fotógrafos y organizador: ${formatCop(release.pending)}. Se liquida solo lo de este evento, sin esperar el próximo corte, y después registras cada transferencia en Finanzas.`
+                          : 'No hay nada por liquidar: lo de este evento ya está liquidado.'}
                 </p>
             </div>
 
-            {errors.release && (
-                <StatusNotice tone="error" title={errors.release} />
+            {errors.settlement && (
+                <StatusNotice tone="error" title={errors.settlement} />
             )}
 
             {canRelease && (
@@ -257,11 +258,13 @@ function ReleaseNow({
                     <DialogContent>
                         <DialogTitle>Liquidar este evento ahora</DialogTitle>
                         <DialogDescription>
-                            {formatCop(release.pending)} quedan disponibles para
-                            pagar ya. Si después un comprador pide el retracto
-                            de una orden ya pagada al fotógrafo, la plataforma
-                            asume la devolución. Queda registro de quién lo
-                            hizo.
+                            Se liquidan {formatCop(release.pending)} de este
+                            evento, una liquidación por persona, y quedan por
+                            transferir. Quien no esté verificado o no tenga
+                            cuenta de pago espera al siguiente corte. Si después
+                            un comprador pide el retracto de una orden ya
+                            liquidada, la plataforma asume la devolución. Queda
+                            registro de quién lo hizo.
                         </DialogDescription>
                         <Form
                             {...PayoutController.releaseEvent.form(eventId)}

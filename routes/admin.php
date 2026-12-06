@@ -57,18 +57,19 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::post('sports', [SportController::class, 'store'])->name('sports.store');
         Route::patch('sports/{sport}', [SportController::class, 'update'])->name('sports.update');
 
-        // Libro contable, saldos y liquidaciones (1.18).
+        // Libro contable, saldos y liquidaciones (1.18 y 1.42).
         Route::get('finances', [FinanceController::class, 'index'])->name('finances.index');
         Route::get('finances/beneficiaries/{user}', [FinanceController::class, 'show'])->name('finances.beneficiaries.show');
         Route::get('payouts', [PayoutController::class, 'index'])->name('payouts.index');
-        Route::post('finances/beneficiaries/{user}/payouts', [PayoutController::class, 'store'])->name('payouts.store');
+        // «Liquidar ahora» de todos los eventos, solo el superadmin (RunSettlement).
+        Route::post('payouts/settle', [PayoutController::class, 'settle'])->name('payouts.settle');
         Route::post('payouts/{payout}/pay', [PayoutController::class, 'pay'])->name('payouts.pay');
         Route::delete('payouts/{payout}', [PayoutController::class, 'destroy'])->name('payouts.destroy');
 
         // Ventas por evento y devoluciones de pagos sobrantes (1.18b).
         Route::get('sales', [SalesController::class, 'index'])->name('sales.index');
         Route::get('sales/events/{event}', [SalesController::class, 'event'])->name('sales.events.show');
-        // «Liquidar ahora», solo el superadmin (ReleaseEventBalances).
+        // «Liquidar ahora» de un evento, solo el superadmin (RunSettlement).
         Route::post('sales/events/{event}/release', [PayoutController::class, 'releaseEvent'])->name('sales.events.release');
         // «Abrir ventas» (1.33), la misma acción del organizador.
         Route::post('sales/events/{event}/open', EventSalesOpeningController::class)->name('sales.events.open');

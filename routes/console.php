@@ -2,6 +2,7 @@
 
 use App\Models\LoginLinkUse;
 use App\Models\PhotoArchive;
+use App\Support\SettlementSchedule;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -37,8 +38,12 @@ Schedule::command('sales:settle')->everyTenMinutes()->withoutOverlapping()->onOn
 // Ventas manuales sin abrir después del cierre de la subida: aviso al organizador (§3.1, 1.33).
 Schedule::command('sales:remind-opening')->hourly()->withoutOverlapping()->onOneServer();
 
-// Saldos que cumplieron sus días de retención (docs/ESPECIFICACION.md §3.4, 1.18).
+// El estado de los saldos de los eventos que cerraron la subida (docs/ESPECIFICACION.md §3.4, 1.18 y 1.42).
 Schedule::command('ledger:release')->hourly()->withoutOverlapping()->onOneServer();
+
+// Los cortes de liquidación: el 15 y el último día del mes, en hora de Colombia (§3.4, 1.42).
+Schedule::command('payouts:settle')->monthlyOn(SettlementSchedule::MID_MONTH_DAY, SettlementSchedule::TIME)->withoutOverlapping()->onOneServer();
+Schedule::command('payouts:settle')->lastDayOfMonth(SettlementSchedule::TIME)->withoutOverlapping()->onOneServer();
 
 // Los enlaces para entrar sin contraseña ya vencidos (1.16).
 Schedule::command('model:prune', ['--model' => [LoginLinkUse::class]])->daily()->onOneServer();

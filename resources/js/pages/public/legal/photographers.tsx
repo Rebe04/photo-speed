@@ -340,14 +340,15 @@ export default function Photographers({
                 <LegalSection id="pagos" title="Cómo y cuándo te pagamos">
                     <ul>
                         <li>
-                            Tu parte de cada venta queda pendiente unos días
-                            después del pago, para cubrir devoluciones y
-                            reversiones. Luego queda disponible.
+                            Liquidamos dos veces al mes, el 15 y el último día
+                            de cada mes: lo que ganaste en los eventos que ya
+                            cerraron la subida de fotos. Te transferimos dentro
+                            de los 5 días hábiles siguientes.
                         </li>
                         <li>
-                            Recibes tu saldo disponible en la cuenta que
-                            registraste, a tu nombre. Cada pago queda registrado
-                            con su referencia.
+                            Recibes tu liquidación en la cuenta que registraste,
+                            a tu nombre. Cada pago queda registrado con su
+                            referencia.
                         </li>
                         {fees.transferFeeBps > 0 && (
                             <li>

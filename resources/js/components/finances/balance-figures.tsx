@@ -8,19 +8,19 @@ const figures = [
         key: 'available',
         label: 'Disponible',
         icon: Wallet,
-        hint: 'Cumplió la retención: se puede liquidar.',
+        hint: 'Su evento cerró la subida: entra al próximo corte.',
     },
     {
         key: 'reserved',
         label: 'En liquidación',
         icon: Hourglass,
-        hint: 'Preparado, falta registrar la transferencia.',
+        hint: 'Liquidado, falta registrar la transferencia.',
     },
     {
         key: 'pending',
         label: 'Pendiente',
         icon: Clock,
-        hint: 'Todavía en los días de retención.',
+        hint: 'Su evento sigue recibiendo fotos.',
     },
     {
         key: 'paid',

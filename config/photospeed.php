@@ -101,7 +101,7 @@ return [
     |
     */
 
-    'terms_version' => '2026-12-01',
+    'terms_version' => '2026-12-05',
 
     /*
     |--------------------------------------------------------------------------
@@ -187,8 +187,9 @@ return [
     | El comprador deshace una orden pagada hasta el final del último de
     | estos días hábiles después del pago (de lunes a viernes, sin festivos de
     | Colombia), si no descargó ninguna de sus fotos. Se le devuelve todo lo
-    | pagado (§9, decisión 23, tarea 1.19c). La parte del fotógrafo y del
-    | organizador no queda disponible antes de que venza.
+    | pagado (§9, decisión 23, tarea 1.19c). Los cortes de liquidación no lo
+    | esperan: si se deshace una orden ya liquidada, la plataforma asume la
+    | devolución (§3.4, 1.42).
     |
     */
 
@@ -196,7 +197,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Comisión de la pasarela y retención de los saldos
+    | Comisión de la pasarela
     |--------------------------------------------------------------------------
     |
     | Wompi no informa su comisión en la transacción, así que se calcula con
@@ -204,9 +205,6 @@ return [
     | un fijo por orden, y el IVA sobre los dos (§12, decisión 2). Se
     | descuenta antes del reparto (§3.2). Con la pasarela de prueba se usa la
     | misma, para que el libro se vea como en producción.
-    |
-    | Los días de retención de cada parte (§3.4) los fija el admin en
-    | Comisiones (`platform_settings.balance_hold_days`).
     |
     */
 

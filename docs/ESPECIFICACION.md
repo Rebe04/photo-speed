@@ -140,22 +140,28 @@ Detalles (tarea 1.15):
 
 ### 3.4 Liquidaciones
 
-- El saldo del fotógrafo y del organizador pasa de `pending` a `available` a los N días del pago (ventana para contracargos). N son los días de retención, que el admin cambia en Comisiones (`platform_settings.balance_hold_days`, 8 al empezar, §12 decisión 5); un cambio aplica a las ventas nuevas. Nunca antes de que venza el retracto (§9, 1.19c): si los días de retención son menos, la parte queda disponible al final del último día del retracto. Cada fila del libro guarda desde cuándo está disponible (`available_at`) y `ledger:release` (cada hora) le cambia el estado.
-- Todo se cobra en la cuenta de la plataforma (§12, decisión 3) y el admin les paga a fotógrafos y organizadores con lo que dice el libro contable (1.15). Cada semana (los martes) o cada mes, por definir. Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
+- **Cortes (1.42):** se liquida dos veces al mes, el 15 y el último día de cada mes (28 o 29 en febrero), a las 8:00 a. m. en hora de Colombia (`payouts:settle`, con los valores de `SettlementSchedule`). Cada corte crea de una vez la liquidación de cada fotógrafo y organizador con lo que se le debe de los eventos cuya subida ya cerró, y queda por transferir. El pago llega dentro de los 5 días hábiles siguientes al corte: Wompi le paga a la plataforma el día hábil siguiente a cada venta (lo del viernes, el lunes), y a veces tarde.
+    - **Qué entra:** las partes de órdenes pagadas de los eventos cuya subida cerró hasta el corte, sin liquidación. Un evento con la subida abierta no entra, ni siquiera sus fotos sueltas: los paquetes se reparten al cerrarla. Cada fila del libro guarda desde cuándo entra a un corte (`available_at`): el cierre de la subida, o el pago si ya había cerrado. Si el organizador cambia el cierre, se recalcula lo que no está liquidado (`LedgerAvailability`). `ledger:release` (cada hora) le cambia el estado a `available`, solo para mostrarlo.
+    - **Sin retención ni espera del retracto:** no hay días de retención (`platform_settings.balance_hold_days` quedó sin uso). Si después un comprador deshace una orden ya liquidada, por transferir o pagada, el retracto se hace igual: esas partes se quedan en la liquidación y la plataforma asume la devolución. Cualquier otra devolución, la plataforma decide si la hace.
+    - **Antes del corte** se registran las ventas y se reparten los paquetes que `sales:settle` todavía no alcanzó; los que no se puedan (fotos a medio procesar) esperan al siguiente.
+    - **Quién espera:** quien no está verificado en cada rol o no tiene cuenta de pago; su saldo pasa al siguiente corte. No hay monto mínimo.
+    - **Resumen:** cada liquidación guarda, por evento y rol, las fotos y los paquetes vendidos y el monto (`payout_lines`). Cada corte guarda su tipo, quién lo hizo, el momento del corte, el monto, las liquidaciones y cuántas personas esperaron (`settlement_runs`).
+    - **Pendiente:** el correo de cada corte con el PDF del resumen (1.44) y las pantallas del historial de cortes (1.43).
+- Todo se cobra en la cuenta de la plataforma (§12, decisión 3) y el admin les paga a fotógrafos y organizadores con lo que dice el libro contable (1.15). Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
 - **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
 - **Detalles (1.18):**
     - **Por persona:** se liquida a un usuario con todos sus roles (fotógrafo y organizador), porque tiene una sola cuenta de pago.
-    - **Dos pasos:** el admin prepara la liquidación y el borrador reserva todas las partes disponibles (`payout_id`), con el monto y una copia cifrada de la cuenta de pago. Así el monto no cambia mientras hace la transferencia, aunque se liberen otras partes, que esperan a la siguiente. Después registra la referencia y el día de la transferencia (hoy o antes): las partes quedan `paid` y al beneficiario le llega un correo con el monto, la cuenta enmascarada y la referencia. Un borrador se puede cancelar, con confirmación porque si ya se transfirió se pagaría dos veces, y sus partes quedan libres; una liquidación pagada no. El día de la transferencia va entre el día en que se preparó y hoy.
-    - **Una a la vez:** cada usuario tiene a lo sumo un borrador. Sin cuenta de pago no se puede preparar.
-    - **Nadie maneja la suya:** un admin que además fotografía u organiza no prepara, registra ni cancela su propia liquidación; lo hace otro admin, como en las verificaciones (§2.2). El superadmin sí maneja la suya.
-    - **Liquidar ahora (solo el superadmin, por evento):** en Ventas → el evento, deja disponible ya, sin esperar los días de retención ni el retracto, todo lo pendiente de fotógrafos y organizador de ese evento. Solo si su subida ya venció: los paquetes se reparten al cerrarla, y con la subida abierta otra foto cambiaría lo ya liquidado. Los paquetes que `sales:settle` todavía no repartió se reparten en ese momento, si las fotos terminaron de procesarse. Después se prepara y registra cada liquidación como siempre. Queda en el log quién lo hizo, el evento y el monto. Si luego un comprador pide el retracto de una orden cuyas partes ya se pagaron, el retracto se hace igual: esas partes se quedan (el fotógrafo ya cobró) y la plataforma asume la devolución; si están en un borrador, hay que cancelarlo antes.
+    - **Por transferir y pagada:** el corte crea la liquidación por transferir con sus partes (`payout_id`), el monto y una copia cifrada de la cuenta de pago. Así el monto no cambia mientras el admin hace la transferencia; lo que entre después espera al siguiente corte. Después registra la referencia y el día de la transferencia (hoy o antes): las partes quedan `paid` y al beneficiario le llega un correo con el monto, la cuenta enmascarada y la referencia. Una liquidación por transferir se puede cancelar, con confirmación porque si ya se transfirió se pagaría dos veces, y sus partes vuelven al siguiente corte; una pagada no. El día de la transferencia va entre el día del corte y hoy.
+    - **Varias por transferir:** una persona puede tener varias, de cortes distintos (por ejemplo, un «Liquidar ahora» de un evento y después el corte automático).
+    - **Nadie maneja la suya:** un admin que además fotografía u organiza no registra ni cancela su propia liquidación; lo hace otro admin, como en las verificaciones (§2.2). El superadmin sí maneja la suya. El corte sí se la crea, como a cualquiera.
+    - **Liquidar ahora (solo el superadmin):** hace un corte en el momento, fuera del calendario. En Finanzas, de todos los eventos cuya subida cerró, como el automático. En Ventas → el evento, solo lo de ese evento: no toca lo que la misma persona tenga en otros eventos. El de un evento exige la subida cerrada y sus ventas registradas, y antes reparte los paquetes que falten si las fotos terminaron de procesarse. Si no hay nada que liquidar o nadie se puede liquidar, lo dice y no crea nada. Cada corte queda en el log.
     - **Solo a verificados:** en cada rol del que tiene partes, fotógrafo verificado u organizador aprobado, porque la verificación comprueba que la cuenta de pago es suya (§2.2). Mientras tanto su saldo espera, y Finanzas lo marca «Sin verificar».
 - **Costo de transferencia (1.39):** de cada liquidación se descuenta un costo de transferencia y gestión del pago, que queda para la plataforma: cubre la transferencia y a la persona que hace los pagos.
     - **Fórmula:** el 2% del monto de la liquidación, redondeado hacia abajo, hasta $8.000 (unos US$2) por liquidación. Por liquidación y no por venta, porque el costo es por transferencia. Con un fijo, quien gana poco pagaría proporcionalmente mucho (un fijo de $8.000 sobre $50.000 sería el 16%). El tope evita cobrar de más a quien más vende. Ejemplos: $50.000 → $1.000; $150.000 → $3.000; $400.000 o más → $8.000.
     - **Sobre la liquidación entera:** como fotógrafo y como organizador, porque es una sola transferencia.
-    - **Configurable** en Comisiones (`platform_settings.transfer_fee_bps` y `transfer_fee_cap`), hasta el 5% y $20.000. Queda fijo en el borrador al prepararlo (`payouts.transfer_fee`): cambiarlo después no toca los borradores. Las liquidaciones anteriores, sin descuento.
+    - **Configurable** en Comisiones (`platform_settings.transfer_fee_bps` y `transfer_fee_cap`), hasta el 5% y $20.000. Queda fijo en la liquidación al crearla (`payouts.transfer_fee`): cambiarlo después no toca las que están por transferir. Las liquidaciones anteriores, sin descuento.
     - **No cambia el libro contable ni las condiciones de los eventos:** las comisiones, el reparto y las partes de cada venta siguen iguales. `payouts.amount` sigue siendo la suma de sus partes, y se transfiere `amount − transfer_fee`.
-    - **Dónde se ve:** el borrador del admin muestra el saldo, el costo y lo que hay que transferir. Finanzas, lo retenido de las liquidaciones pagadas. El panel del fotógrafo y del organizador no lo muestra: siguen con lo que ganaron. Solo el correo del pago lo cuenta: «Tu saldo disponible era de $150.000; descontamos $3.000 por costos de transferencia y gestión del pago».
+    - **Dónde se ve:** la liquidación por transferir muestra el saldo, el costo y lo que hay que transferir. Finanzas, lo retenido de las liquidaciones pagadas. El panel del fotógrafo y del organizador no lo muestra: siguen con lo que ganaron. Solo el correo del pago lo cuenta: «Tu saldo disponible era de $150.000; descontamos $3.000 por costos de transferencia y gestión del pago».
     - **Términos:** los de fotógrafos y organizadores lo dicen, con los valores de Comisiones (versión 2026-12-01). Se acordó con ellos por fuera: no se les avisa por correo ni vuelven a aceptar los términos.
 
 ### 3.5 Cupones de descuento (tareas 1.27 y 1.27b)
@@ -565,7 +571,6 @@ Para los dos:
     - **El responsable** (nombre, documento, dirección, correo y teléfono) sale de `config('photospeed.legal')` (`PHOTOSPEED_LEGAL_*`). El que falte no se muestra; se llenan todos antes de vender (1.20b).
     - **Pendiente en los textos,** hasta resolver las decisiones de la §12. Hoy los textos son neutros en estos puntos; al resolver cada una se actualiza el texto y su versión:
         - si la comisión de la pasarela se descuenta antes del reparto (decisión 2; hoy lo dicen como la §3.2);
-        - los días de retención del saldo y cada cuánto se paga a fotógrafos y organizadores (decisiones 3 y 5; hoy dicen «unos días» y «en la cuenta que registraste»);
         - quién recibe el dinero, los impuestos y si los precios los incluyen (decisión 4; hoy dicen que la plataforma vende las fotos «por medio de la plataforma»). La 1.19b los pasa al modelo de intermediario, que el contador valida antes de vender;
         - el nombre de la plataforma (decisión 8).
     - **Reglas que trajeron los textos** (anotadas para las tareas que las implementan):
@@ -641,7 +646,7 @@ platform_settings     platform_fee_bps, max_organizer_fee_bps, min_photo_fee, mi
                       -- sponsored_*: los precios de los paquetes del evento patrocinado (§3.6, 1.28b)
                       -- una sola fila: configuración global del admin
                       -- min_*_fee: comisión mínima en pesos, de la que sale el precio mínimo (§3.1)
-                      -- balance_hold_days: días de retención de las ventas nuevas (§3.4, 1.18)
+                      -- balance_hold_days: sin uso desde la 1.42 (las liquidaciones van por cortes, §3.4)
 event_photographers   event_id, user_id, status (enum: pending|approved|rejected),
                       photos_count, guidelines_accepted_at, rejection_reason,
                       shared_discount_bps nullable, shared_discount_accepted_at nullable,
@@ -752,11 +757,22 @@ ledger_entries        id, order_item_id, beneficiary_type (enum: platform|organi
                       beneficiary_id nullable, amount, status (enum: pending|available|paid),
                       available_at, payout_id nullable
                       -- beneficiary_id vacío: la plataforma, o la parte de los fotógrafos de un paquete sin repartir
-                      -- payout_id: la liquidación que la paga, o el borrador que la reservó (1.18)
-payouts               id, beneficiary_id, amount, method, destination (encrypted json), reference nullable,
-                      status (enum: draft|paid), paid_at nullable, created_by, paid_by nullable
-                      -- una liquidación a un usuario con todos sus roles (§3.4, 1.18); un borrador a la vez por usuario
-                      -- destination: copia de payout_accounts.details al prepararla
+                      -- available_at: desde cuándo entra a un corte: el cierre de la subida, o el pago si ya cerró (1.42)
+                      -- payout_id: la liquidación que la paga o que la tiene por transferir (1.18, 1.42)
+payouts               id, beneficiary_id, settlement_run_id nullable, amount, transfer_fee, method,
+                      destination (encrypted json), reference nullable, status (enum: draft|paid),
+                      paid_at nullable, created_by nullable, paid_by nullable
+                      -- una liquidación a un usuario con todos sus roles (§3.4); draft = por transferir;
+                      -- puede tener varias por transferir, de cortes distintos (1.42)
+                      -- destination: copia de payout_accounts.details al crearla
+                      -- created_by: quien hizo el corte; vacío en el automático
+payout_lines          id, payout_id, event_id, beneficiary_type (enum: photographer|organizer), photos, packages,
+                      amount, unique(payout_id, event_id, beneficiary_type)
+                      -- el resumen de la liquidación por evento y rol (1.42)
+settlement_runs       id, kind (enum: scheduled|all|event), event_id nullable, cutoff_at, created_by nullable,
+                      payouts_count, amount, skipped_count
+                      -- un corte de liquidación (§3.4, 1.42); event_id solo en «Liquidar ahora» de un evento
+                      -- skipped_count: quienes esperan, sin verificar o sin cuenta de pago
 
 login_link_uses       nonce_hash (pk), user_id, expires_at
                       -- enlaces para entrar sin contraseña ya usados (1.16); se borran al vencer
@@ -838,16 +854,16 @@ link_page_hits        id, kind (enum: scan|visit|click), link_page_link_id nulla
 - Patrocinados, solo el superadmin: activar o quitar el modo de un evento y registrar los paquetes que pagó el organizador, con el cupo usado y las descargas (§3.6, 1.28)
 - Fotos ocultas por un reclamo (1.19b)
 - Finanzas: libro contable, liquidaciones y devoluciones de pagos sobrantes (1.18 y 1.18b)
-- Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y días de retención
+- Configuración global (Comisiones): comisión de plataforma, tope de comisión del organizador, comisión mínima y costo de transferencia
 - Enlaces, solo el superadmin: la página de enlaces, sus enlaces y sus estadísticas (1.31)
 
 **Detalles de Finanzas (1.18)**
 
 - **Es el panel del admin:** `/dashboard` lo lleva ahí, y es lo primero de su menú. El admin que también es fotógrafo tiene su panel de ventas en `/dashboard` y Finanzas en el menú.
-- **Saldos:** los de todos y los de cada fotógrafo u organizador: pendiente (en retención), disponible, en liquidación (reservado en un borrador) y pagado. Primero quien tiene más por liquidar; quien no tiene cuenta de pago o no está verificado se marca.
-- **Por transferir:** las liquidaciones preparadas que falta registrar.
+- **Saldos:** los de todos y los de cada fotógrafo u organizador: pendiente (subida abierta), disponible (entra al próximo corte), en liquidación (por transferir) y pagado. Primero quien tiene más por liquidar; quien no tiene cuenta de pago o no está verificado se marca.
+- **Por transferir:** las liquidaciones de los cortes que falta registrar. Arriba, la fecha del próximo corte y, para el superadmin, «Liquidar ahora» de todos los eventos (1.42).
 - **Libro contable (cuadre):** lo cobrado en las órdenes registradas es igual a la comisión de la pasarela, más las partes del libro (plataforma, organizadores, fotógrafos y paquetes sin repartir). Si no cuadra, lo dice con la diferencia. Las órdenes pagadas que todavía no se registran (segundos después del pago, o con `sales:settle`) se cuentan aparte.
-- **El libro de cada persona:** su documento, su cuenta de pago completa (el número y el documento se copian con un toque, para hacer la transferencia), la liquidación preparada, las pagadas y cada parte del libro con su evento, su orden y su estado. Es la única pantalla que muestra la cuenta de pago completa. Un admin ve su propio libro, pero no las acciones de su liquidación.
+- **El libro de cada persona:** su documento, su cuenta de pago completa (el número y el documento se copian con un toque, para hacer la transferencia), el próximo corte, las liquidaciones por transferir con el corte que las creó, las pagadas y cada parte del libro con su evento, su orden y su estado. Es la única pantalla que muestra la cuenta de pago completa. Un admin ve su propio libro, pero no las acciones de su liquidación.
 - **Liquidaciones:** el historial, primero las que falta transferir.
 - **Eventos patrocinados (1.28):** lo que pagaron los organizadores por sus paquetes de fotos, aparte del libro de ventas. Es ingreso de la plataforma, pero no sale de una orden: las descargas gratis no tienen partes en el libro, y el cuadre no cambia.
 
@@ -911,7 +927,7 @@ link_page_hits        id, kind (enum: scan|visit|click), link_page_link_id nulla
 - **Conciliación:** `payments:reconcile` (cada 10 minutos) le pregunta a Wompi por los intentos pendientes de hace más de 5 minutos y hasta 7 días, por si un aviso se perdió. Un intento que nunca llegó a Wompi se cierra (`expired`) una hora después de vencer su página, ya consultado.
 - **Doble clic en «Confirmar orden»:** las confirmaciones de una misma sesión van de a una (bloqueo de sesión de la ruta), y la segunda lleva a la orden que creó la primera.
 - **La comisión de la pasarela** (`orders.gateway_fee`): Wompi no la informa en la transacción, así que se calcula con la tarifa del contrato al pagarse la orden y se descuenta antes del reparto (§3.2, decisión 2).
-- **Retracto (1.19c, decisión 23):** el comprador puede deshacer una orden pagada durante los 5 días hábiles siguientes al pago (de lunes a viernes, sin festivos de Colombia), si no ha descargado ninguna de sus fotos. Se le devuelve todo lo pagado, sin descuentos (artículo 47 de la Ley 1480), así que la plataforma asume la comisión de la pasarela. La orden pierde sus derechos de descarga y se reversa su reparto. Por eso la parte del fotógrafo y del organizador no queda disponible antes de que venza el retracto, aunque los días de retención sean menos.
+- **Retracto (1.19c, decisión 23):** el comprador puede deshacer una orden pagada durante los 5 días hábiles siguientes al pago (de lunes a viernes, sin festivos de Colombia), si no ha descargado ninguna de sus fotos. Se le devuelve todo lo pagado, sin descuentos (artículo 47 de la Ley 1480), así que la plataforma asume la comisión de la pasarela. La orden pierde sus derechos de descarga y se reversa su reparto. Los cortes de liquidación no esperan el retracto: si se deshace una orden ya liquidada, sus partes se quedan en la liquidación y la plataforma asume la devolución (§3.4, 1.42).
     - **El plazo** (`withdrawal_business_days`) vence al final del quinto día hábil después del día del pago, en hora de Colombia: pagada un viernes, el plazo va hasta el viernes siguiente, o más si hay festivos. Los festivos los calcula `BusinessDays`: los fijos, los de la Ley Emiliani (pasan al lunes) y los que dependen de la Pascua.
     - **Descargar** el original de cualquier foto de la orden la deja sin retracto, desde la orden, desde «Mis compras» o desde el enlace del correo. También cuando el admin o el organizador la descarga desde la orden para entregársela por otro medio, como WhatsApp (1.30). Cada descarga queda en `photo_downloads`, en todas las órdenes pagadas del comprador que cubren esa foto (una suelta y un paquete pueden cubrir la misma). Ver las vistas previas con marca de agua no cuenta.
     - **Quién y dónde:** quien puede ver la orden (su cuenta o el navegador que la creó). Va al final de la página de la orden pagada, discreto: un enlace de texto «Deshacer la compra» en «¿Problemas con tu compra?», con un diálogo que explica las condiciones. No sale en el correo ni arriba en la página. Los términos de uso lo explican en su sección «Retracto».
@@ -1040,7 +1056,7 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
     - Registrar las descargas, para saber si una orden ya se descargó.
     - Pedir el retracto y devolver la orden: se quitan los derechos de descarga y se reversa el reparto, y al comprador le llega un correo. La devolución en Wompi es a mano, como en la 1.18b.
     - Calcular los días hábiles con los festivos de Colombia (Ley Emiliani y los que dependen de la Semana Santa).
-    - La parte del fotógrafo y del organizador queda disponible cuando vencen los días de retención y el retracto, lo que pase último.
+    - La parte del fotógrafo y del organizador queda disponible cuando vencen los días de retención y el retracto, lo que pase último (hasta la 1.42, que lo cambió por los cortes).
     - El texto del retracto en los términos de uso.
     - Hecho: los festivos y el plazo (`BusinessDays`, `withdrawal_business_days`), las descargas en `photo_downloads`, «Deshacer la compra» discreto al final de la orden pagada, la orden `refunded` con sus partes del libro borradas y su pago en Devoluciones con el motivo «Retracto», los correos, la línea de Finanzas, las partes disponibles después del retracto y la sección «Retracto» de los términos (§9, «Retracto»). Versión `2026-10-21`.
 - [x] 1.20 Despliegue en Forge, workers, backups y monitoreo
@@ -1256,6 +1272,22 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - `EventStatus::Cancelled`, `Event::isCancelled()`; `CancelEvent` borra o cancela según `CancelEvent::deletable()`. El aviso `EventCancelled` lleva el nombre y la fecha, no el evento, porque puede que ya no exista.
         - `EventPolicy`: `cancel` y `cancelAny` (superadmin); `view`, `enroll` e `identifyBibs` dan 404 con el cancelado; `update` (y lo que depende de él) y `openSales` lo niegan; `viewSales` no. `Order::canBePaid()` niega la orden de un evento cancelado.
         - Página `admin/events/index` con búsqueda y el diálogo. La insignia «Cancelado» en `EventStatusBadge` (en `/styleguide`); `EventTabs` muestra solo Ventas.
+- [x] 1.42 Cortes de liquidación: el 15 y el último día del mes, y «Liquidar ahora» de un evento o de todos (§3.4, «Cortes»)
+    - Hecho (2026-12-06):
+        - Arreglo: «Liquidar ahora» de un evento liquidaba todo lo disponible del fotógrafo, también lo de otros eventos. Ahora el corte de un evento solo toma las partes de ese evento.
+        - Migración nueva: `settlement_runs` y `payout_lines`; `payouts.settlement_run_id` y `created_by` opcional; sin el índice de un borrador por persona; `available_at` recalculado (cierre de la subida o pago) en lo que no está liquidado.
+        - `RunSettlement` (automático, general y de un evento); `payouts:settle` el 15 y el último día del mes a las 8:00, una vez por día y en un solo servidor; `SettlementSchedule` y `LedgerAvailability`. Se quitaron `PreparePayout`, `ReleaseEventBalances` y los días de retención de Comisiones.
+        - `PayoutPolicy::settle` (superadmin): «Liquidar ahora» en Finanzas y en Ventas → el evento. El próximo corte en Finanzas y en el libro de cada persona, con sus liquidaciones por transferir y el corte de cada una.
+        - El retracto de una orden ya liquidada se hace y la plataforma lo asume (`WithdrawOrder`).
+        - Términos de fotógrafos y organizadores: el 15 y el último día, y el pago dentro de los 5 días hábiles. Versión `2026-12-05`, sin aviso (se acordó por fuera).
+- [ ] 1.43 Pantallas de los cortes (§3.4, «Cortes»)
+    - Vista previa por persona antes de «Liquidar ahora»: quién se liquida, quién espera y por qué.
+    - Historial de cortes, con el resumen de cada uno por persona y por evento.
+    - El próximo corte en los paneles del fotógrafo y del organizador.
+- [ ] 1.44 Correo de cada corte con el PDF del resumen, como Fotop (§3.4, «Cortes»)
+    - A cada fotógrafo y organizador liquidado, en el corte automático y en «Liquidar ahora»: sus eventos y el monto de cada uno, en un PDF (barryvdh/laravel-dompdf) guardado privado en Spaces.
+    - La fecha de pago: dentro de los 5 días hábiles siguientes al corte (`BusinessDays`).
+    - Un aviso corto si se cancela una liquidación. El correo de la transferencia (`PayoutPaid`) sigue igual.
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2
@@ -1291,16 +1323,16 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
 - [ ] PWA instalable
 - [ ] Video
 - [ ] Importar lista de inscritos (dorsal ↔ nombre) desde CSV del organizador
-- [ ] Liquidaciones automáticas
+- [ ] Liquidaciones automáticas (los cortes automáticos llegaron en la 1.42; la transferencia sigue siendo a mano)
 - [ ] Analítica para organizadores
 
 ## 12. Decisiones pendientes
 
 1. ~~Porcentaje de la plataforma y tope de comisión del organizador.~~ **Resuelta:** valores iniciales de 15% para la plataforma y 8% de tope para el organizador, editables por el admin (§3.1). El fotógrafo recibe al menos el 77% del neto.
 2. ~~Si la comisión de la pasarela se descuenta antes del reparto o la absorbe la plataforma.~~ **Resuelta (§3.2):** se descuenta antes del reparto, como dicen los términos para fotógrafos y organizadores. Si la absorbiera la plataforma, una foto de $10.000 al 15% le dejaría unos $350 después de la pasarela, sin cubrir Rekognition ni el almacenamiento. Wompi no la informa, así que se calcula con la tarifa del contrato: 2,65% + $700 + IVA por transacción.
-3. ~~Pasarela del MVP y cómo llega el dinero a los fotógrafos.~~ **Resuelta (§3.4 y §9):** Wompi, y todo se cobra en la cuenta de la plataforma; el admin les paga a fotógrafos y organizadores con lo que dice el libro contable. Falta decidir si se liquida cada semana o cada mes (con la decisión 5), y validar con el contador el dinero de terceros (decisión 4).
+3. ~~Pasarela del MVP y cómo llega el dinero a los fotógrafos.~~ **Resuelta (§3.4 y §9):** Wompi, y todo se cobra en la cuenta de la plataforma; el admin les paga a fotógrafos y organizadores con lo que dice el libro contable. Se liquida el 15 y el último día de cada mes (1.42). Falta validar con el contador el dinero de terceros (decisión 4).
 4. Figura legal y tributaria del dinero de terceros (mandato / ingresos para terceros). **Modelo elegido (octubre de 2026):** la plataforma actúa como intermediaria, como Fotop. El fotógrafo vende sus fotos por medio de ella, la plataforma cobra en su nombre y retiene su comisión y la del organizador, y cada uno responde por sus impuestos (§6, «Páginas legales»). Falta que el contador lo valide antes de vender, con la facturación electrónica.
-5. Días de retención antes de que el saldo quede disponible. El admin los cambia en Comisiones (1.18); se empieza con 8. Falta fijar el valor con el contador y la pasarela (ventana de contracargos).
+5. ~~Días de retención antes de que el saldo quede disponible.~~ **Resuelta (1.42):** no hay días de retención. Se liquida por cortes, el 15 y el último día de cada mes, con lo de los eventos cuya subida cerró, y se paga dentro de los 5 días hábiles siguientes. Si después alguien pide una devolución, la plataforma decide si la hace y la asume.
 6. ~~Cuánto tiempo se guardan los originales después del evento.~~ **Resuelta:** 2 años desde la fecha del evento, como Fotop. Después se pueden borrar (tarea 2.12). Los términos le piden al comprador descargar y guardar su copia.
 7. ~~¿Compra como invitado o cuenta obligatoria?~~ **Resuelta:** no hay compra anónima. Cada compra crea o vincula una cuenta por correo; el comprador entra con enlace mágico y puede definir contraseña después.
 8. Nombre y dominio de la plataforma.

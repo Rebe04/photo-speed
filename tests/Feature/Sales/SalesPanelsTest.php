@@ -126,7 +126,7 @@ test('the photographer dashboard counts every photo of a package and the money o
             ->component('photographer/dashboard')
             ->where('period', '2026-10')
             ->where('event', ['slug' => $event->slug, 'name' => $event->name, 'date' => $event->event_date->toDateString()])
-            // Todo sigue pendiente: los días de retención no han pasado.
+            // Todo sigue pendiente: la subida no ha cerrado.
             ->where('balances', ['pending' => $earned, 'available' => 0, 'paid' => 0])
             // La foto suelta y las 3 fotos suyas del paquete.
             ->where('month', ['sales' => 2, 'net' => $earned, 'photos' => 4])
@@ -143,27 +143,26 @@ test('the photographer dashboard counts every photo of a package and the money o
             ->where('rankingUrl', route('photographer.events.ranking', $event)));
 });
 
-test('the balance becomes available when its hold ends and paid when it is paid out', function () {
-    // Un miércoles sin festivos cerca. La parte se libera al vencer la
-    // retención o el retracto, lo que llegue después: se viaja a esa fecha
-    // y no a un número fijo de días, que un festivo puede no alcanzar.
+test('the balance becomes available when the upload closes and paid when it is paid out', function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-14 10:00', 'America/Bogota'));
 
-    $event = panelEvent();
+    $event = Event::factory()->published(['platform_fee_bps' => 1500, 'organizer_fee_bps' => 500, 'upload_deadline' => now()->addDays(2)])->create();
     $ana = panelPhotographer($event, 'Ana');
-    [$first, $second] = panelPhotos($ana, 2)->all();
-    panelSale($event, [$first]);
+    panelSale($event, panelPhotos($ana, 1)->all());
+    // Otro evento suyo, con la subida abierta unos días más.
+    $later = Event::factory()->published(['platform_fee_bps' => 1500, 'organizer_fee_bps' => 500, 'upload_deadline' => now()->addDays(6)])->create();
+    $enrollment = EventPhotographer::factory()->for($later)->for($ana->photographer, 'photographer')->create();
+    panelSale($later, panelPhotos($enrollment, 1)->all());
 
-    $this->travelTo(LedgerEntry::query()->where('beneficiary_id', $ana->user_id)->sole()->available_at->addMinute());
-    panelSale($event, [$second]);
-
-    $entries = LedgerEntry::query()->where('beneficiary_id', $ana->user_id)->orderBy('id')->get();
-    [$older, $newer] = $entries->all();
-
+    [$older, $newer] = LedgerEntry::query()->where('beneficiary_id', $ana->user_id)->orderBy('id')->get()->all();
     $balances = fn () => $this->actingAs($ana->photographer)->get(route('dashboard'))->inertiaProps('balances');
 
-    // La primera ya cumplió su retención aunque el libro siga en «pending» (1.18).
-    expect($older->status)->toBe(LedgerEntryStatus::Pending)
+    expect($balances())->toBe(['pending' => $older->amount + $newer->amount, 'available' => 0, 'paid' => 0]);
+
+    $this->travelTo($event->rules->upload_deadline->addMinute());
+
+    // La primera ya entra al próximo corte aunque el libro siga en «pending» (1.42).
+    expect($older->fresh()->status)->toBe(LedgerEntryStatus::Pending)
         ->and($balances())->toBe(['pending' => $newer->amount, 'available' => $older->amount, 'paid' => 0]);
 
     $older->forceFill(['status' => LedgerEntryStatus::Paid])->save();

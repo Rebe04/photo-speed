@@ -79,20 +79,20 @@ export default function PhotographerDashboard({
     rankingUrl,
     application,
 }: DashboardProps) {
-    // Los textos no prometen plazos: los días de retención y el día de
-    // liquidación aún no están definidos (especificación, sección 12).
+    // Se liquida el 15 y el último día del mes, con lo de los eventos que
+    // cerraron la subida (§3.4, 1.42).
     const balanceCards = [
         {
             label: 'Disponible',
             value: balances.available,
             icon: Wallet,
-            hint: 'Lo que ya puedes cobrar.',
+            hint: 'Se te liquida el 15 o el último día del mes.',
         },
         {
             label: 'Pendiente',
             value: balances.pending,
             icon: Clock,
-            hint: 'Ventas recientes que se liberan en unos días.',
+            hint: 'Ventas de eventos que todavía reciben fotos.',
         },
         {
             label: 'Pagado',

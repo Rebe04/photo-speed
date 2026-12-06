@@ -19,11 +19,15 @@ use Inertia\Response;
  */
 class FinanceController extends Controller
 {
-    public function index(GetFinances $finances): Response
+    public function index(Request $request, GetFinances $finances): Response
     {
         Gate::authorize('viewAny', Payout::class);
 
-        return Inertia::render('admin/finances/index', $finances->handle());
+        return Inertia::render('admin/finances/index', [
+            ...$finances->handle(),
+            // «Liquidar ahora» de todos los eventos, solo el superadmin (1.42).
+            'canSettle' => $request->user()?->can('settle', Payout::class) ?? false,
+        ]);
     }
 
     public function show(Request $request, User $user, GetBeneficiaryLedger $ledger): Response
@@ -33,7 +37,7 @@ class FinanceController extends Controller
         return Inertia::render('admin/finances/beneficiary', [
             ...$ledger->handle($user),
             // Su propia liquidación la maneja otro admin (PayoutPolicy).
-            'canManage' => $request->user()?->can('create', [Payout::class, $user]) ?? false,
+            'canManage' => $request->user()?->can('manage', [Payout::class, $user]) ?? false,
         ]);
     }
 }

@@ -13,6 +13,7 @@ use App\Models\SponsorPackage;
 use App\Models\User;
 use App\Support\LedgerBalances;
 use App\Support\Revenue;
+use App\Support\SettlementSchedule;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -63,6 +64,8 @@ class GetFinances
 
         return [
             'book' => $this->book(),
+            // El próximo corte automático de liquidación (1.42).
+            'nextCut' => SettlementSchedule::next()->toIso8601String(),
             'totals' => LedgerBalances::row(LedgerBalances::select(DB::table('ledger_entries')->whereNotNull('beneficiary_id'))->first()),
             'drafts' => Payout::query()
                 ->where('status', PayoutStatus::Draft)
@@ -90,7 +93,7 @@ class GetFinances
                 'isPhotographer' => (bool) $user->getAttribute('is_photographer'),
                 'isOrganizer' => (bool) $user->getAttribute('is_organizer'),
                 'hasPayoutAccount' => (bool) $user->getAttribute('payout_account_exists'),
-                'verified' => PreparePayout::verified($user, array_values(array_filter([
+                'verified' => RunSettlement::verified($user, array_values(array_filter([
                     $user->getAttribute('owed_photographer') ? BeneficiaryType::Photographer : null,
                     $user->getAttribute('owed_organizer') ? BeneficiaryType::Organizer : null,
                 ]))),

@@ -290,10 +290,11 @@ export default function Organizers({
                             comisión.
                         </li>
                         <li>
-                            Tu saldo queda pendiente unos días después de cada
-                            pago, para cubrir devoluciones y reversiones, y
-                            luego lo recibes en tu cuenta registrada, como los
-                            fotógrafos.
+                            Liquidamos dos veces al mes, el 15 y el último día
+                            de cada mes, lo de los eventos que ya cerraron la
+                            subida de fotos, y te transferimos a tu cuenta
+                            registrada dentro de los 5 días hábiles siguientes,
+                            como a los fotógrafos.
                         </li>
                         {fees.transferFeeBps > 0 && (
                             <li>

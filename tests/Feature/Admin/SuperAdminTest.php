@@ -92,10 +92,10 @@ test('the super admin handles their own payout', function () {
     $ownPayout = (new Payout)->forceFill(['beneficiary_id' => $this->super->id]);
     $adminPayout = (new Payout)->forceFill(['beneficiary_id' => $admin->id]);
 
-    expect($this->super->can('create', [Payout::class, $this->super]))->toBeTrue()
+    expect($this->super->can('manage', [Payout::class, $this->super]))->toBeTrue()
         ->and($this->super->can('update', $ownPayout))->toBeTrue()
         ->and($this->super->can('delete', $ownPayout))->toBeTrue()
-        ->and($admin->can('create', [Payout::class, $admin]))->toBeFalse()
+        ->and($admin->can('manage', [Payout::class, $admin]))->toBeFalse()
         ->and($admin->can('update', $adminPayout))->toBeFalse();
 
     $this->actingAs($this->super)

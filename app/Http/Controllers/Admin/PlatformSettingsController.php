@@ -16,7 +16,7 @@ use Inertia\Response;
 /**
  * Comisión de la plataforma, tope de la comisión del organizador y
  * comisión mínima por foto y por paquete (docs/ESPECIFICACION.md §3.1 y §8),
- * y días de retención de los saldos (§3.4).
+ * y el costo de transferencia de las liquidaciones (§3.4).
  */
 class PlatformSettingsController extends Controller
 {
@@ -32,7 +32,6 @@ class PlatformSettingsController extends Controller
                 'maxOrganizerFeeBps' => $settings->max_organizer_fee_bps,
                 'minPhotoFee' => $settings->min_photo_fee,
                 'minPackageFee' => $settings->min_package_fee,
-                'balanceHoldDays' => $settings->balance_hold_days,
                 'transferFeeBps' => $settings->transfer_fee_bps,
                 'transferFeeCap' => $settings->transfer_fee_cap,
             ],
