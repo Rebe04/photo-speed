@@ -42,6 +42,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $cover_upload_path
  * @property EventStatus $status
  * @property CarbonImmutable|null $published_at
+ * @property CarbonImmutable|null $cancelled_at cuándo lo canceló el superadmin (1.41)
+ * @property int|null $cancelled_by
+ * @property string|null $cancellation_reason
  * @property bool $has_minors
  * @property bool $uses_bibs si se leen dorsales; sin ellos se busca por selfie (1.23)
  * @property bool $sponsored el organizador paga por adelantado y los competidores descargan gratis (§3.6, 1.28)
@@ -81,6 +84,16 @@ class Event extends Model
     public function organizer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'organizer_id');
+    }
+
+    /**
+     * El superadmin que lo canceló (1.41).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     /**
@@ -357,6 +370,10 @@ class Event extends Model
             return __('This event is closed.');
         }
 
+        if ($this->isCancelled()) {
+            return __('This event was cancelled.');
+        }
+
         if ($this->photos()->exists()) {
             return __('The event already has photos: its mode can no longer change.');
         }
@@ -414,7 +431,17 @@ class Event extends Model
     }
 
     /**
-     * Eventos con página pública (1.12): todos menos los borradores.
+     * Cancelado por el superadmin con fotos u órdenes (1.41): sin página
+     * pública, sin ventas y en solo lectura para el organizador.
+     */
+    public function isCancelled(): bool
+    {
+        return $this->status === EventStatus::Cancelled;
+    }
+
+    /**
+     * Eventos con página pública (1.12): todos menos los borradores y los
+     * cancelados (1.41).
      *
      * @param  Builder<self>  $query
      */
@@ -613,6 +640,7 @@ class Event extends Model
             'cover_status' => CoverStatus::class,
             'status' => EventStatus::class,
             'published_at' => 'datetime',
+            'cancelled_at' => 'datetime',
             'has_minors' => 'boolean',
             'uses_bibs' => 'boolean',
             'sponsored' => 'boolean',

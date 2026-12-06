@@ -21,11 +21,11 @@ class EventPolicy
 {
     /**
      * Página pública del evento (1.12), también sin cuenta. Los borradores
-     * no existen para el público.
+     * y los cancelados (1.41) no existen para el público.
      */
     public function view(?User $user, Event $event): Response
     {
-        return $event->isDraft() ? Response::denyAsNotFound() : Response::allow();
+        return $event->isDraft() || $event->isCancelled() ? Response::denyAsNotFound() : Response::allow();
     }
 
     public function viewAny(User $user): bool
@@ -38,9 +38,42 @@ class EventPolicy
         return $user->hasRole(Role::Organizer);
     }
 
+    /**
+     * Editar su evento y todo lo que cuelga de él (reglas, fotógrafos,
+     * cupones, patrocinio). Un evento cancelado (1.41) queda en solo
+     * lectura: el organizador solo ve sus ventas (viewSales).
+     */
     public function update(User $user, Event $event): bool
     {
-        return $user->hasRole(Role::Organizer) && $event->organizer_id === $user->id;
+        return $this->owns($user, $event) && ! $event->isCancelled();
+    }
+
+    /**
+     * La lista de eventos del admin, desde donde se cancelan (1.41): solo
+     * el superadmin.
+     */
+    public function cancelAny(User $user): bool
+    {
+        return $user->isSuperAdmin();
+    }
+
+    /**
+     * Cancelar un evento publicado que el organizador canceló (§4.1, 1.41):
+     * solo el superadmin. Si se borra o se oculta lo decide CancelEvent.
+     */
+    public function cancel(User $user, Event $event): Response
+    {
+        if (! $user->isSuperAdmin()) {
+            return Response::deny();
+        }
+
+        if ($event->isDraft()) {
+            return Response::deny(__('A draft is deleted by its organizer.'));
+        }
+
+        return $event->isCancelled()
+            ? Response::deny(__('This event was cancelled.'))
+            : Response::allow();
     }
 
     /**
@@ -54,6 +87,7 @@ class EventPolicy
 
         return ($this->update($user, $event) || $user->hasRole(Role::Admin))
             && ! $event->isDraft()
+            && ! $event->isCancelled()
             && $event->salesOpening() !== SalesOpening::Immediate
             && ! $event->salesOpen();
     }
@@ -114,7 +148,8 @@ class EventPolicy
      */
     public function identifyBibs(User $user, Event $event): Response
     {
-        if ($event->isDraft() || ! $event->uses_bibs) {
+        // Un evento cancelado (1.41) ya no vende: no hay qué identificar.
+        if ($event->isDraft() || $event->isCancelled() || ! $event->uses_bibs) {
             return Response::denyAsNotFound();
         }
 
@@ -130,7 +165,7 @@ class EventPolicy
      */
     public function enroll(User $user, Event $event): Response
     {
-        if ($event->isDraft()) {
+        if ($event->isDraft() || $event->isCancelled()) {
             return Response::denyAsNotFound();
         }
 
@@ -205,14 +240,20 @@ class EventPolicy
     }
 
     /**
-     * Ventas del evento (1.17): solo su organizador. Un borrador no vende.
+     * Ventas del evento (1.17): solo su organizador. Un borrador no vende;
+     * uno cancelado (1.41) conserva lo que vendió.
      */
     public function viewSales(User $user, Event $event): Response
     {
-        if (! $this->update($user, $event)) {
+        if (! $this->owns($user, $event)) {
             return Response::deny();
         }
 
         return $event->isDraft() ? Response::denyAsNotFound() : Response::allow();
+    }
+
+    private function owns(User $user, Event $event): bool
+    {
+        return $user->hasRole(Role::Organizer) && $event->organizer_id === $user->id;
     }
 }

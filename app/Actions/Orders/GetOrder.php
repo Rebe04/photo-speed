@@ -62,6 +62,8 @@ class GetOrder
                 'createdAt' => $order->created_at?->toIso8601String(),
                 'expiresAt' => $order->expiresAt()->toIso8601String(),
                 'canPay' => $order->canBePaid() && ! $inProgress && ! $chargedUnpaid,
+                // Sin página pública ni ventas (1.41); lo comprado se conserva.
+                'eventCancelled' => $order->event->isCancelled(),
                 'chargedUnpaid' => $chargedUnpaid,
                 'surplusPayments' => $surplus->map(fn (Payment $surplus): array => [
                     'amount' => $surplus->chargedPesos(),

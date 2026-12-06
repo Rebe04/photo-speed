@@ -231,7 +231,11 @@ Detalles:
 - **Hora de inicio** (`start_time`, hora de Colombia): obligatoria: desde esa hora se suben las fotos (§4.2). Los eventos creados antes de pedirla la completan al editarlos o para publicar.
 - **Dorsales (tarea 1.23, §12 decisión 24):** la casilla «Este evento usa dorsales» (`events.uses_bibs`) viene marcada. Si el evento no tiene dorsales (un festival), el organizador la desmarca: no se leen dorsales (§5), no hay búsqueda por dorsal, pestaña «Dorsales» ni rango de dorsales en las reglas, y el competidor encuentra sus fotos con un selfie y compra fotos sueltas o el paquete de su cara (§3.3). Se puede cambiar en cualquier momento: la lectura de dorsales sigue el valor al procesar cada foto, y las páginas lo siguen de inmediato. Los dorsales y el rango ya guardados se conservan.
 - **Publicar** exige nombre, deporte, fecha, hora de inicio, ciudad, lugar, portada procesada y su crédito, y las reglas configuradas (§3.1).
-- **Después de publicar** se puede editar todo menos el slug. Un evento publicado no se despublica ni se borra; solo se borran los borradores.
+- **Después de publicar** se puede editar todo menos el slug. Un evento publicado no se despublica ni se borra; el organizador solo borra sus borradores.
+- **Cancelar un evento publicado (1.41), solo el superadmin:** para el evento que el organizador canceló después de publicarlo. En Eventos (`/admin/events`, solo en el menú del superadmin) busca el evento por su nombre y lo cancela con un motivo, escribiendo el nombre del evento para confirmar. El diálogo dice de antemano qué va a pasar:
+    - **Sin fotos, órdenes (de ningún estado) ni paquetes patrocinados, se borra del todo:** con sus reglas, sus inscripciones, sus cupones (nadie los usó) y su portada. Sin fotos no tiene caras ni colección de Rekognition.
+    - **Si tiene alguno, queda oculto** (`EventStatus::Cancelled`, con `cancelled_at`, `cancelled_by` y `cancellation_reason`), porque borrarlo se llevaría las compras y el libro: no tiene página pública, no sale en el inicio, en la página de enlaces ni en las búsquedas, no vende (tampoco una orden pendiente: «El evento se canceló»; un pago que ya estaba en la pasarela se entrega) y no recibe inscripciones ni fotos. Quien compró conserva sus fotos en Mis compras y lo vendido sigue contando en el libro. El organizador lo ve en Mis eventos como «Cancelado», en solo lectura: solo su pestaña de Ventas. En Dorsales del admin ya no aparece.
+    - **En los dos casos**, a cada fotógrafo inscrito (aprobado o pendiente, no el organizador) le llega un correo de que el evento se canceló, y queda en el log quién lo hizo, el motivo y cuántas fotos, órdenes y fotógrafos tenía. No tiene vuelta atrás.
 - El paso a `closed` está pendiente (ver §12).
 
 ### 4.2 Fotógrafo sube fotos
@@ -1246,6 +1250,12 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - `Event::packageMinPhotosAt()`: el de las reglas, o 1 en la preventa y en el patrocinado.
         - `PriceCart` y `CreateOrder` no venden un paquete por debajo del mínimo; `SearchPhotosByBib`, `GetSelfieResults` y `GetPublicEvent` (`packageMinPhotos`) no lo ofrecen.
         - Reglas: el campo «Paquete desde» en «Precios». Resultados y selfie: `PackageMinimumNote` en lugar de la oferta (en `/styleguide`).
+- [x] 1.41 Cancelar un evento publicado, solo el superadmin (§4.1, «Cancelar un evento publicado»)
+    - Hecho (2026-12-05):
+        - Migración nueva: `events.cancelled_at`, `cancelled_by` y `cancellation_reason`, con un CHECK que los amarra al estado `cancelled`.
+        - `EventStatus::Cancelled`, `Event::isCancelled()`; `CancelEvent` borra o cancela según `CancelEvent::deletable()`. El aviso `EventCancelled` lleva el nombre y la fecha, no el evento, porque puede que ya no exista.
+        - `EventPolicy`: `cancel` y `cancelAny` (superadmin); `view`, `enroll` e `identifyBibs` dan 404 con el cancelado; `update` (y lo que depende de él) y `openSales` lo niegan; `viewSales` no. `Order::canBePaid()` niega la orden de un evento cancelado.
+        - Página `admin/events/index` con búsqueda y el diálogo. La insignia «Cancelado» en `EventStatusBadge` (en `/styleguide`); `EventTabs` muestra solo Ventas.
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2

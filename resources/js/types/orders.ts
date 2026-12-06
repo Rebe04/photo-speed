@@ -63,6 +63,8 @@ export type Order = {
     expiresAt: string;
     /** Pendiente, sin vencer y sin un pago en proceso. */
     canPay: boolean;
+    /** El evento se canceló (1.41): sin página pública ni pago pendiente. */
+    eventCancelled: boolean;
     /** Se cobró un pago que no pagó la orden: no se paga otra vez. */
     chargedUnpaid: boolean;
     /**

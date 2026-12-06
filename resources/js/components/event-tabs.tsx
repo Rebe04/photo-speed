@@ -8,6 +8,7 @@ import { index as sales } from '@/routes/organizer/events/sales';
 import { index as sponsorship } from '@/routes/organizer/events/sponsorship';
 import { cn } from '@/lib/utils';
 import type { EventStatus } from '@/types/events';
+import type { RouteDefinition } from '@/wayfinder';
 
 type EventTabsProps = {
     eventId: number;
@@ -46,6 +47,17 @@ export function EventTabs({
     sponsored = false,
     rulesMissing,
 }: EventTabsProps) {
+    // Un evento cancelado (1.41) queda en solo lectura: solo sus ventas.
+    if (status === 'cancelled') {
+        return (
+            <TabList
+                tabs={[{ key: 'sales', label: 'Ventas', href: sales(eventId) }]}
+                current={current}
+                rulesMissing={false}
+            />
+        );
+    }
+
     const tabs = [
         { key: 'details', label: 'Datos', href: edit(eventId) },
         { key: 'rules', label: 'Reglas', href: editRules(eventId) },
@@ -93,6 +105,24 @@ export function EventTabs({
               ]),
     ] as const;
 
+    return (
+        <TabList tabs={tabs} current={current} rulesMissing={rulesMissing} />
+    );
+}
+
+function TabList({
+    tabs,
+    current,
+    rulesMissing,
+}: {
+    tabs: readonly {
+        key: string;
+        label: string;
+        href: RouteDefinition<'get'>;
+    }[];
+    current: EventTabsProps['current'];
+    rulesMissing?: boolean;
+}) {
     return (
         <nav aria-label="Secciones del evento" className="border-b">
             <ul className="-mb-px flex gap-6 overflow-x-auto">

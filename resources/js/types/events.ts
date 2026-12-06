@@ -1,7 +1,12 @@
 import type { Picture } from '@/types/media';
 
 /** Ciclo de vida del evento (App\Enums\EventStatus). */
-export type EventStatus = 'draft' | 'published' | 'selling' | 'closed';
+export type EventStatus =
+    | 'draft'
+    | 'published'
+    | 'selling'
+    | 'closed'
+    | 'cancelled';
 
 /** Estado de la última portada subida (App\Enums\CoverStatus). */
 export type CoverStatus = 'processing' | 'ready' | 'failed';
