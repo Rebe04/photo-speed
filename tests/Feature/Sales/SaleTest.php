@@ -175,6 +175,20 @@ test('no part is available before the withdrawal period ends, even with fewer re
     LedgerEntry::query()->get()->each(fn (LedgerEntry $entry) => expect($entry->available_at->toIso8601String())->toBe('2026-10-19T23:59:59-05:00'));
 });
 
+test('with the default retention days a holiday can still make the withdrawal period end later', function () {
+    // Pagada el sábado 5 de diciembre de 2026: los 8 días de retención vencen
+    // el domingo 13, pero el martes 8 es festivo y el quinto día hábil es el
+    // lunes 14, al final del día.
+    $this->travelTo(CarbonImmutable::parse('2026-12-05 10:00', 'America/Bogota'));
+    $event = saleEvent();
+    $order = salePaidOrder($event, [saleBibPhotos(salePhotographer($event), '612')->first()]);
+
+    recordSale($order);
+
+    expect(PlatformSetting::current()->balance_hold_days)->toBe(8);
+    LedgerEntry::query()->get()->each(fn (LedgerEntry $entry) => expect($entry->available_at->toIso8601String())->toBe('2026-12-14T23:59:59-05:00'));
+});
+
 test('an organizer at zero percent gets no part', function () {
     $event = saleEvent(['organizer_fee_bps' => 0]);
     $photo = saleBibPhotos(salePhotographer($event), '612')->first();

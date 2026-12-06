@@ -14,7 +14,6 @@ use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Photo;
-use App\Models\PlatformSetting;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -145,12 +144,17 @@ test('the photographer dashboard counts every photo of a package and the money o
 });
 
 test('the balance becomes available when its hold ends and paid when it is paid out', function () {
+    // Un miércoles sin festivos cerca. La parte se libera al vencer la
+    // retención o el retracto, lo que llegue después: se viaja a esa fecha
+    // y no a un número fijo de días, que un festivo puede no alcanzar.
+    $this->travelTo(CarbonImmutable::parse('2026-10-14 10:00', 'America/Bogota'));
+
     $event = panelEvent();
     $ana = panelPhotographer($event, 'Ana');
     [$first, $second] = panelPhotos($ana, 2)->all();
     panelSale($event, [$first]);
 
-    $this->travel(PlatformSetting::current()->balance_hold_days + 1)->days();
+    $this->travelTo(LedgerEntry::query()->where('beneficiary_id', $ana->user_id)->sole()->available_at->addMinute());
     panelSale($event, [$second]);
 
     $entries = LedgerEntry::query()->where('beneficiary_id', $ana->user_id)->orderBy('id')->get();

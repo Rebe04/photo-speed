@@ -480,7 +480,9 @@ test('the organizer commission for a package is paid after the hold, without wai
     $item = payoutPackage();
     $organizer = $item->order->event->organizer;
 
-    $this->travel(10)->days();
+    // A su fecha de liberación, no a un número fijo de días: con festivos el
+    // retracto puede vencer después de la retención.
+    $this->travelTo($item->ledgerEntries()->where('beneficiary_id', $organizer->id)->sole()->available_at->addMinute());
     $this->artisan('ledger:release')->assertSuccessful();
 
     expect($item->fresh()->settled_at)->toBeNull()
