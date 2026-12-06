@@ -19,6 +19,7 @@ use App\Models\PayoutLine;
 use App\Models\PlatformSetting;
 use App\Models\SettlementRun;
 use App\Models\User;
+use App\Notifications\PayoutSettled;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -141,6 +142,11 @@ class RunSettlement
             'amount' => $run->amount,
             'skipped' => $run->skipped_count,
         ]);
+
+        // A cada persona liquidada, su resumen en PDF (1.44); en la cola, tras guardar el corte.
+        $run->payouts()->with('beneficiary')->each(function (Payout $payout): void {
+            $payout->beneficiary->notify(new PayoutSettled($payout));
+        });
 
         return $run;
     }

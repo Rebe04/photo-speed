@@ -1,12 +1,14 @@
 import { Head, Link } from '@inertiajs/react';
-import { ChevronRight, Hourglass, Scissors } from 'lucide-react';
+import { ChevronRight, FileText, Hourglass, Scissors } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { formatCop, formatDateTime, formatShortDate } from '@/lib/format';
 import { settlementCounts, settlementTitle } from '@/lib/settlements';
 import { index as finances } from '@/routes/admin/finances';
 import { show as beneficiary } from '@/routes/admin/finances/beneficiaries';
 import { index, show } from '@/routes/admin/finances/settlements';
+import { statement } from '@/routes/admin/payouts';
 import { show as eventSales } from '@/routes/admin/sales/events';
 import type { PayoutStatus, SettlementRunSummary } from '@/types';
 
@@ -88,12 +90,15 @@ export default function Settlement({ run, people, events }: SettlementProps) {
                     ) : (
                         <ul className="grid gap-3">
                             {people.map((payout) => (
-                                <li key={payout.id}>
+                                <li
+                                    key={payout.id}
+                                    className="flex items-stretch gap-2"
+                                >
                                     <Link
                                         href={beneficiary(
                                             payout.beneficiary.id,
                                         )}
-                                        className="flex items-center gap-4 rounded-lg border bg-card p-4 transition-colors duration-(--motion-instant) hover:bg-accent"
+                                        className="flex min-w-0 flex-1 items-center gap-4 rounded-lg border bg-card p-4 transition-colors duration-(--motion-instant) hover:bg-accent"
                                     >
                                         <div className="grid min-w-0 flex-1 gap-1">
                                             <p className="truncate font-medium">
@@ -147,6 +152,24 @@ export default function Settlement({ run, people, events }: SettlementProps) {
                                             className="size-4 shrink-0 text-muted-foreground"
                                         />
                                     </Link>
+                                    {/* El mismo resumen que le llegó por correo (1.44). */}
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        className="h-auto shrink-0 flex-col gap-1 px-3"
+                                    >
+                                        <a
+                                            href={statement.url(payout.id)}
+                                            target="_blank"
+                                            rel="noopener"
+                                            aria-label={`Resumen en PDF de ${payout.beneficiary.name}`}
+                                        >
+                                            <FileText aria-hidden />
+                                            <span className="text-exif">
+                                                PDF
+                                            </span>
+                                        </a>
+                                    </Button>
                                 </li>
                             ))}
                         </ul>

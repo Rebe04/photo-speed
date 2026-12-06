@@ -68,6 +68,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         // «Liquidar ahora» de todos los eventos, solo el superadmin (RunSettlement).
         Route::post('payouts/settle', [PayoutController::class, 'settle'])->name('payouts.settle');
         Route::post('payouts/{payout}/pay', [PayoutController::class, 'pay'])->name('payouts.pay');
+        Route::get('payouts/{payout}/statement', [PayoutController::class, 'statement'])->name('payouts.statement');
         Route::delete('payouts/{payout}', [PayoutController::class, 'destroy'])->name('payouts.destroy');
 
         // Ventas por evento y devoluciones de pagos sobrantes (1.18b).
