@@ -11,6 +11,7 @@ use App\Models\EventPhotographer;
 use App\Models\EventRule;
 use App\Models\PlatformSetting;
 use App\Notifications\SharedDiscountRaised;
+use App\Support\LedgerAvailability;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,11 @@ class UpdateEventRules
             }
 
             $rules->save();
+
+            // Lo vendido entra al primer corte después del cierre nuevo (1.42).
+            if ($rules->wasChanged('upload_deadline')) {
+                LedgerAvailability::sync($event->setRelation('rules', $rules));
+            }
 
             // Las lecturas de antes del rango nuevo (el «2026» del año en la
             // camiseta) se descartan o recuperan en la próxima vuelta.

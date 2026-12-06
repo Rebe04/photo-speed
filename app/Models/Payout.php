@@ -21,8 +21,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * Se crean y cambian solo con las acciones de app/Actions/Payouts.
  *
+ * Desde la 1.42 las crea un corte de liquidación (RunSettlement), con su
+ * resumen por evento (`lines`); las de antes no tienen corte.
+ *
  * @property int $id
  * @property int $beneficiary_id
+ * @property int|null $settlement_run_id el corte que la creó
  * @property int $amount pesos colombianos enteros: la suma de sus partes del libro
  * @property int $transfer_fee el costo de transferencia que se descontó (§3.4, 1.39), fijo al prepararla
  * @property PayoutMethod $method
@@ -30,12 +34,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $reference de la transferencia o del envío
  * @property PayoutStatus $status
  * @property CarbonImmutable|null $paid_at
- * @property int $created_by
+ * @property int|null $created_by vacía en las del corte automático
  * @property int|null $paid_by
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User $beneficiary
- * @property-read User $creator
+ * @property-read User|null $creator
+ * @property-read SettlementRun|null $settlementRun
  * @property-read User|null $payer
  */
 #[Hidden(['destination'])]
@@ -71,6 +76,24 @@ class Payout extends Model
     public function ledgerEntries(): HasMany
     {
         return $this->hasMany(LedgerEntry::class);
+    }
+
+    /**
+     * @return BelongsTo<SettlementRun, $this>
+     */
+    public function settlementRun(): BelongsTo
+    {
+        return $this->belongsTo(SettlementRun::class);
+    }
+
+    /**
+     * El resumen por evento y rol, guardado al crearla (1.42).
+     *
+     * @return HasMany<PayoutLine, $this>
+     */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(PayoutLine::class);
     }
 
     /**

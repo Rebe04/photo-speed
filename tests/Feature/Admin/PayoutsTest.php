@@ -1,6 +1,6 @@
 <?php
 
-use App\Actions\Payouts\PreparePayout;
+use App\Actions\Payouts\RunSettlement;
 use App\Actions\Sales\RecordSale;
 use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
@@ -8,6 +8,7 @@ use App\Enums\OrderItemType;
 use App\Enums\PayoutMethod;
 use App\Enums\PayoutStatus;
 use App\Enums\Role;
+use App\Enums\SettlementKind;
 use App\Models\BibDetection;
 use App\Models\Event;
 use App\Models\EventPhotographer;
@@ -20,17 +21,20 @@ use App\Models\PayoutAccount;
 use App\Models\Photo;
 use App\Models\PhotographerProfile;
 use App\Models\PlatformSetting;
+use App\Models\SettlementRun;
 use App\Models\User;
 use App\Notifications\PayoutPaid;
+use App\Support\LedgerAvailability;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * Libro contable, saldos y liquidaciones del admin (§3.4, tarea 1.18).
+ * Libro contable, saldos y liquidaciones del admin (§3.4, tareas 1.18 y
+ * 1.42): los cortes crean la liquidación de cada persona y el admin
+ * registra la transferencia.
  */
 
 beforeEach(function () {
@@ -41,21 +45,30 @@ beforeEach(function () {
 });
 
 /**
- * Una parte del libro para el usuario, en el ítem de una orden pagada. Los
- * días son los que faltan para que se pueda liquidar: negativos, ya pasó la
- * retención.
+ * Una parte del libro para el usuario, en una venta ya registrada y
+ * repartida de un evento que cierra la subida en `$days` días: negativos,
+ * ya cerró y entra al próximo corte.
  */
-function payoutEntry(?User $beneficiary, int $amount, int $days = -1, BeneficiaryType $type = BeneficiaryType::Photographer): LedgerEntry
+function payoutEntry(?User $beneficiary, int $amount, int $days = -1, BeneficiaryType $type = BeneficiaryType::Photographer, ?Event $event = null): LedgerEntry
 {
-    $order = Order::factory()->paid()->create();
+    $event ??= Event::factory()->published(['upload_deadline' => now()->addDays($days)])->create();
+    $order = Order::factory()->for($event)->paid()->create();
     $item = $order->items()->create(['type' => OrderItemType::Package, 'bib_number' => '612', 'price' => $order->subtotal]);
+    $item->forceFill(['settled_at' => now()])->save();
+    $item->entitlement()->create([
+        'buyer_id' => $order->buyer_id,
+        'buyer_email' => $order->buyer_email,
+        'event_id' => $event->id,
+        'type' => OrderItemType::Package,
+        'bib_number' => '612',
+    ]);
 
     return $item->ledgerEntries()->create([
         'beneficiary_type' => $beneficiary === null ? BeneficiaryType::Platform : $type,
         'beneficiary_id' => $beneficiary?->id,
         'amount' => $amount,
         'status' => LedgerEntryStatus::Pending,
-        'available_at' => now()->addDays($days),
+        'available_at' => LedgerAvailability::at($event->load('rules'), now()),
     ]);
 }
 
@@ -74,12 +87,18 @@ function payoutBeneficiary(PayoutMethod $method = PayoutMethod::Nequi): User
     return $user;
 }
 
-function preparePayout(User $beneficiary): Payout
+/**
+ * «Liquidar ahora» de todos los eventos, y la liquidación de esa persona en
+ * ese corte.
+ */
+function settlePayout(User $beneficiary): Payout
 {
-    return app(PreparePayout::class)->handle($beneficiary, User::role(Role::Admin)->firstOrFail());
+    $run = app(RunSettlement::class)->handle(SettlementKind::All, User::role(Role::Admin)->firstOrFail());
+
+    return $run->payouts()->whereBelongsTo($beneficiary, 'beneficiary')->sole();
 }
 
-test('the hourly release marks as available the parts whose hold ended', function () {
+test('the hourly release marks as available the parts whose upload closed', function () {
     $user = payoutBeneficiary();
     $due = payoutEntry($user, 1000, days: -1);
     $held = payoutEntry($user, 2000, days: 2);
@@ -97,32 +116,46 @@ test('the hourly release marks as available the parts whose hold ended', functio
         ->and($events->first()->expression)->toBe('0 * * * *');
 });
 
-test('a payout reserves every available part of the person, as photographer and as organizer', function () {
+test('a cut settles everything owed to each person, as photographer and as organizer, with a summary per event', function () {
     $user = payoutBeneficiary(PayoutMethod::BankTransfer);
-    $photo = payoutEntry($user, 8000);
-    $commission = payoutEntry($user, 550, type: BeneficiaryType::Organizer);
+    $race = Event::factory()->published(['upload_deadline' => now()->subDay()])->create();
+    $trail = Event::factory()->published(['upload_deadline' => now()->subDays(2)])->create();
+    $photo = payoutEntry($user, 8000, event: $race);
+    $other = payoutEntry($user, 2000, event: $race);
+    $commission = payoutEntry($user, 550, type: BeneficiaryType::Organizer, event: $trail);
     $held = payoutEntry($user, 3000, days: 3);
     $someoneElse = payoutEntry(payoutBeneficiary(), 9000);
     $platform = payoutEntry(null, 1500);
 
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
+    $run = SettlementRun::query()->sole();
 
     expect($payout->status)->toBe(PayoutStatus::Draft)
-        ->and($payout->amount)->toBe(8550)
+        ->and($payout->amount)->toBe(10550)
         ->and($payout->method)->toBe(PayoutMethod::BankTransfer)
         ->and($payout->destination)->toBe($user->payoutAccount->details)
         ->and($payout->created_by)->toBe($this->admin->id)
-        ->and($payout->ledgerEntries()->pluck('id')->sort()->values()->all())->toBe([$photo->id, $commission->id])
+        ->and($payout->settlement_run_id)->toBe($run->id)
+        ->and($payout->ledgerEntries()->pluck('id')->sort()->values()->all())->toBe([$photo->id, $other->id, $commission->id])
         ->and($photo->fresh()->status)->toBe(LedgerEntryStatus::Available)
         ->and($held->fresh()->payout_id)->toBeNull()
-        ->and($someoneElse->fresh()->payout_id)->toBeNull()
-        ->and($platform->fresh()->payout_id)->toBeNull();
+        ->and($someoneElse->fresh()->payout_id)->not->toBeNull()
+        ->and($platform->fresh()->payout_id)->toBeNull()
+        ->and($payout->lines()->orderBy('event_id')->get()->map->only(['event_id', 'beneficiary_type', 'photos', 'packages', 'amount'])->all())->toBe([
+            ['event_id' => $race->id, 'beneficiary_type' => BeneficiaryType::Photographer, 'photos' => 0, 'packages' => 2, 'amount' => 10000],
+            ['event_id' => $trail->id, 'beneficiary_type' => BeneficiaryType::Organizer, 'photos' => 0, 'packages' => 1, 'amount' => 550],
+        ])
+        ->and($run->kind)->toBe(SettlementKind::All)
+        ->and($run->created_by)->toBe($this->admin->id)
+        ->and($run->payouts_count)->toBe(2)
+        ->and($run->amount)->toBe(19550)
+        ->and($run->skipped_count)->toBe(0);
 });
 
 test('the destination of a payout does not change when the person changes the payout account', function () {
     $user = payoutBeneficiary();
     payoutEntry($user, 8000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
     $before = $payout->destination;
 
     $user->payoutAccount->update(['details' => [...$before, 'phone' => '3009998877']]);
@@ -130,45 +163,55 @@ test('the destination of a payout does not change when the person changes the pa
     expect($payout->fresh()->destination)->toBe($before);
 });
 
-test('parts released after preparing a payout wait for the next one', function () {
+test('parts whose upload closes after the cut wait for the next one, and a person can have two payouts to transfer', function () {
     $user = payoutBeneficiary();
     payoutEntry($user, 8000);
     $later = payoutEntry($user, 2000, days: 1);
-    $payout = preparePayout($user);
+    $first = settlePayout($user);
 
     $this->travel(2)->days();
 
-    expect($payout->fresh()->amount)->toBe(8000)
+    expect($first->fresh()->amount)->toBe(8000)
         ->and($later->fresh()->payout_id)->toBeNull();
+
+    $second = settlePayout($user);
+
+    expect($second->amount)->toBe(2000)
+        ->and($first->fresh()->status)->toBe(PayoutStatus::Draft)
+        ->and(Payout::query()->where('status', PayoutStatus::Draft)->count())->toBe(2);
 });
 
-test('a payout cannot be prepared without a payout account, without balance or twice', function (Closure $setup, string $message) {
+test('a cut skips who has no payout account or is not verified, and settles nothing twice', function (Closure $setup, int $skipped, bool $waits) {
     $user = $setup();
-
     $payouts = Payout::query()->count();
 
-    expect(fn () => preparePayout($user))->toThrow(ValidationException::class, $message)
-        ->and(Payout::query()->count())->toBe($payouts);
+    $run = app(RunSettlement::class)->handle(SettlementKind::Scheduled);
+
+    expect(Payout::query()->count())->toBe($payouts)
+        ->and($run->payouts_count)->toBe(0)
+        ->and($run->skipped_count)->toBe($skipped)
+        ->and(LedgerEntry::query()->where('beneficiary_id', $user->id)->whereNull('payout_id')->exists())->toBe($waits);
 })->with([
     'no payout account' => [function () {
         $user = User::factory()->create()->assignRole(Role::Photographer);
+        PhotographerProfile::factory()->for($user)->verified()->create();
         payoutEntry($user, 8000);
 
         return $user;
-    }, 'Esta persona todavía no tiene cuenta de pago.'],
-    'only held parts' => [function () {
+    }, 1, true],
+    'upload still open' => [function () {
         $user = payoutBeneficiary();
         payoutEntry($user, 8000, days: 2);
 
         return $user;
-    }, 'Esta persona no tiene saldo disponible para pagar.'],
+    }, 0, true],
     'photographer not verified' => [function () {
         $user = payoutBeneficiary();
         $user->photographerProfile->forceFill(['verified_at' => null])->save();
         payoutEntry($user, 8000);
 
         return $user;
-    }, 'Esta persona todavía no está verificada.'],
+    }, 1, true],
     'organizer not approved' => [function () {
         $user = payoutBeneficiary();
         $user->organizerProfile->forceFill(['status' => 'pending', 'verified_at' => null])->save();
@@ -176,27 +219,20 @@ test('a payout cannot be prepared without a payout account, without balance or t
         payoutEntry($user, 550, type: BeneficiaryType::Organizer);
 
         return $user;
-    }, 'Esta persona todavía no está verificada.'],
-    'already prepared' => [function () {
+    }, 1, true],
+    'already settled' => [function () {
         $user = payoutBeneficiary();
         payoutEntry($user, 8000);
-        preparePayout($user);
-        payoutEntry($user, 1000);
+        settlePayout($user);
 
         return $user;
-    }, 'Ya hay una liquidación preparada para esta persona.'],
+    }, 0, false],
 ]);
 
-test('the admin prepares a payout, registers the transfer and the person gets an email', function () {
+test('the admin registers the transfer of a settled payout and the person gets an email', function () {
     $user = payoutBeneficiary();
     $entry = payoutEntry($user, 8000);
-
-    $this->actingAs($this->admin)
-        ->post(route('admin.payouts.store', $user))
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('admin.finances.beneficiaries.show', $user));
-
-    $payout = Payout::query()->sole();
+    $payout = settlePayout($user);
     $this->freezeSecond();
 
     $this->actingAs($this->admin)
@@ -230,7 +266,7 @@ test('the admin prepares a payout, registers the transfer and the person gets an
 test('a transfer made on an earlier day is registered on that day', function () {
     $user = payoutBeneficiary();
     payoutEntry($user, 8000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
     $this->travel(2)->days();
 
     $this->actingAs($this->admin)
@@ -243,7 +279,7 @@ test('a transfer made on an earlier day is registered on that day', function () 
 test('the transfer needs a reference and a date that is not in the future', function (array $payload, string $field) {
     $user = payoutBeneficiary();
     payoutEntry($user, 8000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
 
     $this->actingAs($this->admin)
         ->post(route('admin.payouts.pay', $payout), [...['reference' => 'TR-1', 'paid_on' => now()->toDateString()], ...$payload])
@@ -260,7 +296,7 @@ test('the transfer needs a reference and a date that is not in the future', func
 test('a paid payout cannot be registered again or cancelled', function () {
     $user = payoutBeneficiary();
     payoutEntry($user, 8000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
     $pay = fn () => $this->actingAs($this->admin)->post(route('admin.payouts.pay', $payout), ['reference' => 'TR-1', 'paid_on' => now()->toDateString()]);
 
     $pay()->assertSessionHasNoErrors();
@@ -271,10 +307,10 @@ test('a paid payout cannot be registered again or cancelled', function () {
     Notification::assertSentToTimes($user, PayoutPaid::class, 1);
 });
 
-test('cancelling a prepared payout frees its parts', function () {
+test('cancelling a payout to transfer frees its parts for the next cut', function () {
     $user = payoutBeneficiary();
     $entry = payoutEntry($user, 8000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
 
     $this->actingAs($this->admin)
         ->delete(route('admin.payouts.destroy', $payout))
@@ -282,21 +318,22 @@ test('cancelling a prepared payout frees its parts', function () {
         ->assertRedirect(route('admin.finances.beneficiaries.show', $user));
 
     expect(Payout::query()->count())->toBe(0)
+        ->and(DB::table('payout_lines')->count())->toBe(0)
         ->and($entry->fresh()->payout_id)->toBeNull()
-        ->and(preparePayout($user)->amount)->toBe(8000);
+        ->and(settlePayout($user)->amount)->toBe(8000);
 });
 
 test('the finances show the balances of each person, the most to pay first', function () {
+    $carla = payoutBeneficiary();
+    $carla->forceFill(['name' => 'Carla'])->save();
+    payoutEntry($carla, 7000);
+    $draft = settlePayout($carla);
     $ana = payoutBeneficiary();
     $ana->forceFill(['name' => 'Ana'])->save();
     payoutEntry($ana, 1000);
     payoutEntry($ana, 4000, days: 2);
     $beto = User::factory()->create(['name' => 'Beto'])->assignRole(Role::Organizer);
     payoutEntry($beto, 9000, type: BeneficiaryType::Organizer);
-    $carla = payoutBeneficiary();
-    $carla->forceFill(['name' => 'Carla'])->save();
-    payoutEntry($carla, 7000);
-    $draft = preparePayout($carla);
     payoutEntry(null, 2500);
 
     $this->actingAs($this->admin)
@@ -304,6 +341,8 @@ test('the finances show the balances of each person, the most to pay first', fun
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/finances/index')
+            ->where('canSettle', false)
+            ->has('nextCut')
             ->where('totals', ['pending' => 4000, 'available' => 10000, 'reserved' => 7000, 'paid' => 0])
             ->where('drafts', [[
                 'id' => $draft->id,
@@ -376,13 +415,13 @@ test('the book balances what was collected with the gateway and the parts', func
         ->assertInertia(fn (Assert $page) => $page->where('book.difference', -7));
 });
 
-test('the ledger of a person shows the full payout account, the prepared payout, the paid ones and each part', function () {
+test('the ledger of a person shows the full payout account, the payouts to transfer, the paid ones and each part', function () {
     $user = payoutBeneficiary(PayoutMethod::BankTransfer);
     $old = payoutEntry($user, 3000);
-    $paid = preparePayout($user);
+    $paid = settlePayout($user);
     $this->actingAs($this->admin)->post(route('admin.payouts.pay', $paid), ['reference' => 'TR-1', 'paid_on' => now()->toDateString()]);
     $reserved = payoutEntry($user, 8000);
-    $draft = preparePayout($user);
+    $draft = settlePayout($user);
     $held = payoutEntry($user, 2000, days: 3, type: BeneficiaryType::Organizer);
     $details = $user->payoutAccount->details;
 
@@ -397,9 +436,13 @@ test('the ledger of a person shows the full payout account, the prepared payout,
             ->where('payoutAccount.number', $details['account_number'])
             ->where('payoutAccount.bank', 'Bancolombia')
             ->where('balances', ['pending' => 2000, 'available' => 0, 'reserved' => 8000, 'paid' => 3000])
-            ->where('draft.id', $draft->id)
-            ->where('draft.amount', 8000)
-            ->where('draft.destination.number', $details['account_number'])
+            ->has('nextCut')
+            ->has('drafts', 1)
+            ->where('drafts.0.id', $draft->id)
+            ->where('drafts.0.amount', 8000)
+            ->where('drafts.0.kind', 'all')
+            ->where('drafts.0.createdBy', $this->admin->name)
+            ->where('drafts.0.destination.number', $details['account_number'])
             ->has('payouts', 1)
             ->where('payouts.0.reference', 'TR-1')
             ->where('payouts.0.last4', substr($details['account_number'], -4))
@@ -414,14 +457,14 @@ test('the ledger of a person shows the full payout account, the prepared payout,
             ->where('entries.2.payoutId', $paid->id));
 });
 
-test('the payouts history lists the prepared ones first', function () {
+test('the payouts history lists the ones to transfer first', function () {
     $ana = payoutBeneficiary();
     payoutEntry($ana, 3000);
-    $paid = preparePayout($ana);
+    $paid = settlePayout($ana);
     $this->actingAs($this->admin)->post(route('admin.payouts.pay', $paid), ['reference' => 'TR-1', 'paid_on' => now()->toDateString()]);
     $beto = payoutBeneficiary();
     payoutEntry($beto, 5000);
-    $draft = preparePayout($beto);
+    $draft = settlePayout($beto);
 
     $this->actingAs($this->admin)
         ->get(route('admin.payouts.index'))
@@ -439,12 +482,12 @@ test('only the admin sees the finances and handles payouts', function (array $ro
     $user = User::factory()->create()->assignRole($roles);
     $beneficiary = payoutBeneficiary();
     payoutEntry($beneficiary, 8000);
-    $payout = preparePayout($beneficiary);
+    $payout = settlePayout($beneficiary);
 
     $this->actingAs($user)->get(route('admin.finances.index'))->assertForbidden();
     $this->actingAs($user)->get(route('admin.finances.beneficiaries.show', $beneficiary))->assertForbidden();
     $this->actingAs($user)->get(route('admin.payouts.index'))->assertForbidden();
-    $this->actingAs($user)->post(route('admin.payouts.store', $beneficiary))->assertForbidden();
+    $this->actingAs($user)->post(route('admin.payouts.settle'))->assertForbidden();
     $this->actingAs($user)->post(route('admin.payouts.pay', $payout), ['reference' => 'TR-1', 'paid_on' => now()->toDateString()])->assertForbidden();
     $this->actingAs($user)->delete(route('admin.payouts.destroy', $payout))->assertForbidden();
 
@@ -475,18 +518,17 @@ function payoutPackage(): OrderItem
     return $item;
 }
 
-test('the organizer commission for a package is paid after the hold, without waiting for the package to be settled', function () {
-    // Ya no hay paquetes sin fotos que devolver (1.15c): la comisión no se retiene.
+test('the organizer commission for a package enters the first cut after the upload closes', function () {
     $item = payoutPackage();
     $organizer = $item->order->event->organizer;
+    $entry = $item->ledgerEntries()->where('beneficiary_id', $organizer->id)->sole();
 
-    // A su fecha de liberación, no a un número fijo de días: con festivos el
-    // retracto puede vencer después de la retención.
-    $this->travelTo($item->ledgerEntries()->where('beneficiary_id', $organizer->id)->sole()->available_at->addMinute());
-    $this->artisan('ledger:release')->assertSuccessful();
+    // Sin días de retención: disponible al cerrar la subida (1.42).
+    expect($entry->available_at->equalTo($item->order->event->rules->upload_deadline))->toBeTrue();
 
-    expect($item->fresh()->settled_at)->toBeNull()
-        ->and(preparePayout($organizer)->amount)->toBe(1950);
+    $this->travelTo($entry->available_at->addMinute());
+
+    expect(settlePayout($organizer)->amount)->toBe(1950);
 
     $this->actingAs($organizer)
         ->get(route('organizer.events.sales.index', $item->order->event))
@@ -499,32 +541,35 @@ test('an admin does not handle their own payout', function () {
     PayoutAccount::factory()->for($this->admin)->create();
     payoutEntry($this->admin, 8000);
 
-    $this->actingAs($this->admin)->post(route('admin.payouts.store', $this->admin))->assertForbidden();
+    // El corte automático también lo liquida a él.
+    $this->artisan('payouts:settle')->assertSuccessful();
+    $payout = Payout::query()->sole();
 
     $this->actingAs($this->admin)
         ->get(route('admin.finances.beneficiaries.show', $this->admin))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('canManage', false));
 
-    // Otro admin la prepara; el mismo no la registra ni la cancela.
-    $other = User::factory()->create()->assignRole(Role::Admin);
-    $this->actingAs($other)->post(route('admin.payouts.store', $this->admin))->assertSessionHasNoErrors();
-    $payout = Payout::query()->sole();
-
     $this->actingAs($this->admin)->post(route('admin.payouts.pay', $payout), ['reference' => 'TR-1', 'paid_on' => now()->toDateString()])->assertForbidden();
     $this->actingAs($this->admin)->delete(route('admin.payouts.destroy', $payout))->assertForbidden();
 
     expect($payout->fresh()->status)->toBe(PayoutStatus::Draft)
-        ->and($payout->created_by)->toBe($other->id);
+        ->and($payout->created_by)->toBeNull();
+
+    // Otro admin la registra.
+    $other = User::factory()->create()->assignRole(Role::Admin);
+    $this->actingAs($other)->post(route('admin.payouts.pay', $payout), ['reference' => 'TR-1', 'paid_on' => now()->toDateString()])->assertSessionHasNoErrors();
+
+    expect($payout->fresh()->status)->toBe(PayoutStatus::Paid);
 });
 
 test('the hourly release leaves reserved and paid parts alone', function () {
     $user = payoutBeneficiary();
     $paidEntry = payoutEntry($user, 3000);
-    $paid = preparePayout($user);
+    $paid = settlePayout($user);
     $this->actingAs($this->admin)->post(route('admin.payouts.pay', $paid), ['reference' => 'TR-1', 'paid_on' => now()->toDateString()]);
     $reserved = payoutEntry($user, 8000);
-    preparePayout($user);
+    settlePayout($user);
 
     $this->artisan('ledger:release')->assertSuccessful();
 
@@ -536,7 +581,7 @@ test('the hourly release leaves reserved and paid parts alone', function () {
 test('the email of a bank transfer names the bank and the last digits of the account', function () {
     $user = payoutBeneficiary(PayoutMethod::BankTransfer);
     payoutEntry($user, 8000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
 
     $this->actingAs($this->admin)->post(route('admin.payouts.pay', $payout), ['reference' => 'TR-7', 'paid_on' => now()->toDateString()]);
 
@@ -547,23 +592,25 @@ test('the email of a bank transfer names the bank and the last digits of the acc
     });
 });
 
-test('the transfer cannot be registered before the day the payout was prepared', function () {
+test('the transfer cannot be registered before the day the payout was settled', function () {
     $user = payoutBeneficiary();
     payoutEntry($user, 8000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
 
     $this->actingAs($this->admin)
         ->post(route('admin.payouts.pay', $payout), ['reference' => 'TR-1', 'paid_on' => now()->subDay()->toDateString()])
         ->assertSessionHasErrors('paid_on');
 });
 
-test('the database keeps one draft per person and a payout with parts cannot be deleted', function () {
+test('a person can have several payouts to transfer and a payout with parts cannot be deleted', function () {
     $user = payoutBeneficiary();
     payoutEntry($user, 8000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
     $copy = $payout->replicate();
 
-    expect(fn () => $copy->save())->toThrow(QueryException::class)
+    $copy->save();
+
+    expect(Payout::query()->whereBelongsTo($user, 'beneficiary')->where('status', PayoutStatus::Draft)->count())->toBe(2)
         ->and(fn () => DB::table('payouts')->where('id', $payout->id)->delete())->toThrow(QueryException::class);
 });
 
@@ -588,13 +635,13 @@ test('the transfer cost is 2% of the payout, rounded down, up to $8.000', functi
     [0, 0],
 ]);
 
-test('the draft keeps its transfer cost even if the cost changes later', function () {
+test('the payout keeps its transfer cost even if the cost changes later', function () {
     PlatformSetting::current()->update(['transfer_fee_bps' => 200, 'transfer_fee_cap' => 8000]);
     $user = payoutBeneficiary();
     payoutEntry($user, 100000);
     payoutEntry($user, 50000, type: BeneficiaryType::Organizer);
 
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
 
     // Sobre la liquidación entera, como fotógrafo y como organizador.
     expect($payout->amount)->toBe(150000)
@@ -608,16 +655,16 @@ test('the draft keeps its transfer cost even if the cost changes later', functio
     $this->actingAs($this->admin)
         ->get(route('admin.finances.beneficiaries.show', $user))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('draft.amount', 150000)
-            ->where('draft.transferFee', 3000)
-            ->where('draft.transferAmount', 147000));
+            ->where('drafts.0.amount', 150000)
+            ->where('drafts.0.transferFee', 3000)
+            ->where('drafts.0.transferAmount', 147000));
 });
 
 test('the payment email tells the transfer cost, and the panel of the photographer does not change', function () {
     PlatformSetting::current()->update(['transfer_fee_bps' => 200, 'transfer_fee_cap' => 8000]);
     $user = payoutBeneficiary();
     payoutEntry($user, 150000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
 
     $this->actingAs($this->admin)
         ->post(route('admin.payouts.pay', $payout), ['reference' => 'NEQ-1', 'paid_on' => now()->toDateString()])
@@ -645,7 +692,7 @@ test('the payment email tells the transfer cost, and the panel of the photograph
 test('without transfer cost the email says nothing about it', function () {
     $user = payoutBeneficiary();
     payoutEntry($user, 150000);
-    $payout = preparePayout($user);
+    $payout = settlePayout($user);
 
     expect($payout->transfer_fee)->toBe(0);
 

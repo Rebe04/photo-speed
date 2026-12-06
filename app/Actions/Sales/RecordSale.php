@@ -9,8 +9,8 @@ use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\PlatformSetting;
 use App\Notifications\PurchaseReady;
+use App\Support\LedgerAvailability;
 use App\Support\Revenue;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -31,8 +31,8 @@ use Illuminate\Support\Facades\DB;
  *   el suyo lo pone él solo, y el compartido del evento él y los
  *   fotógrafos en proporción (1.27b). El ítem guarda lo que pusieron el
  *   organizador y los fotógrafos, frente a lo que habrían ganado sin cupón.
- * - Cada parte queda disponible a los días de retención o al vencer el
- *   retracto, lo que pase último (§3.4 y §9).
+ * - Cada parte entra al primer corte de liquidación después del cierre
+ *   de la subida, o desde el pago si ya había cerrado (§3.4, 1.42).
  * - Las comisiones de la plataforma y del organizador son las del evento al
  *   pagar: quedan fijas en el libro aunque el organizador cambie la suya.
  * - Foto suelta: el resto es del dueño de la foto.
@@ -69,9 +69,9 @@ class RecordSale
             $funding = $order->discount > 0 ? $order->coupon?->funding : null;
             $prices = $order->items->pluck('price', 'id')->all();
             $fullFees = $funding === null ? [] : Revenue::allocateFee($prices, Revenue::gatewayFee(array_sum($prices)));
-            // Disponible a los días de retención, pero nunca antes de que
-            // venza el retracto: una orden deshecha anula sus partes (1.19c).
-            $availableAt = ($order->paid_at ?? now())->addDays(PlatformSetting::current()->balance_hold_days)->max($order->withdrawalEndsAt());
+            // Entra al primer corte después de que cierre la subida del
+            // evento, sin días de retención ni esperar el retracto (1.42).
+            $availableAt = LedgerAvailability::at($event, $order->paid_at ?? now());
             $packages = [];
             $new = $order->items->whereNull('entitlement');
 

@@ -2,8 +2,8 @@ import type { BankAccountType, PayoutMethod } from './profiles';
 
 /**
  * Saldos de un fotógrafo u organizador para el admin (LedgerBalances):
- * pendiente (en retención), disponible para liquidar, reservado en una
- * liquidación preparada y pagado.
+ * pendiente (su evento sigue recibiendo fotos), disponible para el próximo
+ * corte, en una liquidación por transferir y pagado.
  */
 export type LedgerBalances = {
     pending: number;

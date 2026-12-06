@@ -167,8 +167,8 @@ class SettlePackage
     }
 
     /**
-     * Suma a la parte de la plataforma, con la retención de la fila sin
-     * asignar de donde sale.
+     * Suma a la parte de la plataforma, con la fecha de entrada al corte
+     * de la fila sin asignar de donde sale.
      */
     public function addToPlatform(OrderItem $item, int $amount, LedgerEntry $pool): void
     {

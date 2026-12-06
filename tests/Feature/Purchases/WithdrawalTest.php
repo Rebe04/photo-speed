@@ -266,7 +266,8 @@ test('an undone package that was already settled takes back every part', functio
     $this->event->rules->forceFill(['upload_deadline' => now()->subDay()])->save();
     $order = withdrawalOrder($this->buyer, $this->event, ['612']);
     expect($order->items()->first()->settled_at)->not->toBeNull()
-        ->and(PhotoSales::balances(PhotoSales::ledger(BeneficiaryType::Photographer, $this->photographer->user_id))['pending'])->toBeGreaterThan(0);
+        // Vendido con la subida cerrada: entra ya al próximo corte (1.42).
+        ->and(PhotoSales::balances(PhotoSales::ledger(BeneficiaryType::Photographer, $this->photographer->user_id))['available'])->toBeGreaterThan(0);
 
     withdraw($order)->assertSessionHasNoErrors();
 

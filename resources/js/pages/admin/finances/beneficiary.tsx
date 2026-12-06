@@ -46,20 +46,27 @@ type BeneficiaryProps = {
     /** Su propia liquidación la maneja otro admin (PayoutPolicy). */
     canManage: boolean;
     balances: LedgerBalances;
-    /** La liquidación preparada que falta transferir. */
-    draft: {
+    /** El próximo corte automático (1.42): ahí entra lo disponible. */
+    nextCut: string;
+    /** Las liquidaciones que falta transferir: un corte puede llegar antes de transferir el anterior. */
+    drafts: {
         id: number;
         /** La suma de sus partes. */
         amount: number;
-        /** El costo de transferencia (1.39), fijo al prepararla. */
+        /** El costo de transferencia (1.39), fijo al crearla. */
         transferFee: number;
         /** Lo que se transfiere: el monto menos ese costo. */
         transferAmount: number;
         createdAt: string | null;
-        createdBy: string;
-        /** La cuenta al prepararla: a esta se transfiere. */
+        /** Vacío en el corte automático. */
+        createdBy: string | null;
+        /** Vacío en las de antes de los cortes. */
+        kind: 'scheduled' | 'all' | 'event' | null;
+        /** El evento de «Liquidar ahora» de un evento. */
+        event: string | null;
+        /** La cuenta al crearla: a esta se transfiere. */
         destination: Destination;
-    } | null;
+    }[];
     payouts: {
         id: number;
         amount: number;
@@ -87,10 +94,10 @@ type BeneficiaryProps = {
 };
 
 /**
- * El libro de un fotógrafo u organizador (GetBeneficiaryLedger, tarea
- * 1.18): sus saldos y la liquidación en dos pasos. Preparar fija el monto y
- * la cuenta; después de transferir se registra la referencia y le llega un
- * correo.
+ * El libro de un fotógrafo u organizador (GetBeneficiaryLedger, tareas
+ * 1.18 y 1.42): sus saldos y sus liquidaciones. Cada corte crea la
+ * liquidación con el monto y la cuenta; después de transferir se registra la
+ * referencia y le llega un correo.
  */
 export default function Beneficiary({
     person,
@@ -98,7 +105,8 @@ export default function Beneficiary({
     verified,
     canManage,
     balances,
-    draft,
+    nextCut,
+    drafts,
     payouts,
     entries,
     pagination,
@@ -150,27 +158,31 @@ export default function Beneficiary({
                                 aria-hidden
                                 className="mt-0.5 size-4 shrink-0 text-warning-foreground"
                             />
-                            Es tu propio libro: tu liquidación la prepara y la
-                            registra otro admin.
+                            Es tu propio libro: tus liquidaciones las registra
+                            otro admin.
                         </p>
-                    ) : draft ? (
-                        <DraftPayout
-                            draft={draft}
-                            accountChanged={
-                                payoutAccount !== null &&
-                                (payoutAccount.method !==
-                                    draft.destination.method ||
-                                    payoutAccount.number !==
-                                        draft.destination.number)
-                            }
-                        />
                     ) : (
-                        <PreparePayout
-                            personId={person.id}
-                            available={balances.available}
-                            account={payoutAccount}
-                            verified={verified}
-                        />
+                        <>
+                            {drafts.map((draft) => (
+                                <DraftPayout
+                                    key={draft.id}
+                                    draft={draft}
+                                    accountChanged={
+                                        payoutAccount !== null &&
+                                        (payoutAccount.method !==
+                                            draft.destination.method ||
+                                            payoutAccount.number !==
+                                                draft.destination.number)
+                                    }
+                                />
+                            ))}
+                            <NextCut
+                                available={balances.available}
+                                nextCut={nextCut}
+                                account={payoutAccount}
+                                verified={verified}
+                            />
+                        </>
                     )}
                 </section>
 
@@ -276,14 +288,18 @@ export default function Beneficiary({
     );
 }
 
-function PreparePayout({
-    personId,
+/**
+ * Lo disponible entra al próximo corte (1.42). Sin cuenta de pago o sin
+ * verificar, su saldo espera.
+ */
+function NextCut({
     available,
+    nextCut,
     account,
     verified,
 }: {
-    personId: number;
     available: number;
+    nextCut: string;
     account: BeneficiaryProps['payoutAccount'];
     verified: boolean;
 }) {
@@ -295,64 +311,59 @@ function PreparePayout({
                     className="mt-0.5 size-4 shrink-0 text-warning-foreground"
                 />
                 {account === null
-                    ? 'Todavía no tiene cuenta de pago. Cuando la registre en su perfil, se le puede liquidar.'
+                    ? 'Todavía no tiene cuenta de pago. Cuando la registre en su perfil, entra al siguiente corte.'
                     : 'Todavía no está verificado. Su saldo espera hasta que lo verifiques en Verificaciones.'}
             </p>
         );
     }
 
     return (
-        <div className="grid gap-4">
-            <PayoutDestination destination={account} />
+        <p className="text-sm text-muted-foreground">
             {available > 0 ? (
-                <Form
-                    {...PayoutController.store.form(personId)}
-                    options={{ preserveScroll: true }}
-                    className="grid gap-2"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <Button
-                                disabled={processing}
-                                className="h-12 w-full sm:h-9 sm:w-auto sm:justify-self-start"
-                            >
-                                Preparar liquidación de{' '}
-                                <span className="text-figure">
-                                    {formatCop(available)}
-                                </span>
-                            </Button>
-                            <p className="text-sm text-muted-foreground">
-                                Fija el monto y la cuenta mientras haces la
-                                transferencia.
-                            </p>
-                            <InputError message={errors.payout} />
-                        </>
-                    )}
-                </Form>
+                <>
+                    <span className="text-figure text-foreground">
+                        {formatCop(available)}
+                    </span>{' '}
+                    disponibles entran al corte del {formatShortDate(nextCut)}.
+                </>
             ) : (
-                <p className="text-sm text-muted-foreground">
-                    No tiene saldo disponible para liquidar.
-                </p>
+                `No tiene saldo disponible. El próximo corte es el ${formatShortDate(nextCut)}.`
             )}
-        </div>
+        </p>
     );
+}
+
+/** Cómo se creó: en el corte automático o con «Liquidar ahora». */
+function draftOrigin(draft: BeneficiaryProps['drafts'][number]): string {
+    const by = draft.createdBy ? ` por ${draft.createdBy}` : '';
+
+    switch (draft.kind) {
+        case 'scheduled':
+            return 'en el corte automático';
+        case 'all':
+            return `con «Liquidar ahora»${by}`;
+        case 'event':
+            return `con «Liquidar ahora» de ${draft.event ?? 'un evento'}${by}`;
+        default:
+            return by.trim();
+    }
 }
 
 function DraftPayout({
     draft,
     accountChanged,
 }: {
-    draft: NonNullable<BeneficiaryProps['draft']>;
+    draft: BeneficiaryProps['drafts'][number];
     accountChanged: boolean;
 }) {
     return (
         <div className="grid gap-4 rounded-lg border bg-card p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-exif text-muted-foreground">
-                    Preparada
+                    Liquidada
                     {draft.createdAt &&
                         ` el ${formatShortDate(draft.createdAt)}`}{' '}
-                    por {draft.createdBy}
+                    {draftOrigin(draft)}
                 </p>
                 <div className="text-right">
                     <p className="text-exif text-muted-foreground">
@@ -394,9 +405,9 @@ function DraftPayout({
                             aria-hidden
                             className="mt-0.5 size-4 shrink-0"
                         />
-                        Cambió su cuenta de pago después de preparar esta
-                        liquidación. Si todavía no transfieres, cancélala y
-                        prepárala de nuevo.
+                        Cambió su cuenta de pago después de crear esta
+                        liquidación. Si todavía no transfieres, cancélala: entra
+                        al siguiente corte con la cuenta nueva.
                     </p>
                 )}
             </div>

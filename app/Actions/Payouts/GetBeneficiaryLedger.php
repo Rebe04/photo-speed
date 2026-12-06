@@ -9,6 +9,7 @@ use App\Models\LedgerEntry;
 use App\Models\Payout;
 use App\Models\User;
 use App\Support\LedgerBalances;
+use App\Support\SettlementSchedule;
 use Illuminate\Support\Str;
 
 /**
@@ -29,7 +30,14 @@ class GetBeneficiaryLedger
     {
         $user->load(['photographerProfile', 'organizerProfile', 'payoutAccount']);
         $account = $user->payoutAccount;
-        $draft = Payout::query()->whereBelongsTo($user, 'beneficiary')->where('status', PayoutStatus::Draft)->with('creator:id,name')->first();
+        // Un corte puede llegar antes de que se transfiera el anterior (1.42).
+        $drafts = Payout::query()
+            ->whereBelongsTo($user, 'beneficiary')
+            ->where('status', PayoutStatus::Draft)
+            ->with(['creator:id,name', 'settlementRun:id,kind,event_id', 'settlementRun.event:id,name'])
+            ->oldest()
+            ->oldest('id')
+            ->get();
 
         $entries = LedgerEntry::query()
             ->where('beneficiary_id', $user->id)
@@ -54,7 +62,7 @@ class GetBeneficiaryLedger
                 'updatedAt' => $account->updated_at?->toIso8601String(),
             ],
             // Sin verificar en alguno de los roles de lo que falta pagarle, no se le liquida (§2.2).
-            'verified' => PreparePayout::verified($user, LedgerEntry::query()
+            'verified' => RunSettlement::verified($user, LedgerEntry::query()
                 ->where('beneficiary_id', $user->id)
                 ->where('status', '!=', LedgerEntryStatus::Paid)
                 ->distinct()
@@ -62,16 +70,21 @@ class GetBeneficiaryLedger
                 ->map(fn (LedgerEntry $entry): BeneficiaryType => $entry->beneficiary_type)
                 ->all()),
             'balances' => LedgerBalances::of($user->id),
-            'draft' => $draft === null ? null : [
+            // Lo disponible entra al próximo corte automático (1.42).
+            'nextCut' => SettlementSchedule::next()->toIso8601String(),
+            'drafts' => $drafts->map(fn (Payout $draft): array => [
                 'id' => $draft->id,
                 'amount' => $draft->amount,
                 // Lo que se transfiere, sin el costo de transferencia (1.39).
                 'transferFee' => $draft->transfer_fee,
                 'transferAmount' => $draft->transferAmount(),
                 'createdAt' => $draft->created_at?->toIso8601String(),
-                'createdBy' => $draft->creator->name,
+                // Vacío en el corte automático.
+                'createdBy' => $draft->creator?->name,
+                'kind' => $draft->settlementRun?->kind->value,
+                'event' => $draft->settlementRun?->event?->name,
                 'destination' => $draft->destinationDetails(),
-            ],
+            ])->values()->all(),
             'payouts' => Payout::query()
                 ->whereBelongsTo($user, 'beneficiary')
                 ->where('status', PayoutStatus::Paid)

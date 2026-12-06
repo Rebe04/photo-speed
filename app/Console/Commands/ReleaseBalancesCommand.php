@@ -8,7 +8,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('ledger:release')]
-#[Description('Pasa a disponibles las partes del libro que cumplieron sus días de retención')]
+#[Description('Pasa a disponibles las partes del libro de los eventos que cerraron la subida')]
 class ReleaseBalancesCommand extends Command
 {
     /**

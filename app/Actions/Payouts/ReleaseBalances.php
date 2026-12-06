@@ -6,11 +6,11 @@ use App\Enums\LedgerEntryStatus;
 use App\Models\LedgerEntry;
 
 /**
- * Pasa a `available` las partes del libro que cumplieron sus días de
- * retención (docs/ESPECIFICACION.md §3.4, tarea 1.18). Corre cada hora
+ * Pasa a `available` las partes del libro de los eventos que ya cerraron la
+ * subida (docs/ESPECIFICACION.md §3.4, tareas 1.18 y 1.42). Corre cada hora
  * (`ledger:release`). Los saldos ya se calculan con `available_at`
- * (PhotoSales::balances) y la liquidación toma las partes por su fecha, así
- * que esto solo deja el estado al día.
+ * (PhotoSales::balances) y el corte mira el cierre de la subida
+ * (RunSettlement), así que esto solo deja el estado al día.
  */
 class ReleaseBalances
 {

@@ -2,7 +2,7 @@
 
 namespace App\Actions\Sales;
 
-use App\Actions\Payouts\ReleaseEventBalances;
+use App\Actions\Payouts\RunSettlement;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Enums\SalesOpening;
@@ -81,14 +81,14 @@ class GetEventOrders
     }
 
     /**
-     * «Liquidar ahora» (ReleaseEventBalances): solo para el superadmin, con
+     * «Liquidar ahora» del evento (RunSettlement, 1.42): solo para el superadmin, con
      * lo pendiente de fotógrafos y organizador y si la subida ya cerró.
      *
      * @return array{uploadClosed: bool, pending: int}|null
      */
     private function release(Event $event, User $admin): ?array
     {
-        if (! $admin->can('releaseEvent', Payout::class)) {
+        if (! $admin->can('settle', Payout::class)) {
             return null;
         }
 
@@ -96,7 +96,7 @@ class GetEventOrders
 
         return [
             'uploadClosed' => $closesAt !== null && $closesAt->isPast(),
-            'pending' => (int) ReleaseEventBalances::pending($event)->whereNotNull('beneficiary_id')->sum('amount'),
+            'pending' => (int) RunSettlement::unsettled($event)->sum('ledger_entries.amount'),
         ];
     }
 

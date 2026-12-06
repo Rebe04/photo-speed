@@ -9,10 +9,11 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Saldos del libro para el admin (tarea 1.18), por beneficiario: lo
- * pendiente (en retención), lo disponible para liquidar, lo reservado en un
- * borrador de liquidación y lo pagado. A diferencia de PhotoSales::balances
- * (lo que ve el fotógrafo o el organizador), separa lo reservado: el admin
- * necesita saber qué falta por liquidar.
+ * pendiente (su evento sigue recibiendo fotos), lo disponible para el
+ * próximo corte, lo que está en una liquidación por transferir y lo
+ * pagado. A diferencia de PhotoSales::balances (lo que ve el fotógrafo o
+ * el organizador), separa lo reservado: el admin necesita saber qué falta
+ * por transferir.
  */
 final class LedgerBalances
 {

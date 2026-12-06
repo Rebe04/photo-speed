@@ -1,17 +1,29 @@
-import { Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import type { InertiaLinkProps } from '@inertiajs/react';
 import {
     ChevronRight,
     CircleAlert,
     CircleCheck,
+    HandCoins,
     History,
     Undo2,
     Wallet,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import PayoutController from '@/actions/App/Http/Controllers/Admin/PayoutController';
 import { EmptyState } from '@/components/empty-state';
 import { BalanceFigures } from '@/components/finances/balance-figures';
+import { StatusNotice } from '@/components/status-notice';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { formatCop, formatDateTime, formatShortDate } from '@/lib/format';
 import { show as beneficiary } from '@/routes/admin/finances/beneficiaries';
 import { index } from '@/routes/admin/finances';
@@ -83,16 +95,22 @@ type FinancesProps = {
         balances: LedgerBalances;
     }[];
     pagination: FinancePagination;
+    /** El próximo corte automático de liquidación (1.42). */
+    nextCut: string;
+    /** «Liquidar ahora» de todos los eventos: solo el superadmin (1.42). */
+    canSettle: boolean;
 };
 
 /**
- * Finanzas del admin (GetFinances, tarea 1.18): las liquidaciones que falta
- * transferir, los saldos de fotógrafos y organizadores, primero quien tiene
- * más por liquidar, y el cuadre del libro contable.
+ * Finanzas del admin (GetFinances, tareas 1.18 y 1.42): las liquidaciones
+ * que falta transferir, los saldos de fotógrafos y organizadores, primero
+ * quien tiene más por liquidar, y el cuadre del libro contable.
  */
 export default function Finances({
     book,
     totals,
+    nextCut,
+    canSettle,
     drafts,
     pendingRefunds,
     sponsored,
@@ -111,8 +129,10 @@ export default function Finances({
                         </h1>
                         <p className="max-w-prose text-muted-foreground">
                             Lo que ganó cada fotógrafo y organizador, y lo que
-                            ya se le pagó. Cada parte se puede liquidar cuando
-                            cumple los días de retención.
+                            ya se le pagó. Se liquida el 15 y el último día de
+                            cada mes, con lo vendido en los eventos que ya
+                            cerraron la subida. Próximo corte:{' '}
+                            {formatShortDate(nextCut)}.
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -159,6 +179,8 @@ export default function Finances({
                     </RowLink>
                 )}
 
+                {canSettle && <SettleNow />}
+
                 {drafts.length > 0 && (
                     <section className="grid gap-3">
                         <h2 className="flex items-baseline gap-2 text-lg font-semibold">
@@ -168,7 +190,7 @@ export default function Finances({
                             </span>
                         </h2>
                         <p className="text-sm text-muted-foreground">
-                            Liquidaciones preparadas: haz la transferencia y
+                            Liquidaciones de los cortes: haz la transferencia y
                             registra su referencia.
                         </p>
                         <ul className="grid gap-3 sm:grid-cols-2">
@@ -183,7 +205,7 @@ export default function Finances({
                                             </p>
                                             {draft.createdAt && (
                                                 <p className="text-exif text-muted-foreground">
-                                                    Preparada el{' '}
+                                                    Liquidada el{' '}
                                                     {formatShortDate(
                                                         draft.createdAt,
                                                     )}
@@ -523,6 +545,67 @@ function BookSection({ book }: { book: FinancesProps['book'] }) {
                     </p>
                 )}
             </div>
+        </section>
+    );
+}
+
+/**
+ * «Liquidar ahora» de todos los eventos (RunSettlement, 1.42): el mismo
+ * corte que el automático, sin esperar al 15 o al último día del mes.
+ */
+function SettleNow() {
+    const { errors } = usePage().props;
+
+    return (
+        <section className="grid gap-3 rounded-lg border bg-card p-4">
+            <div className="grid gap-1">
+                <h2 className="font-semibold">Liquidar ahora</h2>
+                <p className="text-sm text-muted-foreground">
+                    Crea ya la liquidación de cada fotógrafo y organizador con
+                    lo vendido en los eventos que cerraron la subida, como el
+                    corte automático. Después registras cada transferencia.
+                </p>
+            </div>
+
+            {errors.settlement && (
+                <StatusNotice tone="error" title={errors.settlement} />
+            )}
+
+            <Dialog>
+                <DialogTrigger asChild>
+                    <Button className="h-11 justify-self-start sm:h-9">
+                        <HandCoins aria-hidden />
+                        Liquidar ahora
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogTitle>Liquidar todos los eventos ahora</DialogTitle>
+                    <DialogDescription>
+                        Se crea una liquidación por persona con todo lo que se
+                        le debe de los eventos que cerraron la subida, y queda
+                        por transferir. Quien no esté verificado o no tenga
+                        cuenta de pago espera al siguiente corte. Queda registro
+                        de quién lo hizo.
+                    </DialogDescription>
+                    <Form
+                        {...PayoutController.settle.form()}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <DialogFooter className="gap-2">
+                                <DialogClose asChild>
+                                    <Button type="button" variant="secondary">
+                                        Cancelar
+                                    </Button>
+                                </DialogClose>
+                                <Button disabled={processing}>
+                                    Liquidar ahora
+                                </Button>
+                            </DialogFooter>
+                        )}
+                    </Form>
+                </DialogContent>
+            </Dialog>
         </section>
     );
 }

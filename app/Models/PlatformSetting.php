@@ -8,15 +8,15 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Configuración global de la plataforma, en una sola fila que crea la
- * migración. La edita el admin (Admin → Comisiones): comisiones y días de
- * retención.
+ * migración. La edita el admin (Admin → Comisiones): comisiones y costo
+ * de transferencia.
  *
  * @property int $id
  * @property int $platform_fee_bps
  * @property int $max_organizer_fee_bps
  * @property int $min_photo_fee
  * @property int $min_package_fee
- * @property int $balance_hold_days días antes de que la parte de una venta se pueda liquidar (§3.4)
+ * @property int $balance_hold_days sin uso desde la 1.42: las liquidaciones van por cortes (§3.4)
  * @property int $transfer_fee_bps costo de transferencia de cada liquidación, en puntos básicos del pago (§3.4, 1.39)
  * @property int $transfer_fee_cap el tope de ese costo, en pesos
  * @property int $sponsored_photo_price precio base por foto del evento patrocinado, con la pasarela incluida (§3.6, 1.28b)
@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
-    'platform_fee_bps', 'max_organizer_fee_bps', 'min_photo_fee', 'min_package_fee', 'balance_hold_days',
+    'platform_fee_bps', 'max_organizer_fee_bps', 'min_photo_fee', 'min_package_fee',
     'transfer_fee_bps', 'transfer_fee_cap',
     'sponsored_photo_price', 'sponsored_min_photo_net', 'sponsored_min_photos', 'sponsored_tiers',
     'sponsored_accepts_transfers', 'sponsored_transfer_instructions',
