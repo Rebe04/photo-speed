@@ -1,7 +1,6 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import {
     ChevronRight,
-    HandCoins,
     ReceiptText,
     Search,
     Undo2,
@@ -11,18 +10,10 @@ import {
 import PayoutController from '@/actions/App/Http/Controllers/Admin/PayoutController';
 import { EmptyState } from '@/components/empty-state';
 import { SalesFigures } from '@/components/finances/sales-figures';
+import { SettleDialog } from '@/components/finances/settle-dialog';
 import { StatusNotice } from '@/components/status-notice';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
 import { OpenSalesCard } from '@/components/open-sales-card';
 import type { SalesOpeningMode } from '@/components/open-sales-card';
 import { Input } from '@/components/ui/input';
@@ -32,7 +23,12 @@ import { create as uploadPhotos } from '@/routes/admin/events/photos';
 import { show as adminOrder } from '@/routes/admin/orders';
 import { index as sales } from '@/routes/admin/sales';
 import { open as openSales, show } from '@/routes/admin/sales/events';
-import type { EventSalesFigures, FinancePagination, SalesEvent } from '@/types';
+import type {
+    EventSalesFigures,
+    FinancePagination,
+    SalesEvent,
+    SettlementPreview,
+} from '@/types';
 
 type EventSalesProps = {
     event: SalesEvent;
@@ -40,6 +36,8 @@ type EventSalesProps = {
     search: string;
     /** «Liquidar ahora» del evento: solo el superadmin la recibe (RunSettlement). */
     release: { uploadClosed: boolean; pending: number } | null;
+    /** Su vista previa, solo al abrir el diálogo (PreviewSettlement, 1.43). */
+    settlementPreview?: SettlementPreview;
     /** Subir fotos a nombre de un fotógrafo (1.38): solo el superadmin. */
     canUploadPhotos: boolean;
     /** «Abrir ventas» (1.33). */
@@ -73,6 +71,7 @@ export default function EventSales({
     sales: figures,
     search,
     release,
+    settlementPreview,
     canUploadPhotos,
     salesOpening,
     orders,
@@ -117,7 +116,13 @@ export default function EventSales({
                     canOpen={salesOpening.canOpen}
                 />
 
-                {release && <ReleaseNow eventId={event.id} release={release} />}
+                {release && (
+                    <ReleaseNow
+                        eventId={event.id}
+                        release={release}
+                        preview={settlementPreview}
+                    />
+                )}
 
                 <section className="grid gap-4">
                     <h2 className="text-lg font-semibold">Órdenes pagadas</h2>
@@ -223,9 +228,11 @@ export default function EventSales({
 function ReleaseNow({
     eventId,
     release,
+    preview,
 }: {
     eventId: number;
     release: NonNullable<EventSalesProps['release']>;
+    preview: SettlementPreview | undefined;
 }) {
     const { errors } = usePage().props;
     const canRelease = release.uploadClosed && release.pending > 0;
@@ -248,46 +255,12 @@ function ReleaseNow({
             )}
 
             {canRelease && (
-                <Dialog>
-                    <DialogTrigger asChild>
-                        <Button className="h-11 justify-self-start sm:h-9">
-                            <HandCoins aria-hidden />
-                            Liquidar ahora
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogTitle>Liquidar este evento ahora</DialogTitle>
-                        <DialogDescription>
-                            Se liquidan {formatCop(release.pending)} de este
-                            evento, una liquidación por persona, y quedan por
-                            transferir. Quien no esté verificado o no tenga
-                            cuenta de pago espera al siguiente corte. Si después
-                            un comprador pide el retracto de una orden ya
-                            liquidada, la plataforma asume la devolución. Queda
-                            registro de quién lo hizo.
-                        </DialogDescription>
-                        <Form
-                            {...PayoutController.releaseEvent.form(eventId)}
-                            options={{ preserveScroll: true }}
-                        >
-                            {({ processing }) => (
-                                <DialogFooter className="gap-2">
-                                    <DialogClose asChild>
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                        >
-                                            Cancelar
-                                        </Button>
-                                    </DialogClose>
-                                    <Button disabled={processing}>
-                                        Liquidar ahora
-                                    </Button>
-                                </DialogFooter>
-                            )}
-                        </Form>
-                    </DialogContent>
-                </Dialog>
+                <SettleDialog
+                    title="Liquidar este evento ahora"
+                    description={`Se liquidan ${formatCop(release.pending)} de este evento, una liquidación por persona, y quedan por transferir. Quien no esté verificado o no tenga cuenta de pago espera al siguiente corte. Si después un comprador pide el retracto de una orden ya liquidada, la plataforma asume la devolución. Queda registro de quién lo hizo.`}
+                    form={PayoutController.releaseEvent.form(eventId)}
+                    preview={preview}
+                />
             )}
         </section>
     );

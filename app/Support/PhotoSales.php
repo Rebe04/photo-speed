@@ -6,6 +6,7 @@ use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -96,11 +97,13 @@ final class PhotoSales
     }
 
     /**
-     * Lo de esas partes que está pendiente, disponible y pagado (§3.4). Una
-     * parte queda disponible al llegar su fecha (`available_at`), aunque su
-     * estado lo cambie después `ledger:release` (1.18).
+     * Lo de esas partes que está pendiente, disponible, en liquidación y
+     * pagado (§3.4). Una parte queda disponible al llegar su fecha
+     * (`available_at`), aunque su estado lo cambie después `ledger:release`
+     * (1.18). En liquidación: ya entró a un corte y falta la transferencia
+     * (1.43).
      *
-     * @return array{pending: int, available: int, paid: int}
+     * @return array{pending: int, available: int, settling: int, paid: int}
      */
     public static function balances(Builder $entries): array
     {
@@ -110,15 +113,34 @@ final class PhotoSales
 
         $row = (clone $entries)->selectRaw(
             'coalesce(sum(case when ledger_entries.status = ? then ledger_entries.amount end), 0) as paid,'
-            .' coalesce(sum(case when ledger_entries.status <> ? and (ledger_entries.status = ? or ledger_entries.available_at <= ?) then ledger_entries.amount end), 0) as available,'
-            .' coalesce(sum(case when ledger_entries.status <> ? and ledger_entries.status <> ? and ledger_entries.available_at > ? then ledger_entries.amount end), 0) as pending',
-            [$paid, $paid, $available, $now, $paid, $available, $now],
+            .' coalesce(sum(case when ledger_entries.status <> ? and ledger_entries.payout_id is not null then ledger_entries.amount end), 0) as settling,'
+            .' coalesce(sum(case when ledger_entries.status <> ? and ledger_entries.payout_id is null and (ledger_entries.status = ? or ledger_entries.available_at <= ?) then ledger_entries.amount end), 0) as available,'
+            .' coalesce(sum(case when ledger_entries.status <> ? and ledger_entries.payout_id is null and ledger_entries.status <> ? and ledger_entries.available_at > ? then ledger_entries.amount end), 0) as pending',
+            [$paid, $paid, $paid, $available, $now, $paid, $available, $now],
         )->first();
 
         return [
             'pending' => (int) ($row->pending ?? 0),
             'available' => (int) ($row->available ?? 0),
+            'settling' => (int) ($row->settling ?? 0),
             'paid' => (int) ($row->paid ?? 0),
         ];
+    }
+
+    /**
+     * Hasta cuándo llega lo que está en liquidación: 5 días hábiles después
+     * del corte más reciente que lo tomó (§3.4, 1.43). null sin nada en
+     * liquidación.
+     */
+    public static function settlingBy(Builder $entries): ?string
+    {
+        $cut = (clone $entries)
+            ->join('payouts', 'payouts.id', '=', 'ledger_entries.payout_id')
+            ->where('ledger_entries.status', '<>', LedgerEntryStatus::Paid->value)
+            ->max('payouts.created_at');
+
+        return $cut === null
+            ? null
+            : BusinessDays::add(CarbonImmutable::parse((string) $cut), 5)->toDateString();
     }
 }

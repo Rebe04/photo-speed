@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\PhotoDownload;
 use App\Models\SponsorPackage;
 use App\Support\PhotoSales;
+use App\Support\SettlementSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
@@ -39,9 +40,8 @@ class GetEventSales
             ])
             ->values();
 
-        $commission = PhotoSales::balances(
-            PhotoSales::ledger(BeneficiaryType::Organizer, $event->organizer_id)->where('orders.event_id', $event->id),
-        );
+        $ledger = PhotoSales::ledger(BeneficiaryType::Organizer, $event->organizer_id)->where('orders.event_id', $event->id);
+        $commission = PhotoSales::balances($ledger);
 
         return [
             'event' => [
@@ -60,6 +60,10 @@ class GetEventSales
                 'sold' => $photographers->sum('sold'),
             ],
             'commission' => [...$commission, 'total' => array_sum($commission)],
+            // Lo que ya entró a un corte llega a más tardar ese día (1.43).
+            'settlingBy' => PhotoSales::settlingBy($ledger),
+            // Su parte entra al primer corte después del cierre de la subida (§3.4, 1.43).
+            'nextCut' => SettlementSchedule::next()->toIso8601String(),
             'sponsorship' => $event->sponsored ? $this->sponsorship($event) : null,
         ];
     }

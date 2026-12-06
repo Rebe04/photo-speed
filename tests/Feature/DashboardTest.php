@@ -22,7 +22,7 @@ test('photographers see their sales dashboard with real figures', function () {
             ->component('photographer/dashboard')
             ->where('period', '2026-10')
             ->where('event', null)
-            ->where('balances', ['pending' => 0, 'available' => 0, 'paid' => 0])
+            ->where('balances', ['pending' => 0, 'available' => 0, 'settling' => 0, 'paid' => 0])
             ->where('month', ['sales' => 0, 'net' => 0, 'photos' => 0])
             ->where('sales', [])
             ->where('uploadUrl', null));

@@ -86,27 +86,13 @@ class RunSettlement
                 'created_by' => $admin?->id,
             ])->save();
 
-            $people = User::query()
-                ->whereKey($entries->pluck('beneficiary_id')->unique()->all())
-                ->with(['photographerProfile', 'organizerProfile', 'payoutAccount'])
-                ->get()
-                ->keyBy('id');
             $fee = PlatformSetting::current();
             $payouts = 0;
             $amount = 0;
             $skipped = 0;
 
-            foreach ($entries->groupBy('beneficiary_id') as $beneficiaryId => $own) {
-                /** @var User $person */
-                $person = $people->get($beneficiaryId);
-                $total = (int) $own->sum('amount');
-                $roles = $own->map(fn (LedgerEntry $entry): BeneficiaryType => $entry->beneficiary_type)->unique()->values()->all();
-
-                if ($total <= 0) {
-                    continue;
-                }
-
-                if ($person->payoutAccount === null || ! self::verified($person, $roles)) {
+            foreach (self::people($entries) as ['person' => $person, 'entries' => $own, 'total' => $total, 'waits' => $waits]) {
+                if ($waits !== []) {
                     $skipped++;
 
                     continue;
@@ -127,7 +113,7 @@ class RunSettlement
 
                 $this->saveLines($payout, $own);
 
-                LedgerEntry::query()->whereKey($own->modelKeys())->update([
+                LedgerEntry::query()->whereKey($own->pluck('id')->all())->update([
                     'payout_id' => $payout->id,
                     'status' => LedgerEntryStatus::Available,
                     'updated_at' => now(),
@@ -198,6 +184,64 @@ class RunSettlement
                 'orders.event_id',
                 'order_items.type as item_type',
             ]);
+    }
+
+    /**
+     * Las partes de un corte, por persona: lo que se le debe, sus roles y
+     * por qué espera, si espera. Lo usan el corte y su vista previa
+     * (PreviewSettlement), para que no muestren cifras distintas. Quien no
+     * suma más de cero no aparece.
+     *
+     * @param  Collection<int, LedgerEntry>  $entries  de payable()
+     * @return Collection<int, array{person: User, entries: Collection<int, LedgerEntry>, total: int, roles: array<int, BeneficiaryType>, waits: list<string>}>
+     */
+    public static function people(Collection $entries): Collection
+    {
+        $people = User::query()
+            ->whereKey($entries->pluck('beneficiary_id')->unique()->all())
+            ->with(['photographerProfile', 'organizerProfile', 'payoutAccount'])
+            ->get()
+            ->keyBy('id');
+
+        return $entries
+            ->groupBy('beneficiary_id')
+            ->filter(fn (Collection $own): bool => (int) $own->sum('amount') > 0)
+            ->map(function (Collection $own, int|string $beneficiaryId) use ($people): array {
+                /** @var User $person */
+                $person = $people->get($beneficiaryId);
+                $roles = $own->map(fn (LedgerEntry $entry): BeneficiaryType => $entry->beneficiary_type)->unique()->values()->all();
+
+                return [
+                    'person' => $person,
+                    'entries' => $own,
+                    'total' => (int) $own->sum('amount'),
+                    'roles' => $roles,
+                    'waits' => self::waits($person, $roles),
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * Por qué espera al siguiente corte: sin verificar en un rol del que se
+     * le pagan partes (photographer, organizer) o sin cuenta de pago
+     * (account). Vacío si se le liquida.
+     *
+     * @param  array<int, BeneficiaryType>  $roles
+     * @return list<string>
+     */
+    public static function waits(User $user, array $roles): array
+    {
+        $waits = array_values(array_map(
+            fn (BeneficiaryType $role): string => $role->value,
+            array_filter($roles, fn (BeneficiaryType $role): bool => ! self::verified($user, [$role])),
+        ));
+
+        if ($user->payoutAccount === null) {
+            $waits[] = 'account';
+        }
+
+        return $waits;
     }
 
     /**

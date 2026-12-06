@@ -2,6 +2,7 @@
 
 use App\Actions\Events\UpdateEventRules;
 use App\Actions\Payments\ApplyPaymentUpdate;
+use App\Actions\Payouts\RunSettlement;
 use App\Actions\Sales\RecordSale;
 use App\Enums\BeneficiaryType;
 use App\Enums\LedgerEntryStatus;
@@ -16,6 +17,7 @@ use App\Models\Event;
 use App\Models\EventPhotographer;
 use App\Models\LedgerEntry;
 use App\Models\Order;
+use App\Models\OrganizerProfile;
 use App\Models\Payment;
 use App\Models\Payout;
 use App\Models\PayoutAccount;
@@ -395,3 +397,261 @@ test('the next automatic cut is the 15th or the last day of the month at 8 a.m.'
     'february' => ['2027-02-16 00:00', '2027-02-28 08:00'],
     'leap february' => ['2028-02-20 12:00', '2028-02-29 08:00'],
 ]);
+
+/*
+ * Pantallas de los cortes (§3.4, tarea 1.43): la vista previa de «Liquidar
+ * ahora», el historial de cortes y el próximo corte en los paneles.
+ */
+
+test('the preview of settling now shows who is settled with each event and who waits and why, as the cut then does', function () {
+    PlatformSetting::current()->update(['transfer_fee_bps' => 200]);
+    $other = Event::factory()->published(['upload_deadline' => now()->subDays(3)->endOfDay()])->create(['organizer_id' => $this->event->organizer_id]);
+    $otherEnrollment = EventPhotographer::factory()->for($other)->for($this->photographer, 'photographer')->create();
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    settlementOrder($other, settlementPhoto($otherEnrollment));
+    // Con la subida abierta no entra a la vista previa ni al corte.
+    $open = Event::factory()->published(['upload_deadline' => now()->addDays(2)])->create();
+    $openEnrollment = EventPhotographer::factory()->for($open)->for($this->photographer, 'photographer')->create();
+    settlementOrder($open, settlementPhoto($openEnrollment));
+
+    $share = settlementShare($this->photographer, $this->event) + settlementShare($this->photographer, $other);
+    $fee = PlatformSetting::current()->transferFee($share);
+    $organizer = $this->event->organizer;
+
+    expect($fee)->toBeGreaterThan(0);
+
+    $this->actingAs($this->super)
+        ->get(route('admin.finances.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            // Solo al abrir el diálogo.
+            ->missing('settlementPreview')
+            ->reloadOnly('settlementPreview', fn (Assert $reload) => $reload
+                ->where('settlementPreview.payouts', 1)
+                ->where('settlementPreview.amount', $share)
+                ->where('settlementPreview.transferAmount', $share - $fee)
+                ->where('settlementPreview.waiting', 1)
+                ->where('settlementPreview.packagesPending', 0)
+                ->has('settlementPreview.people', 2)
+                ->where('settlementPreview.people.0', [
+                    'id' => $this->photographer->id,
+                    'name' => $this->photographer->name,
+                    'roles' => ['photographer'],
+                    'events' => [
+                        ['id' => $this->event->id, 'name' => $this->event->name, 'amount' => settlementShare($this->photographer, $this->event)],
+                        ['id' => $other->id, 'name' => $other->name, 'amount' => settlementShare($this->photographer, $other)],
+                    ],
+                    'amount' => $share,
+                    'transferFee' => $fee,
+                    'transferAmount' => $share - $fee,
+                    'waits' => [],
+                ])
+                // El organizador no está aprobado ni tiene cuenta de pago.
+                ->where('settlementPreview.people.1.id', $organizer->id)
+                ->where('settlementPreview.people.1.roles', ['organizer'])
+                ->where('settlementPreview.people.1.amount', settlementShare($organizer))
+                ->where('settlementPreview.people.1.transferFee', 0)
+                ->where('settlementPreview.people.1.waits', ['organizer', 'account'])));
+
+    // La vista previa no escribe nada.
+    expect(SettlementRun::query()->count())->toBe(0)
+        ->and(LedgerEntry::query()->whereNotNull('payout_id')->count())->toBe(0);
+
+    $this->actingAs($this->super)->post(route('admin.payouts.settle'))->assertSessionHasNoErrors();
+
+    expect(Payout::query()->sole())
+        ->beneficiary_id->toBe($this->photographer->id)
+        ->amount->toBe($share)
+        ->transfer_fee->toBe($fee)
+        ->and(SettlementRun::query()->sole()->skipped_count)->toBe(1);
+});
+
+test('only the super admin gets the preview of settling now', function () {
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    $admin = User::factory()->create()->assignRole(Role::Admin);
+
+    $this->actingAs($admin)
+        ->get(route('admin.finances.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->missing('settlementPreview')
+            ->reload(fn (Assert $reload) => $reload->missing('settlementPreview'), only: ['settlementPreview']));
+
+    $this->actingAs($admin)
+        ->get(route('admin.sales.events.show', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->reload(fn (Assert $reload) => $reload->missing('settlementPreview'), only: ['settlementPreview']));
+});
+
+test('the preview of settling an event shows only that event and the packages it splits first', function () {
+    $other = Event::factory()->published(['upload_deadline' => now()->subDays(3)->endOfDay()])->create();
+    $otherEnrollment = EventPhotographer::factory()->for($other)->for($this->photographer, 'photographer')->create();
+    // El paquete se vendió con la subida abierta; cerró y `sales:settle` todavía no pasó.
+    $this->event->rules->forceFill(['upload_deadline' => now()->addDay()->endOfDay()])->save();
+    settlementPhoto($this->enrollment, '512');
+    settlementOrder($this->event, '512');
+    $this->event->rules->forceFill(['upload_deadline' => now()->subDay()->endOfDay()])->save();
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    settlementOrder($other, settlementPhoto($otherEnrollment));
+    // Antes de repartir el paquete, el fotógrafo solo tiene lo de la foto suelta.
+    $photoShare = settlementShare($this->photographer, $this->event);
+
+    $this->actingAs($this->super)
+        ->get(route('admin.sales.events.show', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->missing('settlementPreview')
+            ->reloadOnly('settlementPreview', fn (Assert $reload) => $reload
+                ->where('settlementPreview.packagesPending', 1)
+                ->where('settlementPreview.payouts', 1)
+                ->where('settlementPreview.amount', $photoShare)
+                // El fotógrafo y el organizador de este evento, no el del otro.
+                ->has('settlementPreview.people', 2)
+                ->where('settlementPreview.people.0.id', $this->photographer->id)
+                ->where('settlementPreview.people.0.events', [
+                    ['id' => $this->event->id, 'name' => $this->event->name, 'amount' => $photoShare],
+                ])
+                ->where('settlementPreview.people.1.id', $this->event->organizer_id)));
+});
+
+test('the history of cuts shows each one by person and by event, and the cancelled payouts', function () {
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    $share = settlementShare($this->photographer);
+
+    $this->actingAs($this->super)->post(route('admin.sales.events.release', $this->event))->assertSessionHasNoErrors();
+    $this->travel(1)->hours();
+    // El automático no tiene a quién liquidar: el organizador sigue esperando.
+    $this->artisan('payouts:settle')->assertSuccessful();
+
+    $byEvent = SettlementRun::query()->where('kind', SettlementKind::Event)->sole();
+    $scheduled = SettlementRun::query()->where('kind', SettlementKind::Scheduled)->sole();
+    $payout = Payout::query()->sole();
+    $admin = User::factory()->create()->assignRole(Role::Admin);
+
+    $this->actingAs($admin)
+        ->get(route('admin.finances.settlements.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/finances/settlements')
+            ->where('runs', [
+                [
+                    'id' => $scheduled->id,
+                    'kind' => 'scheduled',
+                    'event' => null,
+                    'cutoffAt' => $scheduled->cutoff_at->toIso8601String(),
+                    'createdBy' => null,
+                    'payouts' => 0,
+                    'amount' => 0,
+                    'waiting' => 1,
+                    'cancelled' => 0,
+                ],
+                [
+                    'id' => $byEvent->id,
+                    'kind' => 'event',
+                    'event' => ['id' => $this->event->id, 'name' => $this->event->name],
+                    'cutoffAt' => $byEvent->cutoff_at->toIso8601String(),
+                    'createdBy' => $this->super->name,
+                    'payouts' => 1,
+                    'amount' => $share,
+                    'waiting' => 1,
+                    'cancelled' => 0,
+                ],
+            ]));
+
+    $this->actingAs($admin)
+        ->get(route('admin.finances.settlements.show', $byEvent))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/finances/settlement')
+            ->where('run.id', $byEvent->id)
+            ->where('people', [[
+                'id' => $payout->id,
+                'beneficiary' => ['id' => $this->photographer->id, 'name' => $this->photographer->name],
+                'roles' => ['photographer'],
+                'amount' => $share,
+                'transferFee' => 0,
+                'transferAmount' => $share,
+                'status' => 'draft',
+                'paidAt' => null,
+            ]])
+            ->where('events', [[
+                'id' => $this->event->id,
+                'name' => $this->event->name,
+                'photos' => 2,
+                'packages' => 0,
+                'photographers' => $share,
+                'organizer' => 0,
+                'amount' => $share,
+            ]]));
+
+    // El libro de la persona lleva al corte de su liquidación.
+    $this->actingAs($admin)
+        ->get(route('admin.finances.beneficiaries.show', $this->photographer))
+        ->assertInertia(fn (Assert $page) => $page->where('drafts.0.settlementRunId', $byEvent->id));
+
+    // Al cancelarla se borra con su resumen; el corte guarda lo que se creó.
+    $this->actingAs($this->super)->delete(route('admin.payouts.destroy', $payout))->assertSessionHasNoErrors();
+
+    $this->actingAs($admin)
+        ->get(route('admin.finances.settlements.show', $byEvent))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('run.payouts', 1)
+            ->where('run.amount', $share)
+            ->where('run.cancelled', 1)
+            ->where('people', [])
+            ->where('events', []));
+});
+
+test('only admins see the history of cuts', function () {
+    $run = app(RunSettlement::class)->handle(SettlementKind::Scheduled);
+
+    $this->actingAs($this->photographer)->get(route('admin.finances.settlements.index'))->assertForbidden();
+    $this->actingAs($this->photographer)->get(route('admin.finances.settlements.show', $run))->assertForbidden();
+});
+
+test('the photographer and the organizer see the next cut', function () {
+    $next = SettlementSchedule::next()->toIso8601String();
+
+    // Martes 17 de noviembre: el próximo es el último día del mes.
+    expect($next)->toBe(CarbonImmutable::parse('2026-11-30 08:00', 'America/Bogota')->toIso8601String());
+
+    $this->actingAs($this->photographer)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('photographer/dashboard')
+            ->where('nextCut', $next));
+
+    $this->actingAs($this->event->organizer)
+        ->get(route('organizer.events.sales.index', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('organizer/events/sales')
+            ->where('nextCut', $next));
+});
+
+test('the photographer and the organizer see apart what is already settled, and by when it arrives', function () {
+    OrganizerProfile::factory()->for($this->event->organizer)->approved()->create();
+    PayoutAccount::factory()->for($this->event->organizer)->create();
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    $photographer = settlementShare($this->photographer, $this->event);
+    $organizer = settlementShare($this->event->organizer, $this->event);
+
+    $this->actingAs($this->photographer)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('balances', ['pending' => 0, 'available' => $photographer, 'settling' => 0, 'paid' => 0])
+            ->where('settlingBy', null));
+
+    $this->actingAs($this->super)->post(route('admin.payouts.settle'))->assertSessionHasNoErrors();
+
+    // Martes 17 de noviembre más 5 días hábiles: martes 24.
+    $this->actingAs($this->photographer)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('balances', ['pending' => 0, 'available' => 0, 'settling' => $photographer, 'paid' => 0])
+            ->where('settlingBy', '2026-11-24'));
+
+    $this->actingAs($this->event->organizer)
+        ->get(route('organizer.events.sales.index', $this->event))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('commission', ['pending' => 0, 'available' => 0, 'settling' => $organizer, 'paid' => 0, 'total' => $organizer])
+            ->where('settlingBy', '2026-11-24'));
+});

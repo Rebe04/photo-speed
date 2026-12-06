@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCop, formatShortDate, todayInBogota } from '@/lib/format';
 import { index as finances } from '@/routes/admin/finances';
+import { show as settlement } from '@/routes/admin/finances/settlements';
 import type {
     FinancePagination,
     LedgerBalances,
@@ -64,6 +65,8 @@ type BeneficiaryProps = {
         kind: 'scheduled' | 'all' | 'event' | null;
         /** El evento de «Liquidar ahora» de un evento. */
         event: string | null;
+        /** El corte que la creó (1.43); vacío en las de antes de los cortes. */
+        settlementRunId: number | null;
         /** La cuenta al crearla: a esta se transfiere. */
         destination: Destination;
     }[];
@@ -77,6 +80,8 @@ type BeneficiaryProps = {
         reference: string;
         paidAt: string | null;
         paidBy: string | null;
+        /** El corte que la creó (1.43). */
+        settlementRunId: number | null;
     }[];
     entries: {
         id: number;
@@ -215,6 +220,19 @@ export default function Beneficiary({
                                             Ref. {payout.reference}
                                             {payout.paidBy &&
                                                 ` · ${payout.paidBy}`}
+                                            {payout.settlementRunId && (
+                                                <>
+                                                    {' · '}
+                                                    <Link
+                                                        href={settlement(
+                                                            payout.settlementRunId,
+                                                        )}
+                                                        className="underline underline-offset-4"
+                                                    >
+                                                        Ver el corte
+                                                    </Link>
+                                                </>
+                                            )}
                                         </p>
                                     </div>
                                     <div className="text-right">
@@ -364,6 +382,17 @@ function DraftPayout({
                     {draft.createdAt &&
                         ` el ${formatShortDate(draft.createdAt)}`}{' '}
                     {draftOrigin(draft)}
+                    {draft.settlementRunId && (
+                        <>
+                            {' · '}
+                            <Link
+                                href={settlement(draft.settlementRunId)}
+                                className="underline underline-offset-4"
+                            >
+                                Ver el corte
+                            </Link>
+                        </>
+                    )}
                 </p>
                 <div className="text-right">
                     <p className="text-exif text-muted-foreground">

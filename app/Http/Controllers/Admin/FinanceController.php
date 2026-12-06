@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Payouts\GetBeneficiaryLedger;
 use App\Actions\Payouts\GetFinances;
+use App\Actions\Payouts\PreviewSettlement;
 use App\Http\Controllers\Controller;
 use App\Models\Payout;
 use App\Models\User;
@@ -19,14 +20,18 @@ use Inertia\Response;
  */
 class FinanceController extends Controller
 {
-    public function index(Request $request, GetFinances $finances): Response
+    public function index(Request $request, GetFinances $finances, PreviewSettlement $preview): Response
     {
         Gate::authorize('viewAny', Payout::class);
 
+        // «Liquidar ahora» de todos los eventos, solo el superadmin (1.42).
+        $canSettle = $request->user()?->can('settle', Payout::class) ?? false;
+
         return Inertia::render('admin/finances/index', [
             ...$finances->handle(),
-            // «Liquidar ahora» de todos los eventos, solo el superadmin (1.42).
-            'canSettle' => $request->user()?->can('settle', Payout::class) ?? false,
+            'canSettle' => $canSettle,
+            // Su vista previa, solo al abrir el diálogo (1.43).
+            ...($canSettle ? ['settlementPreview' => Inertia::optional(fn (): array => $preview->handle())] : []),
         ]);
     }
 

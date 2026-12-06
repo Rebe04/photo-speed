@@ -87,3 +87,49 @@ export type EventSalesFigures = {
     /** Pagos repetidos de sus órdenes pagadas que falta devolver. */
     pendingRefunds: number;
 };
+
+/** Por qué alguien espera al siguiente corte (RunSettlement::waits). */
+export type SettlementWait = 'photographer' | 'organizer' | 'account';
+
+/** Cómo se hizo un corte (App\Enums\SettlementKind). */
+export type SettlementKind = 'scheduled' | 'all' | 'event';
+
+/**
+ * La vista previa de «Liquidar ahora» (PreviewSettlement, tarea 1.43):
+ * quién se liquidaría en este momento y quién espera y por qué.
+ */
+export type SettlementPreview = {
+    people: {
+        id: number;
+        name: string;
+        roles: ('photographer' | 'organizer')[];
+        events: { id: number; name: string; amount: number }[];
+        amount: number;
+        /** Cero para quien espera. */
+        transferFee: number;
+        transferAmount: number;
+        /** Vacío si se le liquida. */
+        waits: SettlementWait[];
+    }[];
+    payouts: number;
+    amount: number;
+    transferAmount: number;
+    waiting: number;
+    /** Paquetes sin repartir que el corte reparte antes de liquidar. */
+    packagesPending: number;
+};
+
+/** Un corte en el historial (GetSettlementRuns::summary, tarea 1.43). */
+export type SettlementRunSummary = {
+    id: number;
+    kind: SettlementKind;
+    event: { id: number; name: string } | null;
+    cutoffAt: string;
+    /** Vacío en el automático. */
+    createdBy: string | null;
+    payouts: number;
+    amount: number;
+    waiting: number;
+    /** Liquidaciones del corte que se cancelaron después. */
+    cancelled: number;
+};

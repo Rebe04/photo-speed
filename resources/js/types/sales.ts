@@ -38,4 +38,10 @@ export type PhotographerFigures = {
     earned?: number | null;
 };
 
-export type Balances = { pending: number; available: number; paid: number };
+/** Pesos enteros. settling: ya entró a un corte y falta la transferencia (1.43). */
+export type Balances = {
+    pending: number;
+    available: number;
+    settling: number;
+    paid: number;
+};

@@ -13,6 +13,7 @@ use App\Models\PhotographerProfile;
 use App\Models\User;
 use App\Support\PhotoSales;
 use App\Support\PhotoThumb;
+use App\Support\SettlementSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -32,7 +33,9 @@ class GetPhotographerDashboard
      * @return array{
      *     period: string,
      *     event: array{slug: string, name: string, date: string}|null,
-     *     balances: array{pending: int, available: int, paid: int},
+     *     balances: array{pending: int, available: int, settling: int, paid: int},
+     *     settlingBy: string|null,
+     *     nextCut: string,
      *     month: array{sales: int, net: int, photos: int},
      *     sales: list<array<string, mixed>>,
      *     uploadUrl: string|null,
@@ -57,6 +60,10 @@ class GetPhotographerDashboard
                 'date' => $event->event_date->toDateString(),
             ],
             'balances' => PhotoSales::balances(PhotoSales::ledger(BeneficiaryType::Photographer, $photographer->id)),
+            // Lo que ya entró a un corte llega a más tardar ese día (1.43).
+            'settlingBy' => PhotoSales::settlingBy(PhotoSales::ledger(BeneficiaryType::Photographer, $photographer->id)),
+            // Lo disponible se le liquida en el próximo corte (§3.4, 1.43).
+            'nextCut' => SettlementSchedule::next()->toIso8601String(),
             'month' => $this->month($photographer, $monthStart),
             'sales' => $event === null ? [] : $this->recentSales($photographer, $event),
             'uploadUrl' => $this->uploadUrl($photographer, $event, $approved),
