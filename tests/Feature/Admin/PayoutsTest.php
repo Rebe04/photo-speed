@@ -286,7 +286,8 @@ test('the transfer needs a reference and a date that is not in the future', func
         ->assertSessionHasErrors($field);
 
     expect($payout->fresh()->status)->toBe(PayoutStatus::Draft);
-    Notification::assertNothingSent();
+    // Solo le llegó el resumen del corte (1.44), no el del pago.
+    Notification::assertNotSentTo($user, PayoutPaid::class);
 })->with([
     'no reference' => [['reference' => '  '], 'reference'],
     'future date' => [['paid_on' => now()->addDay()->toDateString()], 'paid_on'],

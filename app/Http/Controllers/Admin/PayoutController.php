@@ -14,8 +14,10 @@ use App\Models\Payout;
 use App\Models\SettlementRun;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\SettlementStatement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -76,6 +78,21 @@ class PayoutController extends Controller
         $this->toast($settlement->handle(SettlementKind::Event, $admin, $event));
 
         return to_route('admin.sales.events.show', $event);
+    }
+
+    /**
+     * El PDF del resumen que le llegó por correo a la persona (1.44). Solo
+     * tienen las liquidaciones de un corte.
+     */
+    public function statement(Payout $payout): HttpResponse
+    {
+        Gate::authorize('viewAny', Payout::class);
+        abort_if($payout->settlement_run_id === null, 404);
+
+        return response(SettlementStatement::pdf($payout), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.SettlementStatement::filename($payout).'"',
+        ]);
     }
 
     public function destroy(Payout $payout, CancelPayout $cancel): RedirectResponse

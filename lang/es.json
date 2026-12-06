@@ -436,5 +436,15 @@
     "Nobody has a balance to settle in the events whose upload closed.": "Nadie tiene saldo por liquidar en los eventos que cerraron la subida.",
     "Nobody can be settled yet: they still have to be verified or register their payout account.": "Todavía no se puede liquidar a nadie: les falta verificarse o registrar su cuenta de pago.",
     "{1} We settled :count payout for :amount. Transfer it from Finances.|[2,*] We settled :count payouts for :amount. Transfer them from Finances.": "{1} Liquidamos :count liquidación por :amount. Transfiérela desde Finanzas.|[2,*] Liquidamos :count liquidaciones por :amount. Transfiérelas desde Finanzas.",
-    "{1} :count person waits: not verified or without a payout account.|[2,*] :count people wait: not verified or without a payout account.": "{1} :count persona espera: sin verificar o sin cuenta de pago.|[2,*] :count personas esperan: sin verificar o sin cuenta de pago."
+    "{1} :count person waits: not verified or without a payout account.|[2,*] :count people wait: not verified or without a payout account.": "{1} :count persona espera: sin verificar o sin cuenta de pago.|[2,*] :count personas esperan: sin verificar o sin cuenta de pago.",
+    "Nequi ending in :last4": "Nequi terminado en :last4",
+    ":bank account ending in :last4": "cuenta de :bank terminada en :last4",
+    "We settled your sales: you will receive :amount": "Liquidamos tus ventas: recibirás :amount",
+    "We settled your sales up to the cut of :cut.": "Liquidamos tus ventas hasta el corte del :cut.",
+    "You earned :total; we deduct :fee for transfer and payment handling costs.": "Ganaste :total; descontamos :fee por costos de transferencia y gestión del pago.",
+    "We will transfer :amount to your :destination by :date at the latest. You will get another email with the reference.": "Te transferimos :amount a tu :destination a más tardar el :date. Cuando lo hagamos te llega otro correo con la referencia.",
+    "The attached PDF has the summary by event.": "En el PDF adjunto está el resumen por evento.",
+    "We cancelled your settlement of :amount": "Cancelamos tu liquidación de :amount",
+    "We cancelled your settlement of :amount from the cut of :cut, before transferring it.": "Cancelamos tu liquidación de :amount del corte del :cut, antes de transferirla.",
+    "That balance is still yours and enters the next cut, on :next.": "Ese saldo sigue siendo tuyo y entra al próximo corte, el :next."
 }

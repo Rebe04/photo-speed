@@ -147,7 +147,7 @@ Detalles (tarea 1.15):
     - **Quién espera:** quien no está verificado en cada rol o no tiene cuenta de pago; su saldo pasa al siguiente corte. No hay monto mínimo.
     - **Resumen:** cada liquidación guarda, por evento y rol, las fotos y los paquetes vendidos y el monto (`payout_lines`). Cada corte guarda su tipo, quién lo hizo, el momento del corte, el monto, las liquidaciones y cuántas personas esperaron (`settlement_runs`).
     - **Pantallas (1.43):** «Liquidar ahora» muestra antes una vista previa por persona (sus eventos, el monto, el costo de transferencia y lo que recibe; quién espera y por qué), con la misma lógica del corte. No cuenta los paquetes que el corte reparte justo antes de liquidar: dice cuántos quedan. El historial de cortes (Finanzas → Cortes) tiene cada corte con su resumen por persona y por evento; de quienes esperaron se guarda solo cuántos fueron. El fotógrafo y el organizador ven la fecha del próximo corte en su panel y, aparte de lo disponible, lo que está «En liquidación» (ya entró a un corte y falta la transferencia) con la fecha en que llega a más tardar: 5 días hábiles después del corte.
-    - **Pendiente:** el correo de cada corte con el PDF del resumen (1.44).
+    - **Correo del corte (1.44):** a cada persona liquidada, en cualquier corte (automático, general o de un evento), le llega un correo con lo que ganó, el costo de transferencia, lo que recibe, la cuenta de pago enmascarada y la fecha en que llega a más tardar (5 días hábiles después del corte), con el resumen en PDF: sus eventos, el rol, las fotos sueltas, los paquetes y el monto de cada uno. Quien espera no recibe nada. El PDF no se guarda: se arma con `payout_lines`, que no cambian, así que siempre sale igual. El admin lo abre desde el detalle del corte (Finanzas → Cortes); el fotógrafo y el organizador lo tienen solo en el correo. Si se cancela una liquidación de un corte, le llega un aviso corto: el saldo entra al próximo corte. Cuando se registra la transferencia sigue llegando el correo del pago (`PayoutPaid`), con la referencia.
 - Todo se cobra en la cuenta de la plataforma (§12, decisión 3) y el admin les paga a fotógrafos y organizadores con lo que dice el libro contable (1.15). Se registra el `payout`, el método (transferencia o Nequi) y la referencia.
 - **MVP:** el pago al fotógrafo es manual (transferencia) y se registra en el sistema. Luego se puede automatizar.
 - **Detalles (1.18):**
@@ -1292,10 +1292,15 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - El próximo corte en el panel del fotógrafo y en «Tu comisión» del organizador, que ya no habla de días de retención. Sin migraciones.
         - «En liquidación» en esos dos paneles: `PhotoSales::balances` separa `settling` (partes en una liquidación sin pagar) de `available`, y `PhotoSales::settlingBy` da la fecha de llegada (5 días hábiles después del corte más reciente, con `BusinessDays`).
         - Probado en el navegador: el diálogo de «Liquidar ahora» ahora se cierra al terminar el corte.
-- [ ] 1.44 Correo de cada corte con el PDF del resumen, como Fotop (§3.4, «Cortes»)
-    - A cada fotógrafo y organizador liquidado, en el corte automático y en «Liquidar ahora»: sus eventos y el monto de cada uno, en un PDF (barryvdh/laravel-dompdf) guardado privado en Spaces.
+- [x] 1.44 Correo de cada corte con el PDF del resumen, como Fotop (§3.4, «Cortes»)
+    - A cada fotógrafo y organizador liquidado, en el corte automático y en «Liquidar ahora»: sus eventos y el monto de cada uno, en un PDF (barryvdh/laravel-dompdf).
     - La fecha de pago: dentro de los 5 días hábiles siguientes al corte (`BusinessDays`).
     - Un aviso corto si se cancela una liquidación. El correo de la transferencia (`PayoutPaid`) sigue igual.
+    - Hecho (2026-12-06):
+        - `PayoutSettled` (en la cola, tras guardar el corte) con el PDF adjunto, `liquidacion-AAAA-MM-DD.pdf`. Lo envía `RunSettlement` a cada liquidación del corte.
+        - `App\Support\SettlementStatement` arma el PDF con la vista `resources/views/pdf/settlement-statement.blade.php` (DejaVu Sans, solo los caracteres usados: unos 26 KB). No se guarda en Spaces, como se pensaba: sale de `payout_lines` y siempre es igual. Sin migraciones.
+        - `PayoutCancelled` desde `CancelPayout`, solo para las liquidaciones de un corte (las de antes de la 1.42 no tuvieron correo). Lleva los datos sueltos porque la liquidación se borra.
+        - El admin abre el PDF desde el detalle del corte (`admin.payouts.statement`, cualquier admin). El fotógrafo y el organizador lo tienen solo en el correo (decisión del usuario).
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2

@@ -26,9 +26,12 @@ use App\Models\PhotographerProfile;
 use App\Models\PlatformSetting;
 use App\Models\SettlementRun;
 use App\Models\User;
+use App\Notifications\PayoutCancelled;
+use App\Notifications\PayoutSettled;
 use App\Payments\PaymentUpdate;
 use App\Support\Money;
 use App\Support\SettlementSchedule;
+use App\Support\SettlementStatement;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Collection;
@@ -654,4 +657,135 @@ test('the photographer and the organizer see apart what is already settled, and 
         ->assertInertia(fn (Assert $page) => $page
             ->where('commission', ['pending' => 0, 'available' => 0, 'settling' => $organizer, 'paid' => 0, 'total' => $organizer])
             ->where('settlingBy', '2026-11-24'));
+});
+
+/*
+ * El correo de cada corte con el PDF del resumen (§3.4, tarea 1.44).
+ */
+
+test('each person settled in a cut gets an email with the summary in PDF, and who waits gets nothing', function () {
+    PlatformSetting::current()->update(['transfer_fee_bps' => 200]);
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+
+    app(RunSettlement::class)->handle(SettlementKind::Scheduled);
+
+    $payout = Payout::query()->whereBelongsTo($this->photographer, 'beneficiary')->sole();
+    $last4 = substr($this->photographer->payoutAccount->details['phone'], -4);
+    $receives = Money::format($payout->transferAmount());
+
+    expect($payout->transfer_fee)->toBeGreaterThan(0);
+
+    Notification::assertSentToTimes($this->photographer, PayoutSettled::class, 1);
+    Notification::assertSentTo($this->photographer, PayoutSettled::class, function (PayoutSettled $notification) use ($payout, $last4, $receives) {
+        $mail = $notification->toMail($this->photographer);
+        $attachment = $mail->rawAttachments[0];
+
+        // Martes 17 de noviembre más 5 días hábiles: martes 24.
+        return $notification->payout->is($payout)
+            && $mail->subject === "Liquidamos tus ventas: recibirás {$receives}"
+            && in_array('Liquidamos tus ventas hasta el corte del 17 de noviembre de 2026.', $mail->introLines, true)
+            && in_array('Ganaste '.Money::format($payout->amount).'; descontamos '.Money::format($payout->transfer_fee).' por costos de transferencia y gestión del pago.', $mail->introLines, true)
+            && in_array("Te transferimos {$receives} a tu Nequi terminado en {$last4} a más tardar el martes 24 de noviembre. Cuando lo hagamos te llega otro correo con la referencia.", $mail->introLines, true)
+            && $attachment['name'] === 'liquidacion-2026-11-17.pdf'
+            && $attachment['options']['mime'] === 'application/pdf'
+            && str_starts_with($attachment['data'], '%PDF')
+            && $mail->actionUrl === route('dashboard');
+    });
+
+    // El organizador no está aprobado: su comisión espera al siguiente corte, sin correo.
+    expect(settlementShare($this->event->organizer, $this->event))->toBeGreaterThan(0);
+    Notification::assertNotSentTo($this->event->organizer, PayoutSettled::class);
+});
+
+test('settling now, all events or one, also sends the summary', function (string $route) {
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+
+    $this->actingAs($this->super)
+        ->post($route === 'event' ? route('admin.sales.events.release', $this->event) : route('admin.payouts.settle'))
+        ->assertSessionHasNoErrors();
+
+    Notification::assertSentToTimes($this->photographer, PayoutSettled::class, 1);
+})->with(['all', 'event']);
+
+test('the summary has each event and role, the transfer fee, what the person receives and by when', function () {
+    PlatformSetting::current()->update(['transfer_fee_bps' => 200]);
+    $this->photographer->assignRole(Role::Organizer);
+    OrganizerProfile::factory()->for($this->photographer)->approved()->create();
+    $this->event->update(['name' => 'Media Maratón de Villavicencio', 'event_date' => '2026-11-08']);
+    $own = Event::factory()->published(['upload_deadline' => now()->subDays(2)->endOfDay()])->create([
+        'name' => 'Ciclovía Nocturna',
+        'event_date' => '2026-11-14',
+        'organizer_id' => $this->photographer->id,
+    ]);
+    $ownEnrollment = EventPhotographer::factory()->for($own)->for($this->photographer, 'photographer')->create();
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    settlementOrder($own, settlementPhoto($ownEnrollment));
+
+    app(RunSettlement::class)->handle(SettlementKind::All, $this->super);
+
+    $payout = Payout::query()->whereBelongsTo($this->photographer, 'beneficiary')->sole();
+    $data = SettlementStatement::data($payout);
+    $last4 = substr($this->photographer->payoutAccount->details['phone'], -4);
+
+    // Por fecha del evento y, en cada uno, primero el fotógrafo.
+    expect(collect($data['lines'])->map(fn (array $line) => [$line['event'], $line['role'], $line['photos'], $line['packages']])->all())->toBe([
+        ['Media Maratón de Villavicencio', 'Fotógrafo', 1, 0],
+        ['Ciclovía Nocturna', 'Organizador', 1, 0],
+        ['Ciclovía Nocturna', 'Fotógrafo', 1, 0],
+    ])->and($payout->lines->sum('amount'))->toBe($payout->amount)
+        ->and($data['amount'])->toBe(Money::format($payout->amount))
+        ->and($data['transferFee'])->toBe(Money::format($payout->transfer_fee))
+        ->and($data['transferAmount'])->toBe(Money::format($payout->transferAmount()))
+        ->and($data['destination'])->toBe("Nequi terminado en {$last4}")
+        ->and($data['payBy'])->toBe('martes 24 de noviembre de 2026')
+        ->and($data['kind'])->toBe('Liquidar ahora (todos los eventos)');
+
+    expect(view('pdf.settlement-statement', $data)->render())
+        ->toContain('Media Maratón de Villavicencio')
+        ->toContain('Ciclovía Nocturna')
+        ->toContain('Costo de transferencia y gestión del pago')
+        ->toContain('Recibes')
+        ->toContain(Money::format($payout->transferAmount()))
+        ->not->toContain($this->photographer->payoutAccount->details['phone']);
+});
+
+test('cancelling a payout of a cut tells the person that the balance enters the next cut', function () {
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    app(RunSettlement::class)->handle(SettlementKind::All, $this->super);
+    $payout = Payout::query()->whereBelongsTo($this->photographer, 'beneficiary')->sole();
+    $amount = Money::format($payout->amount);
+
+    $this->actingAs($this->super)
+        ->delete(route('admin.payouts.destroy', $payout))
+        ->assertSessionHasNoErrors();
+
+    Notification::assertSentTo($this->photographer, PayoutCancelled::class, function (PayoutCancelled $notification) use ($amount) {
+        $mail = $notification->toMail($this->photographer);
+
+        return $mail->subject === "Cancelamos tu liquidación de {$amount}"
+            && in_array("Cancelamos tu liquidación de {$amount} del corte del 17 de noviembre, antes de transferirla.", $mail->introLines, true)
+            && in_array('Ese saldo sigue siendo tuyo y entra al próximo corte, el 30 de noviembre.', $mail->introLines, true)
+            && $mail->actionUrl === route('dashboard');
+    });
+});
+
+test('admins open the summary of a payout of a cut, and nobody else', function () {
+    settlementOrder($this->event, settlementPhoto($this->enrollment));
+    app(RunSettlement::class)->handle(SettlementKind::All, $this->super);
+    $payout = Payout::query()->whereBelongsTo($this->photographer, 'beneficiary')->sole();
+    $admin = User::factory()->create()->assignRole(Role::Admin);
+
+    $response = $this->actingAs($admin)
+        ->get(route('admin.payouts.statement', $payout))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf')
+        ->assertHeader('Content-Disposition', 'inline; filename="liquidacion-2026-11-17.pdf"');
+
+    expect($response->getContent())->toStartWith('%PDF');
+
+    $this->actingAs($this->photographer)->get(route('admin.payouts.statement', $payout))->assertForbidden();
+
+    // Las de antes de los cortes (1.42) no tienen resumen.
+    $payout->forceFill(['settlement_run_id' => null])->save();
+    $this->actingAs($admin)->get(route('admin.payouts.statement', $payout))->assertNotFound();
 });
