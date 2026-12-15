@@ -81,10 +81,12 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::get('orders/{order}', [SalesController::class, 'order'])->name('orders.show');
         // Entregar las fotos de la orden por otro medio, como WhatsApp (1.30).
         Route::get('orders/{order}/photos/{photo}/download', OrderPhotoController::class)->name('orders.photos.download');
-        // Soporte de la orden (1.26): reenviar el correo de compra y corregir el correo del comprador.
+        // Soporte de la orden (1.26): reenviar el correo de compra y corregir el correo del comprador,
+        // o pasar la compra a la cuenta que ya tiene el correo correcto (1.45).
         Route::middleware('throttle:20,1,admin-order-support')->group(function () {
             Route::post('orders/{order}/purchase-email', [OrderSupportController::class, 'resendPurchase'])->name('orders.purchase-email');
             Route::post('orders/{order}/buyer-email', [OrderSupportController::class, 'changeBuyerEmail'])->name('orders.buyer-email');
+            Route::post('orders/{order}/move-to-account', [OrderSupportController::class, 'moveToAccount'])->name('orders.move-to-account');
         });
         // Cupones de descuento, solo el superadmin (1.27, CouponPolicy).
         // El evento patrocinado (§3.6, 1.28): solo el superadmin (EventPolicy::sponsor).

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Orders\ChangeBuyerEmail;
+use App\Actions\Orders\MoveOrderToAccount;
 use App\Actions\Orders\ResendPurchaseEmail;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ChangeBuyerEmailRequest;
+use App\Http\Requests\Admin\MoveOrderToAccountRequest;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +44,18 @@ class OrderSupportController extends Controller
         $change->handle($order, $request->email(), $admin);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('We corrected the email and sent the purchase email to :email.', ['email' => $request->email()])]);
+
+        return to_route('admin.orders.show', $order);
+    }
+
+    public function moveToAccount(MoveOrderToAccountRequest $request, Order $order, MoveOrderToAccount $move): RedirectResponse
+    {
+        /** @var User $admin */
+        $admin = $request->user();
+        $account = $request->account();
+        $move->handle($order, $account, $admin);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('We moved the purchase to the account of :email and sent it the purchase email.', ['email' => $account->email])]);
 
         return to_route('admin.orders.show', $order);
     }

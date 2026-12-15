@@ -1,9 +1,16 @@
 <?php
 
+use App\Actions\Sales\RecordSale;
+use App\Enums\OrderItemType;
 use App\Enums\Role;
+use App\Models\Entitlement;
+use App\Models\Event;
+use App\Models\EventPhotographer;
 use App\Models\Order;
+use App\Models\Photo;
 use App\Models\User;
 use App\Notifications\PurchaseReady;
+use App\Support\PhotoAccess;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -123,4 +130,103 @@ test('the order detail tells each admin the support they can give', function () 
         ->assertInertia(fn (Assert $page) => $page
             ->where('buyer.emailVerified', true)
             ->where('support.canChangeEmail', false));
+});
+
+/*
+ * Pasar la compra a la cuenta que ya existe (1.45): el correo mal escrito
+ * creó una cuenta nueva y el correcto ya tenía la suya.
+ */
+
+/** Una orden pagada de una foto, con su derecho de descarga creado por la cola. */
+function moveOrderWithPhoto(User $buyer): Order
+{
+    $event = Event::factory()->published()->create();
+    $photo = Photo::factory()->uploadedBy(EventPhotographer::factory()->for($event)->create())->ready()->create();
+    $order = Order::factory()->for($event)->for($buyer, 'buyer')->paid()->create([
+        'buyer_email' => $buyer->email,
+        'subtotal' => $event->rules->photo_price,
+    ]);
+    $order->items()->create(['type' => OrderItemType::Photo, 'photo_id' => $photo->id, 'price' => $event->rules->photo_price]);
+    app(RecordSale::class)->handle($order);
+
+    return $order;
+}
+
+test('the super admin moves the purchase to the account that already has the right email', function () {
+    $ghost = User::factory()->unverified()->create(['email' => 'dres_92@example.col']);
+    $real = User::factory()->create(['name' => 'Andrés', 'email' => 'dres_92@example.com']);
+    $order = moveOrderWithPhoto($ghost);
+    $other = moveOrderWithPhoto($ghost);
+    $photoId = $order->items()->value('photo_id');
+    Notification::fake();
+
+    // Corregir el correo no sirve: ya es de otra cuenta, y el diálogo ofrece pasarle la compra.
+    $this->actingAs($this->super)
+        ->post(route('admin.orders.buyer-email', $order), ['email' => 'Dres_92@Example.com'])
+        ->assertSessionHasErrors(['email' => 'Ese correo ya es de otra cuenta.', 'existingAccount' => 'Andrés']);
+
+    $this->post(route('admin.orders.move-to-account', $order), ['email' => ' Dres_92@Example.com '])
+        ->assertRedirect(route('admin.orders.show', $order))
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Pasamos la compra a la cuenta de dres_92@example.com y le enviamos el correo de compra.']);
+
+    expect($order->fresh()->buyer_id)->toBe($real->id)
+        // El correo con que se compró se conserva, y la cuenta de antes queda como estaba.
+        ->and($order->fresh()->buyer_email)->toBe('dres_92@example.col')
+        ->and(Entitlement::query()->whereIn('order_item_id', $order->items()->select('id'))->pluck('buyer_id')->all())->toBe([$real->id])
+        ->and(PhotoAccess::forBuyer($real)->pluck('photos.id')->all())->toBe([$photoId])
+        ->and(PhotoAccess::forBuyer($ghost)->pluck('photos.id')->all())->not->toContain($photoId)
+        ->and($ghost->fresh()->email)->toBe('dres_92@example.col')
+        // Solo esta orden: las otras de la cuenta mal escrita se pasan una por una.
+        ->and($other->fresh()->buyer_id)->toBe($ghost->id);
+
+    Notification::assertSentTo($real, PurchaseReady::class, fn (PurchaseReady $notification): bool => $notification->order->is($order));
+    Notification::assertNotSentTo($ghost, PurchaseReady::class);
+
+    $this->get(route('admin.orders.show', $order))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('buyer.email', 'dres_92@example.com')
+            ->where('buyer.orderEmail', 'dres_92@example.col'));
+});
+
+test('only the super admin moves a paid purchase, and only from an account that never verified its email', function () {
+    User::factory()->create(['email' => 'real@example.com']);
+    $verified = User::factory()->create();
+    $verifiedOrder = Order::factory()->for($verified, 'buyer')->paid()->create();
+    $pending = Order::factory()->for($this->buyer, 'buyer')->create();
+
+    $this->actingAs($this->admin)->post(route('admin.orders.move-to-account', $this->order), ['email' => 'real@example.com'])->assertForbidden();
+    $this->actingAs($this->super)->post(route('admin.orders.move-to-account', $verifiedOrder), ['email' => 'real@example.com'])->assertForbidden();
+    $this->actingAs($this->super)->post(route('admin.orders.move-to-account', $pending), ['email' => 'real@example.com'])->assertForbidden();
+
+    expect($this->order->fresh()->buyer_id)->toBe($this->buyer->id)
+        ->and($verifiedOrder->fresh()->buyer_id)->toBe($verified->id)
+        ->and($pending->fresh()->buyer_id)->toBe($this->buyer->id);
+
+    Notification::assertNothingSent();
+});
+
+test('the purchase only moves to another enabled account', function (string $email, string $message) {
+    User::factory()->create(['email' => 'disabled@example.com', 'disabled_at' => now()]);
+
+    $this->actingAs($this->super)
+        ->post(route('admin.orders.move-to-account', $this->order), ['email' => $email])
+        ->assertSessionHasErrors(['email' => $message]);
+
+    expect($this->order->fresh()->buyer_id)->toBe($this->buyer->id);
+
+    Notification::assertNothingSent();
+})->with([
+    'no account' => ['nadie@example.com', 'Ese correo no es de otra cuenta.'],
+    'the same account' => ['luisa1999920@example.com', 'Ese correo no es de otra cuenta.'],
+    'a disabled account' => ['disabled@example.com', 'Esa cuenta está deshabilitada: no puede recibir la compra.'],
+]);
+
+test('correcting the email does not offer a disabled account', function () {
+    User::factory()->create(['email' => 'disabled@example.com', 'disabled_at' => now()]);
+
+    $this->actingAs($this->super)
+        ->post(route('admin.orders.buyer-email', $this->order), ['email' => 'disabled@example.com'])
+        ->assertSessionHasErrors(['email' => 'Ese correo ya es de otra cuenta.'])
+        ->assertSessionDoesntHaveErrors('existingAccount');
 });

@@ -51,6 +51,16 @@ class OrderPolicy
     }
 
     /**
+     * Pasar la compra a la cuenta que ya tiene el correo correcto (1.45):
+     * cuando corregir el correo no sirve porque ya es de otra cuenta. Las
+     * mismas condiciones: la cuenta de la compra nunca verificó su correo.
+     */
+    public function moveToAccount(User $user, Order $order): bool
+    {
+        return $this->changeBuyerEmail($user, $order);
+    }
+
+    /**
      * El retracto (1.19c): lo pide quien puede verla. Si todavía se puede,
      * lo decide WithdrawOrder.
      */

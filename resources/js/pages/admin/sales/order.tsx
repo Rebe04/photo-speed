@@ -1,5 +1,5 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { CircleCheck, Mail, PencilLine } from 'lucide-react';
+import { ArrowRightLeft, CircleCheck, Mail, PencilLine } from 'lucide-react';
 import { useState } from 'react';
 import OrderSupportController from '@/actions/App/Http/Controllers/Admin/OrderSupportController';
 import { LedgerStateBadge } from '@/components/finances/ledger-state-badge';
@@ -199,7 +199,11 @@ function BuyerSupport({
     );
 }
 
-/** El correo corregido reemplaza al de la cuenta (ChangeBuyerEmail). */
+/**
+ * El correo corregido reemplaza al de la cuenta (ChangeBuyerEmail). Si ya es
+ * de otra cuenta, ofrece pasarle la compra a esa cuenta (MoveOrderToAccount,
+ * 1.45).
+ */
 function ChangeEmailDialog({
     orderId,
     email,
@@ -221,57 +225,139 @@ function ChangeEmailDialog({
                     llega el correo de compra y los enlaces enviados al correo
                     anterior dejan de servir.
                 </DialogDescription>
-                <Form
-                    {...OrderSupportController.changeBuyerEmail.form(orderId)}
-                    options={{ preserveScroll: true }}
-                    onSuccess={() => onOpenChange(false)}
-                    className="grid gap-4"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="buyer-email">
-                                    Correo correcto
-                                </Label>
-                                <Input
-                                    id="buyer-email"
-                                    name="email"
-                                    type="email"
-                                    inputMode="email"
-                                    autoComplete="off"
-                                    required
-                                    maxLength={255}
-                                    defaultValue={email}
-                                    aria-invalid={
-                                        errors.email ? true : undefined
-                                    }
-                                />
-                                <InputError message={errors.email} />
-                            </div>
-                            <DialogFooter>
-                                <DialogClose asChild>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="h-11 sm:h-9"
-                                    >
-                                        Cancelar
-                                    </Button>
-                                </DialogClose>
-                                <Button
-                                    type="submit"
-                                    disabled={processing}
-                                    className="h-11 sm:h-9"
-                                >
-                                    {processing && <Spinner />}
-                                    Corregir y reenviar
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </Form>
+                <ChangeEmailForm
+                    orderId={orderId}
+                    email={email}
+                    onDone={() => onOpenChange(false)}
+                />
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** Dentro del diálogo: al cerrarlo, vuelve a empezar. */
+function ChangeEmailForm({
+    orderId,
+    email,
+    onDone,
+}: {
+    orderId: number;
+    email: string;
+    onDone: () => void;
+}) {
+    const [typed, setTyped] = useState(email);
+    /** La otra cuenta con ese correo, que puede recibir la compra. */
+    const [existing, setExisting] = useState<{
+        email: string;
+        name: string;
+    } | null>(null);
+    const [moving, setMoving] = useState(false);
+    const [moveError, setMoveError] = useState<string | undefined>();
+
+    return (
+        <Form
+            {...OrderSupportController.changeBuyerEmail.form(orderId)}
+            options={{ preserveScroll: true }}
+            onSuccess={onDone}
+            onError={(errors) =>
+                setExisting(
+                    errors.existingAccount
+                        ? { email: typed, name: errors.existingAccount }
+                        : null,
+                )
+            }
+            className="grid gap-4"
+        >
+            {({ processing, errors }) => (
+                <>
+                    <div className="grid gap-2">
+                        <Label htmlFor="buyer-email">Correo correcto</Label>
+                        <Input
+                            id="buyer-email"
+                            name="email"
+                            type="email"
+                            inputMode="email"
+                            autoComplete="off"
+                            required
+                            maxLength={255}
+                            value={typed}
+                            onChange={(event) => {
+                                setTyped(event.target.value);
+                                setExisting(null);
+                                setMoveError(undefined);
+                            }}
+                            aria-invalid={errors.email ? true : undefined}
+                        />
+                        <InputError message={errors.email} />
+                    </div>
+                    {existing && (
+                        <div className="grid gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+                            <p>
+                                {existing.email} es la cuenta de{' '}
+                                <span className="font-medium">
+                                    {existing.name}
+                                </span>
+                                . Si es la misma persona, pásale esta compra: la
+                                verá en «Mis compras» y le llegará el correo de
+                                compra.
+                            </p>
+                            <p className="text-muted-foreground">
+                                Antes, confirma con el comprador el valor y la
+                                fecha del pago.
+                            </p>
+                            <InputError message={moveError} />
+                            <Button
+                                type="button"
+                                disabled={moving}
+                                className="h-11 sm:h-9 sm:justify-self-start"
+                                onClick={() => {
+                                    setMoving(true);
+                                    router.post(
+                                        OrderSupportController.moveToAccount.url(
+                                            orderId,
+                                        ),
+                                        { email: existing.email },
+                                        {
+                                            preserveScroll: true,
+                                            onSuccess: onDone,
+                                            onError: (moveErrors) =>
+                                                setMoveError(moveErrors.email),
+                                            onFinish: () => setMoving(false),
+                                        },
+                                    );
+                                }}
+                            >
+                                {moving ? (
+                                    <Spinner />
+                                ) : (
+                                    <ArrowRightLeft aria-hidden />
+                                )}
+                                Pasar la compra a esa cuenta
+                            </Button>
+                        </div>
+                    )}
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="h-11 sm:h-9"
+                            >
+                                Cancelar
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="h-11 sm:h-9"
+                        >
+                            {processing && <Spinner />}
+                            Corregir y reenviar
+                        </Button>
+                    </DialogFooter>
+                </>
+            )}
+        </Form>
     );
 }
 
