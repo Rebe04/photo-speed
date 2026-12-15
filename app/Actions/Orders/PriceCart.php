@@ -11,6 +11,7 @@ use App\Models\Event;
 use App\Models\FacePerson;
 use App\Models\Photo;
 use App\Support\BibFaceChoice;
+use App\Support\BibFaceChoices;
 use App\Support\BibNumber;
 use App\Support\CartLine;
 use App\Support\PackagePhotos;
@@ -30,9 +31,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * - La foto suelta, siempre a su precio normal, también en la preventa.
  * - El paquete, con `Event::packagePriceAt()`, solo si su dorsal o su
  *   persona ya tiene fotos listas (§3.3, 1.15c).
- * - El paquete de una persona (1.36), solo si es la de esta sesión: la de
- *   su búsqueda por selfie o la cara que eligió para su dorsal. Cubre sus
- *   fotos y las de su dorsal leído sin cara (PackagePhotos).
+ * - El paquete de una persona (1.36), solo si es de esta sesión: la de su
+ *   búsqueda por selfie o una de las caras que eligió, una por dorsal. Cubre
+ *   sus fotos y las de su dorsal leído sin cara (PackagePhotos).
  * - El paquete solo del dorsal, solo si ese dorsal no tiene caras: con
  *   caras, el comprador elige la suya primero.
  *
@@ -49,12 +50,12 @@ class PriceCart
     /**
      * @param  list<array{id: string, type: string, photo?: int|null, bib?: string|null, person?: int|null}>  $items
      * @param  SelfieMatch|null  $match  la búsqueda por selfie de la sesión en este evento
-     * @param  BibFaceChoice|null  $choice  la cara que eligió en esta sesión para su dorsal (1.36)
+     * @param  BibFaceChoices|null  $choices  las caras que eligió en esta sesión, una por dorsal (1.36)
      */
-    public function handle(Event $event, array $items, ?SelfieMatch $match, ?CarbonImmutable $at = null, ?BibFaceChoice $choice = null): PricedCart
+    public function handle(Event $event, array $items, ?SelfieMatch $match, ?CarbonImmutable $at = null, ?BibFaceChoices $choices = null): PricedCart
     {
         $at ??= CarbonImmutable::now();
-        $people = $this->sessionPeople($event, $match, $choice);
+        $people = $this->sessionPeople($event, $match, $choices);
 
         /** @var array<string, CartLine> $lines por id del carrito */
         $lines = [];
@@ -143,28 +144,40 @@ class PriceCart
     }
 
     /**
-     * Las personas que esta sesión puede comprar, con su dorsal: la cara que
-     * eligió para su dorsal, si todavía es una de las de ese dorsal, y la de
-     * su búsqueda por selfie, con el dorsal que le dio la cara (1.36).
+     * Las personas que esta sesión puede comprar, con su dorsal: las caras
+     * que eligió, una por dorsal, si todavía son de ese dorsal, y la de su
+     * búsqueda por selfie, con el dorsal que le dio la cara (1.36).
      *
      * @return Closure(): array<int, array{person: FacePerson, bib: string|null}>
      */
-    private function sessionPeople(Event $event, ?SelfieMatch $match, ?BibFaceChoice $choice): Closure
+    private function sessionPeople(Event $event, ?SelfieMatch $match, ?BibFaceChoices $choices): Closure
     {
         $people = null;
 
-        return function () use (&$people, $event, $match, $choice): array {
+        return function () use (&$people, $event, $match, $choices): array {
             if ($people !== null) {
                 return $people;
             }
 
             $people = [];
+            $chosen = array_values(array_filter(
+                $choices?->all() ?? [],
+                fn (BibFaceChoice $choice): bool => in_array($choice->person, $this->bibFaces->people($event, $choice->bib), true),
+            ));
 
-            if ($choice !== null && in_array($choice->person, $this->bibFaces->people($event, $choice->bib), true)) {
-                $person = FacePerson::query()->whereBelongsTo($event)->find($choice->person);
+            if ($chosen !== []) {
+                $found = FacePerson::query()
+                    ->whereBelongsTo($event)
+                    ->whereKey(array_map(fn (BibFaceChoice $choice): int => $choice->person, $chosen))
+                    ->get()
+                    ->keyBy('id');
 
-                if ($person !== null) {
-                    $people[$person->id] = ['person' => $person, 'bib' => $choice->bib];
+                foreach ($chosen as $choice) {
+                    $person = $found->get($choice->person);
+
+                    if ($person !== null) {
+                        $people[$person->id] ??= ['person' => $person, 'bib' => $choice->bib];
+                    }
                 }
             }
 

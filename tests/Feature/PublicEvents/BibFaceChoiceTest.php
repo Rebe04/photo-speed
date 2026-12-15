@@ -11,7 +11,9 @@ use App\Models\FacePerson;
 use App\Models\OrderItem;
 use App\Models\Photo;
 use App\Support\BibFaceChoice;
+use App\Support\BibFaceChoices;
 use App\Support\PackagePhotos;
+use App\Support\SelfieMatch;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -57,7 +59,7 @@ function bibWithoutFace(EventPhotographer $enrollment, string $bib): Photo
  */
 function bibFaceSession(Event $event, string $bib, FacePerson $person): array
 {
-    return [BibFaceChoice::sessionKey($event->id) => (new BibFaceChoice($bib, $person->id))->toArray()];
+    return [BibFaceChoices::sessionKey($event->id) => [(new BibFaceChoice($bib, $person->id))->toArray()]];
 }
 
 /**
@@ -164,7 +166,7 @@ test('choosing a face shows its photos and the bib read without a face, and the 
 
     $this->post(route('events.results.face.store', $this->event), ['dorsal' => '006', 'face' => $mine->id])
         ->assertRedirect(route('events.results', [$this->event, 'dorsal' => '6']))
-        ->assertSessionHas(BibFaceChoice::sessionKey($this->event->id), ['bib' => '6', 'person' => $runner->id]);
+        ->assertSessionHas(BibFaceChoices::sessionKey($this->event->id), [['bib' => '6', 'person' => $runner->id]]);
 
     $this->get(route('events.results', [$this->event, 'dorsal' => '6']))
         ->assertInertia(fn (Assert $page) => $page
@@ -183,7 +185,7 @@ test('a face that is not of the bib is not chosen', function () {
     $this->post(route('events.results.face.store', $this->event), ['dorsal' => '6', 'face' => $stranger->id])
         ->assertRedirect(route('events.results', [$this->event, 'dorsal' => '6']))
         ->assertSessionHasErrors('face')
-        ->assertSessionMissing(BibFaceChoice::sessionKey($this->event->id));
+        ->assertSessionMissing(BibFaceChoices::sessionKey($this->event->id));
 });
 
 test('«No soy yo» asks again', function () {
@@ -193,7 +195,116 @@ test('«No soy yo» asks again', function () {
 
     $this->delete(route('events.results.face.destroy', $this->event), ['dorsal' => '6'])
         ->assertRedirect(route('events.results', [$this->event, 'dorsal' => '6']))
-        ->assertSessionMissing(BibFaceChoice::sessionKey($this->event->id));
+        ->assertSessionMissing(BibFaceChoices::sessionKey($this->event->id));
+});
+
+test('«No soy yo» forgets only the face of that bib', function () {
+    $runner = FacePerson::factory()->for($this->event)->create();
+    $brother = FacePerson::factory()->for($this->event)->create();
+    bibFaceInPhoto($this->enrollment, $runner, '6');
+    $his = bibFaceInPhoto($this->enrollment, $brother, '9');
+    $this->post(route('events.results.face.store', $this->event), ['dorsal' => '6', 'face' => bibFaceInPhoto($this->enrollment, $runner, '6')->id]);
+    $this->post(route('events.results.face.store', $this->event), ['dorsal' => '9', 'face' => $his->id]);
+
+    $this->delete(route('events.results.face.destroy', $this->event), ['dorsal' => '6'])
+        ->assertSessionHas(BibFaceChoices::sessionKey($this->event->id), [['bib' => '9', 'person' => $brother->id]]);
+
+    $this->get(route('events.results', [$this->event, 'dorsal' => '9']))
+        ->assertInertia(fn (Assert $page) => $page->where('chosen.face', $his->id));
+});
+
+test('choosing again for the same bib replaces its face', function () {
+    $runner = FacePerson::factory()->for($this->event)->create();
+    $friend = FacePerson::factory()->for($this->event)->create();
+    $mine = bibFaceInPhoto($this->enrollment, $runner, '6');
+    $friendFace = bibFaceInPhoto($this->enrollment, $friend, '6');
+
+    $this->post(route('events.results.face.store', $this->event), ['dorsal' => '6', 'face' => $mine->id]);
+    $this->post(route('events.results.face.store', $this->event), ['dorsal' => '6', 'face' => $friendFace->id])
+        ->assertSessionHas(BibFaceChoices::sessionKey($this->event->id), [['bib' => '6', 'person' => $friend->id]]);
+
+    bibFaceCheckout($this->event, [['id' => 'package-6', 'type' => 'package', 'bib' => '6', 'person' => $runner->id]])
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('lines', [])
+            ->where('removed.0.reason', 'Este paquete no es de tu última búsqueda. Vuelve a buscarte para comprarlo.'));
+});
+
+test('the packages of the faces chosen for two bibs are bought in one order', function () {
+    // Una mamá que compra los paquetes de sus dos hijos.
+    $first = FacePerson::factory()->for($this->event)->create();
+    $second = FacePerson::factory()->for($this->event)->create();
+    $firstFace = bibFaceInPhoto($this->enrollment, $first, '6');
+    $secondFace = bibFaceInPhoto($this->enrollment, $second, '9');
+
+    $this->post(route('events.results.face.store', $this->event), ['dorsal' => '6', 'face' => $firstFace->id]);
+    $this->post(route('events.results.face.store', $this->event), ['dorsal' => '9', 'face' => $secondFace->id]);
+
+    // Volver al primero sigue mostrando su cara.
+    $this->get(route('events.results', [$this->event, 'dorsal' => '6']))
+        ->assertInertia(fn (Assert $page) => $page->where('chosen.face', $firstFace->id));
+
+    $summary = bibFaceCheckout($this->event, [
+        ['id' => 'package-6', 'type' => 'package', 'bib' => '6', 'person' => $first->id],
+        ['id' => 'package-9', 'type' => 'package', 'bib' => '9', 'person' => $second->id],
+    ])->assertInertia(fn (Assert $page) => $page
+        ->where('removed', [])
+        ->has('lines', 2)
+        ->where('lines.0.person', $first->id)
+        ->where('lines.1.person', $second->id));
+
+    $this->post(route('events.checkout.confirm', $this->event), [
+        'email' => 'mama@example.com',
+        'terms' => '1',
+        'quote' => $summary->viewData('page')['props']['quote'],
+    ])->assertSessionHasNoErrors();
+
+    expect(OrderItem::query()->where('type', OrderItemType::Package)->orderBy('id')->pluck('face_person_id')->all())
+        ->toBe([$first->id, $second->id]);
+});
+
+test('the package of the selfie goes with the packages of the bibs in one order', function () {
+    // El papá se busca con su selfie; a sus hijos, por dorsal: uno con caras
+    // y otro sin ninguna.
+    $dad = FacePerson::factory()->for($this->event)->create();
+    $son = FacePerson::factory()->for($this->event)->create();
+    bibFaceInPhoto($this->enrollment, $dad);
+    $sonFace = bibFaceInPhoto($this->enrollment, $son, '6');
+    bibWithoutFace($this->enrollment, '9');
+    $this->withSession([SelfieMatch::sessionKey($this->event->id) => ['people' => [$dad->id], 'faces' => []]]);
+    $this->post(route('events.results.face.store', $this->event), ['dorsal' => '6', 'face' => $sonFace->id]);
+
+    bibFaceCheckout($this->event, [
+        ['id' => 'package-dad', 'type' => 'package', 'person' => $dad->id],
+        ['id' => 'package-6', 'type' => 'package', 'bib' => '6', 'person' => $son->id],
+        ['id' => 'package-9', 'type' => 'package', 'bib' => '9'],
+    ])->assertInertia(fn (Assert $page) => $page
+        ->where('removed', [])
+        ->has('lines', 3)
+        ->where('lines.0.person', $dad->id)
+        ->where('lines.1.person', $son->id)
+        ->where('lines.2.bib', '9'));
+});
+
+test('a session from before keeps its face', function () {
+    // Antes se guardaba una sola cara por evento, sin lista.
+    $runner = FacePerson::factory()->for($this->event)->create();
+    $mine = bibFaceInPhoto($this->enrollment, $runner, '6');
+    $this->withSession([BibFaceChoices::sessionKey($this->event->id) => ['bib' => '6', 'person' => $runner->id]]);
+
+    $this->get(route('events.results', [$this->event, 'dorsal' => '6']))
+        ->assertInertia(fn (Assert $page) => $page->where('chosen.face', $mine->id));
+});
+
+test('the session keeps the faces of the last bibs, not all of them', function () {
+    $choices = BibFaceChoices::fromSession(null);
+
+    foreach (range(1, BibFaceChoices::MAX + 1) as $bib) {
+        $choices = $choices->with(new BibFaceChoice((string) $bib, $bib));
+    }
+
+    expect($choices->all())->toHaveCount(BibFaceChoices::MAX)
+        ->and($choices->for('1'))->toBeNull()
+        ->and($choices->for((string) (BibFaceChoices::MAX + 1))?->person)->toBe(BibFaceChoices::MAX + 1);
 });
 
 test('a choice for another bib does not show its photos', function () {

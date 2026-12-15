@@ -11,7 +11,9 @@ use App\Http\Requests\PublicEvents\ChooseBibFaceRequest;
 use App\Http\Requests\PublicEvents\SearchBibRequest;
 use App\Models\Event;
 use App\Support\BibFaceChoice;
+use App\Support\BibFaceChoices;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,14 +51,15 @@ class EventPageController extends Controller
             return to_route('events.show', $event);
         }
 
-        $choice = BibFaceChoice::fromSession($request->session()->get(BibFaceChoice::sessionKey($event->id)));
+        $bib = $request->bibNumber();
 
-        return Inertia::render('public/events/results', $search->handle($event, $request->bibNumber(), $choice));
+        return Inertia::render('public/events/results', $search->handle($event, $bib, $this->choices($request, $event)->for($bib)));
     }
 
     /**
      * «¿Cuál eres tú?» (1.36): la cara que elige queda en su sesión y de
-     * ella salen sus fotos y su paquete. Solo una de las caras del dorsal.
+     * ella salen sus fotos y su paquete. Solo una de las caras del dorsal, y
+     * una por dorsal: se pueden comprar los paquetes de varios en una orden.
      */
     public function chooseFace(ChooseBibFaceRequest $request, Event $event, GetBibFaces $bibFaces): RedirectResponse
     {
@@ -68,19 +71,35 @@ class EventPageController extends Controller
                 ->withErrors(['face' => __('That face is no longer among the photos of this bib. Choose again.')]);
         }
 
-        $request->session()->put(BibFaceChoice::sessionKey($event->id), (new BibFaceChoice($bib, $person))->toArray());
+        $this->remember($request, $event, $this->choices($request, $event)->with(new BibFaceChoice($bib, $person)));
 
         return to_route('events.results', [$event, 'dorsal' => $bib]);
     }
 
     /**
-     * «No soy yo»: vuelve a preguntar «¿Cuál eres tú?».
+     * «No soy yo»: vuelve a preguntar «¿Cuál eres tú?» en ese dorsal. Las
+     * caras de los otros dorsales siguen elegidas.
      */
     public function forgetFace(SearchBibRequest $request, Event $event): RedirectResponse
     {
-        $request->session()->forget(BibFaceChoice::sessionKey($event->id));
+        $bib = $request->bibNumber();
+        $this->remember($request, $event, $this->choices($request, $event)->without($bib));
 
-        return to_route('events.results', [$event, 'dorsal' => $request->bibNumber()]);
+        return to_route('events.results', [$event, 'dorsal' => $bib]);
+    }
+
+    private function choices(Request $request, Event $event): BibFaceChoices
+    {
+        return BibFaceChoices::fromSession($request->session()->get(BibFaceChoices::sessionKey($event->id)));
+    }
+
+    private function remember(Request $request, Event $event, BibFaceChoices $choices): void
+    {
+        $key = BibFaceChoices::sessionKey($event->id);
+
+        $choices->isEmpty()
+            ? $request->session()->forget($key)
+            : $request->session()->put($key, $choices->toArray());
     }
 
     public function unidentified(Event $event, GetUnidentifiedPhotos $photos): Response|RedirectResponse
