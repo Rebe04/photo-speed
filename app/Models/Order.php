@@ -43,6 +43,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, Entitlement> $entitlements
  * @property-read Payment|null $latestPayment
  * @property-read Collection<int, PhotoDownload> $downloads
+ * @property-read Collection<int, PhotoDownloadEvent> $downloadEvents
  */
 #[Fillable(['buyer_id', 'buyer_email', 'event_id', 'coupon_id', 'status', 'subtotal', 'discount'])]
 class Order extends Model
@@ -125,6 +126,16 @@ class Order extends Model
     public function downloads(): HasMany
     {
         return $this->hasMany(PhotoDownload::class);
+    }
+
+    /**
+     * Cada descarga de sus fotos, con la hora y el dispositivo.
+     *
+     * @return HasMany<PhotoDownloadEvent, $this>
+     */
+    public function downloadEvents(): HasMany
+    {
+        return $this->hasMany(PhotoDownloadEvent::class);
     }
 
     /**

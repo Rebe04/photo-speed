@@ -750,6 +750,11 @@ entitlements          id, buyer_id, buyer_email (respaldo), event_id,
 photo_downloads       order_id, photo_id, created_at, unique(order_id, photo_id)
                       -- la primera descarga de cada foto en cada orden pagada que la cubre (1.19c):
                       -- con una, la orden ya no se puede deshacer
+photo_download_events id, order_id, photo_id, source (photo|archive|staff), device nullable,
+                      os nullable, browser nullable, app nullable, created_at
+                      -- cada descarga, desde la 1.46: cuándo, cómo y desde qué dispositivo, en
+                      -- categorías (DownloadDevice). Sin IP ni User-Agent. staff: la bajó el admin
+                      -- o el organizador para entregarla (1.30)
 entitlement_photos    entitlement_id, photo_id, unique(entitlement_id, photo_id)
                       -- las fotos que el paquete cubría al confirmar la orden (1.15c), y las de un paquete
                       -- por cara, copiadas antes de borrar los datos faciales (1.11d)
@@ -872,7 +877,7 @@ link_page_hits        id, kind (enum: scan|visit|click), link_page_link_id nulla
 **Detalles de Ventas y Devoluciones (1.18b)**
 
 - **Ventas:** va en el menú del admin, debajo de su panel. Los eventos con alguna orden pagada, el de la venta más reciente primero, con lo cobrado, las órdenes y los pagos por devolver. Cada evento muestra su reparto como el cuadre de Finanzas (pasarela, plataforma, organizador, fotógrafos y paquetes sin repartir) y sus órdenes pagadas con el comprador, la más reciente primero. Se buscan por correo o nombre del comprador, por número de orden o por dorsal de un paquete. Lo cobrado cuenta todas las órdenes pagadas: en los segundos entre el pago y su registro en el libro puede ser más que la pasarela y las partes. El contador de pagos por devolver de cada evento cuenta solo los de sus órdenes pagadas; los de una orden cobrada por otro monto están en Devoluciones.
-- **La orden:** el comprador (correo, el correo con que compró si cambió, celular), cada foto suelta con su fotógrafo, cada paquete con las fotos que cubría al confirmarla y su reparto entre fotógrafos (si ya se hizo), las partes del libro de cada ítem con su estado y los intentos de pago, con cuál la pagó. Es la única pantalla que muestra quién compró (§12, decisión 22). En una orden pagada, cualquier admin reenvía el correo de compra y el superadmin corrige un correo mal escrito (1.26). También descarga las fotos que el comprador puede bajar, para entregárselas por otro medio (1.30).
+- **La orden:** el comprador (correo, el correo con que compró si cambió, celular), cada foto suelta con su fotógrafo, cada paquete con las fotos que cubría al confirmarla y su reparto entre fotógrafos (si ya se hizo), las partes del libro de cada ítem con su estado y los intentos de pago, con cuál la pagó. Es la única pantalla que muestra quién compró (§12, decisión 22). En una orden pagada, cualquier admin reenvía el correo de compra y el superadmin corrige un correo mal escrito (1.26). También descarga las fotos que el comprador puede bajar, para entregárselas por otro medio (1.30). Junto a la fecha de pago, la última descarga del comprador con el dispositivo, y bajo cada foto si ya la descargó y cuándo (1.46).
 - **Devoluciones:** en Finanzas, los pagos aprobados que no pagaron su orden (§9), y los de las órdenes deshechas (retracto, 1.19c), primero los que falta devolver, el más viejo primero. Cada uno con el motivo (pago repetido, otro monto o retracto), lo cobrado, el medio, la transacción de la pasarela, el comprador con su celular y la orden. Finanzas avisa cuántos faltan.
 - **Devolver:** se devuelve todo lo cobrado, también la comisión de la pasarela: ese dinero nunca entró al libro y el libro no cambia. El admin la hace a mano (en el panel de Wompi o por transferencia) y registra la referencia y el día, entre el cobro y hoy. Se registra una sola vez y al comprador le llega un correo con el monto, el motivo y la referencia. Nadie registra la devolución de su propia compra: la registra otro admin, como las liquidaciones.
 - **El comprador:** en la orden pagada ve que recibimos un pago repetido y que se lo devolvemos, y después que se lo devolvimos. Una orden que se cobró por otro monto no se puede volver a pagar, ni después de la devolución: la página dice que se le devolvió y que arme el carrito de nuevo.
@@ -1308,6 +1313,14 @@ Cada casilla es aproximadamente una sesión de Claude Code. Al terminarla, se ma
         - `MoveOrderToAccount`: pasa `orders.buyer_id` y `entitlements.buyer_id` de esa orden, solo si sigue siendo de la misma cuenta; deja en el log quién la pasó, de cuál cuenta a cuál, y le envía el correo de compra a la cuenta nueva. `POST admin/orders/{order}/move-to-account` (`MoveOrderToAccountRequest`).
         - `OrderPolicy::moveToAccount`: las condiciones de `changeBuyerEmail` (superadmin, orden pagada, la cuenta de la compra nunca verificó su correo). No a una cuenta deshabilitada.
         - Solo esa orden: las otras de la cuenta mal escrita se pasan una por una (decisión del usuario). La cuenta mal escrita queda como estaba, y la orden conserva el correo con que se compró (`buyer_email`). Los ZIP ya armados (`photo_archives`) no se pasan: la cuenta nueva arma el suyo. Los usos de cupones por comprador cuentan desde entonces en la cuenta nueva. Sin migraciones.
+- [x] 1.46 Ver en la orden del admin qué descargó el comprador y cuándo (§ Detalles de Ventas, 1.18b)
+    - Pasó en producción (2026-12-15): un comprador dijo que no pudo descargar, y no había cómo ver si lo intentó ni desde dónde. `photo_downloads` solo guarda la primera descarga de cada foto, para el retracto, y nginx no guarda los accesos del sitio.
+    - Hecho (2026-12-16):
+        - `photo_download_events`: una fila por cada descarga de una foto, en cada orden pagada que la cubre, con `source` (`DownloadSource`: suelta, en el ZIP, o `staff` si la bajó el admin o el organizador para entregarla) y el dispositivo en categorías (`DownloadDevice`: celular, tablet o computador; sistema; navegador; y la app, si es el navegador de Facebook, Instagram, Messenger o TikTok). Sin IP ni el User-Agent. La guardan `DownloadPhoto` y `DownloadPhotoArchive`; `photo_downloads` sigue igual.
+        - En la orden del admin, junto a «Pagada», «Última descarga»: fecha y hora, si fue en el ZIP, el dispositivo y cuántas fotos de las que puede bajar ya bajó. Desde el navegador de una app avisa que el archivo pudo no guardarse. Si nunca descargó, «Sin descargas».
+        - Bajo cada foto de «Entregar las fotos»: «Descargada» con la última vez y cuántas veces, «La entregó el equipo» o «Sin descargar». Lo que bajan el admin o el organizador no cuenta como del comprador.
+        - Las descargas de antes de esta tarea solo tienen la primera, sin dispositivo: la orden lo dice.
+        - Las métricas (paquete completo o foto por foto, ZIP o una por una, tipo de foto) quedan para otra tarea; esta tabla ya guarda lo que necesitan.
 - Fuera de estas tareas, para después: «Avísame cuando estén mis fotos», solo por correo (con consentimiento y baja).
 
 ### Fase 2

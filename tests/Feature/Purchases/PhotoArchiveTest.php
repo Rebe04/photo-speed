@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Sales\RecordSale;
+use App\Enums\DownloadSource;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Enums\PhotoArchiveStatus;
@@ -12,6 +13,7 @@ use App\Models\Order;
 use App\Models\Photo;
 use App\Models\PhotoArchive;
 use App\Models\PhotoDownload;
+use App\Models\PhotoDownloadEvent;
 use App\Models\User;
 use App\Notifications\PhotoArchiveReady;
 use App\Support\Media;
@@ -212,6 +214,26 @@ test('the download counts as downloading every photo, in every order that covers
         ->and(urldecode($url))->toContain("ResponseContentDisposition=attachment; filename=\"{$this->event->slug}-fotos.zip\"")
         ->and(PhotoDownload::query()->where('order_id', $photoOrder->id)->pluck('photo_id')->all())->toBe([$single->id])
         ->and(PhotoDownload::query()->where('order_id', $packageOrder->id)->pluck('photo_id')->sort()->values()->all())->toBe([$single->id, $other->id]);
+});
+
+test('each photo of the downloaded zip is recorded with the time and the device, without the ip', function () {
+    $first = archivePhoto($this->photographer);
+    $second = archivePhoto($this->photographer);
+    $order = archiveOrder($this->buyer, $this->event, [$first, $second]);
+    $archive = requestArchive($this->buyer, $this->event);
+
+    $this->actingAs($this->buyer)
+        ->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36')
+        ->get(route('purchases.archive.download', $archive))
+        ->assertRedirect();
+
+    $events = PhotoDownloadEvent::query()->orderBy('photo_id')->get();
+
+    expect($events)->toHaveCount(2)
+        ->and($events->pluck('photo_id')->all())->toBe([$first->id, $second->id])
+        ->and($events->pluck('order_id')->unique()->all())->toBe([$order->id])
+        ->and($events->first()->source)->toBe(DownloadSource::Archive)
+        ->and($events->first()->only(['device', 'os', 'browser', 'app']))->toBe(['device' => 'phone', 'os' => 'android', 'browser' => 'samsung', 'app' => null]);
 });
 
 test('the zip of another account does not exist', function () {

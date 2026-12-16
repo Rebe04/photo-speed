@@ -4,6 +4,7 @@ namespace App\Actions\Sales;
 
 use App\Actions\Purchases\GetPurchase;
 use App\Actions\Refunds\GetSurplusPayments;
+use App\Enums\DownloadSource;
 use App\Enums\OrderItemType;
 use App\Enums\OrderStatus;
 use App\Models\LedgerEntry;
@@ -11,6 +12,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Photo;
+use App\Models\PhotoDownloadEvent;
 use App\Models\User;
 use App\Support\BibNumber;
 use App\Support\LedgerBalances;
@@ -90,6 +92,7 @@ class GetAdminOrder
             ],
             'items' => $order->items->map(fn (OrderItem $item): array => $this->item($item, $order->event->name, $order->event->rules?->bib_digits))->values()->all(),
             'delivery' => $this->delivery($order),
+            'downloads' => $this->downloads($order),
             'payments' => $order->payments->map(fn (Payment $payment): array => [
                 'id' => $payment->id,
                 'reference' => $payment->reference,
@@ -174,6 +177,59 @@ class GetAdminOrder
         return [
             'ready' => $entitlements->count() === $order->items->count(),
             'photos' => $this->purchase->handle($entitlements, fn (Photo $photo): string => route('admin.orders.photos.download', [$order, $photo]))['photos'],
+        ];
+    }
+
+    /**
+     * Qué descargó el comprador de la orden y cuándo, para saber si le
+     * llegaron las fotos. `last` es su última descarga, con el dispositivo;
+     * las del admin o el organizador al entregarlas no cuentan. De cada foto
+     * descargada, en `photos` por su id:
+     * - `buyer`: la bajó el comprador; `at` es la última vez y `count` cuántas.
+     * - `staff`: solo la bajó el admin o el organizador para entregarla.
+     * - `legacy`: se bajó antes de guardar cada descarga (solo se sabe la
+     *   primera, por el retracto, y no quién ni desde dónde).
+     * Una foto sin descargar no está en `photos`.
+     *
+     * @return array{last: array<string, string|null>|null, legacyFirstAt: string|null, downloadedPhotos: int, photos: array<int, array{status: string, at: string, count: int}>}
+     */
+    private function downloads(Order $order): array
+    {
+        $events = $order->downloadEvents()->orderBy('created_at')->orderBy('id')->get();
+        $first = $order->downloads()->get(['photo_id', 'created_at']);
+        $isStaff = fn (PhotoDownloadEvent $event): bool => $event->source === DownloadSource::Staff;
+
+        $photos = [];
+
+        foreach ($first as $download) {
+            $photos[$download->photo_id] = ['status' => 'legacy', 'at' => $download->created_at->toIso8601String(), 'count' => 0];
+        }
+
+        foreach ($events->groupBy('photo_id') as $photoId => $photoEvents) {
+            $byBuyer = $photoEvents->reject($isStaff);
+            $shown = $byBuyer->isNotEmpty() ? $byBuyer : $photoEvents;
+
+            $photos[(int) $photoId] = [
+                'status' => $byBuyer->isNotEmpty() ? 'buyer' : 'staff',
+                'at' => $shown->last()->created_at->toIso8601String(),
+                'count' => $shown->count(),
+            ];
+        }
+
+        $last = $events->reject($isStaff)->last();
+
+        return [
+            'last' => $last === null ? null : [
+                'at' => $last->created_at->toIso8601String(),
+                'source' => $last->source->value,
+                'device' => $last->device,
+                'os' => $last->os,
+                'browser' => $last->browser,
+                'app' => $last->app,
+            ],
+            'legacyFirstAt' => $events->isEmpty() ? $first->min('created_at')?->toIso8601String() : null,
+            'downloadedPhotos' => collect($photos)->where('status', '!=', 'staff')->count(),
+            'photos' => $photos,
         ];
     }
 
