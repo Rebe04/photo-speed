@@ -7,7 +7,7 @@ namespace App\Support;
  * único que se guarda, en su sesión, como el selfie (SelfieMatch). De ella
  * sale su paquete: las fotos de su cara y las de su dorsal leído sin cara
  * (PackagePhotos). Solo cambia lo que compra esa sesión, nunca el dorsal de
- * nadie.
+ * nadie. La sesión guarda una por dorsal (BibFaceChoices).
  */
 final readonly class BibFaceChoice
 {
@@ -15,11 +15,6 @@ final readonly class BibFaceChoice
         public string $bib,
         public int $person,
     ) {}
-
-    public static function sessionKey(int $eventId): string
-    {
-        return "bib-face.{$eventId}";
-    }
 
     /**
      * @return array{bib: string, person: int}
