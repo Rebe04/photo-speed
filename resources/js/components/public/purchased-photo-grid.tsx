@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { PhotoLightbox } from '@/components/photo/photo-lightbox';
 import {
     PhotoSaveHint,
@@ -19,6 +20,8 @@ type PurchasedPhotoGridProps = {
      * retracto. Las fotos se siguen viendo en grande.
      */
     downloadable?: boolean;
+    /** Algo más bajo cada foto, como si el comprador ya la descargó (admin). */
+    footer?: (photo: PurchasedPhoto) => ReactNode;
     className?: string;
 };
 
@@ -37,6 +40,7 @@ type PurchasedPhotoGridProps = {
 export function PurchasedPhotoGrid({
     photos,
     downloadable = true,
+    footer,
     className,
 }: PurchasedPhotoGridProps) {
     const mode = usePhotoSaveMode();
@@ -123,6 +127,7 @@ export function PurchasedPhotoGrid({
                                 </p>
                             )}
                             {downloadable && saveButton(photo, 'mt-2')}
+                            {footer?.(photo)}
                         </li>
                     );
                 })}

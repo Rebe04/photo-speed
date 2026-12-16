@@ -1,4 +1,6 @@
 import { PurchasedPhotoGrid } from '@/components/public/purchased-photo-grid';
+import { PhotoDownloadMark } from '@/components/sales/order-downloads';
+import type { PhotoDownloadStatus } from '@/components/sales/order-downloads';
 import { StatusNotice } from '@/components/status-notice';
 import type { PurchasedPhoto } from '@/types/purchases';
 
@@ -15,7 +17,14 @@ export type OrderDeliveryData = {
  * foto se ve en grande con marca de agua, y al descargarla cuenta como
  * entregada: la orden ya no se puede deshacer (retracto, 1.19c).
  */
-export function OrderDelivery({ delivery }: { delivery: OrderDeliveryData }) {
+export function OrderDelivery({
+    delivery,
+    downloads,
+}: {
+    delivery: OrderDeliveryData;
+    /** En la orden del admin: si el comprador ya bajó cada foto y cuándo. */
+    downloads?: Record<number, PhotoDownloadStatus>;
+}) {
     return (
         <section aria-labelledby="order-delivery" className="grid gap-3">
             <h2 id="order-delivery" className="text-lg font-semibold">
@@ -38,7 +47,19 @@ export function OrderDelivery({ delivery }: { delivery: OrderDeliveryData }) {
                     recibe fotos hasta que cierra la subida.
                 </p>
             ) : (
-                <PurchasedPhotoGrid photos={delivery.photos} />
+                <PurchasedPhotoGrid
+                    photos={delivery.photos}
+                    footer={
+                        downloads
+                            ? (photo) => (
+                                  <PhotoDownloadMark
+                                      download={downloads[photo.id]}
+                                      className="mt-2"
+                                  />
+                              )
+                            : undefined
+                    }
+                />
             )}
         </section>
     );

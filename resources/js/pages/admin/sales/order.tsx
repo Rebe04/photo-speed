@@ -8,6 +8,8 @@ import InputError from '@/components/input-error';
 import { PhotoLightbox } from '@/components/photo/photo-lightbox';
 import { OrderDelivery } from '@/components/sales/order-delivery';
 import type { OrderDeliveryData } from '@/components/sales/order-delivery';
+import { LastDownloadDetail } from '@/components/sales/order-downloads';
+import type { OrderDownloads } from '@/components/sales/order-downloads';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -76,6 +78,8 @@ type OrderDetailProps = {
     support: OrderSupport;
     /** Las fotos para entregar por otro medio (1.30); null si no está pagada. */
     delivery: OrderDeliveryData | null;
+    /** Qué descargó el comprador y cuándo (GetAdminOrder::downloads). */
+    downloads: OrderDownloads;
     items: {
         id: number;
         type: 'photo' | 'package';
@@ -391,6 +395,7 @@ export default function OrderDetail({
     support,
     items,
     delivery,
+    downloads,
     payments,
 }: OrderDetailProps) {
     return (
@@ -448,6 +453,19 @@ export default function OrderDetail({
                                     Pagada
                                 </dt>
                                 <dd>{formatDateTime(order.paidAt)}</dd>
+                                <dt className="text-muted-foreground">
+                                    Última descarga
+                                </dt>
+                                <dd>
+                                    <LastDownloadDetail
+                                        downloads={downloads}
+                                        photoCount={
+                                            delivery?.ready
+                                                ? delivery.photos.length
+                                                : null
+                                        }
+                                    />
+                                </dd>
                             </>
                         )}
                         {order.withdrawnAt && (
@@ -502,7 +520,12 @@ export default function OrderDetail({
                     />
                 </section>
 
-                {delivery && <OrderDelivery delivery={delivery} />}
+                {delivery && (
+                    <OrderDelivery
+                        delivery={delivery}
+                        downloads={downloads.photos}
+                    />
+                )}
 
                 <section className="grid gap-3">
                     <h2 className="text-lg font-semibold">Lo que compró</h2>

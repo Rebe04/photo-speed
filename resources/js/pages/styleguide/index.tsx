@@ -69,6 +69,7 @@ import {
 } from '@/components/public/save-photo-button';
 import { InAppBrowserNotice } from '@/components/public/in-app-browser-notice';
 import { OrderDelivery } from '@/components/sales/order-delivery';
+import { LastDownloadDetail } from '@/components/sales/order-downloads';
 import { PhotographerFiguresList } from '@/components/sales/photographer-figures-list';
 import { SoldPhotoCard } from '@/components/sales/sold-photo-card';
 import { SelfieNotice } from '@/components/public/selfie-notice';
@@ -1340,7 +1341,11 @@ export default function Styleguide({
                             OrderDelivery (tarea 1.30) entrega las fotos de una
                             orden pagada desde el admin o el organizador: cada
                             una se abre en grande en PhotoLightbox, el visor del
-                            evento sin carrito y con marca de agua.
+                            evento sin carrito y con marca de agua. En la orden
+                            del admin, bajo cada foto, PhotoDownloadMark dice si
+                            el comprador ya la descargó y cuándo, y
+                            LastDownloadDetail, junto a la fecha de pago, su
+                            última descarga con el dispositivo.
                         </p>
                         <div className="mt-6 grid max-w-3xl gap-6">
                             <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-4">
@@ -1380,7 +1385,53 @@ export default function Styleguide({
                                         view: photo,
                                     })),
                                 }}
+                                downloads={{
+                                    [photos[0]?.id ?? 0]: {
+                                        status: 'buyer',
+                                        at: '2026-12-15T19:03:00-05:00',
+                                        count: 3,
+                                    },
+                                }}
                             />
+                            {/* Junto a «Pagada» en la orden del admin: la última descarga del comprador. */}
+                            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 rounded-lg border bg-card p-4 text-sm">
+                                <dt className="text-muted-foreground">
+                                    Última descarga
+                                </dt>
+                                <dd>
+                                    <LastDownloadDetail
+                                        photoCount={5}
+                                        downloads={{
+                                            last: {
+                                                at: '2026-12-15T19:03:00-05:00',
+                                                source: 'photo',
+                                                device: 'phone',
+                                                os: 'android',
+                                                browser: 'chrome',
+                                                app: 'instagram',
+                                            },
+                                            legacyFirstAt: null,
+                                            downloadedPhotos: 3,
+                                            photos: {},
+                                        }}
+                                    />
+                                </dd>
+                                <dt className="text-muted-foreground">
+                                    Antes del registro
+                                </dt>
+                                <dd>
+                                    <LastDownloadDetail
+                                        photoCount={2}
+                                        downloads={{
+                                            last: null,
+                                            legacyFirstAt:
+                                                '2026-12-13T22:48:00-05:00',
+                                            downloadedPhotos: 2,
+                                            photos: {},
+                                        }}
+                                    />
+                                </dd>
+                            </dl>
                             <PhotographerFiguresList
                                 rows={[
                                     {
